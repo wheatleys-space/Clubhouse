@@ -100,8 +100,13 @@ await ctx.setGeolocation({ latitude: T.lat + mN(500), longitude: T.lon + mE(100)
 await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.1958, null, { timeout: 10000 });
 await open(2);
 ok(await pg.evaluate(() => /isn't on the map here/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act=gpsSaveGreen]')), "an unmapped hole says so and offers to save the green");
-await pg.evaluate(() => ACT.gpsSaveGreen(document.querySelector('[data-act=gpsSaveGreen]')));
-await pg.waitForFunction(() => S.courses.c1.greens && S.courses.c1.greens[2]);
+await pg.evaluate(() => { GPSS.saveMs = 1500; ACT.gpsSaveGreen(document.querySelector('[data-act=gpsSaveGreen]')); });
+// While saving, two more readings arrive a couple of metres either side of the middle
+await ctx.setGeolocation({ latitude: T.lat + mN(502), longitude: T.lon + mE(100), accuracy: 4 });
+await new Promise(r => setTimeout(r, 300));
+await ctx.setGeolocation({ latitude: T.lat + mN(498), longitude: T.lon + mE(100), accuracy: 4 });
+await pg.waitForFunction(() => S.courses.c1.greens && S.courses.c1.greens[2], null, { timeout: 8000 });
+ok(await pg.evaluate(() => { const g = S.courses.c1.greens[2], d = Math.abs(g.lat - (-35.2 + 500 / 111195)) * 111195; return d < 1.5; }), 'saving a green averages the readings taken while you stand there');
 await ctx.setGeolocation({ latitude: T.lat + mN(400), longitude: T.lon + mE(100), accuracy: 4 });
 await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat < -35.1960, null, { timeout: 10000 });
 await open(2);
@@ -126,6 +131,25 @@ ok(near(n.Centre, 350, 2) && near(n.Front, 335, 2) && /Preview of Test Links Gol
 await pg.evaluate(() => ACT.gpsPreviewOff());
 await open(1);
 ok(await pg.evaluate(() => /not at the course yet/.test(document.getElementById('view').textContent)), 'Back to live returns to your real position');
+
+// ---- Standing still: the wobble is averaged out
+const st = await pg.evaluate(() => {
+  const c = { lat: -35.21, lon: 149.11 }, off = (n, e) => ({ lat: c.lat + n / 111195, lon: c.lon + e / (111195 * Math.cos(c.lat * Math.PI / 180)) });
+  const wob = [[4, -3], [-3, 4], [2, 3], [-4, -2], [3, -4], [-2, 2], [1, -1], [-3, -3]];
+  let out = null, t0 = Date.now();
+  wob.forEach(([n, e], i) => { const p = off(n, e); out = gpsSteady({ lat: p.lat, lon: p.lon, acc: 5, ts: t0 + i * 1000 }); });
+  const err = Math.hypot((out.lat - c.lat) * 111195, (out.lon - c.lon) * 111195 * Math.cos(c.lat * Math.PI / 180));
+  const walked = off(40, 0), after = gpsSteady({ lat: walked.lat, lon: walked.lon, acc: 5, ts: t0 + 9000 });
+  return { err, steadyAcc: out.acc, reset: after.lat === walked.lat };
+});
+ok(st.err < 1.5 && st.steadyAcc < 3, `standing still, readings wobbling up to 5 m settle within ${st.err.toFixed(1)} m (shown as ±${st.steadyAcc.toFixed(1)} m)`);
+ok(st.reset, 'walking on starts afresh, so the reading follows you');
+
+// ---- Approximate location (Precise Location off)
+await ctx.setGeolocation({ latitude: T.lat, longitude: T.lon, accuracy: 1500 });
+await pg.waitForFunction(() => GPSS.pos && (GPSS.pos.rawAcc || GPSS.pos.acc) > 400, null, { timeout: 10000 });
+await open(1);
+ok(await pg.evaluate(() => /approximate/.test(document.getElementById('view').textContent) && /Precise Location/.test(document.getElementById('view').textContent)), 'if Precise Location is off, it explains how to turn it on');
 
 // ---- Leaving the GPS tab stops using location
 await pg.evaluate(() => { UI.holeMode = 'card'; render(); });

@@ -16,7 +16,7 @@
   var OVERPASS = 'https://overpass-api.de/api/interpreter';
   var RADIUS = 3000;            // metres around you to load the course
   var CACHE_DAYS = 30;
-  var G = window.GPSS = { pos: null, watch: null, err: null, data: null, loading: false, loadErr: null, mark: null, target: null, lastDraw: 0, drawnAt: null, preview: null, checking: false };
+  var G = window.GPSS = { pos: null, watch: null, err: null, data: null, loading: false, loadErr: null, mark: null, target: null, lastDraw: 0, drawnAt: null, preview: null, checking: false, steady: false, saving: null, saveMs: 10000 };
   var NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 
   /* ---------------- geometry (metres, small areas) ---------------- */
@@ -74,10 +74,30 @@
   var m0 = function (n) { return Math.round(n); };
 
   /* ---------------- position ---------------- */
+  // GPS wobbles by a few metres from second to second. While you stand still, average the
+  // last 10 seconds of readings (more accurate ones count for more). Walking resets it.
+  var STEADY_MS = 10000, buf = [];
+  function weightedMean(fixes) {
+    var w = 0, la = 0, lo = 0, best = Infinity;
+    fixes.forEach(function (f) { var a = Math.max(f.acc || 10, 1), k = 1 / (a * a); w += k; la += f.lat * k; lo += f.lon * k; if (a < best) best = a; });
+    return { lat: la / w, lon: lo / w, acc: Math.max(1, best / Math.sqrt(fixes.length)) };
+  }
+  function steady(raw) {
+    if (buf.length && dist(buf[buf.length - 1], raw) > Math.max(8, raw.acc)) buf = []; // you've moved on
+    buf.push(raw);
+    buf = buf.filter(function (f) { return raw.ts - f.ts <= STEADY_MS && dist(f, raw) <= Math.max(8, raw.acc); });
+    if (buf.length < 3) { G.steady = false; return raw; }
+    var m = weightedMean(buf);
+    G.steady = true;
+    return { lat: m.lat, lon: m.lon, acc: m.acc, ts: raw.ts, rawAcc: raw.acc };
+  }
+  window.gpsSteady = function (raw) { return steady(raw); };
   function startWatch() {
     if (G.watch !== null || !('geolocation' in navigator)) { if (!('geolocation' in navigator)) G.err = 'This phone can\'t share its location.'; return; }
     G.watch = navigator.geolocation.watchPosition(function (p) {
-      var np = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
+      var raw = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
+      if (G.saving) G.saving.fixes.push(raw);
+      var np = steady(raw);
       var moved = !G.pos || dist(G.pos, np) >= 2;
       G.pos = np; G.err = null;
       loadIfNeeded();
@@ -251,10 +271,11 @@
     if (!POS) return head + '<div class="card small muted">📍 Finding where you are… Allow location if your phone asks.</div>' + back;
     if (G.loading && !DATA) return head + '<div class="card small muted">🗺️ Loading the course map…</div>' + back;
 
+    if (!POS.preview && (POS.rawAcc || POS.acc) > 400) return head + '<div class="card small">📍 Your phone is sharing only an <b>approximate</b> location, so distances would be way off. Turn on <b>Precise Location</b>: on iPhone, Settings › Privacy & Security › Location Services › Safari Websites (or Chrome) › Precise Location. On Android, allow <b>precise</b> location when asked.</div>' + checkCard(t, rd, n) + back;
     var info = holeInfo(n, POS, DATA, saved);
-    var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(POS.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(POS.acc) + ' m</div>';
+    var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(POS.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(POS.acc) + ' m' + (G.steady ? ' · steady' : '') + '</div>';
     var canSave = !POS.preview && course && (!info.centre || info.source === 'saved');
-    var saveBtn = canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
+    var saveBtn = canSave && G.saving ? '<div class="card small muted" style="margin-top:8px">⏳ Saving the ' + ordinal(n) + ' green: stand still in the middle…</div>' : canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
 
     if (!info.centre) {
       return head + '<div class="card small">This hole isn\'t on the map here' + (G.loadErr ? ' (' + esc(G.loadErr) + ')' : '') + '. When you reach the green, stand in the middle and save it, so everyone gets distances to it from then on.</div>' + saveBtn + checkCard(t, rd, n) + back;
@@ -338,10 +359,19 @@
     gpsSaveGreen: function (el) {
       var n = +el.dataset.v, cid = el.dataset.c, c = cid && S.courses[cid];
       if (!c || !G.pos) return toast('Couldn\'t save that green');
-      if (G.pos.acc > 25) return toast('GPS is too rough just now (±' + m0(G.pos.acc) + ' m). Wait a moment and try again.');
-      put('courses', cid, Object.assign({}, c, { greens: Object.assign({}, c.greens || {}, (function (o) { o[n] = { lat: +G.pos.lat.toFixed(6), lon: +G.pos.lon.toFixed(6), by: UI.me || null, ts: Date.now() }; return o; })({})) }));
-      toast('Saved the ' + ordinal(n) + ' green for everyone');
+      if (G.saving) return;
+      G.saving = { fixes: [], n: n };
+      toast('Stand still in the middle of the green for ' + Math.round(G.saveMs / 1000) + ' seconds…');
       schedule();
+      setTimeout(function () {
+        var fx = (G.saving && G.saving.fixes || []).filter(function (f) { return f.acc <= 30; });
+        G.saving = null;
+        if (fx.length < 2) { toast('GPS was too rough to save the green. Try again in a moment.'); schedule(); return; }
+        var m = weightedMean(fx), cur = S.courses[cid] || c;
+        put('courses', cid, Object.assign({}, cur, { greens: Object.assign({}, cur.greens || {}, (function (o) { o[n] = { lat: +m.lat.toFixed(6), lon: +m.lon.toFixed(6), acc: Math.round(m.acc), by: UI.me || null, ts: Date.now() }; return o; })({})) }));
+        toast('Saved the ' + ordinal(n) + ' green for everyone (±' + m0(m.acc) + ' m)');
+        schedule();
+      }, G.saveMs);
     },
   };
 })();
