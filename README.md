@@ -14,9 +14,9 @@ A golf-trip app for a group of mates: handicaps, scoring, leaderboards, betting,
 | App asks for | Now comes from |
 |---|---|
 | `db` | Table `docs (collection, id, data jsonb)` plus Realtime, and `acquire_lock()` for leases |
-| `user` | Supabase Auth (6-digit email code or magic link). Access is limited to emails in `allowed_users` |
+| `user` | Supabase Auth (6-digit email code or magic link). Public sign-ups are off: the `signin` function makes accounts only for emails in `allowed_users` |
 | `assets` | Storage bucket `clubhouse` (public) |
-| `sample` | Edge Function `supabase/functions/claude`, with a monthly spending cap |
+| `sample` | Edge Function `supabase/functions/claude`: approved users only, per-person hourly and daily limits, size limits, and an exact monthly cap |
 | `downloads` | Normal browser download |
 
 If `config.js` is empty, the shim does nothing and the app runs in local mode with data in `localStorage`.
@@ -31,6 +31,7 @@ If `config.js` is empty, the shim does nothing and the app runs in local mode wi
 | `import.html` | Owner-only page that loads the JSON exports from the old app |
 | `supabase/schema.sql` | Tables, security rules, storage, keep-alive. Paste into the SQL Editor |
 | `supabase/functions/claude/index.ts` | The only place the Claude API key is used |
+| `supabase/functions/signin/index.ts` | Checks the approved list before a sign-in code is sent |
 | `tests/shim.test.mjs` | `node tests/shim.test.mjs` runs local mode and the adapter against a fake Supabase |
 
 ## Never commit

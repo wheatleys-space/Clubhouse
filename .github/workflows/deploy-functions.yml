@@ -1,4 +1,4 @@
-# Deploys the Supabase Edge Function(s) whenever they change on main.
+# Deploys all the Supabase Edge Functions (claude, signin) whenever they change on main.
 # Needs one repository secret:
 #   SUPABASE_ACCESS_TOKEN  (Supabase > Account > Access Tokens)
 # The project id below is public (it's in the app's web address), so it isn't a secret.
@@ -26,4 +26,4 @@ jobs:
       - name: Deploy
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy claude --remote=lbllimydqbxkssyzdfko --use-api --no-verify-jwt --yes
+        run: supabase functions deploy --remote=lbllimydqbxkssyzdfko --use-api --no-verify-jwt --yes

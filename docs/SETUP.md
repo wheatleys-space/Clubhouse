@@ -20,8 +20,10 @@ Everything here works from a phone browser. Do the steps in order.
    ```
 
 ## 3. Sign-in emails
+0. **Authentication › Sign In / Providers**: turn off **Allow new users to sign up**. People get in by being added to `allowed_users`; the `signin` function creates their account.
 1. **Authentication › URL Configuration**: set **Site URL** to the GitHub Pages address and add it under **Redirect URLs**.
-2. **Authentication › Emails › Magic Link**: add `{{ .Token }}` to the message so people get a 6-digit code. The code matters on iPhone: it works inside a home-screen app, where a link would open Safari instead.
+2. Set up your own email sender (**Authentication › Emails › SMTP Settings**). Supabase's built-in email only sends a few emails an hour and is for testing. A free Gmail account with an app password works well.
+3. **Authentication › Emails › Magic Link**: add `{{ .Token }}` to the message so people get a 6-digit code. The code matters on iPhone: it works inside a home-screen app, where a link would open Safari instead.
 
 ## 4. Claude
 1. console.anthropic.com › **Settings › Limits**: set a monthly spend limit (for example US$10).

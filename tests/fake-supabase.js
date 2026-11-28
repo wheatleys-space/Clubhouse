@@ -34,7 +34,8 @@
   }
   const client = {
     auth: {
-      getSession: async () => ({ data: { session: { user: { id: 'uid-mel', email: 'mel@example.com' } } } }),
+      getSession: async () => ({ data: { session: window.__nosession ? null : { user: { id: 'uid-mel', email: 'mel@example.com' } } } }),
+      signInWithOtp: async (o) => { window.__otpSent = o; return { error: null }; },
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
       signOut: async () => ({})
     },
@@ -46,7 +47,7 @@
     from: () => builder(),
     channel: () => { const ch = { on(_e, _f, h) { handlers.push(h); return ch; }, subscribe(cb) { setTimeout(() => cb('SUBSCRIBED'), 0); return ch; } }; return ch; },
     storage: { from: () => ({ upload: async (path) => ({ data: { path }, error: null }) }) },
-    functions: { invoke: async (n, o) => ({ data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null }) }
+    functions: { invoke: async (n, o) => n === 'signin' ? ({ data: { allowed: o.body.email !== 'stranger@example.com' }, error: null }) : ({ data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null }) }
   };
   window.__fake = { store, log, insert(c, id, data) { const row = { collection: c, id, data }; store.set(k(c, id), row); emit('INSERT', row); }, remove(c, id) { const r = store.get(k(c, id)); store.delete(k(c, id)); emit('DELETE', r); } };
   window.supabase = { createClient: () => client };

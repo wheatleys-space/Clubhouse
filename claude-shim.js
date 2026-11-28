@@ -100,9 +100,16 @@
     var email = await askEmail(localStorage.getItem('ch-last-email') || '');
     for (;;) {
       showOverlay('<p style="text-align:center">Sending…</p>');
-      var r = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+      // Ask the server whether this email is on the approved list (and make
+      // their account if so). Public sign-ups are off, so this is the only way in.
+      var chk = await sb.functions.invoke('signin', { body: { email: email } });
+      if (!chk.error && chk.data && chk.data.allowed === false) {
+        email = await askEmail(email, 'This email isn\'t on the list. Ask the app owner to add you, or try another email.');
+        continue;
+      }
+      var r = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
       if (r.error) {
-        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : 'That didn\'t send. Check the email and try again.');
+        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : 'That didn\'t send. Check the email is right and on the list, then try again.');
         continue;
       }
       localStorage.setItem('ch-last-email', email);

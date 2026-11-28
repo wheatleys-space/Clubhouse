@@ -19,7 +19,7 @@ let failed = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
 const browser = await chromium.launch();
 
-async function page(live) {
+async function page(live, noSession) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const pg = await ctx.newPage();
   const errors = [];
@@ -31,6 +31,7 @@ async function page(live) {
     await pg.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'https://fake.supabase.co',SUPABASE_ANON_KEY:'anon'};" }));
     await pg.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8') }));
     await pg.addInitScript(() => { window.__seed = true; });
+    if (noSession) await pg.addInitScript(() => { window.__nosession = true; });
   }
   await pg.goto(base);
   return { pg, ctx, errors };
@@ -93,6 +94,22 @@ async function page(live) {
 
   ok(await pg.evaluate(() => blobUrl('u/2026-11/a.jpg') === 'https://fake.supabase.co/storage/v1/object/public/clubhouse/u/2026-11/a.jpg'), 'blobUrl points at Supabase Storage');
   ok(errors.length === 0, 'no page errors in live mode ' + errors.join(' | '));
+  await ctx.close();
+}
+
+// 3. Sign-in: only approved emails get a code, and no account is created by the browser
+{
+  const { pg, ctx, errors } = await page(true, true);
+  await pg.waitForSelector('#ch-email');
+  await pg.fill('#ch-auth input[name=email]', 'stranger@example.com');
+  await pg.click('#ch-auth button[type=submit]');
+  await pg.waitForFunction(() => /isn't on the list/.test(document.getElementById('ch-auth').textContent));
+  ok(await pg.evaluate(() => !window.__otpSent), 'unapproved email gets "not on the list" and no code is sent');
+  await pg.fill('#ch-auth input[name=email]', 'mate@example.com');
+  await pg.click('#ch-auth button[type=submit]');
+  await pg.waitForSelector('#ch-code');
+  ok(await pg.evaluate(() => window.__otpSent && window.__otpSent.email === 'mate@example.com' && window.__otpSent.options.shouldCreateUser === false), 'approved email gets a code, and the browser never creates accounts');
+  ok(errors.length === 0, 'no page errors on sign-in ' + errors.join(' | '));
   await ctx.close();
 }
 
