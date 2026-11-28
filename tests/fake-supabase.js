@@ -40,6 +40,8 @@
       signOut: async () => ({})
     },
     rpc: async (name, a) => {
+      if (name === 'usage_overview') return { data: { month: '2026-11', cap: window.__cap ?? null, spent: 3.42, calls: 17, people: [{ email: 'mel@example.com', name: null, calls: 12, cost: 2.9 }, { email: 'weather-bot', name: null, calls: 5, cost: 0.52 }], months: [{ month: '2026-11', calls: 17, cost: 3.42 }, { month: '2026-10', calls: 3, cost: 0.11 }] }, error: null };
+      if (name === 'usage_set_cap') { window.__cap = a.p_cap; return { data: null, error: null }; }
       if (name === 'access_overview') return { data: { pending: window.__decided ? [] : [{ email: 'mate@example.com', name: 'Big Kev', note: 'August trip', at: '2026-11-28T10:00:00Z' }], approved: [{ email: 'mel@example.com', owner: true, name: null }] }, error: null };
       if (name === 'access_decide') { window.__decided = a; return { data: null, error: null }; }
       if (name === 'clubhouse_me') return { data: { allowed: true, is_owner: true }, error: null };

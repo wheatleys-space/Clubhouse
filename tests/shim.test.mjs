@@ -130,6 +130,15 @@ async function page(live, noSession) {
   ok(/reliable scorecard for Nowhere/.test(errs[0]), 'a course that can\'t be found says so in plain words');
   ok(/took too long/.test(errs[1]), 'a lookup that hits the time limit says it took too long');
 
+  // Claude spending screen (owner)
+  await pg.evaluate(() => spendLoad(true));
+  await pg.waitForFunction(() => SPEND && SPEND.spent === 3.42);
+  const sc = await pg.evaluate(() => spendCard());
+  ok(/US\$3\.42 of US\$5\.00/.test(sc) && /17 uses/.test(sc) && /Weather roasts/.test(sc) && /mel@example\.com/.test(sc) && /October 2026/.test(sc) && /Claude Console/.test(sc), 'spending screen shows this month against the cap, by person, earlier months and a link to the official bill');
+  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="cap" value="8">'; return FORMS.spendCap(new FormData(f), f); });
+  await pg.waitForFunction(() => /of US\$8\.00/.test(spendCard()));
+  ok(await pg.evaluate(() => window.__cap === 8), 'owner can change the monthly cap in the app');
+
   // Owner sees join requests and can approve them
   await pg.evaluate(() => accessLoad(true));
   await pg.waitForFunction(() => ACCESS && ACCESS.pending.length === 1);
