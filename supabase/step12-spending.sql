@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: Claude spending screen and a monthly cap set in the app
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -87,3 +95,11 @@ revoke all on function public.usage_overview() from public, anon;
 revoke all on function public.usage_set_cap(numeric) from public, anon;
 grant execute on function public.usage_overview() to authenticated;
 grant execute on function public.usage_set_cap(numeric) to authenticated;
+
+
+
+
+
+
+
+

@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: link people to their player when you approve them
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -72,3 +80,11 @@ grant execute on function public.access_add(text, text, text) to authenticated;
 grant execute on function public.access_link(text, text) to authenticated;
 revoke all on function public.clubhouse_me() from public, anon;
 grant execute on function public.clubhouse_me() to authenticated;
+
+
+
+
+
+
+
+

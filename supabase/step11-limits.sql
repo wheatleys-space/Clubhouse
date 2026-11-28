@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: failed Claude calls don't count towards the per-person limits
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -32,3 +40,11 @@ begin
 end $$;
 revoke all on function public.claude_begin(text, numeric, numeric, integer, integer) from public, anon, authenticated;
 grant execute on function public.claude_begin(text, numeric, numeric, integer, integer) to service_role;
+
+
+
+
+
+
+
+

@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: Step 8 database update
 --   * per-person Claude limits and an exact monthly cap
@@ -137,3 +145,11 @@ grant execute on function public.access_overview() to authenticated;
 grant execute on function public.access_decide(text, boolean) to authenticated;
 grant execute on function public.access_add(text, text) to authenticated;
 grant execute on function public.access_remove(text) to authenticated;
+
+
+
+
+
+
+
+

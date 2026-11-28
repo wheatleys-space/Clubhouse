@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: weather every 15 minutes
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -22,3 +30,11 @@ select cron.schedule('clubhouse-weather', '*/15 * * * *', $$
     timeout_milliseconds := 60000
   );
 $$);
+
+
+
+
+
+
+
+

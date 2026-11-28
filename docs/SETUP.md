@@ -1,5 +1,7 @@
 # Setting up The Clubhouse web app
 
+**Database updates:** open `<your Pages address>/setup.html`. Each update has a **Copy** button and a link to the SQL editor.
+
 Everything here works from a phone browser. Do the steps in order.
 
 ## 1. Create the Supabase project

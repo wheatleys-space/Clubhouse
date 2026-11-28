@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Clubhouse Database Updates</title>
+<style>
+:root{--green:#0f6b40;--cream:#f5f1e6;--paper:#fffdf7;--ink:#1d2420;--muted:#6b726c;--line:#e3ddcd;--gold:#c49a3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+h1{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0 0 6px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
+.card.done{opacity:.6}
+h2{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.muted{color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-block;padding:11px 16px;border-radius:10px;border:0;background:var(--green);color:#fff;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+label.tick{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin-top:10px}
+label.tick input{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛠️ Database updates</h1>
+  <p class="muted">For the app owner. Tap <b>Copy</b>, then <b>Open SQL editor</b>, paste into the empty box and tap <b>Run</b>. Each should say "Success". It's safe to run any of them again.</p>
+  <div id="list"></div>
+</div>
+<script>
+// Newest first. Each file lives in supabase/ in the Clubhouse repository.
+const STEPS = [
+  ['step13-protect.sql', 'Protect identities and roles, and keep a change log', 'Stops anyone linking to someone else\'s player or posting as them, keeps roles in the right hands, and records who changed what.'],
+  ['step12-spending.sql', 'Claude spending screen', 'Shows Claude spending in Settings › Admin › Chat and lets you set the monthly cap there.'],
+  ['step11-limits.sql', 'Failed tries don\'t count', 'Failed Claude attempts no longer count towards the per-person limits.'],
+  ['step10-courses.sql', 'Course lookup memory', 'Remembers looked-up courses so each one is only paid for once.'],
+  ['step9-weather.sql', 'Weather every 15 minutes', 'Starts the forecast and pre-round weather roast schedule.'],
+  ['step8b.sql', 'Link people to players when approving', 'Lets you choose someone\'s player when you approve them.'],
+  ['step8.sql', 'Claude limits and join requests', 'Per-person Claude limits and the Ask to join list.'],
+];
+const RAW = 'https://raw.githubusercontent.com/wheatleys-space/Clubhouse/main/supabase/';
+const EDITOR = 'https://supabase.com/dashboard/project/lbllimydqbxkssyzdfko/sql/new';
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const text = {};
+let done = {};
+try { done = JSON.parse(localStorage.getItem('ch-setup-done') || '{}'); } catch (e) {}
+
+document.getElementById('list').innerHTML = STEPS.map(([f, t, d], i) => `
+  <div class="card${done[f] ? ' done' : ''}" id="c${i}">
+    <h2>${esc(t)}</h2><p class="muted">${esc(d)}</p>
+    <div class="row"><button class="btn" data-i="${i}" disabled>Loading…</button><a class="btn sec" href="${EDITOR}" target="_blank" rel="noopener">Open SQL editor ↗</a></div>
+    <label class="tick"><input type="checkbox" data-f="${esc(f)}" ${done[f] ? 'checked' : ''}> I've run this one</label>
+  </div>`).join('');
+
+// Load every update first, so tapping Copy can put it straight on the clipboard.
+STEPS.forEach(([f], i) => fetch(RAW + f + '?v=' + Date.now()).then(r => r.ok ? r.text() : Promise.reject())
+  .then(t => { text[f] = t; const b = document.querySelector(`button[data-i="${i}"]`); b.disabled = false; b.textContent = 'Copy'; })
+  .catch(() => { const b = document.querySelector(`button[data-i="${i}"]`); b.textContent = 'Couldn\'t load'; }));
+
+function fallbackCopy(t) {
+  const ta = document.createElement('textarea');
+  ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+  const ok = document.execCommand('copy'); ta.remove(); return ok;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const f = STEPS[+b.dataset.i][0], t = text[f]; if (!t) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (x) { ok = fallbackCopy(t); }
+  b.textContent = ok ? 'Copied ✓' : 'Copy didn\'t work, try again';
+  setTimeout(() => { b.textContent = 'Copy'; }, 4000);
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest('input[data-f]'); if (!c) return;
+  done[c.dataset.f] = c.checked; c.closest('.card').classList.toggle('done', c.checked);
+  try { localStorage.setItem('ch-setup-done', JSON.stringify(done)); } catch (x) {}
+});
+</script>
+</body>
+</html>

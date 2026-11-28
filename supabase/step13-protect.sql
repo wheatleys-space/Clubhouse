@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: protect identities and roles, and keep a change log
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -208,3 +216,11 @@ grant execute on function public.ch_is_admin(text) to authenticated;
 select cron.unschedule('clubhouse-log-tidy')
   where exists (select 1 from cron.job where jobname = 'clubhouse-log-tidy');
 select cron.schedule('clubhouse-log-tidy', '41 4 * * 0', $$delete from public.change_log where at < now() - interval '400 days'$$);
+
+
+
+
+
+
+
+

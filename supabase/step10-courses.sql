@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 -- =====================================================================
 -- The Clubhouse: course lookup cache
 -- Paste into Supabase > SQL Editor > New query, then Run. Safe to re-run.
@@ -13,3 +21,11 @@ create table if not exists public.course_cache (
 alter table public.course_cache enable row level security;
 -- No policies: only the `course` Edge Function (server key) reads and writes it.
 grant all on public.course_cache to service_role;
+
+
+
+
+
+
+
+
