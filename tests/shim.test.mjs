@@ -93,6 +93,15 @@ async function page(live, noSession) {
   ok(/Shame/.test(t), 'SAMPLE returns text from the claude function');
 
   ok(await pg.evaluate(() => blobUrl('u/2026-11/a.jpg') === 'https://fake.supabase.co/storage/v1/object/public/clubhouse/u/2026-11/a.jpg'), 'blobUrl points at Supabase Storage');
+  // Owner sees join requests and can approve them
+  await pg.evaluate(() => accessLoad(true));
+  await pg.waitForFunction(() => ACCESS && ACCESS.pending.length === 1);
+  const card = await pg.evaluate(() => accessCard());
+  ok(/Asking to join \(1\)/.test(card) && /Big Kev/.test(card) && /Approve/.test(card), 'owner sees "Asking to join" with Approve and Decline');
+  ok(await pg.evaluate(() => accessActions().some(a => /Big Kev wants to join/.test(a.text))), 'owner gets a to-do when someone wants to join');
+  await pg.evaluate(() => { const b = document.createElement('button'); b.dataset.v = 'mate@example.com'; b.dataset.ok = '1'; return ACT.accDecide(b); });
+  await pg.waitForFunction(() => window.__decided && ACCESS.pending.length === 0);
+  ok(await pg.evaluate(() => window.__decided.p_email === 'mate@example.com' && window.__decided.p_approve === true), 'Approve calls access_decide for that email');
   ok(errors.length === 0, 'no page errors in live mode ' + errors.join(' | '));
   await ctx.close();
 }
@@ -105,6 +114,12 @@ async function page(live, noSession) {
   await pg.click('#ch-auth button[type=submit]');
   await pg.waitForFunction(() => /isn't on the list/.test(document.getElementById('ch-auth').textContent));
   ok(await pg.evaluate(() => !window.__otpSent), 'unapproved email gets "not on the list" and no code is sent');
+  await pg.fill('#ch-join input[name=name]', 'Big Kev');
+  await pg.click('#ch-join button[type=submit]');
+  await pg.waitForFunction(() => /request to join is with the app owner/.test(document.getElementById('ch-auth').textContent));
+  ok(await pg.evaluate(() => window.__joinReq && window.__joinReq.name === 'Big Kev'), 'Ask to join sends the request and shows the waiting screen');
+  await pg.click('#ch-other');
+  await pg.waitForSelector('#ch-email');
   await pg.fill('#ch-auth input[name=email]', 'mate@example.com');
   await pg.click('#ch-auth button[type=submit]');
   await pg.waitForSelector('#ch-code');

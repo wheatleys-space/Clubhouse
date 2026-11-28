@@ -1741,6 +1741,7 @@ function boardInner(){
   if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
 
   let ra=[];try{ra=roleActions(t)}catch(e){}
+  try{ra=accessActions().concat(ra)}catch(e){}
   const early=['hcpCheck','pickNow'];const tRow=([em,txt,act])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b></div><span class="muted">›</span></a>`;
   h+=`<div class="sec-title">To do</div><div class="card flush list">${todo.filter(x=>early.includes(x[2])).map(tRow).join('')}${ra.map(actRow).join('')}${todo.filter(x=>!early.includes(x[2])).map(tRow).join('')}<a href="#" class="item" data-act="goMore" data-v="alerts" style="text-decoration:none;color:inherit"><span class="em">🔔</span><div class="grow small"><b>My alerts</b><div class="tiny muted">Choose which pop-ups you get</div></div><span class="muted">›</span></a></div>`;
   // tonight
@@ -2641,6 +2642,7 @@ VIEWS.settings=()=>{
 VIEWS.roles=()=>{
   const A=isAdmin();
   let h=back()+`<h2 style="margin-bottom:6px">Roles & members</h2><p class="small muted" style="margin-top:0">${A?'Tap a role to assign people.':'Only an admin can change roles.'} A role with nobody in it is open to everyone. The person who created the app is always an admin.</p>`;
+  h+=accessCard();
   h+=`<div class="card flush">`+Object.entries(ROLES).map(([k,r])=>{const l=roleList(k);return `<div class="role-row ${A?'click':''}" ${A?`data-act="editRole" data-v="${k}" style="cursor:pointer"`:''}><div class="grow"><div class="name">${r.name}${l.length>r.max||(r.min&&l.length&&l.length<r.min)?` <span class="badge warn">${l.length}/${r.min||r.max}</span>`:''}</div><div class="tiny muted">${r.desc}</div><div class="small" style="margin-top:4px">${l.length?l.map(p=>esc(short(p))).join(', '):`<span class="muted">${k==='golfpro'?'Not appointed: the trip manager covers it':'Open to everyone'}</span>`}</div></div>${A?'<span class="muted">›</span>':''}</div>`}).join('')+`</div>`;
   if(A){const fd=featDefaults();h+=`<div class="sec-title">Defaults for new trips</div><div class="card">${Object.keys(FEATS).map(k=>`<label class="row small" style="margin-bottom:8px"><input type="checkbox" data-act="featDefault" data-k="${k}" ${fd[k]!==false?'checked':''}> ${FEATS[k][0]} ${FEATS[k][1]}</label>`).join('')}<p class="tiny muted" style="margin:0">Applies to every trip that hasn't finished, until the role holder decides for that trip: the bookmaker for bets, the Calcutta co-ordinator for the Calcutta, and the golf pro for the kitty, nearest the pin and longest drive. Finished trips aren't affected.</p></div>`}
   const mem=Object.entries(S.members).filter(([,m])=>S.players[m.playerId]);
@@ -3443,6 +3445,35 @@ let invalidAt=0;document.addEventListener('invalid',e=>{const el=e.target;if(Dat
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const fn=FORMS[f.dataset.form];const fd=new FormData(f);f.querySelectorAll('[data-dirty]').forEach(x=>delete x.dataset.dirty);if(fn)fn(fd,f)});
 
 if(TEST){document.body.classList.add('test');const w=document.querySelector('header .wrap');if(w)w.insertAdjacentHTML('afterbegin',`<div class="testbar"><span class="grow" style="flex:1">🧪 TEST MODE · not the real Clubhouse${localStorage.getItem('clubhouse-testdate')?' · 📅 '+localStorage.getItem('clubhouse-testdate').replace('T',' '):''}</span><button data-act="testTools">Tools</button><button data-act="testExit">Exit</button></div>`)}
+/* ---------- Access: who can sign in (web app, app owner only) ----------
+   People who aren't on the list can ask to join from the sign-in screen.
+   The owner approves or declines here; the database checks it's really the owner. */
+var ACCESS=null,accessAt=0,accessBusy=false;
+function accessOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
+async function accessLoad(force){
+  if(!accessOn()||accessBusy||(!force&&Date.now()-accessAt<60000))return;accessBusy=true;accessAt=Date.now();
+  try{const {data,error}=await window.ClubhouseSupabase.rpc('access_overview');
+    if(!error&&data){ACCESS=data;(data.pending||[]).forEach(p=>alertQ.push({em:'🚪',msg:`${p.name} wants to join the Clubhouse. Approve them in Settings › Admin › Roles & members.`,rd:{name:'Access'},key:'acc_'+p.email+'_'+p.at}));pumpAlerts();schedule()}}
+  catch(e){}finally{accessBusy=false}}
+setInterval(()=>{if(!document.hidden)accessLoad()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)accessLoad()});
+function accessActions(){if(!accessOn())return [];accessLoad();const p=(ACCESS&&ACCESS.pending)||[];
+  return p.length?[{role:'admin',em:'🚪',text:p.length===1?`${p[0].name} wants to join`:`${p.length} people want to join`,sub:'Approve or decline in Roles & members',go:'roles'}]:[]}
+function accessCard(){if(!accessOn())return '';accessLoad();
+  if(!ACCESS)return `<div class="sec-title">Who can sign in</div><div class="card small muted">Loading…</div>`;
+  const pend=ACCESS.pending||[],ok=ACCESS.approved||[];let h='';
+  if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;
+  h+=`<div class="sec-title">Who can sign in (${ok.length})</div><div class="card small muted" style="padding:10px 14px">Only these emails can open the Clubhouse. Anyone else can ask to join from the sign-in screen.</div>`;
+  h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div>${a.name?`<div class="tiny muted">${esc(a.email)}</div>`:''}</div>${a.owner?'':`<button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div>`).join('')}</div>`;
+  h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><button class="btn block" type="submit">Add</button></form>`;
+  return h}
+async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}}
+ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCESS&&ACCESS.pending)||[]).find(x=>x.email===em);const who=p?p.name:em;
+  if(ok)return accessRpc('access_decide',{p_email:em,p_approve:true},`${who} can sign in now`);
+  askYes(`Decline ${who}? They won't be able to ask again.`,()=>accessRpc('access_decide',{p_email:em,p_approve:false},`${who} declined`),'Decline')};
+ACT.accRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em}? They won't be able to open the Clubhouse until you add them again.`,()=>accessRpc('access_remove',{p_email:em},'Removed'),'Remove')};
+FORMS.accAdd=(fd,f)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!em)return;accessRpc('access_add',{p_email:em,p_name:String(fd.get('name')||'').trim()},'Added. They can sign in now').then(()=>{try{f.reset()}catch(e){}})};
+
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);
   if(!Object.keys(S.players).length&&isAdmin()!==null){toast('Setting up your test copy…');testCopyLive().catch(e=>toast('Copy failed: '+(e&&e.message||e)))}},500)}

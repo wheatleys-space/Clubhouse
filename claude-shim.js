@@ -96,6 +96,60 @@
     });
   }
 
+  // Not on the approved list: offer "Ask to join", then wait for the owner.
+  // Resolves with the email to try next (the same one once approved).
+  function notOnList(email, status) {
+    return new Promise(function (resolve) {
+      var poll = null;
+      function done(next) { clearInterval(poll); resolve(next); }
+      function otherBtn(o) { o.querySelector('#ch-other').onclick = async function () { clearInterval(poll); resolve(await askEmail(email)); }; }
+      var OTHER = '<button style="' + BTN2 + '" id="ch-other">Use a different email</button>';
+
+      function waiting(name) {
+        var o = showOverlay('<p style="text-align:center">' + (name ? 'Thanks, <b>' + esc(name) + '</b>. ' : '') +
+          'Your request to join is with the app owner.</p>' +
+          '<p style="text-align:center;color:#6b726c">Keep this screen open and it will let you in as soon as you\'re approved. Or close it and come back later.</p>' + OTHER);
+        otherBtn(o);
+        poll = setInterval(async function () {
+          if (document.hidden) return;
+          var r = await sb.functions.invoke('signin', { body: { email: email } });
+          if (r.error || !r.data) return;
+          if (r.data.allowed) done(email);
+          else if (r.data.request === 'declined') { clearInterval(poll); declined(); }
+        }, 15000);
+      }
+      function declined() {
+        var o = showOverlay('<p style="text-align:center"><b>' + esc(email) + '</b> isn\'t on the list.</p>' +
+          '<p style="text-align:center;color:#6b726c">If you think that\'s a mistake, have a word with the app owner.</p>' + OTHER);
+        otherBtn(o);
+      }
+      function ask(msg) {
+        var o = showOverlay('<p style="margin:0 0 12px;text-align:center"><b>' + esc(email) + '</b> isn\'t on the list yet. Ask to join and the app owner can let you in.</p>' +
+          (msg ? '<p style="margin:0 0 12px;color:#b4432f;text-align:center">' + esc(msg) + '</p>' : '') +
+          '<form id="ch-join"><input style="' + INPUT + '" name="name" maxlength="60" required autocomplete="name" placeholder="Your name">' +
+          '<input style="' + INPUT + ';margin-top:8px" name="note" maxlength="200" placeholder="How you know the group (optional)">' +
+          '<button style="' + BTN + '" type="submit">Ask to join</button></form>' + OTHER);
+        otherBtn(o);
+        o.querySelector('form').onsubmit = async function (e) {
+          e.preventDefault();
+          var fd = new FormData(e.target), name = String(fd.get('name') || '').trim();
+          if (!name) return;
+          showOverlay('<p style="text-align:center">Sending your request…</p>');
+          var r = await sb.functions.invoke('signin', { body: { email: email, action: 'request', name: name, note: String(fd.get('note') || '') } });
+          var d = r.data || {};
+          if (d.allowed) return done(email);
+          if (d.request === 'pending') return waiting(name);
+          if (d.request === 'declined') return declined();
+          ask('That didn\'t send. Please try again in a minute.');
+        };
+      }
+
+      if (status === 'pending') waiting('');
+      else if (status === 'declined') declined();
+      else ask('');
+    });
+  }
+
   async function signIn() {
     var email = await askEmail(localStorage.getItem('ch-last-email') || '');
     for (;;) {
@@ -104,7 +158,7 @@
       // their account if so). Public sign-ups are off, so this is the only way in.
       var chk = await sb.functions.invoke('signin', { body: { email: email } });
       if (!chk.error && chk.data && chk.data.allowed === false) {
-        email = await askEmail(email, 'This email isn\'t on the list. Ask the app owner to add you, or try another email.');
+        email = await notOnList(email, chk.data.request);
         continue;
       }
       var r = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });

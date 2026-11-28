@@ -11,7 +11,7 @@ Everything here works from a phone browser. Do the steps in order.
 ## 2. Set up the database
 1. Open **SQL Editor › New query**.
 2. Paste the whole of `supabase/schema.sql` and tap **Run**.
-3. Add everyone who should get in (one line per person, lowercase emails):
+3. Add yourself as owner (one time only). After that, add people in the app: **Settings › Admin › Roles & members › Who can sign in**, or approve them when they tap **Ask to join** on the sign-in screen.
    ```sql
    insert into allowed_users (email, is_owner) values
      ('you@example.com', true),

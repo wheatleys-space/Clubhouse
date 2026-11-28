@@ -40,6 +40,8 @@
       signOut: async () => ({})
     },
     rpc: async (name, a) => {
+      if (name === 'access_overview') return { data: { pending: window.__decided ? [] : [{ email: 'mate@example.com', name: 'Big Kev', note: 'August trip', at: '2026-11-28T10:00:00Z' }], approved: [{ email: 'mel@example.com', owner: true, name: null }] }, error: null };
+      if (name === 'access_decide') { window.__decided = a; return { data: null, error: null }; }
       if (name === 'clubhouse_me') return { data: { allowed: true, is_owner: true }, error: null };
       if (name === 'acquire_lock') { const l = locks.get(a.p_key); if (l && l.exp > Date.now()) return { data: false, error: null }; locks.set(a.p_key, { h: a.p_holder, exp: Date.now() + a.p_ttl_ms }); return { data: true, error: null }; }
       return { data: null, error: { message: 'no rpc' } };
@@ -47,7 +49,12 @@
     from: () => builder(),
     channel: () => { const ch = { on(_e, _f, h) { handlers.push(h); return ch; }, subscribe(cb) { setTimeout(() => cb('SUBSCRIBED'), 0); return ch; } }; return ch; },
     storage: { from: () => ({ upload: async (path) => ({ data: { path }, error: null }) }) },
-    functions: { invoke: async (n, o) => n === 'signin' ? ({ data: { allowed: o.body.email !== 'stranger@example.com' }, error: null }) : ({ data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null }) }
+    functions: { invoke: async (n, o) => {
+      if (n !== 'signin') return { data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null };
+      if (o.body.email !== 'stranger@example.com') return { data: { allowed: true }, error: null };
+      if (o.body.action === 'request') { window.__joinReq = o.body; return { data: { allowed: false, request: 'pending' }, error: null }; }
+      return { data: { allowed: false, request: null }, error: null };
+    } }
   };
   window.__fake = { store, log, insert(c, id, data) { const row = { collection: c, id, data }; store.set(k(c, id), row); emit('INSERT', row); }, remove(c, id) { const r = store.get(k(c, id)); store.delete(k(c, id)); emit('DELETE', r); } };
   window.supabase = { createClient: () => client };
