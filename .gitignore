@@ -1,0 +1,19 @@
+# Never commit data exports: they hold names, handicaps, money and chat.
+*.json
+!package.json
+!package-lock.json
+!manifest.webmanifest
+private/
+exports/
+
+# Secrets
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+
+# Tooling
+node_modules/
+test-results/
+screenshots/
+.DS_Store

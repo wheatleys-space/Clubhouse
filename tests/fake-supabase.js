@@ -1,0 +1,53 @@
+// In-memory stand-in for supabase-js, used only by tests/shim.test.mjs.
+(function () {
+  const store = new Map(); // "collection\u0000id" -> {collection,id,data}
+  const locks = new Map();
+  const handlers = [];
+  const log = [];
+  const k = (c, i) => c + '\u0000' + i;
+  function emit(type, row) { handlers.forEach(h => h({ eventType: type, new: type === 'DELETE' ? {} : row, old: type === 'DELETE' ? { collection: row.collection, id: row.id } : {} })); }
+  function builder() {
+    const st = { filters: [], order: null, range: null, op: 'select', rows: null, single: false };
+    const b = {
+      select() { return b; },
+      eq(f, v) { st.filters.push([f, v]); return b; },
+      order(f, o) { st.order = [f, o && o.ascending === false ? -1 : 1]; return b; },
+      range(a, z) { st.range = [a, z]; return b; },
+      maybeSingle() { st.single = true; return b; },
+      upsert(rows) { st.op = 'upsert'; st.rows = Array.isArray(rows) ? rows : [rows]; return b; },
+      delete() { st.op = 'delete'; return b; },
+      then(res, rej) { return Promise.resolve().then(run).then(res, rej); }
+    };
+    function match(r) { return st.filters.every(([f, v]) => r[f] === v); }
+    function run() {
+      log.push(st.op);
+      if (st.op === 'upsert') { st.rows.forEach(r => { const ex = store.has(k(r.collection, r.id)); const row = { collection: r.collection, id: r.id, data: r.data }; store.set(k(r.collection, r.id), row); emit(ex ? 'UPDATE' : 'INSERT', row); }); return { error: null }; }
+      if (st.op === 'delete') { [...store.values()].filter(match).forEach(r => { store.delete(k(r.collection, r.id)); emit('DELETE', r); }); return { error: null }; }
+      let rows = [...store.values()].filter(match);
+      if (st.order) { const [f, d] = st.order; const key = f.startsWith('data->') ? (r => (r.data || {})[f.slice(6)]) : (r => r[f]); rows.sort((a, b) => key(a) > key(b) ? d : key(a) < key(b) ? -d : 0); }
+      if (st.range) rows = rows.slice(st.range[0], st.range[1] + 1);
+      rows = rows.map(r => ({ id: r.id, data: r.data }));
+      if (st.single) return { data: rows[0] || null, error: null };
+      return { data: rows, error: null };
+    }
+    return b;
+  }
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: 'uid-mel', email: 'mel@example.com' } } } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signOut: async () => ({})
+    },
+    rpc: async (name, a) => {
+      if (name === 'clubhouse_me') return { data: { allowed: true, is_owner: true }, error: null };
+      if (name === 'acquire_lock') { const l = locks.get(a.p_key); if (l && l.exp > Date.now()) return { data: false, error: null }; locks.set(a.p_key, { h: a.p_holder, exp: Date.now() + a.p_ttl_ms }); return { data: true, error: null }; }
+      return { data: null, error: { message: 'no rpc' } };
+    },
+    from: () => builder(),
+    channel: () => { const ch = { on(_e, _f, h) { handlers.push(h); return ch; }, subscribe(cb) { setTimeout(() => cb('SUBSCRIBED'), 0); return ch; } }; return ch; },
+    storage: { from: () => ({ upload: async (path) => ({ data: { path }, error: null }) }) },
+    functions: { invoke: async (n, o) => ({ data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null }) }
+  };
+  window.__fake = { store, log, insert(c, id, data) { const row = { collection: c, id, data }; store.set(k(c, id), row); emit('INSERT', row); }, remove(c, id) { const r = store.get(k(c, id)); store.delete(k(c, id)); emit('DELETE', r); } };
+  window.supabase = { createClient: () => client };
+})();

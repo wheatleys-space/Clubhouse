@@ -1,0 +1,101 @@
+// Run: node tests/shim.test.mjs   (from the repo root)
+// Checks local mode still works, and the Supabase adapter end to end against a fake Supabase.
+import { createRequire } from 'module';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const server = http.createServer((req, res) => {
+  const p = path.join(root, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript' : 'text/html' });
+  fs.createReadStream(p).pipe(res);
+}).listen(0);
+const base = `http://localhost:${server.address().port}/`;
+let failed = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
+const browser = await chromium.launch();
+
+async function page(live) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on('pageerror', e => errors.push(e.message));
+  // Block external fonts so tests run offline
+  await pg.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  if (live) {
+    await pg.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'https://fake.supabase.co',SUPABASE_ANON_KEY:'anon'};" }));
+    await pg.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8') }));
+    await pg.addInitScript(() => { window.__seed = true; });
+  }
+  await pg.goto(base);
+  return { pg, ctx, errors };
+}
+
+// 1. Local mode (no Supabase config)
+{
+  const { pg, ctx, errors } = await page(false);
+  await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'local', null, { timeout: 10000 });
+  ok(true, 'local mode boots with empty config');
+  ok(await pg.evaluate(() => !window.claude), 'shim stays out of the way in local mode');
+  ok(await pg.evaluate(() => blobUrl('abc') === '/_blob/abc'), 'blobUrl falls back to /_blob/ without Supabase');
+  ok(errors.length === 0, 'no page errors in local mode ' + errors.join(' | '));
+  await ctx.close();
+}
+
+// 2. Live mode against fake Supabase
+{
+  const { pg, ctx, errors } = await page(true);
+  await pg.evaluate(() => {});
+  await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'live', null, { timeout: 10000 });
+  ok(true, 'live mode connects through the shim');
+  ok(await pg.evaluate(() => IS_OWNER === true && uid === 'uid-mel' && CAN_WRITE === true), 'user capability maps owner, id and write access');
+  ok(await pg.evaluate(() => SAMPLE_IMG && ASSETS && SAMPLE ? true : false), 'assets and sample capabilities load');
+
+  // write through put() lands in docs with the right prefix
+  await pg.evaluate(() => put('players', 'p_test', { name: 'Test Golfer', ga: 12.3 }));
+  await pg.waitForFunction(() => window.__fake.store.has('players\u0000p_test'));
+  ok(true, 'put() upserts into docs(collection=players)');
+
+  // a change from another phone arrives through Realtime
+  await pg.evaluate(() => window.__fake.insert('players', 'p_other', { name: 'Remote Golfer' }));
+  await pg.waitForFunction(() => S.players.p_other && S.players.p_other.name === 'Remote Golfer');
+  ok(true, 'Realtime insert updates S.players');
+  await pg.evaluate(() => window.__fake.remove('players', 'p_other'));
+  await pg.waitForFunction(() => !S.players.p_other);
+  ok(true, 'Realtime delete removes from S.players');
+
+  // del()
+  await pg.evaluate(() => del('players', 'p_test'));
+  await pg.waitForFunction(() => !window.__fake.store.has('players\u0000p_test'));
+  ok(true, 'del() deletes the row');
+
+  // messages: newest 200 only
+  await pg.evaluate(() => { for (let i = 0; i < 205; i++) window.__fake.insert('messages', 'm' + i, { ts: 1000 + i, text: 'hi ' + i, pid: 'x' }); });
+  await pg.waitForFunction(() => Object.keys(S.messages).length === 200);
+  ok(await pg.evaluate(() => !S.messages.m0 && !!S.messages.m204), 'messages keep the newest 200 by ts');
+
+  // leases
+  const leases = await pg.evaluate(async () => { const r = db.doc('roasts/x1'); const a = await r.acquire({ holder: 'a', ttlMs: 60000 }); const b = await r.acquire({ holder: 'b', ttlMs: 60000 }); return [a.acquired, b.acquired]; });
+  ok(leases[0] === true && leases[1] === false, 'leases: first device wins, second is refused');
+
+  // doc get
+  const g = await pg.evaluate(async () => { await db.doc('roasts/y').set({ done: true }); const d = await db.doc('roasts/y').get(); const n = await db.doc('roasts/nope').get(); return [d.exists, d.data().done, n.exists]; });
+  ok(g[0] && g[1] && !g[2], 'doc get returns exists and data');
+
+  // sample
+  const t = await pg.evaluate(async () => (await SAMPLE('roast someone', { cache: false })).text);
+  ok(/Shame/.test(t), 'SAMPLE returns text from the claude function');
+
+  ok(await pg.evaluate(() => blobUrl('u/2026-11/a.jpg') === 'https://fake.supabase.co/storage/v1/object/public/clubhouse/u/2026-11/a.jpg'), 'blobUrl points at Supabase Storage');
+  ok(errors.length === 0, 'no page errors in live mode ' + errors.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nAll passed');
+process.exit(failed ? 1 : 0);

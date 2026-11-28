@@ -1,0 +1,43 @@
+# Publishes the app to GitHub Pages on every push to main.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the JavaScript
+        run: |
+          node --check claude-shim.js
+          node --check config.js
+          node -e "const s=require('fs').readFileSync('index.html','utf8');const m=s.match(/<script>([\s\S]*?)<\/script>/g);m.forEach((b,i)=>{require('fs').writeFileSync('/tmp/inline'+i+'.js',b.replace(/^<script>|<\/script>$/g,''))})"
+          for f in /tmp/inline*.js; do node --check "$f"; done
+      - name: Collect the site files (only these are published)
+        run: |
+          mkdir _site
+          cp index.html config.js claude-shim.js import.html _site/
+          for f in banner.jpg icon.png manifest.webmanifest; do [ -f "$f" ] && cp "$f" _site/ || true; done
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

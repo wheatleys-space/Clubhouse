@@ -1,0 +1,24 @@
+# Free Supabase projects pause after about a week of quiet.
+# This pings the database every 3 days (a backup to the pg_cron job).
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '23 5 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping
+        run: |
+          eval "$(node -e "global.window={};require('./config.js');const c=window.CLUBHOUSE_CONFIG;console.log('URL='+JSON.stringify(c.SUPABASE_URL||'')+';KEY='+JSON.stringify(c.SUPABASE_ANON_KEY||''))")"
+          if [ -z "$URL" ]; then echo "Supabase not set up yet, skipping"; exit 0; fi
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{"p_source":"github"}'
