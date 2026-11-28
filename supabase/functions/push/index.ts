@@ -97,7 +97,12 @@ Deno.serve(async (req) => {
       if (!key || !text) continue;
       if (!(await claim(admin, `a:${prefix}:${key}`))) continue; // another phone already sent it
       const group: string[] = Array.isArray(e.group) ? e.group.map(String) : [];
+      const only: string[] | null = Array.isArray(e.only) ? e.only.map(String) : null;
       const to = uids.filter((u) => {
+        if (only) { // a heads-up for one group: just them, not the phone that spotted it
+          const p = prefs[u] || {};
+          return u !== uid && only.includes(mem[u]) && wants(p, "alerts") && (p.alerts || {})[type] !== false;
+        }
         const p = prefs[u] || {}, me = mem[u], al = p.alerts || {};
         if (!wants(p, "alerts")) return false;
         if (!e.always && al[type] === false) return false;

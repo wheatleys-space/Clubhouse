@@ -151,6 +151,35 @@ async function page(live, noSession) {
   const pc = await pg.evaluate(() => window.__pushCalls.find(c => c.kind === 'alerts'));
   ok(pc.prefix === '' && pc.events.length === 2 && pc.events[0].key === 'trip1:bird:1' && pc.events[0].type === 'birdie' && pc.events[0].group.join() === 'p_a,p_b' && pc.events[1].always === true, 'new score alerts are sent for pushing in one batch, with the golfer\'s group');
 
+  // Heads-up before the longest drive hole: when my partner scores the 4th, the 5th (LD) is next
+  await pg.evaluate(() => {
+    const f = window.__fake, d = todayStr();
+    f.insert('players', 'pa', { name: 'Ann Able' }); f.insert('players', 'pb', { name: 'Ben Bell' }); f.insert('players', 'pc', { name: 'Cat Cole' });
+    f.insert('members', 'uid-mel', { playerId: 'pa' });
+    f.insert('trips', 'tc', { name: 'Comp trip', start: d, end: d, players: ['pa', 'pb', 'pc'], groups: { rc: [['pa', 'pb'], ['pc']] },
+      rounds: [{ id: 'rc', name: 'Round 1', date: d, tee: '23:59', par: [4,4,3,4,5,4,4,3,4,4,4,3,4,5,4,4,4,4], si: [...Array(18)].map((_, i) => i + 1), ldHole: 4, ntpHole: 7 }] });
+    f.insert('config', 'main', { currentTripId: 'tc', roles: { admin: ['pa'] } });
+    window.__pushCalls = [];
+  });
+  await pg.waitForFunction(() => UI.me === 'pa' && curTrip() && curTrip().id === 'tc');
+  await pg.evaluate(() => { const g = Array(18).fill(null); g[0] = 4; g[1] = 5; g[2] = 3; g[3] = 4; window.__fake.insert('scores', cid('tc', 'rc', 'pb'), { gross: g, ts: Date.now() }); });
+  await pg.waitForFunction(() => /Longest drive next! The 5th is the longest drive hole/.test(document.getElementById('alert').textContent), null, { timeout: 8000 });
+  ok(true, 'when the group scores the 4th, a pop-up says the 5th is the longest drive hole and how to measure it');
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => e.type === 'comp')), null, { timeout: 8000 });
+  const cp = await pg.evaluate(() => window.__pushCalls.filter(c => c.kind === 'alerts').flatMap(c => c.events).find(e => e.type === 'comp'));
+  ok(cp.only.slice().sort().join() === 'pa,pb' && /The 5th is the longest drive hole/.test(cp.text), 'the heads-up is pushed to just that group (Ann and Ben, not Cat)');
+  const before = await pg.evaluate(() => window.__pushCalls.length);
+  await pg.evaluate(() => { checkCompAlerts(); checkCompAlerts(); });
+  await new Promise(r => setTimeout(r, 3500));
+  ok(await pg.evaluate(() => window.__pushCalls.filter(c => c.kind === 'alerts').flatMap(c => c.events).filter(e => e.type === 'comp' && /longest/.test(e.text)).length === 1), 'it is sent once, however often the app checks');
+  // Once I've played the 5th, nothing more about it
+  await pg.evaluate(() => { const g = Array(18).fill(null); g[4] = 5; window.__fake.insert('scores', cid('tc', 'rc', 'pa'), { gross: g, ts: Date.now() }); });
+  await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pa')] && S.scores[cid('tc', 'rc', 'pa')].gross[4] === 5);
+  await pg.evaluate(() => { shownOnce.clear(); compSeen.clear(); window.__pushCalls = []; checkCompAlerts(); });
+  await new Promise(r => setTimeout(r, 3500));
+  ok(await pg.evaluate(() => !(window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => /longest/.test(e.text)))), 'no heads-up once you\'ve already played the hole');
+  ok(await pg.evaluate(() => /Longest drive and nearest the pin coming up/.test(VIEWS.alerts())), 'it has its own switch in More › Alerts');
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);

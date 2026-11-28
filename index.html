@@ -824,7 +824,7 @@ function golfLive(t){const r=liveRound(t);if(!r)return null;if(r.date&&String(r.
 function liveRound(t){if(t&&t.status==='complete')return null;const rs=rounds(t);return rs.find(r=>!roundComplete(t,r.id)&&tripPlayers(t).some(pid=>calcCard(t,r.id,pid).holes>0))||null}
 
 /* ---------- Alerts ---------- */
-const ALERTS={eagle:['🦅','Eagles & holes-in-one'],birdie:['🐦','Birdies'],four:['🔥','4+ point holes'],streak:['🔥','3 x 3+ pointers in a row'],wipes:['🧽','3 wipes in a row'],bunkers:['🏖️','5+ bunkers in a round'],par5in2:['💪','Par 5 green in 2'],threeputt:['🤦','3-putt bogeys'],lost:['🔍','5+ lost balls in a round']};
+const ALERTS={comp:['🚀','Longest drive and nearest the pin coming up'],eagle:['🦅','Eagles & holes-in-one'],birdie:['🐦','Birdies'],four:['🔥','4+ point holes'],streak:['🔥','3 x 3+ pointers in a row'],wipes:['🧽','3 wipes in a row'],bunkers:['🏖️','5+ bunkers in a round'],par5in2:['💪','Par 5 green in 2'],threeputt:['🤦','3-putt bogeys'],lost:['🔍','5+ lost balls in a round']};
 function eventsFor(t){
   const ev=[];if(!t)return ev;
   rounds(t).forEach(rd=>tripPlayers(t).forEach(pid=>{
@@ -1262,7 +1262,7 @@ function render(){
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
   try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px')}catch(e){}
-  syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();
+  syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
   else{
@@ -3551,6 +3551,28 @@ function logCard(){if(!accessOn())return '';clogLoad(false);
   return h}
 ACT.clogMore=()=>clogLoad(true);
 
+/* ---------- Heads-up before the longest drive and nearest the pin holes ----------
+   Fires once per group when anyone in the group has scored the hole before (or 10 minutes before
+   the tee time if it's the 1st). A pop-up on open phones, and a push to the group's other phones. */
+function compAlertText(k,h){const nth=ordinalN(h+1);
+  return k==='ld'?{em:'🚀',msg:`Longest drive next! The ${nth} is the longest drive hole. On the GPS tab, tap Hit shot on the tee and At my ball when you reach it, and it's saved for you. Find the fairway or it doesn't count.`}
+    :{em:'🎯',msg:`Nearest the pin next! The ${nth} is the nearest the pin hole. Hit the green and measure to the pin.`}}
+function ordinalN(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
+const compSeen=new Set();
+function checkCompAlerts(){const t=curTrip();if(!t||!UI.me||MODE==='connecting'||!(MODE==='local'||loaded.size>=COLS.length))return;
+  const today=todayStr();
+  rounds(t).forEach(rd=>{if(rd.date!==today||notPlayed(t,rd.id,UI.me)||!tripPlayers(t).includes(UI.me))return;
+    const grp=(myDrawGroup(t,rd.id,UI.me)||[UI.me]).filter(p=>!notPlayed(t,rd.id,p));
+    ['ld','ntp'].forEach(k=>{if(!feat(t,k))return;const h=compHole(t,rd,k);if(h==null)return;
+      const mine=S.scores[cid(t.id,rd.id,UI.me)];if(mine&&mine.gross&&mine.gross[h]!=null)return; // already played it
+      let due=false;
+      if(h===0){const m=/^(\d{1,2}):(\d{2})$/.exec(rd.tee||'');if(m){const at=new Date(rd.date+'T'+rd.tee.padStart(5,'0')+':00').getTime();due=Date.now()>=at-10*60000&&Date.now()<=at+60*60000}}
+      else due=grp.some(p=>{const c=S.scores[cid(t.id,rd.id,p)];return c&&c.gross&&c.gross[h-1]!=null});
+      if(!due)return;
+      const key='comp_'+rd.id+'_'+k+'_'+grp.slice().sort().join('-');if(compSeen.has(key))return;compSeen.add(key);const {em,msg}=compAlertText(k,h);
+      if(UI.alerts.comp!==false){alertQ.push({em,msg,rd:{name:rd.name||'Round'},key});pumpAlerts()}
+      if(typeof pushQueue==='function')pushQueue({key:t.id+':'+key,type:'comp',text:em+' '+msg,only:grp})})})}
+
 /* ---------- Your settings, the same on every phone (web app) ----------
    user_prefs holds which alerts you get and which push notifications. */
 var PREFS={},prefsLoaded=false;
@@ -3603,6 +3625,7 @@ function pushAlert(t,e){if(MODE!=='live'||TEST||!window.ClubhouseSupabase||!e||!
   let group=[];try{group=(e.rd&&e.rd.id&&myDrawGroup(t,e.rd.id,e.pid))||(e.pid?[e.pid]:[])}catch(x){}
   pushPend.push({key:t.id+':'+e.k,type:e.type||'',always:!!e.always,text:(e.em?e.em+' ':'')+(e.msg||''),group});
   clearTimeout(pushT);pushT=setTimeout(pushFlush,3000)}
+function pushQueue(ev){if(MODE!=='live'||TEST||!window.ClubhouseSupabase)return;pushPend.push(ev);clearTimeout(pushT);pushT=setTimeout(pushFlush,3000)}
 async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)return;
   try{await window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'alerts',prefix:CP,events}})}catch(e){}
   if(pushPend.length)pushT=setTimeout(pushFlush,1000)}
