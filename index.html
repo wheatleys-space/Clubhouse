@@ -279,6 +279,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 <script src="config.js"></script>
 <script src="claude-shim.js"></script>
 <script>
+/* Filled in when the app is published (see .github/workflows/pages.yml), so you can tell which update you have. */
+const APP_VERSION='__APP_VERSION__'.startsWith('__')?'local':'__APP_VERSION__';
 /* Photo URL: Supabase Storage in the web app, /_blob/ in the old artifact. */
 function blobUrl(id){return window.CLUBHOUSE_BLOB_URL?window.CLUBHOUSE_BLOB_URL(id):'/_blob/'+id}
 /* =========================================================
@@ -2278,7 +2280,8 @@ VIEWS.more=()=>{
   const mine=myRoles();
   return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span>${`<div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div>`}</div>`+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+
   `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
-  ${isMgr()?'<button class="btn sec block" data-act="newTrip">＋ New trip</button>':''}${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}`;
+  ${isMgr()?'<button class="btn sec block" data-act="newTrip">＋ New trip</button>':''}${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
+  <p class="tiny muted" style="text-align:center;margin:18px 0 0">App version ${esc(APP_VERSION)}</p>`;
 };
 const BACK=(l,v)=>back(l,v);const back=(l,v)=>UI.tab!=='more'?'':`<button class="btn ghost" data-act="goMore" data-v="${v||''}" style="padding-left:0;margin-bottom:6px">‹ ${l||'More'}</button>`;
 
