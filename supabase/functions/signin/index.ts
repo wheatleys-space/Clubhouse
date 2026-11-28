@@ -13,6 +13,7 @@
 // or waiting, and caps how many requests can be waiting at once.
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
+import { ownerUids, sendTo } from "../_shared/push.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
@@ -54,6 +55,10 @@ Deno.serve(async (req) => {
       status: "pending", created_at: new Date().toISOString(), decided_at: null,
     });
     if (iErr) { console.error(iErr); return reply(500, { code: "unavailable" }); }
+    // Let the owner know straight away (if they've turned notifications on).
+    try {
+      await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: `${name} wants to join. Approve them in Settings › Admin › Roles & members.`, url: "https://wheatleys-space.github.io/Clubhouse/", tag: `join:${email}` });
+    } catch (e) { console.error("join push", e); }
     return reply(200, { allowed: false, request: "pending" });
   }
 

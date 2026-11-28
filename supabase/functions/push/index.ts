@@ -1,0 +1,118 @@
+// Supabase Edge Function: push
+// ------------------------------------------------------------------
+// Sends push notifications to phones that have turned them on.
+//
+//   { action: "key" }                      -> { publicKey }  (for subscribing)
+//   { kind: "message", collection, id }    from the database when a chat message is added
+//                                          (people's chat, roasts, rulings, handicap alerts)
+//   { kind: "alerts", prefix, events[] }   from an open phone that spotted score alerts
+//                                          (birdies, eagles, slow play...), signed in
+//   { kind: "test" }                       a test notification to your own phones, signed in
+//
+// Everything is sent at most once (push_sent), never to the person who caused
+// it, and only in the kinds each person has chosen. Test mode never pushes.
+
+import { adminClient, CORS, reply } from "../_shared/server.ts";
+import { claim, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
+
+const APP = "https://wheatleys-space.github.io/Clubhouse/";
+// What people get unless they change it in the app.
+const DEFAULTS: Record<string, boolean> = { alerts: true, news: true, roasts: true, chat: false };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PREFIX = /^[a-z0-9_]{0,60}$/i;
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+// Logins linked to players in a comp: uid -> playerId.
+async function members(admin: Admin, prefix: string): Promise<Record<string, string>> {
+  const { data } = await admin.from("docs").select("id,data").eq("collection", prefix + "members");
+  const out: Record<string, string> = {};
+  for (const r of data || []) if (UUID.test(r.id) && r.data?.playerId) out[r.id] = r.data.playerId;
+  return out;
+}
+// deno-lint-ignore no-explicit-any
+const wants = (p: any, kind: string) => (p?.push?.[kind] ?? DEFAULTS[kind]) !== false;
+
+async function signedIn(admin: Admin, req: Request): Promise<string | null> {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await admin.auth.getUser(jwt);
+  const email = u?.user?.email?.toLowerCase();
+  if (!email) return null;
+  const { data: ok } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
+  return ok ? u.user.id : null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return reply(405, { code: "method" });
+  const admin = adminClient();
+  // deno-lint-ignore no-explicit-any
+  let body: any = {};
+  try { body = await req.json(); } catch { /* empty */ }
+
+  if (body.action === "key") return reply(200, { publicKey: (await vapidKeys(admin)).publicKey });
+
+  // ------------------------------------------------ a new chat message
+  if (body.kind === "message") {
+    const coll = String(body.collection || ""), id = String(body.id || "");
+    if (!/messages$/.test(coll) || /(^|_)t_/.test(coll) || !PREFIX.test(coll.slice(0, -8))) return reply(400, { code: "bad_request" });
+    const { data: row } = await admin.from("docs").select("data").eq("collection", coll).eq("id", id).maybeSingle();
+    const m = row?.data;
+    if (!m) return reply(404, { code: "not_found" });
+    if (!(await claim(admin, `m:${coll}:${id}`))) return reply(200, { sent: 0, already: true });
+
+    const prefix = coll.slice(0, -"messages".length);
+    const kind = m.pid !== "claude" || !m.bot ? "chat" : m.ruling ? "news" : "roasts";
+    const mem = await members(admin, prefix);
+    const uids = Object.keys(mem).filter((u) => mem[u] !== m.pid); // not the author
+    const prefs = await prefsFor(admin, uids);
+    const to = uids.filter((u) => wants(prefs[u], kind));
+    let title = "The Clubhouse";
+    if (kind === "chat") {
+      const { data: p } = await admin.from("docs").select("data").eq("collection", prefix + "players").eq("id", m.pid).maybeSingle();
+      title = p?.data?.nick || p?.data?.name || "The Clubhouse";
+    }
+    const text = String(m.text || "").trim() || (m.img ? "📷 Photo" : "");
+    if (!text) return reply(200, { sent: 0 });
+    const sent = await sendTo(admin, to, { title, body: text, url: APP, tag: `${coll}:${id}` });
+    return reply(200, { sent });
+  }
+
+  // Everything below needs a signed-in, approved person.
+  const uid = await signedIn(admin, req);
+  if (!uid) return reply(401, { code: "unauthenticated" });
+
+  // ---------------------------------------- score alerts from an open phone
+  if (body.kind === "alerts") {
+    const prefix = String(body.prefix || "");
+    if (!PREFIX.test(prefix) || /(^|_)t_$/.test(prefix)) return reply(400, { code: "bad_request" });
+    const events = (Array.isArray(body.events) ? body.events : []).slice(0, 20);
+    const mem = await members(admin, prefix);
+    const uids = Object.keys(mem);
+    const prefs = await prefsFor(admin, uids);
+    let sent = 0;
+    for (const e of events) {
+      const key = String(e.key || "").slice(0, 200), type = String(e.type || ""), text = String(e.text || "").slice(0, 300);
+      if (!key || !text) continue;
+      if (!(await claim(admin, `a:${prefix}:${key}`))) continue; // another phone already sent it
+      const group: string[] = Array.isArray(e.group) ? e.group.map(String) : [];
+      const to = uids.filter((u) => {
+        const p = prefs[u] || {}, me = mem[u], al = p.alerts || {};
+        if (!wants(p, "alerts")) return false;
+        if (!e.always && al[type] === false) return false;
+        if (!e.always && al.ownGroup !== false && group.includes(me)) return false; // they're right there (slow play still goes to everyone)
+        return true;
+      });
+      sent += await sendTo(admin, to, { title: "The Clubhouse", body: text, url: APP, tag: key });
+    }
+    return reply(200, { sent });
+  }
+
+  if (body.kind === "test") {
+    const sent = await sendTo(admin, [uid], { title: "The Clubhouse", body: "Notifications are working. Now go and make a birdie.", url: APP, tag: "test" });
+    return reply(200, { sent });
+  }
+
+  return reply(400, { code: "bad_request" });
+});

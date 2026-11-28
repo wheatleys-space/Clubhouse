@@ -21,6 +21,8 @@ const browser = await chromium.launch();
 
 async function page(live, noSession) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // Headless browsers always report notifications as blocked; act like a phone that hasn't been asked yet.
+  await ctx.addInitScript(() => { try { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); } catch (e) {} });
   const pg = await ctx.newPage();
   const errors = [];
   pg.on('pageerror', e => errors.push(e.message));
@@ -32,6 +34,8 @@ async function page(live, noSession) {
     await pg.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8') }));
     await pg.addInitScript(() => { window.__seed = true; });
     if (noSession) await pg.addInitScript(() => { window.__nosession = true; });
+    // This person chose "no birdie alerts" on another phone
+    await pg.addInitScript(() => { window.__seedPrefs = { alerts: { birdie: false, eagle: true }, push: { chat: true } }; });
   }
   await pg.goto(base);
   return { pg, ctx, errors };
@@ -129,6 +133,23 @@ async function page(live, noSession) {
   const errs = await pg.evaluate(async () => { const m = async (n) => { try { await courseLookup(n); return 'no error'; } catch (e) { return e.message || ''; } }; return [await m('Nowhere'), await m('Slowcourse')]; });
   ok(/reliable scorecard for Nowhere/.test(errs[0]), 'a course that can\'t be found says so in plain words');
   ok(/took too long/.test(errs[1]), 'a lookup that hits the time limit says it took too long');
+
+  // Settings follow the golfer across phones
+  await pg.waitForFunction(() => prefsLoaded === true);
+  ok(await pg.evaluate(() => UI.alerts.birdie === false), 'alert settings chosen on another phone apply on this one');
+  await pg.evaluate(() => { const el = document.createElement('input'); el.type = 'checkbox'; el.dataset.v = 'eagle'; el.checked = false; ACT.alertToggle(el); });
+  await pg.waitForFunction(() => window.__prefsSaved && window.__prefsSaved.data.alerts.eagle === false && window.__prefsSaved.data.push.chat === true);
+  ok(true, 'changing an alert setting saves it for all your phones, keeping your other settings');
+
+  // Push notifications
+  ok(await pg.evaluate(() => /Turn on notifications/.test(pushCard())), 'Phone notifications offers to turn them on');
+  ok(await pg.evaluate(() => { const d = Object.getOwnPropertyDescriptor(Notification, 'permission'); Object.defineProperty(Notification, 'permission', { get: () => 'denied', configurable: true }); const h = pushCard(); Object.defineProperty(Notification, 'permission', d); return /blocked/.test(h) && /Settings › Notifications/.test(h); }), "if notifications are blocked, it says where to turn them on");
+  ok(await pg.evaluate(() => { const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent'); Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', configurable: true }); const h = pushCard(); delete navigator.userAgent; return /Add to Home Screen/.test(h) && /iOS 16.4/.test(h); }), 'on an iPhone outside the Home Screen app, it explains how to add it first');
+  ok(await pg.evaluate(() => { PUSH.on = true; const h = pushCard(); PUSH.on = false; return /Score alerts/.test(h) && /All chat messages/.test(h) && /data-v="chat" checked/.test(h) && /Send me a test/.test(h); }), 'once on, you choose which kinds to get, from your saved settings');
+  await pg.evaluate(() => { const t = { id: 'trip1', groups: { r1: [['p_a', 'p_b'], ['p_c']] } }; pushAlert(t, { k: 'bird:1', type: 'birdie', em: '🐦', msg: 'Birdie for A', pid: 'p_a', rd: { id: 'r1' } }); pushAlert(t, { k: 'slow:1', type: 'slow', always: true, em: '🐢', msg: 'Slow play', pid: 'p_c', rd: { id: 'r1' } }); });
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts'), null, { timeout: 8000 });
+  const pc = await pg.evaluate(() => window.__pushCalls.find(c => c.kind === 'alerts'));
+  ok(pc.prefix === '' && pc.events.length === 2 && pc.events[0].key === 'trip1:bird:1' && pc.events[0].type === 'birdie' && pc.events[0].group.join() === 'p_a,p_b' && pc.events[1].always === true, 'new score alerts are sent for pushing in one batch, with the golfer\'s group');
 
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));

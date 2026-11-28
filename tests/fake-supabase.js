@@ -33,6 +33,15 @@
     }
     return b;
   }
+  // user_prefs: one row per login
+  const prefs = new Map();
+  function prefsTable() {
+    let uidEq = null, row = null, op = 'select';
+    const b = { select() { return b; }, eq(f, v) { uidEq = v; return b; }, maybeSingle() { return b; },
+      upsert(r) { op = 'upsert'; row = r; return b; },
+      then(res, rej) { return Promise.resolve().then(() => { if (op === 'upsert') { prefs.set(row.uid, row.data); window.__prefsSaved = row; return { error: null }; } return { data: prefs.has(uidEq) ? { data: prefs.get(uidEq) } : null, error: null }; }).then(res, rej); } };
+    return b;
+  }
   const client = {
     auth: {
       getSession: async () => ({ data: { session: window.__nosession ? null : { user: { id: 'uid-mel', email: 'mel@example.com' } } } }),
@@ -50,10 +59,11 @@
       if (name === 'acquire_lock') { const l = locks.get(a.p_key); if (l && l.exp > Date.now()) return { data: false, error: null }; locks.set(a.p_key, { h: a.p_holder, exp: Date.now() + a.p_ttl_ms }); return { data: true, error: null }; }
       return { data: null, error: { message: 'no rpc' } };
     },
-    from: () => builder(),
+    from: (t) => t === 'user_prefs' ? prefsTable() : builder(),
     channel: () => { const ch = { on(_e, _f, h) { handlers.push(h); return ch; }, subscribe(cb) { setTimeout(() => cb('SUBSCRIBED'), 0); return ch; } }; return ch; },
     storage: { from: () => ({ upload: async (path) => ({ data: { path }, error: null }) }) },
     functions: { invoke: async (n, o) => {
+      if (n === 'push') { (window.__pushCalls = window.__pushCalls || []).push(o.body); return { data: o.body.action === 'key' ? { publicKey: 'BKey' } : { sent: 1 }, error: null }; }
       if (n === 'course' && o.body.name === 'Nowhere') return { data: null, error: { context: new Response(JSON.stringify({ code: 'not_found', message: "Couldn't find a reliable scorecard for Nowhere." }), { status: 404 }) } };
       if (n === 'course' && o.body.name === 'Slowcourse') return { data: null, error: { context: new Response('', { status: 546 }) } };
       if (n === 'course') { window.__courseReq = o.body; return { data: { name: 'Bonville Golf Resort', cached: false, sources: ['https://example.com/scorecard'], tees: [
@@ -65,6 +75,7 @@
       return { data: { allowed: false, request: null }, error: null };
     } }
   };
-  window.__fake = { store, log, insert(c, id, data) { const row = { collection: c, id, data }; store.set(k(c, id), row); emit('INSERT', row); }, remove(c, id) { const r = store.get(k(c, id)); store.delete(k(c, id)); emit('DELETE', r); } };
+  if (window.__seedPrefs) prefs.set('uid-mel', window.__seedPrefs);
+  window.__fake = { prefs, store, log, insert(c, id, data) { const row = { collection: c, id, data }; store.set(k(c, id), row); emit('INSERT', row); }, remove(c, id) { const r = store.get(k(c, id)); store.delete(k(c, id)); emit('DELETE', r); } };
   window.supabase = { createClient: () => client };
 })();
