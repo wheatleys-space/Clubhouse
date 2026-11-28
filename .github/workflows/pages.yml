@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html config.js claude-shim.js import.html _site/
-          for f in banner.jpg icon.png manifest.webmanifest; do [ -f "$f" ] && cp "$f" _site/ || true; done
+          for f in banner.jpg banner2.jpg logo.png icon.png manifest.webmanifest; do [ -f "$f" ] && cp "$f" _site/ || true; done
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
