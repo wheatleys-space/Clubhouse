@@ -60,7 +60,7 @@ function cleanTee(t: any): Tee | null {
 
 const PROMPT = (name: string, tee: string) => `Find the official scorecard for the golf course "${name}"${tee ? ` (they play the ${tee} tees)` : ""}. It's most likely in Australia.
 
-Search the web. Prefer the club's own website or scorecard, then Golf Australia or the state golf body, then reputable golf sites. Be quick: use at most 3 searches, and fetch only the one or two pages that actually show the numbers.
+Always search the web first: don't answer from memory. Prefer the club's own website or scorecard, then Golf Australia or the state golf body, then reputable golf sites. Be quick: use at most 3 searches, and fetch only the one or two pages that actually show the numbers.
 
 For each set of tees you can find (men's and women's separately if they differ), give:
 - par for every hole (holes 1 to 18, or 1 to 9 for a 9-hole course)
@@ -111,9 +111,9 @@ Deno.serve(async (req) => {
     return reply(429, { code: "rate_limited", message: "That's a lot of lookups. Try again later." });
   }
 
-  const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 0 });
+  const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 1 });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: PROMPT(name, tee) }];
-  let inTok = 0, outTok = 0, searches = 0, text = "", timedOut = false;
+  let inTok = 0, outTok = 0, searches = 0, text = "", timedOut = false, apiError = "";
   try {
     for (let i = 0; i <= MAX_CONTINUES; i++) {
       if (i > 0 && left() < MIN_FOR_ANOTHER_ROUND_MS) { timedOut = true; break; }
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
         model: MODEL,
         max_tokens: 6000,
         system: "You look up golf course scorecards accurately and quickly. Use Australian English. Never use em dashes.",
-        output_config: { effort: "low" },
+        output_config: { effort: "medium" },
         tools: [
           { type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "AU" } },
           { type: "web_fetch_20260209", name: "web_fetch", max_uses: 2, max_content_tokens: 8000 },
@@ -145,6 +145,7 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionTimeoutError) timedOut = true;
+    else apiError = e instanceof Anthropic.APIError ? `${e.status ?? "network"}` : "unexpected";
     console.error("course lookup", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
   } finally {
     // A request we gave up on is still billed by Anthropic, so count the worst case for it.
@@ -152,12 +153,15 @@ Deno.serve(async (req) => {
     await admin.rpc("claude_finish", { p_id: gate.id, p_in: inTok, p_out: outTok, p_cost: cost });
   }
 
+  console.log("course lookup", JSON.stringify({ name, searches, inTok, outTok, seconds: Math.round((Date.now() - started) / 1000), timedOut, apiError, answered: !!text }));
+
   // Pull out the JSON answer and keep only what checks out.
   // deno-lint-ignore no-explicit-any
   let found: any = null;
   const m = text.match(/```json\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})\s*$/);
   try { found = JSON.parse(m ? m[1] : text); } catch { /* no JSON */ }
   const tees = (Array.isArray(found?.tees) ? found.tees : []).map(cleanTee).filter(Boolean) as Tee[];
+  if (!tees.length && apiError) return reply(502, { code: "api_error", message: `Course lookup hit a problem talking to Claude (${apiError}). Try again in a minute, or scan the scorecard.` });
   if (!tees.length && timedOut) return reply(504, { code: "slow", message: `That took too long to find. Try again with the full club name and town, or scan the scorecard.` });
   if (!tees.length) return reply(404, { code: "not_found", message: `Couldn't find a reliable scorecard for ${name}. Try the full club name, or scan the card instead.` });
 
