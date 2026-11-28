@@ -52,6 +52,7 @@ export async function runClaude(admin: any, caller: string, prompt: string, maxT
   } catch (e) {
     await finish(0, 0, 0);
     console.error("Claude call failed", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+    if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) return { ok: false, reason: "no_credit" };
     return { ok: false, reason: "api_error" };
   }
 }

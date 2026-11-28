@@ -3308,7 +3308,7 @@ const FORMS={
     catch(e){btn.disabled=false;btn.textContent='Send photo';toast(e&&e.code==='too_large'?'That photo is too big':e&&e.code==='quota_or_state'?'Photo storage is full':'Photo didn\'t send, try again')}},
   roastNow:async(fd)=>{const btn=$('#roastGo');btn.disabled=true;btn.textContent='Claude is sharpening the knives…';
     try{const ok=await runRoast(roastTarget(fd.get('target')),false);closeModal();UI.tab='chat';UI.chatJump=true;render()}
-    catch(e){btn.disabled=false;btn.textContent='Roast them';toast(e&&e.code==='not_granted'?'Claude needs your permission first':e&&e.code==='rate_limited'?'Too many roasts, give it a minute':'Roast failed, try again')}},
+    catch(e){btn.disabled=false;btn.textContent='Roast them';toast(e&&e.code==='not_granted'?'Claude needs your permission first':e&&e.code==='rate_limited'?'Too many roasts, give it a minute':e&&(e.code==='no_credit'||e.code==='quota_exceeded')&&e.message?e.message:'Roast failed, try again')}},
   player:(fd,f)=>{const id=f.dataset.id||newId();const prev=S.players[id]||{};const nm=String(fd.has('name')?fd.get('name'):(prev.name||'')).trim(),nk=fd.get('nick').trim();if(!nm&&!nk)return toast('Add a full name or a nickname');if((id===UI.me||!f.dataset.id)&&(!fd.get('country')||!fd.get('city').trim()))return toast('Country and city are required');
     const ga=num(fd.get('ga')),gaId=fd.get('gaId').trim(),other=num(fd.get('other')),otherSource=fd.get('otherSource').trim();
     if(other!=null&&!otherSource)return toast('Add where the other handicap comes from');

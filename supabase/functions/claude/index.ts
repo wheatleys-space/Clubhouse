@@ -112,6 +112,10 @@ Deno.serve(async (req) => {
   } catch (e) {
     await finish(0, 0, 0);
     if (e instanceof Anthropic.RateLimitError) return reply(429, { code: "busy", message: "Claude is busy, try again shortly" });
+    if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) {
+      console.error("Claude credit has run out");
+      return reply(402, { code: "no_credit", message: "Claude's credit has run out. The app owner can top it up in the Anthropic Console." });
+    }
     if (e instanceof Anthropic.APIError) {
       console.error("Claude API error", e.status, e.message);
       return reply(502, { code: "unavailable", message: "Claude is not available right now" });

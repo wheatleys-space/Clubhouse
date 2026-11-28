@@ -145,6 +145,7 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionTimeoutError) timedOut = true;
+    else if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message)) apiError = "no_credit";
     else apiError = e instanceof Anthropic.APIError ? `${e.status ?? "network"}` : "unexpected";
     console.error("course lookup", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
   } finally {
@@ -161,6 +162,7 @@ Deno.serve(async (req) => {
   const m = text.match(/```json\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})\s*$/);
   try { found = JSON.parse(m ? m[1] : text); } catch { /* no JSON */ }
   const tees = (Array.isArray(found?.tees) ? found.tees : []).map(cleanTee).filter(Boolean) as Tee[];
+  if (!tees.length && apiError === "no_credit") return reply(402, { code: "no_credit", message: "Claude's credit has run out. The app owner can top it up in the Anthropic Console." });
   if (!tees.length && apiError) return reply(502, { code: "api_error", message: `Course lookup hit a problem talking to Claude (${apiError}). Try again in a minute, or scan the scorecard.` });
   if (!tees.length && timedOut) return reply(504, { code: "slow", message: `That took too long to find. Try again with the full club name and town, or scan the scorecard.` });
   if (!tees.length) return reply(404, { code: "not_found", message: `Couldn't find a reliable scorecard for ${name}. Try the full club name, or scan the card instead.` });
