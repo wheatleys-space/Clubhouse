@@ -41,6 +41,10 @@ jobs:
           V="$(TZ=Australia/Sydney date '+%-d %b %Y, %-I:%M%P')"
           sed -i "s|__APP_VERSION__|$V|g" _site/index.html
           grep -c "$V" _site/index.html
+          # Give the app's other files a new address each update, so phones never keep an old copy.
+          S="${GITHUB_SHA::8}"
+          sed -i -E "s#src=\"(config|claude-shim|gps)\.js\"#src=\"\1.js?v=$S\"#g" _site/index.html _site/import.html _site/setup.html
+          grep -o 'src="[a-z-]*\.js?v=[0-9a-f]*"' _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
