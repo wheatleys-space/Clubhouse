@@ -1,0 +1,119 @@
+// Tests the GPS tab (gps.js) with a simulated phone position and a made-up OpenStreetMap hole.
+// Run: node tests/gps.test.mjs   (from the repo root)
+import { createRequire } from 'module';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const server = http.createServer((req, res) => {
+  const p = path.join(root, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript' : 'text/html' });
+  fs.createReadStream(p).pipe(res);
+}).listen(0);
+let failed = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+// A par 4 running 350 m due north from the tee, near Canberra.
+const T = { lat: -35.2000, lon: 149.1000 };
+const mN = (m) => m / 111195;                                   // metres north -> degrees latitude
+const mE = (m) => m / (111195 * Math.cos(T.lat * Math.PI / 180)); // metres east -> degrees longitude
+const P = (n, e) => ({ lat: +(T.lat + mN(n)).toFixed(7), lon: +(T.lon + mE(e)).toFixed(7) });
+const circle = (n0, e0, r, k = 16) => [...Array(k + 1)].map((_, i) => P(n0 + r * Math.cos(2 * Math.PI * i / k), e0 + r * Math.sin(2 * Math.PI * i / k)));
+const overpass = { elements: [
+  { type: 'way', tags: { golf: 'hole', ref: '1', par: '4' }, geometry: [P(0, 0), P(200, 0), P(350, 0)] },
+  { type: 'way', tags: { golf: 'green' }, geometry: circle(350, 0, 15) },              // front 335, back 365
+  { type: 'way', tags: { golf: 'bunker' }, geometry: circle(330, 22, 6) },             // greenside bunker
+  { type: 'way', tags: { golf: 'water_hazard' }, geometry: [P(120, -30), P(120, 30), P(140, 30), P(140, -30), P(120, -30)] }, // water 120-140 m
+  { type: 'way', tags: { golf: 'bunker' }, geometry: circle(200, 400, 6) },            // a bunker on another hole: ignore
+  { type: 'way', tags: { golf: 'fairway' }, geometry: [P(150, -15), P(320, -15), P(320, 15), P(150, 15), P(150, -15)] },
+] };
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: T.lat, longitude: T.lon, accuracy: 5 }, permissions: ['geolocation'] });
+const pg = await ctx.newPage();
+const errors = [];
+pg.on('pageerror', e => errors.push(e.message));
+await pg.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+await pg.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'https://fake.supabase.co',SUPABASE_ANON_KEY:'anon'};" }));
+await pg.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8') }));
+let overpassCalls = 0;
+await pg.route(/overpass-api\.de/, r => { overpassCalls++; r.fulfill({ contentType: 'application/json', body: JSON.stringify(overpass) }); });
+await pg.goto(`http://localhost:${server.address().port}/`);
+await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'live');
+
+// A trip today with one round at our made-up course
+await pg.evaluate(() => {
+  const f = window.__fake, d = new Date().toISOString().slice(0, 10);
+  f.insert('players', 'p1', { name: 'Dave Wheatley', ga: 20 });
+  f.insert('members', 'uid-mel', { playerId: 'p1' });
+  f.insert('courses', 'c1', { name: 'Test Links', par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) });
+  f.insert('trips', 't1', { name: 'Test trip', start: d, end: d, players: ['p1'], rounds: [{ id: 'r1', name: 'Round 1', courseId: 'c1', courseName: 'Test Links', date: d, tee: '07:00', par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) }] });
+  f.insert('config', 'main', { currentTripId: 't1', roles: { admin: ['p1'] } });
+});
+await pg.waitForFunction(() => S.trips.t1 && S.courses.c1 && UI.me === 'p1');
+const open = (hole) => pg.evaluate((h) => { try { closeModal(); } catch (e) {} UI.tab = 'score'; UI.golfView = 'enter'; UI.roundId = 'r1'; UI.hole = h; UI.holeMode = 'gps'; render(); }, hole);
+const nums = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.gpsd')].map(d => [d.querySelector('.l').textContent, +d.querySelector('.v').textContent])));
+
+// ---- On the 1st tee
+await open(1);
+await pg.waitForFunction(() => document.querySelectorAll('.gpsd').length >= 3, null, { timeout: 10000 });
+let n = await nums();
+ok(near(n.Centre, 350, 2) && near(n.Front, 335, 2) && near(n.Back, 365, 2), `green distances from the tee: front ${n.Front}, centre ${n.Centre}, back ${n.Back}`);
+ok(near(n.Water, 120, 2) && near(n['Water carry'], 140, 2), `water across the fairway: reach ${n.Water}, carry ${n['Water carry']}`);
+ok(near(n.Bunker, 325, 3) && near(n['Bunker carry'], 337, 3), `greenside bunker: reach ${n.Bunker}, carry ${n['Bunker carry']}`);
+ok(!('Bunker carry' in n && n.Bunker > 400), "a bunker on another hole isn't listed");
+ok(await pg.evaluate(() => document.querySelector('.gpsm svg polygon') !== null && /\b350\b/.test(document.querySelector('.gpsbig').textContent)), 'the hole is drawn, with the centre distance in big numbers');
+ok(overpassCalls === 1, 'the course map is loaded once');
+
+// ---- Tap the drawing to set a target
+await pg.evaluate(() => {
+  // Tap halfway between you and the green, on the drawing.
+  const svg = document.querySelector('.gpsm svg'), r = svg.getBoundingClientRect(), d = GPSS.drawnAt;
+  const me = gpsHole(1, GPSS.pos, GPSS.data, null), toXY = (p) => { const R = 6371000, rad = Math.PI / 180; const v = { x: (p.lon - d.o.lon) * rad * R * Math.cos(d.o.lat * rad), y: (p.lat - d.o.lat) * rad * R }; const c = Math.cos(d.ang), s = Math.sin(d.ang); const w = { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; return { x: d.W / 2 + (w.x - d.cx) * d.k, y: d.H / 2 - (w.y - d.cy) * d.k }; };
+  const mid = { lat: (GPSS.pos.lat + me.centre.lat) / 2, lon: (GPSS.pos.lon + me.centre.lon) / 2 }, q = toXY(mid);
+  const scale = Math.min(r.width / d.W, r.height / d.H), ox = r.left + (r.width - d.W * scale) / 2, oy = r.top + (r.height - d.H * scale) / 2;
+  ACT.gpsTap(document.querySelector('.gpsm'), { clientX: ox + q.x * scale, clientY: oy + q.y * scale });
+});
+await pg.waitForFunction(() => /to target/.test(document.querySelector('.gpstag').textContent));
+const tg = await pg.evaluate(() => [+document.querySelector('.gpsbig').textContent, document.querySelector('.gpstag').textContent]);
+ok(near(tg[0], 175, 4) && /17\d m on to the green/.test(tg[1]), `tapping halfway shows ${tg[0]} m to the target and the rest to the green (${tg[1]})`);
+await pg.evaluate(() => ACT.gpsClear());
+
+// ---- Measure a drive: mark on the tee, walk 230 m up the fairway
+await pg.evaluate(() => ACT.gpsMark());
+await ctx.setGeolocation({ latitude: T.lat + mN(230), longitude: T.lon, accuracy: 5 });
+await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.199, null, { timeout: 10000 });
+await pg.evaluate(() => render());
+n = await nums();
+ok(near(n.Shot, 230, 2) && near(n.Centre, 120, 2), `walking to the ball measures the shot (${n.Shot} m) and updates the distance (${n.Centre} m to go)`);
+ok(!('Water' in n), "water you've already passed isn't listed");
+await pg.evaluate(() => ACT.gpsMark());
+ok(await pg.evaluate(() => /That shot went 23\d m/.test(document.getElementById('toast').textContent)), 'stopping says how far the shot went');
+
+// ---- A hole that isn't mapped: save the green while standing on it
+await ctx.setGeolocation({ latitude: T.lat + mN(500), longitude: T.lon + mE(100), accuracy: 4 });
+await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.1958, null, { timeout: 10000 });
+await open(2);
+ok(await pg.evaluate(() => /isn't on the map yet/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act=gpsSaveGreen]')), "an unmapped hole says so and offers to save the green");
+await pg.evaluate(() => ACT.gpsSaveGreen(document.querySelector('[data-act=gpsSaveGreen]')));
+await pg.waitForFunction(() => S.courses.c1.greens && S.courses.c1.greens[2]);
+await ctx.setGeolocation({ latitude: T.lat + mN(400), longitude: T.lon + mE(100), accuracy: 4 });
+await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat < -35.1960, null, { timeout: 10000 });
+await open(2);
+n = await nums();
+ok(near(n.Centre, 100, 2) && !('Front' in n), `after saving, the 2nd shows ${n.Centre} m to the saved centre for everyone`);
+
+// ---- Leaving the GPS tab stops using location
+await pg.evaluate(() => { UI.holeMode = 'card'; render(); });
+ok(await pg.evaluate(() => GPSS.watch === null), 'leaving the GPS tab stops using location (saves battery)');
+ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} failed` : '\nAll passed');
+process.exit(failed ? 1 : 0);

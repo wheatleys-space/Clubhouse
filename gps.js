@@ -1,0 +1,276 @@
+/*
+  gps.js: live distances on the course (the GPS tab next to the scorecard).
+
+  Course maps come from OpenStreetMap (free, no key) via the Overpass API:
+  golf=hole lines (tee to green, numbered with ref), golf=green, golf=bunker,
+  water and fairways. The phone's GPS gives your position. Distances are in
+  metres: front, centre and back of the green, plus bunkers and water ahead
+  (reach and carry). Tap the drawing for a target; "Measure a shot" for drives.
+  If a course isn't mapped, "Save this green" records each green's centre on
+  the course record, so everyone gets centre distances from then on.
+
+  Uses the app's globals: S, UI, put, toast, schedule, esc.
+*/
+(function () {
+  'use strict';
+  var OVERPASS = 'https://overpass-api.de/api/interpreter';
+  var RADIUS = 3000;            // metres around you to load the course
+  var CACHE_DAYS = 30;
+  var G = window.GPSS = { pos: null, watch: null, err: null, data: null, loading: false, loadErr: null, mark: null, target: null, lastDraw: 0, drawnAt: null };
+
+  /* ---------------- geometry (metres, small areas) ---------------- */
+  var R = 6371000, rad = Math.PI / 180;
+  function dist(a, b) {
+    var dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+  function centroid(pts) {
+    var q = pts.length > 2 && pts[0].lat === pts[pts.length - 1].lat && pts[0].lon === pts[pts.length - 1].lon ? pts.slice(0, -1) : pts;
+    var la = 0, lo = 0; q.forEach(function (p) { la += p.lat; lo += p.lon; }); return { lat: la / q.length, lon: lo / q.length };
+  }
+  // Points every couple of metres around a shape's edge, so "nearest" means the nearest edge, not the nearest corner.
+  function edgePoints(poly, o) {
+    var out = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = xy(poly[i], o), b = xy(poly[(i + 1) % poly.length], o), L = Math.hypot(b.x - a.x, b.y - a.y), k = Math.max(1, Math.ceil(L / 2));
+      for (var j = 0; j < k; j++) out.push({ x: a.x + (b.x - a.x) * j / k, y: a.y + (b.y - a.y) * j / k });
+    }
+    return out;
+  }
+  // A hazard measured from you along your line to the green: reach (nearest edge) and carry (far side,
+  // along the line). Hazards behind you, or well off your line, are left out.
+  function hazardDistances(poly, pos, centre) {
+    var g = xy(centre, pos), L = Math.hypot(g.x, g.y) || 1, ux = g.x / L, uy = g.y / L;
+    var pts = edgePoints(poly, pos), reach = Infinity, carry = -Infinity, ahead = false;
+    pts.forEach(function (p) {
+      var along = p.x * ux + p.y * uy, side = Math.abs(p.x * uy - p.y * ux);
+      if (along > 3) ahead = true;
+      var d = Math.hypot(p.x, p.y);
+      if (along > 0 && d < reach) reach = d;
+      if (side <= 25 && along > carry) carry = along;
+    });
+    if (!ahead || reach === Infinity) return null;
+    if (carry === -Infinity) carry = Math.max.apply(null, pts.map(function (p) { return Math.hypot(p.x, p.y); }));
+    return { reach: reach, carry: Math.max(carry, reach) };
+  }
+  function nearestDist(p, pts) { var m = Infinity; pts.forEach(function (q) { var d = dist(p, q); if (d < m) m = d; }); return m; }
+  function farthestDist(p, pts) { var m = 0; pts.forEach(function (q) { var d = dist(p, q); if (d > m) m = d; }); return m; }
+  // Distance from a point to a polyline (approximate, in metres).
+  function toLine(p, line) {
+    var best = Infinity;
+    for (var i = 0; i < line.length - 1; i++) {
+      var a = xy(line[i], p), b = xy(line[i + 1], p);
+      var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / L)) : 0;
+      var x = a.x + t * dx, y = a.y + t * dy, d = Math.sqrt(x * x + y * y);
+      if (d < best) best = d;
+    }
+    return line.length === 1 ? dist(p, line[0]) : best;
+  }
+  // Local flat coordinates around an origin, in metres (x east, y north).
+  function xy(p, o) { return { x: (p.lon - o.lon) * rad * R * Math.cos(o.lat * rad), y: (p.lat - o.lat) * rad * R }; }
+  function unxy(v, o) { return { lat: o.lat + v.y / (rad * R), lon: o.lon + v.x / (rad * R * Math.cos(o.lat * rad)) }; }
+  var m0 = function (n) { return Math.round(n); };
+
+  /* ---------------- position ---------------- */
+  function startWatch() {
+    if (G.watch !== null || !('geolocation' in navigator)) { if (!('geolocation' in navigator)) G.err = 'This phone can\'t share its location.'; return; }
+    G.watch = navigator.geolocation.watchPosition(function (p) {
+      var np = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
+      var moved = !G.pos || dist(G.pos, np) >= 2;
+      G.pos = np; G.err = null;
+      loadIfNeeded();
+      // Redraw at most every 2 seconds, and only if you've moved a couple of metres.
+      if (moved && Date.now() - G.lastDraw > 2000) { G.lastDraw = Date.now(); if (typeof schedule === 'function') schedule(); }
+    }, function (e) {
+      G.err = e.code === 1 ? 'Location is turned off for the Clubhouse. Allow it in your phone\'s settings to see distances.' : 'Waiting for a GPS signal…';
+      if (e.code === 1) { try { navigator.geolocation.clearWatch(G.watch); } catch (x) {} G.watch = null; }
+      if (typeof schedule === 'function') schedule();
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }
+  // Stop using GPS when you leave the GPS tab (saves battery).
+  window.gpsStop = function () { if (G.watch !== null) { try { navigator.geolocation.clearWatch(G.watch); } catch (x) {} G.watch = null; } };
+
+  /* ---------------- course map (OpenStreetMap) ---------------- */
+  function cacheKey(p) { return 'ch-osm:' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2); }
+  function loadIfNeeded() {
+    if (!G.pos || G.loading) return;
+    if (G.data && dist(G.data.center, G.pos) < 2000) return;
+    var key = cacheKey(G.pos);
+    try {
+      var c = JSON.parse(localStorage.getItem(key) || 'null');
+      if (c && Date.now() - c.at < CACHE_DAYS * 864e5) { G.data = c.data; return; }
+    } catch (e) {}
+    G.loading = true; G.loadErr = null;
+    var q = '[out:json][timeout:25];(' +
+      'way["golf"="hole"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
+      'way["golf"~"^(green|bunker|fairway|water_hazard|lateral_water_hazard)$"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
+      'way["natural"="water"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
+      ');out geom;';
+    fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+      .then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); })
+      .then(function (j) {
+        G.data = parse(j, G.pos);
+        try { localStorage.setItem(cacheKey(G.pos), JSON.stringify({ at: Date.now(), data: G.data })); } catch (e) {}
+      })
+      .catch(function () { G.loadErr = 'Couldn\'t load the course map. Check your signal; it will try again.'; setTimeout(function () { G.loadErr = null; }, 30000); })
+      .then(function () { G.loading = false; if (typeof schedule === 'function') schedule(); });
+  }
+  window.gpsParse = parse;
+  function parse(j, center) {
+    var d = { center: { lat: center.lat, lon: center.lon }, holes: [], greens: [], bunkers: [], water: [], fairways: [] };
+    (j.elements || []).forEach(function (el) {
+      if (el.type !== 'way' || !el.geometry || !el.geometry.length) return;
+      var pts = el.geometry.map(function (g) { return { lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6) }; });
+      var t = el.tags || {};
+      if (t.golf === 'hole') { var n = parseInt(t.ref, 10); if (n >= 1 && n <= 36) d.holes.push({ n: n, pts: pts, par: parseInt(t.par, 10) || null }); }
+      else if (t.golf === 'green') d.greens.push(pts);
+      else if (t.golf === 'bunker') d.bunkers.push(pts);
+      else if (t.golf === 'fairway') d.fairways.push(pts);
+      else if (t.golf === 'water_hazard' || t.golf === 'lateral_water_hazard' || t.natural === 'water') d.water.push(pts);
+    });
+    return d;
+  }
+
+  /* ---------------- the hole you're on ---------------- */
+  window.gpsHole = holeInfo;
+  function holeInfo(n, pos, data, saved) {
+    var out = { line: null, green: null, centre: null, hazards: [], source: null };
+    var cands = (data && data.holes || []).filter(function (h) { return h.n === n; });
+    if (cands.length) {
+      // Several courses at one club can share hole numbers: take the one nearest you.
+      cands.sort(function (a, b) { return nearestDist(pos, a.pts) - nearestDist(pos, b.pts); });
+      out.line = cands[0].pts;
+      var end = out.line[out.line.length - 1];
+      var best = null, bd = 80;
+      (data.greens || []).forEach(function (g) { var d = dist(end, centroid(g)); if (d < bd) { bd = d; best = g; } });
+      out.green = best;
+      out.centre = best ? centroid(best) : end;
+      out.source = 'map';
+    }
+    if (!out.centre && saved) { out.centre = { lat: saved.lat, lon: saved.lon }; out.source = 'saved'; }
+    if (out.line) {
+      var toGreen = dist(pos, out.centre);
+      var near = function (poly) { return poly.some(function (p) { return toLine(p, out.line) < 35; }); };
+      [['Bunker', data.bunkers], ['Water', data.water]].forEach(function (pair) {
+        (pair[1] || []).filter(near).forEach(function (poly) {
+          var hd = hazardDistances(poly, pos, out.centre);
+          if (hd && hd.reach < toGreen + 5) out.hazards.push({ kind: pair[0], reach: hd.reach, carry: hd.carry, poly: poly });
+        });
+      });
+      out.hazards.sort(function (a, b) { return a.reach - b.reach; });
+    }
+    return out;
+  }
+
+  /* ---------------- drawing ---------------- */
+  function drawHole(info, pos, n) {
+    var W = 240, H = 560, pad = 26;
+    var tee = info.line ? info.line[0] : pos;
+    var green = info.centre;
+    var o = tee;
+    // Rotate so the hole runs up the screen (tee at the bottom, green at the top).
+    var g = xy(green, o), ang = Math.atan2(g.x, g.y);
+    var rot = function (p) { var v = xy(p, o), c = Math.cos(ang), s = Math.sin(ang); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; };
+    var pts = [].concat(info.line || [tee], info.green || [green], [green]);
+    info.hazards.forEach(function (h) { pts = pts.concat(h.poly); });
+    if (pos && dist(pos, green) < 700) pts.push(pos);
+    var rs = pts.map(rot), minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    rs.forEach(function (v) { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y); });
+    var spanX = Math.max(maxX - minX, 60), spanY = Math.max(maxY - minY, 120);
+    var k = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var S = function (p) { var v = rot(p); return { x: W / 2 + (v.x - cx) * k, y: H / 2 - (v.y - cy) * k }; };
+    // Remember the transform so a tap can be turned back into a spot on the course.
+    G.drawnAt = { o: o, ang: ang, k: k, cx: cx, cy: cy, W: W, H: H, n: n };
+    var poly = function (pp, fill, extra) { return '<polygon points="' + pp.map(function (p) { var s = S(p); return s.x.toFixed(1) + ',' + s.y.toFixed(1); }).join(' ') + '" fill="' + fill + '"' + (extra || '') + '/>'; };
+    var svg = '<rect width="240" height="560" fill="#6f9a5c"/>';
+    (G.data && G.data.fairways || []).forEach(function (f) { if (info.line && f.some(function (p) { return toLine(p, info.line) < 60; })) svg += poly(f, '#8fbf6e'); });
+    info.hazards.forEach(function (h) { svg += poly(h.poly, h.kind === 'Water' ? '#4f8fc0' : '#ece3c4'); });
+    if (info.green) svg += poly(info.green, '#a7d98a', ' stroke="#fff" stroke-width="2"');
+    if (info.line) svg += '<polyline points="' + info.line.map(function (p) { var s = S(p); return s.x.toFixed(1) + ',' + s.y.toFixed(1); }).join(' ') + '" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2" stroke-dasharray="4 5"/>';
+    var gC = S(green);
+    svg += '<circle cx="' + gC.x.toFixed(1) + '" cy="' + gC.y.toFixed(1) + '" r="3" fill="#1d2420"/>';
+    if (pos && dist(pos, green) < 700) {
+      var me = S(pos), aim = G.target && G.target.n === n ? S(G.target) : gC;
+      svg += '<line x1="' + me.x.toFixed(1) + '" y1="' + me.y.toFixed(1) + '" x2="' + aim.x.toFixed(1) + '" y2="' + aim.y.toFixed(1) + '" stroke="#fff" stroke-width="3"/><line x1="' + me.x.toFixed(1) + '" y1="' + me.y.toFixed(1) + '" x2="' + aim.x.toFixed(1) + '" y2="' + aim.y.toFixed(1) + '" stroke="#1d2420" stroke-width="1"/>';
+      if (G.target && G.target.n === n) svg += '<line x1="' + aim.x.toFixed(1) + '" y1="' + aim.y.toFixed(1) + '" x2="' + gC.x.toFixed(1) + '" y2="' + gC.y.toFixed(1) + '" stroke="#fff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="' + aim.x.toFixed(1) + '" cy="' + aim.y.toFixed(1) + '" r="10" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="3"/>';
+      if (G.mark) { var mk = S(G.mark); svg += '<circle cx="' + mk.x.toFixed(1) + '" cy="' + mk.y.toFixed(1) + '" r="6" fill="#c49a3a" stroke="#fff" stroke-width="2"/>'; }
+      svg += '<circle cx="' + me.x.toFixed(1) + '" cy="' + me.y.toFixed(1) + '" r="8" fill="#2f7fd6" stroke="#fff" stroke-width="3"/>';
+    }
+    return svg;
+  }
+
+  /* ---------------- the GPS tab ---------------- */
+  window.gpsView = function (t, rd, n) {
+    startWatch(); loadIfNeeded();
+    var i = n - 1, course = rd.courseId && S.courses[rd.courseId];
+    var saved = course && course.greens && course.greens[n];
+    var head = '<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">' + n + '</div>Par ' + ((rd.par || [])[i] || '–') + ' · Index ' + ((rd.si || [])[i] || '–') + '</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>';
+    var back = '<button class="btn block" data-act="holeMode" data-v="card" style="margin-top:4px">📝 Back to the scorecard</button>';
+    if (G.err && !G.pos) return head + '<div class="card small">' + esc(G.err) + '</div>' + back;
+    if (!G.pos) return head + '<div class="card small muted">📍 Finding where you are… Allow location if your phone asks.</div>' + back;
+    if (G.loading && !G.data) return head + '<div class="card small muted">🗺️ Loading the course map…</div>' + back;
+
+    var info = holeInfo(n, G.pos, G.data, saved);
+    var weak = G.pos.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(G.pos.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(G.pos.acc) + ' m</div>';
+    var canSave = course && (!info.centre || info.source === 'saved');
+    var saveBtn = canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
+
+    if (!info.centre) {
+      return head + '<div class="card small">This hole isn\'t on the map yet' + (G.loadErr ? ' (' + esc(G.loadErr) + ')' : '') + '. When you reach the green, stand in the middle and save it, so everyone gets distances to it from then on.</div>' + saveBtn + back;
+    }
+    var far = dist(G.pos, info.centre) > 1500;
+    if (far) return head + '<div class="card small muted">You\'re not on the course yet. Distances appear when you\'re on the ' + ordinal(n) + ' hole.</div>' + back;
+
+    var rows = [];
+    if (info.green) rows.push(['Back', m0(farthestDist(G.pos, info.green))]);
+    rows.push(['Centre', m0(dist(G.pos, info.centre)), 1]);
+    if (info.green) rows.push(['Front', m0(Math.min.apply(null, edgePoints(info.green, G.pos).map(function (p) { return Math.hypot(p.x, p.y); })))]);
+    info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', m0(h.carry)]); rows.push([h.kind, m0(h.reach)]); });
+    var big = m0(dist(G.pos, info.centre)), bigLbl = 'to the centre';
+    if (G.target && G.target.n === n) { big = m0(dist(G.pos, G.target)); bigLbl = 'to target · ' + m0(dist(G.target, info.centre)) + ' m on to the green'; }
+    var shot = G.mark ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, G.pos)) + '</div></div>' : '';
+    var h = head + '<div class="card flush gpsw"><div class="gpsl">' + shot + rows.map(function (r) { return '<div class="gpsd' + (r[2] ? ' hi' : '') + '"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('') + weak + '</div>' +
+      '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, G.pos, n) + '</svg>' +
+      '<div class="gpsbig">' + big + '</div>' +
+      '<div class="gpsbtns"><button data-act="gpsMark" aria-label="' + (G.mark ? 'Stop measuring' : 'Measure a shot') + '" style="background:' + (G.mark ? '#c49a3a' : '#1d8f55') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 L20 4"/><path d="M14 4h6v6"/></svg></button>' +
+      (G.target && G.target.n === n ? '<button data-act="gpsClear" aria-label="Clear target" style="background:#6b726c;color:#fff;font-size:18px">✕</button>' : '') + '</div>' +
+      '<div class="gpstag">' + esc(bigLbl) + '</div></div></div>' +
+      '<p class="tiny muted" style="margin:0 4px 10px">Metres. Tap the hole to set a target. ' + (G.mark ? 'Measuring your shot: walk to your ball, then tap 📏 again to stop.' : 'Tap 📏 where you hit from, then walk to your ball to measure the shot.') + (info.source === 'saved' ? ' Distance is to the green\'s middle, saved by the group.' : ' Map from OpenStreetMap.') + '</p>';
+    return h + saveBtn + back;
+  };
+  function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+
+  /* ---------------- buttons ---------------- */
+  window.gpsActs = {
+    gpsTap: function (el, e) {
+      var d = G.drawnAt; if (!d || !e) return;
+      var svg = el.querySelector('svg'); if (!svg) return;
+      var r = svg.getBoundingClientRect();
+      // The drawing keeps its shape (meet): work out where in the 240 x 560 box you tapped.
+      var scale = Math.min(r.width / d.W, r.height / d.H), ox = r.left + (r.width - d.W * scale) / 2, oy = r.top + (r.height - d.H * scale) / 2;
+      var sx = (e.clientX - ox) / scale, sy = (e.clientY - oy) / scale;
+      if (sx < 0 || sy < 0 || sx > d.W || sy > d.H) return;
+      var vx = (sx - d.W / 2) / d.k + d.cx, vy = -(sy - d.H / 2) / d.k + d.cy;
+      var c = Math.cos(-d.ang), s = Math.sin(-d.ang);
+      var p = unxy({ x: vx * c - vy * s, y: vx * s + vy * c }, d.o);
+      G.target = { lat: p.lat, lon: p.lon, n: d.n };
+      schedule();
+    },
+    gpsClear: function () { G.target = null; schedule(); },
+    gpsMark: function () {
+      if (G.mark) { var d = G.pos ? m0(dist(G.mark, G.pos)) : null; G.mark = null; if (d != null) toast('That shot went ' + d + ' m'); }
+      else if (G.pos) { G.mark = { lat: G.pos.lat, lon: G.pos.lon }; toast('Marked. Walk to your ball.'); }
+      schedule();
+    },
+    gpsSaveGreen: function (el) {
+      var n = +el.dataset.v, cid = el.dataset.c, c = cid && S.courses[cid];
+      if (!c || !G.pos) return toast('Couldn\'t save that green');
+      if (G.pos.acc > 25) return toast('GPS is too rough just now (±' + m0(G.pos.acc) + ' m). Wait a moment and try again.');
+      put('courses', cid, Object.assign({}, c, { greens: Object.assign({}, c.greens || {}, (function (o) { o[n] = { lat: +G.pos.lat.toFixed(6), lon: +G.pos.lon.toFixed(6), by: UI.me || null, ts: Date.now() }; return o; })({})) }));
+      toast('Saved the ' + ordinal(n) + ' green for everyone');
+      schedule();
+    },
+  };
+})();

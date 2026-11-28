@@ -35,6 +35,8 @@ If `config.js` is empty, the shim does nothing and the app runs in local mode wi
 | `supabase/functions/course/index.ts` | Course lookup: Claude searches the web for a scorecard (par, stroke index, rating, slope per tee); cached 180 days |
 | `supabase/functions/weather/index.ts` | Forecasts (Open-Meteo) and pre-round weather roasts, run every 15 minutes by pg_cron |
 | `tests/shim.test.mjs` | `node tests/shim.test.mjs` runs local mode and the adapter against a fake Supabase |
+| `gps.js` | The GPS tab: OpenStreetMap course maps, live distances, targets, shot measuring, saving greens |
+| `tests/gps.test.mjs` | The GPS tab with a simulated position and a made-up mapped hole |
 | `tests/db/protect.test.mjs` | The database rules (account links, chat, roles, change log) in an in-memory Postgres |
 
 ## What the database enforces

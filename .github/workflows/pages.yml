@@ -27,12 +27,13 @@ jobs:
         run: |
           node --check claude-shim.js
           node --check config.js
+          node --check gps.js
           node -e "const s=require('fs').readFileSync('index.html','utf8');const m=s.match(/<script>([\s\S]*?)<\/script>/g);m.forEach((b,i)=>{require('fs').writeFileSync('/tmp/inline'+i+'.js',b.replace(/^<script>|<\/script>$/g,''))})"
           for f in /tmp/inline*.js; do node --check "$f"; done
       - name: Collect the site files (only these are published)
         run: |
           mkdir _site
-          cp index.html config.js claude-shim.js import.html setup.html _site/
+          cp index.html config.js claude-shim.js gps.js import.html setup.html _site/
           for f in banner.jpg banner2.jpg logo.png icon-180.png icon-192.png icon-512.png manifest.webmanifest sw.js; do [ -f "$f" ] && cp "$f" _site/ || true; done
           touch _site/.nojekyll
       - name: Stamp the app version (Sydney time of publishing)

@@ -278,6 +278,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 
 <script src="config.js"></script>
 <script src="claude-shim.js"></script>
+<script src="gps.js"></script>
 <script>
 /* Filled in when the app is published (see .github/workflows/pages.yml), so you can tell which update you have. */
 const APP_VERSION='__APP_VERSION__'.startsWith('__')?'local':'__APP_VERSION__';
@@ -2101,31 +2102,8 @@ function scoreInner(t){
   }
   const i=UI.hole-1;const gps=UI.holeMode==='gps';
   h+=`<div class="seg2"><button class="${gps?'':'on'}" data-act="holeMode" data-v="card">📝 Scorecard</button><button class="${gps?'on':''}" data-act="holeMode" data-v="gps">📍 GPS</button></div>`;
-  if(gps){h+=`<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${UI.hole}</div>Par ${rd.par[i]} · Index ${rd.si[i]}</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>`;
-    h+=`<div class="banner" style="margin-bottom:10px">🚧 <b>Under construction.</b> Live distances are coming with the web app. For now, here's a taste.</div>`;
-    const dl=[['Back edge','142'],['Bunker carry','131'],['Green centre','128',1],['Front edge','119'],['Bunker','104']];
-    h+=`<div class="card flush gpsw"><div class="gpsl">${dl.map(([l,v,hi])=>`<div class="gpsd${hi?' hi':''}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('')}<div class="tiny muted" style="padding:8px 10px 0;text-align:right">Example only</div></div>
-      <div class="gpsm"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="240" height="560" fill="#6f9a5c"/>
-        <g fill="#2f4f2c"><circle cx="30" cy="80" r="38"/><circle cx="210" cy="60" r="44"/><circle cx="20" cy="200" r="30"/><circle cx="225" cy="230" r="34"/><circle cx="28" cy="340" r="36"/><circle cx="215" cy="380" r="30"/><circle cx="40" cy="470" r="34"/><circle cx="205" cy="500" r="38"/><circle cx="150" cy="300" r="20"/><circle cx="72" cy="250" r="16"/></g>
-        <path d="M95 560 C92 480 100 420 104 360 C108 300 98 250 102 200 C106 160 118 140 128 130 L150 140 C140 170 140 210 138 260 C136 320 142 400 140 470 C139 510 140 540 142 560 Z" fill="#8fbf6e"/>
-        <path d="M60 150 C70 220 80 300 75 380" stroke="#c9c3a8" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
-        <ellipse cx="128" cy="110" rx="34" ry="30" fill="#a7d98a"/>
-        <ellipse cx="168" cy="118" rx="12" ry="16" fill="#ece3c4"/><ellipse cx="160" cy="268" rx="16" ry="11" fill="#ece3c4"/><ellipse cx="62" cy="430" rx="12" ry="9" fill="#ece3c4"/>
-        <ellipse cx="185" cy="230" rx="30" ry="36" fill="#86b96a" opacity=".7"/>
-        <rect x="108" y="470" width="30" height="16" rx="4" fill="#9ccc7c"/>
-        <line x1="123" y1="470" x2="128" y2="110" stroke="#fff" stroke-width="3"/><line x1="123" y1="470" x2="128" y2="110" stroke="#1d2420" stroke-width="1"/>
-        <circle cx="128" cy="110" r="26" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="4"/>
-        <circle cx="128" cy="110" r="17" fill="none" stroke="#2f7fd6" stroke-width="2.5"/>
-        <circle cx="128" cy="110" r="2.5" fill="#1d2420"/>
-        <circle cx="123" cy="470" r="8" fill="#2f7fd6" stroke="#fff" stroke-width="3"/>
-      </svg>
-      <div class="gpsbig">128</div>
-      <div class="gpsbtns"><button aria-label="Measure a shot" style="background:#1d8f55"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 L20 4"/><path d="M14 4h6v6"/></svg></button><button aria-label="Move the pin" style="background:#1d8f55"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h11l-3 4 3 4H6"/></svg></button><button aria-label="Nearest the pin" style="background:#c49a3a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button><button aria-label="Add a target" style="background:#6b726c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-      <div class="gpstag">Example hole</div></div></div>
-      <p class="tiny muted" style="margin:0 4px 10px">Distances to the green and hazards, a satellite view of each hole, tap-to-target, and drives measured for the longest drive comp.</p>
-      <button class="btn block" data-act="holeMode" data-v="card" style="margin-top:4px">📝 Back to the scorecard</button>`;
-    return h}
+  if(gps){h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';return h}
+  if(window.gpsStop)gpsStop(); // not on the GPS tab: stop using location
   h+=`<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${UI.hole}</div>Par ${rd.par[i]} · Index ${rd.si[i]}</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>`;
   h+=`<div class="card flush">`;
   scoreList(t,rd,UI.group).forEach(pid=>{
@@ -3502,6 +3480,8 @@ function autoLink(){if(autoLinked||TEST||COMP!=='main'||!uid||loaded.size<COLS.l
   Object.entries(S.members).forEach(([k,x])=>{if(k!==uid&&x&&x.playerId===want)del('members',k)});
   put('members',uid,{playerId:want,ts:Date.now(),by:'owner'})}
 
+/* GPS tab buttons live in gps.js */
+if(window.gpsActs)Object.assign(ACT,window.gpsActs);else document.addEventListener('DOMContentLoaded',()=>{if(window.gpsActs)Object.assign(ACT,window.gpsActs)});
 /* ---------- Course lookup in the Add course form ---------- */
 var LOOK=null;
 ACT.courseLook=async(el)=>{const inp=$('#lookName'),st=$('#lookStatus'),box=$('#lookTees');const name=(inp&&inp.value||'').trim();if(!name){st.textContent='Type the course name first.';return}
