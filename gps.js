@@ -273,6 +273,8 @@
 
     if (!POS.preview && (POS.rawAcc || POS.acc) > 400) return head + '<div class="card small">📍 Your phone is sharing only an <b>approximate</b> location, so distances would be way off. Turn on <b>Precise Location</b>: on iPhone, Settings › Privacy & Security › Location Services › Safari Websites (or Chrome) › Precise Location. On Android, allow <b>precise</b> location when asked.</div>' + checkCard(t, rd, n) + back;
     var info = holeInfo(n, POS, DATA, saved);
+    G.ctx = { tripId: t && t.id, roundId: rd.id, n: n, tee: info.line ? info.line[0] : null };
+    var ldHere = !POS.preview && typeof feat === 'function' && typeof compHole === 'function' && feat(t, 'ld') && compHole(t, rd, 'ld') === n - 1;
     var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(POS.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(POS.acc) + ' m' + (G.steady ? ' · steady' : '') + '</div>';
     var canSave = !POS.preview && course && (!info.centre || info.source === 'saved');
     var saveBtn = canSave && G.saving ? '<div class="card small muted" style="margin-top:8px">⏳ Saving the ' + ordinal(n) + ' green: stand still in the middle…</div>' : canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
@@ -290,17 +292,26 @@
     info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', m0(h.carry)]); rows.push([h.kind, m0(h.reach)]); });
     var big = m0(dist(POS, info.centre)), bigLbl = 'to the centre';
     if (G.target && G.target.n === n) { big = m0(dist(POS, G.target)); bigLbl = 'to target · ' + m0(dist(G.target, info.centre)) + ' m on to the green'; }
-    var shot = G.mark && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, POS)) + '</div></div>' : '';
+    var shot = G.mark && G.mark.n === n && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, POS)) + '</div></div>' : '';
     var h = head + '<div class="card flush gpsw"><div class="gpsl">' + shot + rows.map(function (r) { return '<div class="gpsd' + (r[2] ? ' hi' : '') + '"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('') + weak + '</div>' +
       '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, POS, n) + '</svg>' +
       '<div class="gpsbig">' + big + '</div>' +
-      '<div class="gpsbtns"><button data-act="gpsMark" aria-label="' + (G.mark ? 'Stop measuring' : 'Measure a shot') + '" style="background:' + (G.mark ? '#c49a3a' : '#1d8f55') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 L20 4"/><path d="M14 4h6v6"/></svg></button>' +
+      '<div class="gpsbtns">' +
       (G.target && G.target.n === n ? '<button data-act="gpsClear" aria-label="Clear target" style="background:#6b726c;color:#fff;font-size:18px">✕</button>' : '') + '</div>' +
       '<div class="gpstag">' + esc(bigLbl) + '</div></div></div>' +
       (POS.preview ? '<div class="banner" style="margin:0 0 8px">👀 Preview of ' + esc(G.preview.label) + ' from the ' + ordinal(n) + ' tee. <a href="#" data-act="gpsPreviewOff">Back to live</a></div>' : '') +
-      '<p class="tiny muted" style="margin:0 4px 10px">Metres. Tap the hole to set a target. ' + (G.mark ? 'Measuring your shot: walk to your ball, then tap 📏 again to stop.' : 'Tap 📏 where you hit from, then walk to your ball to measure the shot.') + (info.source === 'saved' ? ' Distance is to the green\'s middle, saved by the group.' : ' Map from OpenStreetMap.') + '</p>';
+      (POS.preview ? '' : shotButtons(n, ldHere)) +
+      '<p class="tiny muted" style="margin:0 4px 10px">Metres. Tap the hole to set a target.' + (info.source === 'saved' ? ' Distance is to the green\'s middle, saved by the group.' : ' Map from OpenStreetMap.') + '</p>';
     return h + saveBtn + back;
   };
+  function shotButtons(n, ldHere) {
+    var ld = ldHere ? '<div class="tiny" style="margin:0 2px 6px;color:var(--gold);font-weight:600">🚀 Longest drive hole: your drive is saved automatically when you tap At my ball.</div>' : '';
+    if (G.mark && G.mark.n === n) {
+      return '<div class="card" style="padding:10px 12px">' + ld + '<div class="small" style="margin-bottom:8px">Shot so far: <b>' + m0(dist(G.mark, G.pos)) + ' m</b>. Walk to your ball, then tap At my ball.</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="gpsAtBall" style="flex:1;min-width:150px">📍 At my ball</button><button class="btn ghost" data-act="gpsCancelShot">Cancel</button></div></div>';
+    }
+    return '<div class="card" style="padding:10px 12px">' + ld + '<button class="btn sec block" data-act="gpsHit">🏌️ Hit shot</button><div class="tiny muted" style="margin-top:6px">Tap when you hit, then At my ball when you reach it.</div></div>';
+  }
   function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 
   /* ---------------- buttons ---------------- */
@@ -351,9 +362,27 @@
     },
     gpsPreview: function () { if (G.preview) { G.preview.on = true; G.target = null; schedule(); } },
     gpsPreviewOff: function () { if (G.preview) { G.preview.on = false; G.target = null; schedule(); } },
-    gpsMark: function () {
-      if (G.mark) { var d = G.pos ? m0(dist(G.mark, G.pos)) : null; G.mark = null; if (d != null) toast('That shot went ' + d + ' m'); }
-      else if (G.pos) { G.mark = { lat: G.pos.lat, lon: G.pos.lon }; toast('Marked. Walk to your ball.'); }
+    gpsHit: function () {
+      if (!G.pos || !G.ctx) return toast('Waiting for a GPS signal…');
+      var c = G.ctx;
+      G.mark = { lat: G.pos.lat, lon: G.pos.lon, n: c.n, tripId: c.tripId, roundId: c.roundId, fromTee: !c.tee || dist(G.pos, c.tee) <= 40 };
+      toast('Marked. Walk to your ball, then tap At my ball.');
+      schedule();
+    },
+    gpsCancelShot: function () { G.mark = null; schedule(); },
+    gpsAtBall: function () {
+      var m = G.mark; if (!m || !G.pos) return;
+      var d = m0(dist(m, G.pos)); G.mark = null;
+      var t = typeof curTrip === 'function' && curTrip(), rd = t && typeof roundOf === 'function' && roundOf(t, m.roundId);
+      var isLd = t && rd && t.id === m.tripId && typeof feat === 'function' && feat(t, 'ld') && compHole(t, rd, 'ld') === m.n - 1;
+      if (isLd && m.fromTee && UI.me && typeof saveComp === 'function') {
+        saveComp(rd.id, UI.me, 'ld', d);
+        toast('🚀 ' + d + ' m saved as your longest drive on the ' + ordinal(m.n) + '. Change it on the scorecard if it\'s not right.');
+      } else if (isLd && !m.fromTee) {
+        toast('That shot went ' + d + ' m. Not saved as your drive, because it wasn\'t hit from the tee.');
+      } else {
+        toast('That shot went ' + d + ' m');
+      }
       schedule();
     },
     gpsSaveGreen: function (el) {

@@ -52,7 +52,7 @@ await pg.evaluate(() => {
   f.insert('players', 'p1', { name: 'Dave Wheatley', ga: 20 });
   f.insert('members', 'uid-mel', { playerId: 'p1' });
   f.insert('courses', 'c1', { name: 'Test Links', par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) });
-  f.insert('trips', 't1', { name: 'Test trip', start: d, end: d, players: ['p1'], rounds: [{ id: 'r1', name: 'Round 1', courseId: 'c1', courseName: 'Test Links', date: d, tee: '07:00', par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) }] });
+  f.insert('trips', 't1', { name: 'Test trip', start: d, end: d, players: ['p1'], rounds: [{ id: 'r1', name: 'Round 1', courseId: 'c1', courseName: 'Test Links', date: d, tee: '07:00', ldHole: 0, par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) }] });
   f.insert('config', 'main', { currentTripId: 't1', roles: { admin: ['p1'] } });
 });
 await pg.waitForFunction(() => S.trips.t1 && S.courses.c1 && UI.me === 'p1');
@@ -84,16 +84,27 @@ const tg = await pg.evaluate(() => [+document.querySelector('.gpsbig').textConte
 ok(near(tg[0], 175, 4) && /17\d m on to the green/.test(tg[1]), `tapping halfway shows ${tg[0]} m to the target and the rest to the green (${tg[1]})`);
 await pg.evaluate(() => ACT.gpsClear());
 
-// ---- Measure a drive: mark on the tee, walk 230 m up the fairway
-await pg.evaluate(() => ACT.gpsMark());
+// ---- Measure a drive on the longest drive hole: Hit shot on the tee, walk 230 m, At my ball
+ok(await pg.evaluate(() => !!document.querySelector('[data-act=gpsHit]') && /Longest drive hole/.test(document.getElementById('view').textContent)), 'there is a Hit shot button, and it says this is the longest drive hole');
+await pg.evaluate(() => ACT.gpsHit());
+await open(1);
+ok(await pg.evaluate(() => !!document.querySelector('[data-act=gpsAtBall]') && !!document.querySelector('[data-act=gpsCancelShot]')), 'after Hit shot, there are At my ball and Cancel buttons');
 await ctx.setGeolocation({ latitude: T.lat + mN(230), longitude: T.lon, accuracy: 5 });
 await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.199, null, { timeout: 10000 });
 await pg.evaluate(() => render());
 n = await nums();
 ok(near(n.Shot, 230, 2) && near(n.Centre, 120, 2), `walking to the ball measures the shot (${n.Shot} m) and updates the distance (${n.Centre} m to go)`);
 ok(!('Water' in n), "water you've already passed isn't listed");
-await pg.evaluate(() => ACT.gpsMark());
-ok(await pg.evaluate(() => /That shot went 23\d m/.test(document.getElementById('toast').textContent)), 'stopping says how far the shot went');
+await pg.evaluate(() => ACT.gpsAtBall());
+ok(await pg.evaluate(() => /23\d m saved as your longest drive on the 1st/.test(document.getElementById('toast').textContent)), 'At my ball says how far the drive went and that it was saved');
+await pg.waitForFunction(() => { const c = S.scores[cid('t1', 'r1', 'p1')]; return c && c.ld >= 229 && c.ld <= 231; }, null, { timeout: 5000 });
+ok(true, 'the drive is saved as your longest drive on the scorecard');
+// A second shot on the same hole (not from the tee) doesn't replace the drive
+await pg.evaluate(() => ACT.gpsHit());
+await ctx.setGeolocation({ latitude: T.lat + mN(330), longitude: T.lon, accuracy: 5 });
+await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.1971, null, { timeout: 10000 });
+await pg.evaluate(() => ACT.gpsAtBall());
+ok(await pg.evaluate(() => /wasn't hit from the tee/.test(document.getElementById('toast').textContent) && S.scores[cid('t1', 'r1', 'p1')].ld <= 231), "a second shot isn't saved over your drive");
 
 // ---- A hole that isn't mapped: save the green while standing on it
 await ctx.setGeolocation({ latitude: T.lat + mN(500), longitude: T.lon + mE(100), accuracy: 4 });
