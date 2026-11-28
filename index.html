@@ -525,7 +525,7 @@ function modalTest(){const t=curTrip();const ps=Object.entries(S.players).sort((
   ${t&&rounds(t).length?`<div style="margin-top:14px"><div class="tiny muted" style="text-transform:uppercase;font-weight:600;letter-spacing:.04em;margin-bottom:6px">🎬 Mock trip for ${esc(t.name)}</div>${MOCK_STAGES.map(([k,l,d])=>`<button class="btn sec block" style="margin-bottom:6px;text-align:left" data-act="mockStage" data-v="${k}"><b>${l}</b><div class="tiny muted" style="font-weight:400">${d}</div></button>`).join('')}<p class="tiny muted" style="margin:0">Run them in order. Each one also moves the pretend date to suit. Copy the real data in again to start over.</p></div>`:''}
   <div style="margin-top:14px"><button class="btn sec block" data-act="testCopy">↻ Copy real data in again</button><p class="tiny muted" id="testStatus" style="margin:6px 0 0">Replaces all test data with a fresh copy of the real Clubhouse.</p></div>
   <button class="btn block" data-act="testExit" style="margin-top:14px;background:#1a1a1a">Exit Test mode</button>`)}
-function syncMe(){if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v&&S.players[v]){UI.me=v;return}}if(MODE==='live'){const m=uid&&S.members[uid];UI.me=m&&S.players[m.playerId]?m.playerId:null}}
+function syncMe(){if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v&&S.players[v]){UI.me=v;return}}if(MODE==='live'){autoLink();const m=uid&&S.members[uid];UI.me=m&&S.players[m.playerId]?m.playerId:null}}
 async function setMe(pid){
   if(MODE==='live'){
     if(!uid){toast('Sign in to claim your player');return}
@@ -3464,15 +3464,33 @@ function accessCard(){if(!accessOn())return '';accessLoad();
   const pend=ACCESS.pending||[],ok=ACCESS.approved||[];let h='';
   if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;
   h+=`<div class="sec-title">Who can sign in (${ok.length})</div><div class="card small muted" style="padding:10px 14px">Only these emails can open the Clubhouse. Anyone else can ask to join from the sign-in screen.</div>`;
-  h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div>${a.name?`<div class="tiny muted">${esc(a.email)}</div>`:''}</div>${a.owner?'':`<button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div>`).join('')}</div>`;
-  h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><button class="btn block" type="submit">Add</button></form>`;
+  h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div><div class="tiny muted">${a.name?esc(a.email)+' · ':''}${a.player&&S.players[a.player]?'Plays as '+esc(nameOf(a.player)):a.owner?'Links themselves':'No player linked'}</div></div><div class="row" style="gap:6px;flex-wrap:wrap">${a.owner?'':`<button class="btn sm sec" data-act="accLink" data-v="${esc(a.email)}">Player</button><button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div></div>`).join('')}</div>`;
+  h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><label class="f"><span>Their player</span>${accPlayerSelect('','')}</label><button class="btn block" type="submit">Add</button></form>`;
   return h}
 async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}}
 ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCESS&&ACCESS.pending)||[]).find(x=>x.email===em);const who=p?p.name:em;
-  if(ok)return accessRpc('access_decide',{p_email:em,p_approve:true},`${who} can sign in now`);
+  if(ok)return accPickModal(em,who,'approve');
   askYes(`Decline ${who}? They won't be able to ask again.`,()=>accessRpc('access_decide',{p_email:em,p_approve:false},`${who} declined`),'Decline')};
 ACT.accRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em}? They won't be able to open the Clubhouse until you add them again.`,()=>accessRpc('access_remove',{p_email:em},'Removed'),'Remove')};
-FORMS.accAdd=(fd,f)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!em)return;accessRpc('access_add',{p_email:em,p_name:String(fd.get('name')||'').trim()},'Added. They can sign in now').then(()=>{try{f.reset()}catch(e){}})};
+FORMS.accAdd=(fd,f)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!em)return;accessRpc('access_add',{p_email:em,p_name:String(fd.get('name')||'').trim(),p_player:fd.get('player')||null},'Added. They can sign in now').then(()=>{try{f.reset()}catch(e){}})};
+/* Linking people to players. The choice is saved with their approval; their app links it the first time they sign in. */
+function accTakenBy(pid,exceptEmail){const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.player===pid&&x.email!==exceptEmail);return a?(a.name||a.email):''}
+function accGuess(name){const n=String(name||'').trim().toLowerCase();if(!n)return '';const first=n.split(/\s+/)[0];const ids=Object.keys(S.players);
+  return ids.find(id=>[P(id).name,P(id).nick].some(x=>x&&String(x).toLowerCase()===n))||ids.find(id=>[P(id).name,P(id).nick].some(x=>x&&String(x).toLowerCase().split(/\s+/)[0]===first))||''}
+function accPlayerSelect(sel,email){const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+  return `<select name="player"><option value="">No player for now (they pick on first sign-in)</option>${ids.map(id=>{const t=accTakenBy(id,email);return `<option value="${esc(id)}" ${id===sel?'selected':''}>${esc(nameOf(id))}${t?' · set for '+esc(t):''}</option>`}).join('')}</select>`}
+function accPickModal(email,who,mode){const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===email);const sel=mode==='link'?(a&&a.player)||'':accGuess(who);
+  openModal(mHead(mode==='approve'?'Approve '+esc(who):'Player for '+esc(who))+`<form data-form="accPick" data-email="${esc(email)}" data-mode="${mode}" data-who="${esc(who)}"><p class="small muted" style="margin-top:0">${esc(email)}</p><label class="f"><span>Which player are they?</span>${accPlayerSelect(sel,email)}</label><p class="tiny muted">They'll be linked to this player the first time they sign in, so their scores, bets and roles follow them. If the player is linked to an old login, this replaces it.</p><button class="btn block" type="submit">${mode==='approve'?'Approve':'Save'}</button></form>`)}
+ACT.accLink=(el)=>{const em=el.dataset.v;const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===em);accPickModal(em,(a&&a.name)||em,'link')};
+FORMS.accPick=(fd,f)=>{const em=f.dataset.email,who=f.dataset.who,pl=fd.get('player')||null;closeModal();
+  if(f.dataset.mode==='approve')return accessRpc('access_decide',{p_email:em,p_approve:true,p_player:pl},`${who} can sign in now${pl?' as '+nameOf(pl):''}`);
+  accessRpc('access_link',{p_email:em,p_player:pl},pl?`${who} will play as ${nameOf(pl)}`:'Player link cleared')};
+/* On sign-in, apply the player the owner chose for this login (real Manly Masters data only). */
+var autoLinked=false;
+function autoLink(){if(autoLinked||TEST||COMP!=='main'||!uid||loaded.size<COLS.length)return;const want=window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.player_id;if(!want||!S.players[want])return;autoLinked=true;
+  const m=S.members[uid];if(m&&m.playerId===want)return;
+  Object.entries(S.members).forEach(([k,x])=>{if(k!==uid&&x&&x.playerId===want)del('members',k)});
+  put('members',uid,{playerId:want,ts:Date.now(),by:'owner'})}
 
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);

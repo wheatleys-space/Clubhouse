@@ -99,9 +99,20 @@ async function page(live, noSession) {
   const card = await pg.evaluate(() => accessCard());
   ok(/Asking to join \(1\)/.test(card) && /Big Kev/.test(card) && /Approve/.test(card), 'owner sees "Asking to join" with Approve and Decline');
   ok(await pg.evaluate(() => accessActions().some(a => /Big Kev wants to join/.test(a.text))), 'owner gets a to-do when someone wants to join');
-  await pg.evaluate(() => { const b = document.createElement('button'); b.dataset.v = 'mate@example.com'; b.dataset.ok = '1'; return ACT.accDecide(b); });
+  await pg.evaluate(() => { window.__fake.insert('players', 'p_kev', { name: 'Kevin Smith', nick: 'Big Kev' }); window.__fake.insert('players', 'p_dave', { name: 'Dave Wheatley' }); });
+  await pg.waitForFunction(() => S.players.p_kev && S.players.p_dave);
+  await pg.evaluate(() => { const b = document.createElement('button'); b.dataset.v = 'mate@example.com'; b.dataset.ok = '1'; ACT.accDecide(b); });
+  ok(await pg.evaluate(() => { const sel = document.querySelector('form[data-form=accPick] select[name=player]'); return sel && sel.value === 'p_kev'; }), 'Approve asks which player, and suggests a match by name');
+  await pg.evaluate(() => { const f = document.querySelector('form[data-form=accPick]'); FORMS.accPick(new FormData(f), f); });
   await pg.waitForFunction(() => window.__decided && ACCESS.pending.length === 0);
-  ok(await pg.evaluate(() => window.__decided.p_email === 'mate@example.com' && window.__decided.p_approve === true), 'Approve calls access_decide for that email');
+  ok(await pg.evaluate(() => window.__decided.p_email === 'mate@example.com' && window.__decided.p_approve === true && window.__decided.p_player === 'p_kev'), 'Approve saves the chosen player with the approval');
+
+  // First sign-in: the owner's chosen player is linked, replacing an old login's link
+  await pg.evaluate(() => { window.__fake.insert('members', 'old-artifact-uid', { playerId: 'p_dave' }); });
+  await pg.waitForFunction(() => S.members['old-artifact-uid']);
+  await pg.evaluate(() => { window.CLUBHOUSE_ME = { player_id: 'p_dave' }; autoLinked = false; syncMe(); });
+  await pg.waitForFunction(() => window.__fake.store.has('members\u0000uid-mel') && !window.__fake.store.has('members\u0000old-artifact-uid'));
+  ok(await pg.evaluate(() => window.__fake.store.get('members\u0000uid-mel').data.playerId === 'p_dave'), 'first sign-in links the chosen player and releases the old link');
   ok(errors.length === 0, 'no page errors in live mode ' + errors.join(' | '));
   await ctx.close();
 }
