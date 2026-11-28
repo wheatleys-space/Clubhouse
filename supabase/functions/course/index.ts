@@ -14,8 +14,8 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 
-// Lookups run on Sonnet (about half Opus's cost); ratings are checked by hand with "Find ratings".
-const MODEL = Deno.env.get("CLAUDE_COURSE_MODEL") || "claude-sonnet-5-5";
+// Lookups focus on par and stroke index; ratings are checked by hand with "Find ratings".
+const MODEL = Deno.env.get("CLAUDE_COURSE_MODEL") || "claude-opus-5-5";
 const PRICES: Record<string, { in: number; out: number }> = {
   "claude-opus-5-5": { in: 4, out: 20 },
   "claude-sonnet-5-5": { in: 2, out: 10 },
