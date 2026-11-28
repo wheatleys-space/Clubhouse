@@ -26,4 +26,4 @@ jobs:
       - name: Deploy
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy claude --project-ref lbllimydqbxkssyzdfko --use-api --no-verify-jwt
+        run: supabase functions deploy claude --remote=lbllimydqbxkssyzdfko --use-api --no-verify-jwt --yes
