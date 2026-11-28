@@ -119,6 +119,19 @@ drop policy if exists clubhouse_upload on storage.objects;
 create policy clubhouse_upload on storage.objects for insert to authenticated
   with check (bucket_id = 'clubhouse' and public.is_allowed());
 
+-- ---------- Table permissions ----------
+-- Newer Supabase projects don't grant these automatically. Row-level security
+-- (above) still decides which rows each person can actually touch.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select on public.usage to authenticated;
+grant all on public.docs, public.locks, public.usage, public.allowed_users, public.heartbeat to service_role;
+grant execute on function public.clubhouse_me() to authenticated;
+grant execute on function public.acquire_lock(text, text, integer) to authenticated;
+grant execute on function public.is_allowed() to authenticated, service_role;
+grant execute on function public.is_owner() to authenticated, service_role;
+grant execute on function public.add_usage(text, bigint, bigint, numeric) to service_role;
+
 -- ---------- Keep the free project awake ----------
 -- Free projects pause after about a week of quiet. This makes a small real
 -- write every two days, and the GitHub keep-alive workflow calls ping() too.
