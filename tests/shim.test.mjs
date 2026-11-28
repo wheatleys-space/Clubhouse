@@ -116,6 +116,9 @@ async function page(live, noSession) {
   await pg.click('[data-act=courseTee][data-i="0"]');
   const filled = await pg.evaluate(() => { const f = document.querySelector('#sheet form[data-form=course]'); return { name: f.name.value, rating: f.rating.value, slope: f.slope.value, p2: f.par1.value, s2: f.si1.value, s18: f.si17.value, status: document.getElementById('lookStatus').textContent }; });
   ok(filled.name === 'Bonville Golf Resort, Blue tees' && filled.rating === '73.2' && filled.slope === '134' && filled.p2 === '5' && filled.s2 === '1' && filled.s18 === '14' && /Check it against the scorecard/.test(filled.status), 'picking tees fills name, rating, slope, par and stroke index, and asks you to check');
+  await pg.click('[data-act=courseLook][data-fresh="1"]');
+  await pg.waitForFunction(() => window.__courseReq && window.__courseReq.fresh === true && document.querySelectorAll('[data-act=courseTee]').length === 2);
+  ok(true, '"Search again" skips the remembered result');
   await pg.click('[data-act=courseTee][data-i="1"]');
   ok(await pg.evaluate(() => /Not found: rating and slope/.test(document.getElementById('lookStatus').textContent) && document.querySelector('#sheet form[data-form=course]').rating.value === ''), 'missing numbers are left blank and flagged, never guessed');
   await pg.evaluate(() => closeModal());

@@ -3496,11 +3496,12 @@ function autoLink(){if(autoLinked||TEST||COMP!=='main'||!uid||loaded.size<COLS.l
 /* ---------- Course lookup in the Add course form ---------- */
 var LOOK=null;
 ACT.courseLook=async(el)=>{const inp=$('#lookName'),st=$('#lookStatus'),box=$('#lookTees');const name=(inp&&inp.value||'').trim();if(!name){st.textContent='Type the course name first.';return}
-  el.disabled=true;box.innerHTML='';st.textContent='Searching the web for '+name+'… this can take up to a minute.';
-  try{LOOK=await courseLookup(name);
+  const fresh=el.dataset.fresh==='1';const btns=document.querySelectorAll('[data-act=courseLook]');btns.forEach(b=>b.disabled=true);box.innerHTML='';st.textContent='Searching the web for '+name+'… this can take up to a minute.';
+  try{LOOK=await courseLookup(name,'',fresh);
     box.innerHTML=(LOOK.tees||[]).map((t,i)=>`<button type="button" class="btn sm sec" data-act="courseTee" data-i="${i}">${esc(t.tee)}${t.gender?' · '+esc(t.gender):''}${t.rating!=null?' · '+t.rating+(t.slope!=null?'/'+t.slope:''):''} · par ${sum(t.par)}</button>`).join('');
+    box.innerHTML+=`<button type="button" class="btn sm ghost" data-act="courseLook" data-fresh="1">↻ Search again</button>`;
     st.innerHTML=`Found <b>${esc(LOOK.name)}</b>${LOOK.cached?' (looked up before)':''}. Pick your tees.`}
-  catch(e){st.textContent=(e&&e.message)||'Couldn\'t look that up just now. Scan the card instead.'}finally{el.disabled=false}};
+  catch(e){st.textContent=(e&&e.message)||'Couldn\'t look that up just now. Scan the card instead.'}finally{document.querySelectorAll('[data-act=courseLook]').forEach(b=>b.disabled=false)}};
 ACT.courseTee=(el)=>{const t=LOOK&&LOOK.tees[+el.dataset.i];const form=document.querySelector('#sheet form[data-form=course]');if(!t||!form)return;
   form.name.value=`${LOOK.name}, ${t.tee} tees${t.gender==='women'?' (women)':''}`;form.rating.value=t.rating??'';form.slope.value=t.slope??'';
   t.par.forEach((v,i)=>{if(form['par'+i])form['par'+i].value=v});if(t.si)t.si.forEach((v,i)=>{if(form['si'+i])form['si'+i].value=v});

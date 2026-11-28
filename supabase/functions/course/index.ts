@@ -60,14 +60,16 @@ function cleanTee(t: any): Tee | null {
 
 const PROMPT = (name: string, tee: string) => `Find the official scorecard for the golf course "${name}"${tee ? ` (they play the ${tee} tees)` : ""}. It's most likely in Australia.
 
-Always search the web first: don't answer from memory. Prefer the club's own website or scorecard, then Golf Australia or the state golf body, then reputable golf sites. Be quick: use at most 3 searches, and fetch only the one or two pages that actually show the numbers.
+Always search the web first: don't answer from memory. Work quickly: at most 4 searches and 3 page fetches.
+1. Find the scorecard (par and stroke index per hole): the club's own website first, then reputable golf sites.
+2. Club scorecards often leave out ratings. If any set of tees is missing its course rating or slope, search specifically for "<course name> course rating slope" and check rating sites such as Golf Australia, the state golf body, GolfPass or other course directories.
 
 For each set of tees you can find (men's and women's separately if they differ), give:
 - par for every hole (holes 1 to 18, or 1 to 9 for a 9-hole course)
 - stroke index (handicap index) for every hole, using the matching men's or women's row
-- course rating (scratch rating) and slope rating for those tees, if published
+- course rating (scratch rating, usually with one decimal place, e.g. 74.8) and slope rating (a whole number, e.g. 132) for those tees, if published
 
-Copy numbers exactly as published. Never guess or fill in a number you didn't see: use null instead.
+Copy numbers exactly as published, keeping the decimal place on ratings. If sources disagree, prefer the one that shows the decimal, then the most official. Never guess or fill in a number you didn't see: use null instead.
 
 Finish with a JSON object in a \`\`\`json code block and nothing after it:
 {"name": "official course name", "tees": [{"tee": "Blue", "gender": "men", "par": [18 integers], "si": [18 integers], "rating": 72.4, "slope": 131}], "sources": ["urls you took numbers from"]}
@@ -123,8 +125,8 @@ Deno.serve(async (req) => {
         system: "You look up golf course scorecards accurately and quickly. Use Australian English. Never use em dashes.",
         output_config: { effort: "medium" },
         tools: [
-          { type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "AU" } },
-          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 2, max_content_tokens: 8000 },
+          { type: "web_search_20260209", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "AU" } },
+          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3, max_content_tokens: 8000 },
         ],
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
