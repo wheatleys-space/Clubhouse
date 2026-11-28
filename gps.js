@@ -206,14 +206,27 @@
   }
 
   /* ---------------- the GPS tab ---------------- */
+  // "Gold Creek CC (Canberra) – White" -> name "Gold Creek Country Club", place "Canberra".
+  var TEES = /\b(blue|white|red|black|gold|yellow|green|silver|championship|members|forward|back)(\s+tees?)?\s*$/i;
+  function tidyCourse(raw) {
+    var s = String(raw || '').replace(/\s+[–—-]\s+.*$/, '').replace(/,.*$/, '');
+    var place = (s.match(/\(([^)]+)\)/) || [])[1] || '';
+    s = s.replace(/\([^)]*\)/g, ' ').replace(TEES, '').replace(/\bCC\b/, 'Country Club').replace(/\bGC\b/, 'Golf Club').replace(/\bG&CC\b/i, 'Golf & Country Club').replace(/\s+/g, ' ').trim();
+    return { name: s, place: place.trim() };
+  }
+  window.gpsTidyCourse = tidyCourse;
   function courseName(rd) {
     var c = rd.courseId && S.courses[rd.courseId];
-    return String((c && c.name) || rd.courseName || '').replace(/,.*$/, '').replace(/\s+(blue|white|red|black|gold|yellow|green)\s+tees?$/i, '').trim();
+    return tidyCourse((c && c.name) || rd.courseName || '').name;
+  }
+  function coursePlace(t, rd) {
+    var c = rd.courseId && S.courses[rd.courseId];
+    return tidyCourse((c && c.name) || rd.courseName || '').place || (t && (t.weatherPlace || t.venue)) || '';
   }
   function checkCard(t, rd, n) {
     var p = G.preview, name = courseName(rd);
     if (G.checking) return '<div class="card small muted">🔎 Looking up ' + esc(name) + ' on the map…</div>';
-    if (!p || p.for !== name) return '<button class="btn sec block" data-act="gpsCheck" data-c="' + esc(name) + '" data-v="' + esc((t && (t.venue || '')) || '') + '" style="margin-top:8px">🔎 Check ' + esc(name || 'this course') + '\'s map</button>';
+    if (!p || p.for !== name) return '<button class="btn sec block" data-act="gpsCheck" data-c="' + esc(name) + '" data-v="' + esc(coursePlace(t, rd)) + '" style="margin-top:8px">🔎 Check ' + esc(name || 'this course') + '\'s map</button>';
     if (p.err) return '<div class="card small">' + esc(p.err) + '</div>';
     var full = p.holes >= 18 && p.greens >= 18, some = p.holes > 0;
     return '<div class="card small">' + (full ? '✅' : some ? '⚠️' : '❌') + ' <b>' + esc(p.label) + '</b>: ' + p.holes + ' numbered ' + (p.holes === 1 ? 'hole' : 'holes') + ', ' + p.greens + ' greens on the map. ' +
@@ -290,12 +303,19 @@
       var name = el.dataset.c, near = el.dataset.v || '';
       if (!name) return;
       G.checking = true; schedule();
-      var q = new URLSearchParams({ q: name, format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
-      fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
-        res = res || [];
-        var golf = res.filter(function (r) { return r.type === 'golf_course' || /golf/i.test(r.display_name || ''); });
-        var pick = golf.filter(function (r) { return near && (r.display_name || '').toLowerCase().indexOf(near.toLowerCase()) >= 0; })[0] || golf[0];
-        if (!pick) throw { msg: 'Couldn\'t find ' + name + ' on OpenStreetMap. You can still save each green on the day.' };
+      var bare = name.replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
+      var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf' + (near ? ' ' + near : '')].filter(function (x, i, a) { return x.trim() && a.indexOf(x) === i; });
+      var search = function (i) {
+        if (i >= tries.length) return Promise.resolve(null);
+        var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
+        return fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
+          var golf = (res || []).filter(function (r) { return r.type === 'golf_course' || /golf/i.test((r.name || '') + ' ' + (r.display_name || '')); });
+          var pick = golf.filter(function (r) { return near && (r.display_name || '').toLowerCase().indexOf(near.toLowerCase()) >= 0; })[0] || golf[0];
+          return pick || search(i + 1);
+        });
+      };
+      search(0).then(function (pick) {
+        if (!pick) throw { msg: 'Couldn\'t find ' + name + (near ? ' near ' + near : '') + ' on OpenStreetMap. You can still save each green on the day.' };
         var c = { lat: +pick.lat, lon: +pick.lon };
         return fetchMap(c).then(function (j) {
           var d = parse(j, c);
