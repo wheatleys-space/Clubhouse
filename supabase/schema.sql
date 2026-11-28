@@ -373,3 +373,14 @@ select cron.schedule('clubhouse-weather', '*/15 * * * *', $$
     timeout_milliseconds := 60000
   );
 $$);
+
+-- ---------- Course lookup cache ----------
+-- Scorecards found by course lookup, so each course is only paid for once.
+create table if not exists public.course_cache (
+  key         text primary key,
+  result      jsonb not null,
+  created_at  timestamptz not null default now()
+);
+alter table public.course_cache enable row level security;
+-- No policies: only the `course` Edge Function (server key) reads and writes it.
+grant all on public.course_cache to service_role;

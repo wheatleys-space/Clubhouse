@@ -252,6 +252,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .dotbadge{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:12.5px;font-weight:700;text-align:center;line-height:18px;padding:0 5px;margin-left:6px}
 .scanbox{border:1.5px dashed var(--fairway);border-radius:12px;padding:12px;text-align:center;margin-bottom:12px;background:#f3f8f2}
 .scanbox input{display:none}
+.lookbox{border:1.5px solid var(--fairway);border-radius:12px;padding:12px;margin-bottom:12px;background:#f3f8f2}
 </style>
 </head>
 <body>
@@ -1476,17 +1477,19 @@ function aceRoll(){const all=kittyLedger();const out=[];
     out.push({id,pid:z.pid,hole:z.hole,par:(r.par||[])[z.hole-1],course:r.courseName||'',date:r.date||tt.start,trip:tt.name+' · '+z.name,amount:z.amount,img:d.img})})});
   Object.entries(S.aces).forEach(([id,a])=>{if(id.startsWith('k_')||!a.pid)return;out.push({...a,id,manual:true})});
   return out.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))}
-// Web-ready: set COURSE_LOOKUP_URL once the Clubhouse runs as a web app with a backend.
-// Expected: GET ${COURSE_LOOKUP_URL}?name=<course>&tee=<tee> -> {name, par, rating, slope, tee}
-const COURSE_LOOKUP_URL=null;
-async function lookupCourseRating(name,tee){if(!COURSE_LOOKUP_URL)throw new Error('offline');
-  const r=await fetch(COURSE_LOOKUP_URL+'?name='+encodeURIComponent(name)+'&tee='+encodeURIComponent(tee||''));if(!r.ok)throw new Error('Lookup failed ('+r.status+')');return r.json()}
+/* Course lookup (web app): the `course` Edge Function has Claude search the web for the scorecard.
+   Returns {name, tees:[{tee, gender, holes, par[], si[], rating, slope}], sources[]}. */
+function courseLookupOn(){return MODE==='live'&&!!window.ClubhouseSupabase}
+async function courseLookup(name,tee,fresh){const {data,error}=await window.ClubhouseSupabase.functions.invoke('course',{body:{name,tee:tee||'',fresh:!!fresh}});
+  if(error){let d=null;try{d=await error.context.json()}catch(e){}throw d||{code:'unavailable'}}return data}
+function pickTee(c,tee){const t=String(tee||'').trim().toLowerCase();const ts=c.tees||[];return (t&&ts.find(x=>x.tee.toLowerCase().includes(t)||t.includes(x.tee.toLowerCase())))||ts.find(x=>x.gender!=='women')||ts[0]}
+async function lookupCourseRating(name,tee){const c=await courseLookup(name,tee);const t=pickTee(c,tee);if(!t)throw {code:'not_found'};return {name:c.name,tee:t.tee,par:sum(t.par),rating:t.rating,slope:t.slope}}
 async function socLookup(btn){const f=btn.closest('form');const name=(f.cname.value||'').trim();const st=f.querySelector('#socLookStatus');
   if(!name){st.innerHTML='Add the course name first.';return}
-  if(!COURSE_LOOKUP_URL){st.innerHTML='🚧 <b>Coming soon.</b> Course lookup will work once the Clubhouse moves to the web app. For now, grab the scratch rating and slope from the scorecard or the club\'s website, or ask Mel.';return}
-  btn.disabled=true;st.textContent='Looking up '+name+'…';
+  if(!courseLookupOn()){st.innerHTML='Course lookup needs the internet. Grab the scratch rating and slope from the scorecard or the club\'s website instead.';return}
+  btn.disabled=true;st.textContent='Searching the web for '+name+'… this can take up to a minute.';
   try{const c=await lookupCourseRating(name,f.tee.value);if(c.rating!=null)f.rating.value=c.rating;if(c.slope!=null)f.slope.value=c.slope;if(c.par!=null)f.par.value=c.par;st.textContent=`Found ${c.name||name}${c.tee?' ('+c.tee+' tees)':''}. Check it matches your card.`}
-  catch(e){st.textContent='Couldn\'t find it. Enter it from the scorecard instead.'}finally{btn.disabled=false}}
+  catch(e){st.textContent=(e&&e.message)||'Couldn\'t find it. Enter it from the scorecard instead.'}finally{btn.disabled=false}}
 function quickCourses(){const m={};Object.values(S.social||{}).filter(r=>!r.courseId&&r.course&&r.rating!=null).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(r=>{const k=String(r.course).trim();if(Object.values(S.courses||{}).some(c=>String(c.name).toLowerCase()===k.toLowerCase()))return;m[k.toLowerCase()]={name:k,rating:r.rating,slope:r.slope,par:r.par||72}});return Object.values(m).sort((a,b)=>a.name.localeCompare(b.name))}
 function modalSocial(dr){dr=dr||{};const cs=Object.entries(S.courses||{}).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));const A=isMgr();const qc=quickCourses();
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan your filled-in scorecard<input type="file" accept="image/*" capture="environment" id="socScanInput"></label><div class="tiny muted" id="socScanStatus" style="margin-top:6px">Snap your card after the round. Claude reads the course and your score on every hole, then works out your adjusted gross and points.</div></div>`:'';
@@ -1495,7 +1498,7 @@ function modalSocial(dr){dr=dr||{};const cs=Object.entries(S.courses||{}).sort((
   <label class="f"><span>Course</span><select name="courseId" onchange="document.getElementById('socOther').style.display=this.value==='other'?'block':'none'">${cs.map(([id,c])=>`<option value="${id}" ${dr.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}${qc.length?`<optgroup label="Added with rating and slope">${qc.map(c=>`<option value="q:${esc(c.name)}">${esc(c.name)} · ${num(c.rating)}/${num(c.slope)||113}</option>`).join('')}</optgroup>`:''}<option value="other">New course: just scratch rating and slope…</option></select></label>
   <div class="tiny" style="margin:-6px 0 10px">Not listed? <a href="#" onclick="const s=this.closest('form').courseId;s.value='other';s.onchange();return false">Quick add with scratch rating and slope</a>, or <a href="#" data-act="socNewCourse">＋ add the full scorecard</a> so it can be used on trips too.</div>
   <div id="socOther" style="display:none"><label class="f"><span>Course name</span><input type="text" name="cname" placeholder="e.g. Manly Golf Club"></label>
-  <button type="button" class="btn sm sec" style="margin:-4px 0 6px" onclick="socLookup(this)">🔎 Look up rating and slope</button><div class="tiny muted" id="socLookStatus" style="margin:0 0 10px">${COURSE_LOOKUP_URL?'Uses the course name and your tees.':'🚧 Not switched on yet. Coming with the web app.'}</div>
+  <button type="button" class="btn sm sec" style="margin:-4px 0 6px" onclick="socLookup(this)">🔎 Look up rating and slope</button><div class="tiny muted" id="socLookStatus" style="margin:0 0 10px">${courseLookupOn()?'Claude searches the web using the course name and your tees.':'Needs the internet.'}</div>
   <div class="grid3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><label class="f"><span>Par</span><input type="number" name="par" placeholder="72"></label><label class="f"><span>Scratch rating</span><input type="number" step="0.1" name="rating" placeholder="71.0"></label><label class="f"><span>Slope</span><input type="number" name="slope" placeholder="128"></label></div>
   <p class="tiny muted" style="margin:-4px 0 10px">Find them on the scorecard or the club's website for your tees. Your adjusted gross does the rest, no hole-by-hole needed. The course is saved for anyone's next social round.</p></div>
   <div class="grid2"><label class="f"><span>Adjusted gross</span><input type="number" name="gross" min="50" max="160" required inputmode="numeric" value="${esc(dr.gross||'')}"></label><label class="f"><span>Points (optional)</span><input type="number" name="pts" min="0" max="60" inputmode="numeric"></label></div>
@@ -2791,7 +2794,8 @@ function modalCourse(id){const c=id?S.courses[id]:{par:Array(18).fill(4),si:Arra
   const g=(name,arr)=>`<div class="hgrid">${arr.map((v,i)=>`<div><div class="lbl">${i+1}</div><input type="number" name="${name}${i}" value="${v}" inputmode="numeric"></div>`).join('')}</div>`;
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan scorecard<input type="file" accept="image/*" capture="environment" id="scanInput"></label><div class="tiny muted" id="scanStatus" style="margin-top:6px">Take a photo of the card. Claude reads par, stroke index, rating and slope, and fills them in below for you to check.</div></div>`:
     `<div class="tiny muted" style="margin-bottom:10px">Scorecard scanning works in the published app.</div>`;
-  openModal(mHead(id?'Edit course':'Add course')+scan+`<form data-form="course" data-id="${id||''}">
+  const look=courseLookupOn()?`<div class="lookbox"><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="lookName" value="${esc(id?String(c.name||'').replace(/[,–-].*$/,'').trim():'')}" placeholder="Course name, e.g. Bonville Golf Resort" style="flex:1;min-width:180px"><button type="button" class="btn" data-act="courseLook">🔎 Look up</button></div><div class="tiny muted" id="lookStatus" style="margin-top:6px">Claude searches the web for the scorecard: par, stroke index, rating and slope for each set of tees. Scanning the card is the backup.</div><div id="lookTees" class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>`:'';
+  openModal(mHead(id?'Edit course':'Add course')+look+scan+`<form data-form="course" data-id="${id||''}">
   <label class="f"><span>Course & tees</span><input type="text" name="name" value="${esc(c.name||'')}" placeholder="e.g. Bonville, Blue tees" required></label>
   <div class="grid2"><label class="f"><span>Course rating</span><input type="number" step="0.1" name="rating" value="${c.rating??''}"></label><label class="f"><span>Slope</span><input type="number" name="slope" value="${c.slope??''}"></label></div>
   <label class="f"><span>Par</span></label>${g('par',c.par)}<label class="f" style="margin-top:12px"><span>Stroke index</span></label>${g('si',c.si)}
@@ -3486,6 +3490,22 @@ function autoLink(){if(autoLinked||TEST||COMP!=='main'||!uid||loaded.size<COLS.l
   const m=S.members[uid];if(m&&m.playerId===want)return;
   Object.entries(S.members).forEach(([k,x])=>{if(k!==uid&&x&&x.playerId===want)del('members',k)});
   put('members',uid,{playerId:want,ts:Date.now(),by:'owner'})}
+
+/* ---------- Course lookup in the Add course form ---------- */
+var LOOK=null;
+ACT.courseLook=async(el)=>{const inp=$('#lookName'),st=$('#lookStatus'),box=$('#lookTees');const name=(inp&&inp.value||'').trim();if(!name){st.textContent='Type the course name first.';return}
+  el.disabled=true;box.innerHTML='';st.textContent='Searching the web for '+name+'… this can take up to a minute.';
+  try{LOOK=await courseLookup(name);
+    box.innerHTML=(LOOK.tees||[]).map((t,i)=>`<button type="button" class="btn sm sec" data-act="courseTee" data-i="${i}">${esc(t.tee)}${t.gender?' · '+esc(t.gender):''}${t.rating!=null?' · '+t.rating+(t.slope!=null?'/'+t.slope:''):''} · par ${sum(t.par)}</button>`).join('');
+    st.innerHTML=`Found <b>${esc(LOOK.name)}</b>${LOOK.cached?' (looked up before)':''}. Pick your tees.`}
+  catch(e){st.textContent=(e&&e.message)||'Couldn\'t look that up just now. Scan the card instead.'}finally{el.disabled=false}};
+ACT.courseTee=(el)=>{const t=LOOK&&LOOK.tees[+el.dataset.i];const form=document.querySelector('#sheet form[data-form=course]');if(!t||!form)return;
+  form.name.value=`${LOOK.name}, ${t.tee} tees${t.gender==='women'?' (women)':''}`;form.rating.value=t.rating??'';form.slope.value=t.slope??'';
+  t.par.forEach((v,i)=>{if(form['par'+i])form['par'+i].value=v});if(t.si)t.si.forEach((v,i)=>{if(form['si'+i])form['si'+i].value=v});
+  document.querySelectorAll('#lookTees [data-act=courseTee]').forEach(b=>b.classList.toggle('gold',b===el));
+  const miss=[t.rating==null||t.slope==null?'rating and slope (leave blank to use par and 113)':'',t.si?'':'stroke index'].filter(Boolean);
+  const src=(LOOK.sources||[]).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">source ${i+1}</a>`).join(' · ');
+  document.getElementById('lookStatus').innerHTML=`Filled in ${esc(t.tee)} tees${t.holes===9?' (9 holes)':''}. <b>Check it against the scorecard, then save.</b>${miss.length?' Not found: '+miss.join(' and ')+'.':''}${src?'<br>'+src:''}`};
 
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);

@@ -107,6 +107,22 @@ async function page(live, noSession) {
   ok(posted.wins === 1 && posted.again === false && posted.msgs === 1, 'two phones racing to roast the same moment post it exactly once');
   ok(await pg.evaluate(() => { const c = S.config.main || {}; S.config = { ...S.config, main: { ...c, roastOff: true } }; const off = roasterOn() === false; S.config = { ...S.config, main: c }; return off; }), "admin's group switch still turns automatic roasts off");
 
+  // Course lookup: search, pick tees, form fills in
+  await pg.evaluate(() => modalCourse());
+  await pg.fill('#lookName', 'Bonville');
+  await pg.click('[data-act=courseLook]');
+  await pg.waitForSelector('[data-act=courseTee]');
+  ok(await pg.evaluate(() => document.querySelectorAll('[data-act=courseTee]').length === 2 && /Blue · men · 73.2\/134 · par 72/.test(document.getElementById('lookTees').textContent)), 'course lookup lists each set of tees with rating, slope and par');
+  await pg.click('[data-act=courseTee][data-i="0"]');
+  const filled = await pg.evaluate(() => { const f = document.querySelector('#sheet form[data-form=course]'); return { name: f.name.value, rating: f.rating.value, slope: f.slope.value, p2: f.par1.value, s2: f.si1.value, s18: f.si17.value, status: document.getElementById('lookStatus').textContent }; });
+  ok(filled.name === 'Bonville Golf Resort, Blue tees' && filled.rating === '73.2' && filled.slope === '134' && filled.p2 === '5' && filled.s2 === '1' && filled.s18 === '14' && /Check it against the scorecard/.test(filled.status), 'picking tees fills name, rating, slope, par and stroke index, and asks you to check');
+  await pg.click('[data-act=courseTee][data-i="1"]');
+  ok(await pg.evaluate(() => /Not found: rating and slope/.test(document.getElementById('lookStatus').textContent) && document.querySelector('#sheet form[data-form=course]').rating.value === ''), 'missing numbers are left blank and flagged, never guessed');
+  await pg.evaluate(() => closeModal());
+  const soc = await pg.evaluate(() => lookupCourseRating('Bonville', 'red'));
+  ok(soc.tee === 'Red' && soc.par === 72, 'social round lookup picks the tees you play');
+  ok(await pg.evaluate(async () => (await lookupCourseRating('Bonville', '')).tee === 'Blue'), "with no tees given it picks the men's tees");
+
   // Owner sees join requests and can approve them
   await pg.evaluate(() => accessLoad(true));
   await pg.waitForFunction(() => ACCESS && ACCESS.pending.length === 1);

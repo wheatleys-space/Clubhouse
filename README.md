@@ -32,6 +32,8 @@ If `config.js` is empty, the shim does nothing and the app runs in local mode wi
 | `supabase/schema.sql` | Tables, security rules, storage, keep-alive. Paste into the SQL Editor |
 | `supabase/functions/claude/index.ts` | The only place the Claude API key is used |
 | `supabase/functions/signin/index.ts` | Checks the approved list before a sign-in code is sent |
+| `supabase/functions/course/index.ts` | Course lookup: Claude searches the web for a scorecard (par, stroke index, rating, slope per tee); cached 180 days |
+| `supabase/functions/weather/index.ts` | Forecasts (Open-Meteo) and pre-round weather roasts, run every 15 minutes by pg_cron |
 | `tests/shim.test.mjs` | `node tests/shim.test.mjs` runs local mode and the adapter against a fake Supabase |
 
 ## Never commit
