@@ -17,7 +17,7 @@ import { claim, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
 
 const APP = "https://wheatleys-space.github.io/Clubhouse/";
 // What people get unless they change it in the app.
-const DEFAULTS: Record<string, boolean> = { alerts: true, news: true, roasts: true, chat: false };
+const DEFAULTS: Record<string, boolean> = { todos: true, alerts: true, news: true, roasts: true, chat: false };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREFIX = /^[a-z0-9_]{0,60}$/i;
 
@@ -101,7 +101,9 @@ Deno.serve(async (req) => {
       const to = uids.filter((u) => {
         if (only) { // a heads-up for one group: just them, not the phone that spotted it
           const p = prefs[u] || {};
-          return u !== uid && only.includes(mem[u]) && wants(p, "alerts") && (p.alerts || {})[type] !== false;
+          if (u === uid || !only.includes(mem[u])) return false;
+          if (type === "todo") return wants(p, "todos"); // "Your to-dos" setting
+          return wants(p, "alerts") && (p.alerts || {})[type] !== false;
         }
         const p = prefs[u] || {}, me = mem[u], al = p.alerts || {};
         if (!wants(p, "alerts")) return false;

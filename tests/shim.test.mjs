@@ -191,6 +191,33 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => !(window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => /longest/.test(e.text)))), 'no heads-up once you\'ve already played the hole');
   ok(await pg.evaluate(() => /Longest drive and nearest the pin coming up/.test(VIEWS.alerts())), 'it has its own switch in More › Alerts');
 
+  // New to-dos are pushed to the people they're for (worked out by any open phone)
+  await pg.evaluate(() => {
+    const f = window.__fake;
+    f.insert('members', 'uid-ben', { playerId: 'pb' }); f.insert('members', 'uid-cat', { playerId: 'pc' });
+    f.insert('config', 'main', { currentTripId: 'tc', roles: { admin: ['pa'], finance: ['pb'], bookie: ['pc'] } });
+    f.insert('expenses', 'e1', { tripId: 'tc', status: 'pending', paidBy: 'pc', amount: 120, desc: 'Green fees', ts: Date.now() });
+    // The financial controller has set an expenses deadline three days away
+    const t = { ...S.trips.tc, expDue: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10) };
+    f.insert('trips', 'tc', t);
+  });
+  await pg.waitForFunction(() => S.expenses.e1 && S.members['uid-ben'] && (S.config.main.roles || {}).finance && S.trips.tc.expDue);
+  await pg.evaluate(() => { window.__pushCalls = []; todoAt = 0; checkTodoPushes(); });
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => e.type === 'todo')), null, { timeout: 8000 });
+  const todos = await pg.evaluate(() => window.__pushCalls.filter(c => c.kind === 'alerts').flatMap(c => c.events).filter(e => e.type === 'todo').map(e => ({ to: e.only.join(), text: e.text })));
+  const to = (pid, re) => todos.some(x => x.to === pid && re.test(x.text));
+  ok(to('pb', /Approve (1|an|one) expense/i), 'the financial controller (Ben) is pushed "Approve 1 expense"');
+  ok(!to('pa', /Approve .*expense/i) && !to('pc', /Approve .*expense/i), "others aren't pushed the financial controller's to-do");
+  ok(to('pa', /Appoint a second bookmaker/), 'the admin (Ann) is pushed "Appoint a second bookmaker"');
+  ok(!to('pb', /Appoint a second bookmaker/) && !to('pc', /Appoint a second bookmaker/), "admin to-dos don't go to non-admins, even when worked out on the owner's phone");
+  ok(['pa', 'pb', 'pc'].every(p => to(p, /Add your expenses by/)), 'personal to-dos go to each golfer ("Add your expenses by…")');
+  ok(!todos.some(x => /country and where you live/.test(x.text)), '"Add your country" is not pushed');
+  await pg.evaluate(() => { window.__pushCalls = []; todoAt = 0; checkTodoPushes(); });
+  await new Promise(r => setTimeout(r, 3500));
+  ok(await pg.evaluate(() => !(window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => e.type === 'todo'))), 'each to-do is pushed once, not on every check');
+  ok(await pg.evaluate(() => UI.me === 'pa' && !TODO_AS), "working out others' to-dos leaves your own view untouched");
+  ok(await pg.evaluate(() => { PUSH.on = true; const h = pushCard(); PUSH.on = false; return /Your to-dos/.test(h); }), 'Phone notifications has a "Your to-dos" choice');
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);

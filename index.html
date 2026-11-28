@@ -583,7 +583,7 @@ function roleCover(r){const c=(cfg().roleTemp||{})[r];return c&&c.to&&S.players[
 /* Role holders who aren't on the trip being viewed sit out. If that leaves a role empty, the admins cover it until a replacement is appointed. */
 function roleOffTrip(r){if(r==='admin')return [];const t=curTrip();if(!t||t.imported||t.status==='complete'||!(t.players||[]).length)return [];return ((cfg().roles||{})[r]||[]).filter(p=>S.players[p]&&!t.players.includes(p))}
 const roleList=r=>{const c=roleCover(r);if(c)return [c.to];const all=((cfg().roles||{})[r]||[]).filter(p=>S.players[p]);const off=roleOffTrip(r);if(!off.length)return all;const on=all.filter(p=>!off.includes(p));return on.length?on:((cfg().roles||{}).admin||[]).filter(p=>S.players[p])};
-function isAdmin(){return MODE==='local'||isCompCreator()||(IS_OWNER&&!(TEST&&localStorage.getItem('clubhouse-testme')))||roleList('admin').includes(UI.me)}
+function isAdmin(){if(TODO_AS)return roleList('admin').includes(UI.me)||(TODO_AS===TODO_REAL&&(IS_OWNER||isCompCreator()));return MODE==='local'||isCompCreator()||(IS_OWNER&&!(TEST&&localStorage.getItem('clubhouse-testme')))||roleList('admin').includes(UI.me)}
 /* Trip manager runs the trip. Admins keep override access; with no manager appointed, admins cover it. */
 /* Only the trip manager draws and edits groups. If none is appointed, admins cover it. */
 function isGTM(){const l=roleList('logistics');return l.length?(!!UI.me&&l.includes(UI.me)):isAdmin()}
@@ -1272,7 +1272,7 @@ function render(){
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
   try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px')}catch(e){}
-  syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}
+  syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
   else{
@@ -1755,14 +1755,7 @@ function boardInner(){
   else{const d=daysUntil(t.start);status=d==null?esc(t.name):d>1?`${d} days to ${esc(t.venue||t.name)}`:d===1?`${esc(t.venue||t.name)} tomorrow`:d===0?'Game day':esc(t.name)}
   let h=`<div class="card banner-photo mehero" style="color:#fff;border:0"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${hello}, ${esc(first)}</div><h2 style="color:#fff;margin:4px 0 2px">${status}</h2><div class="small" style="opacity:.85">${esc(t.name)}</div></div>`;
   // to-dos
-  const todo=[];
-  if(inTrip&&!comp){const np=myPicks(t,me).length;const drawn=Object.keys(t.groups||{}).length;if(!drawn&&!golfStarted(t)&&!pickDecided(t,me))todo.push(['🤝','Pick who you want to play with','pickNow'])}
-  if(inTrip&&feat(t,'bets')&&bankSwitchable(t)&&!golfStarted(t)&&!bankAcked(t))todo.push(['🏦','Decide if you want a stake in the Clubhouse Bank','bankAsk']);
-  if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
-  if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
-  if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
-  try{expensesFor(t).filter(e=>expDisputed(e)&&canResolveExp(e)).forEach(e=>todo.push(['⚠️',`Sort out the challenge on ${e.desc||'an expense'} (${money(e.amount)})`,'goMoney']))}catch(e){}
-  if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
+  const todo=personalTodos(t,me);
 
   let ra=[];try{ra=roleActions(t)}catch(e){}
   try{ra=accessActions().concat(ra)}catch(e){}
@@ -1826,6 +1819,16 @@ const ROLE_DUTIES={
   bookie:{em:'🎲',duties:['Open and close the betting book','Set stake limits, margin and longest odds','Confirm big bets, including your co-bookie\'s','Lock betting during rounds, or leave it open','Run the book for the Clubhouse Bank. Everyone on the trip owns a stake unless they opt themselves out'],go:['settings','betting']},
   poker:{em:'🃏',duties:['Confirm buy-ins and top-ups','Check cash-outs balance with the buy-ins','Sign off and lock each poker night'],go:['settings','poker']},
 };
+/* Your own to-dos (the Me page). Also used to push new ones to people whose phones are closed. */
+function personalTodos(t,me){const todo=[];const inTrip=tripPlayers(t).includes(me);const comp=tripComplete(t);
+  if(inTrip&&!comp){const np=myPicks(t,me).length;const drawn=Object.keys(t.groups||{}).length;if(!drawn&&!golfStarted(t)&&!pickDecided(t,me))todo.push(['🤝','Pick who you want to play with','pickNow'])}
+  if(inTrip&&feat(t,'bets')&&bankSwitchable(t)&&!golfStarted(t)&&!(TODO_AS&&TODO_AS!==TODO_REAL)&&!bankAcked(t))todo.push(['🏦','Decide if you want a stake in the Clubhouse Bank','bankAsk']);
+  if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
+  if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
+  if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
+  try{expensesFor(t).filter(e=>expDisputed(e)&&canResolveExp(e)).forEach(e=>todo.push(['⚠️',`Sort out the challenge on ${e.desc||'an expense'} (${money(e.amount)})`,'goMoney']))}catch(e){}
+  if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
+  return todo}
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
   Object.keys(FEAT_GROUPS).forEach(g=>{if(featDue(t,g)&&canFeat(g)){const ks=FEAT_GROUPS[g].keys;A.push({role:FEAT_GROUPS[g].role,em:FEATS[ks[0]][0],text:g==='bets'?`Decide if bets are on for ${t.name}`:g==='calcutta'?`Decide if the Calcutta is on for ${t.name}`:`Decide on the kitty, longest drive and nearest the pin for ${t.name}`,sub:ks.map(k=>FEATS[k][1]+(feat(t,k)?' on':' off')).join(' · ')+' at the moment',go:'feat_'+g})}});
   if(isAdmin()&&!tripComplete(t))Object.keys(ROLES).forEach(k=>{const off=roleOffTrip(k);if(!off.length)return;const on=((cfg().roles||{})[k]||[]).filter(p=>S.players[p]&&!off.includes(p));A.push({role:'admin',em:'🔁',text:`Find a new ${ROLES[k].name} for ${t.name}`,sub:`${off.map(short).join(' and ')} ${off.length>1?'aren\'t':'isn\'t'} on this trip. ${on.length?on.map(short).join(' and ')+' carr'+(on.length>1?'y':'ies')+' on':'Admin covers it'} until then`,go:'role_'+k})});
@@ -3561,6 +3564,23 @@ function logCard(){if(!accessOn())return '';clogLoad(false);
   return h}
 ACT.clogMore=()=>clogLoad(true);
 
+/* ---------- Push new to-dos to the people they're for ----------
+   Any open phone works out each linked golfer's to-dos with the app's own rules (as if it were their
+   phone). A new one is pushed to them once (this phone remembers, and the server sends each once).
+   Role to-dos only go to people who actually hold the role; "add your country" isn't pushed. */
+var TODO_AS=null,TODO_REAL=null;const todoSeen=new Set();let todoAt=0;
+function todosFor(t,pid){const save=UI.me;TODO_REAL=save;TODO_AS=pid;UI.me=pid;
+  try{let ra=[];try{ra=roleActions(t)}catch(e){}
+    ra=ra.filter(a=>a.role==='admin'?roleList('admin').includes(pid):roleList(a.role).includes(pid)).map(a=>[a.em,a.text]);
+    let pt=[];try{pt=personalTodos(t,pid).filter(x=>x[2]!=='editMe').map(x=>[x[0],x[1]])}catch(e){}
+    return ra.concat(pt)}
+  finally{UI.me=save;TODO_AS=null;TODO_REAL=null}}
+function checkTodoPushes(){if(MODE!=='live'||TEST||!window.ClubhouseSupabase||!(loaded.size>=COLS.length)||Date.now()-todoAt<30000)return;todoAt=Date.now();
+  const t=curTrip();if(!t||tripComplete(t))return;
+  const linked=[...new Set(Object.values(S.members||{}).map(m=>m&&m.playerId).filter(p=>p&&S.players[p]))];
+  linked.forEach(pid=>{todosFor(t,pid).forEach(([em,text])=>{const key='todo:'+t.id+':'+pid+':'+String(text).toLowerCase().replace(/\s+/g,' ').slice(0,120);
+    if(todoSeen.has(key))return;todoSeen.add(key);pushQueue({key,type:'todo',text:em+' '+text,only:[pid]})})})}
+
 /* ---------- Heads-up before the longest drive and nearest the pin holes ----------
    Fires once per group when anyone in the group has scored the hole before (or 10 minutes before
    the tee time if it's the 1st). A pop-up on open phones, and a push to the group's other phones. */
@@ -3603,8 +3623,8 @@ const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 async function pushCheck(){if(!pushSupported())return;try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();PUSH.on=!!sub&&Notification.permission==='granted';PUSH.checked=true;schedule()}catch(e){}}
 function b64ToBytes(b){const p='='.repeat((4-b.length%4)%4);const raw=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
-const PUSH_KINDS=[['alerts','🐦','Score alerts','Birdies, eagles, slow play and the rest, in the types you\'ve chosen above.'],['news','📣','Rulings and news','From the bookie, the committee, the Calcutta, money and handicap alerts.'],['roasts','🎤','Roasts','Including the pre-round weather roast.'],['chat','💬','All chat messages','Every message people post.']];
-const PUSH_DEFAULTS={alerts:true,news:true,roasts:true,chat:false};
+const PUSH_KINDS=[['todos','✅','Your to-dos','When something needs you: approvals, votes, deadlines, settling up.'],['alerts','🐦','Score alerts','Birdies, eagles, slow play and the rest, in the types you\'ve chosen above.'],['news','📣','Rulings and news','From the bookie, the committee, the Calcutta, money and handicap alerts.'],['roasts','🎤','Roasts','Including the pre-round weather roast.'],['chat','💬','All chat messages','Every message people post.']];
+const PUSH_DEFAULTS={todos:true,alerts:true,news:true,roasts:true,chat:false};
 function pushCard(){const live=MODE==='live'&&!!window.ClubhouseSupabase;
   let h=`<div class="card"><h3>Phone notifications</h3>`;
   if(!live)return h+`<p class="small muted" style="margin:0">Notifications work in the web app.</p><button class="btn ghost" data-act="testAlert">Send a test alert</button></div>`;
