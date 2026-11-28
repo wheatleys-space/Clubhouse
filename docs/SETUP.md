@@ -30,7 +30,7 @@ Everything here works from a phone browser. Do the steps in order.
 
 ## 5. Deploy the `claude` function from GitHub
 1. Supabase › your avatar › **Account › Access Tokens** › generate one called `github`.
-2. GitHub repo › **Settings › Secrets and variables › Actions** › add `SUPABASE_ACCESS_TOKEN` (that token) and `SUPABASE_PROJECT_REF` (the id in your project URL, e.g. `abcd1234`).
+2. GitHub repo › **Settings › Secrets and variables › Actions** › add `SUPABASE_ACCESS_TOKEN` (that token).
 3. **Actions › Deploy Supabase functions › Run workflow**.
 
 ## 6. GitHub Pages
