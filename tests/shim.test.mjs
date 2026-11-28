@@ -93,6 +93,20 @@ async function page(live, noSession) {
   ok(/Shame/.test(t), 'SAMPLE returns text from the claude function');
 
   ok(await pg.evaluate(() => blobUrl('u/2026-11/a.jpg') === 'https://fake.supabase.co/storage/v1/object/public/clubhouse/u/2026-11/a.jpg'), 'blobUrl points at Supabase Storage');
+  // Automatic roasts: on for every phone, claimed once, admin can switch off
+  ok(await pg.evaluate(() => roasterOn() === true), 'automatic roasts are on without a tick box');
+  ok(await pg.evaluate(() => { modalRoast(); const has = !!document.querySelector('[data-act=roasterToggle]'); closeModal(); return !has; }), 'the roast bot screen has no "this phone" tick box');
+  const posted = await pg.evaluate(async () => {
+    const before = Object.values(S.messages).filter(m => m.about === 'test_evt').length;
+    const e = { key: 'test_evt', what: 'Big Kev birdied the 7th', facts: 'none' };
+    const r = await Promise.all([runRoast(e, true), runRoast(e, true)]); // two phones racing
+    await new Promise(res => setTimeout(res, 300));
+    const again = await runRoast(e, true); // a phone that saw it later
+    return { wins: r.filter(Boolean).length, again, msgs: Object.values(S.messages).filter(m => m.about === 'test_evt').length - before };
+  });
+  ok(posted.wins === 1 && posted.again === false && posted.msgs === 1, 'two phones racing to roast the same moment post it exactly once');
+  ok(await pg.evaluate(() => { const c = S.config.main || {}; S.config = { ...S.config, main: { ...c, roastOff: true } }; const off = roasterOn() === false; S.config = { ...S.config, main: c }; return off; }), "admin's group switch still turns automatic roasts off");
+
   // Owner sees join requests and can approve them
   await pg.evaluate(() => accessLoad(true));
   await pg.waitForFunction(() => ACCESS && ACCESS.pending.length === 1);
