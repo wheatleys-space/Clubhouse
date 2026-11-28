@@ -35,6 +35,11 @@ If `config.js` is empty, the shim does nothing and the app runs in local mode wi
 | `supabase/functions/course/index.ts` | Course lookup: Claude searches the web for a scorecard (par, stroke index, rating, slope per tee); cached 180 days |
 | `supabase/functions/weather/index.ts` | Forecasts (Open-Meteo) and pre-round weather roasts, run every 15 minutes by pg_cron |
 | `tests/shim.test.mjs` | `node tests/shim.test.mjs` runs local mode and the adapter against a fake Supabase |
+| `tests/db/protect.test.mjs` | The database rules (account links, chat, roles, change log) in an in-memory Postgres |
+
+## What the database enforces
+
+`supabase/step13-protect.sql` adds rules that hold even outside the app: you can only link your own login, and only to a player nobody else holds; you can only post in the chat as yourself or as the bot, and only change or delete your own messages; only admins, or the person holding a role, can change who holds it. Everything else (scores, bets, the Calcutta, money, poker, handicaps) is checked by the app and recorded in `change_log`, which the owner sees in Settings › Admin › Roles & members.
 
 ## Never commit
 

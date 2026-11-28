@@ -349,7 +349,8 @@ function put(col,id,data,debounce=0){
   const key=col+'/'+id;dirty.add(key);clearTimeout(timers[key]);
   return new Promise(res=>{timers[key]=setTimeout(()=>{
     chains[key]=(chains[key]||Promise.resolve()).then(()=>{const body=S[col][id];return body?db.collection(CP+col).doc(id).set(JSON.parse(JSON.stringify(body))):null})
-      .catch(e=>{const c=e&&e.code;toast(c==='invalid_argument'?'You have view-only access, so changes are not saved':c==='quota_exceeded'?'Storage is full':'Save failed, please retry');if(c==='invalid_argument')CAN_WRITE=false})
+      .catch(e=>{const c=e&&e.code;if(c==='forbidden'){toast(e.message||'You can\'t change that');dirty.delete(key);window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+col);return}
+        toast(c==='invalid_argument'?'You have view-only access, so changes are not saved':c==='quota_exceeded'?'Storage is full':'Save failed, please retry');if(c==='invalid_argument')CAN_WRITE=false})
       .then(()=>{dirty.delete(key);res()});
   },debounce)});
 }
@@ -358,7 +359,7 @@ function del(col,id){
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live')return Promise.resolve();
   const key=col+'/'+id;clearTimeout(timers[key]);dirty.add(key);
-  chains[key]=(chains[key]||Promise.resolve()).then(()=>db.collection(CP+col).doc(id).delete()).catch(()=>toast('Delete failed')).then(()=>dirty.delete(key));
+  chains[key]=(chains[key]||Promise.resolve()).then(()=>db.collection(CP+col).doc(id).delete()).catch(e=>{if(e&&e.code==='forbidden'){toast(e.message||'You can\'t delete that');window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+col)}else toast('Delete failed')}).then(()=>dirty.delete(key));
   return chains[key];
 }
 async function connect(){
@@ -2646,7 +2647,7 @@ VIEWS.settings=()=>{
 VIEWS.roles=()=>{
   const A=isAdmin();
   let h=back()+`<h2 style="margin-bottom:6px">Roles & members</h2><p class="small muted" style="margin-top:0">${A?'Tap a role to assign people.':'Only an admin can change roles.'} A role with nobody in it is open to everyone. The person who created the app is always an admin.</p>`;
-  h+=accessCard();
+  h+=accessCard()+logCard();
   h+=`<div class="card flush">`+Object.entries(ROLES).map(([k,r])=>{const l=roleList(k);return `<div class="role-row ${A?'click':''}" ${A?`data-act="editRole" data-v="${k}" style="cursor:pointer"`:''}><div class="grow"><div class="name">${r.name}${l.length>r.max||(r.min&&l.length&&l.length<r.min)?` <span class="badge warn">${l.length}/${r.min||r.max}</span>`:''}</div><div class="tiny muted">${r.desc}</div><div class="small" style="margin-top:4px">${l.length?l.map(p=>esc(short(p))).join(', '):`<span class="muted">${k==='golfpro'?'Not appointed: the trip manager covers it':'Open to everyone'}</span>`}</div></div>${A?'<span class="muted">›</span>':''}</div>`}).join('')+`</div>`;
   if(A){const fd=featDefaults();h+=`<div class="sec-title">Defaults for new trips</div><div class="card">${Object.keys(FEATS).map(k=>`<label class="row small" style="margin-bottom:8px"><input type="checkbox" data-act="featDefault" data-k="${k}" ${fd[k]!==false?'checked':''}> ${FEATS[k][0]} ${FEATS[k][1]}</label>`).join('')}<p class="tiny muted" style="margin:0">Applies to every trip that hasn't finished, until the role holder decides for that trip: the bookmaker for bets, the Calcutta co-ordinator for the Calcutta, and the golf pro for the kitty, nearest the pin and longest drive. Finished trips aren't affected.</p></div>`}
   const mem=Object.entries(S.members).filter(([,m])=>S.players[m.playerId]);
@@ -3536,6 +3537,31 @@ function spendCard(){if(!accessOn())return '';spendLoad();
   return h}
 FORMS.spendCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose a cap between 0 and 200');
   try{const {error}=await window.ClubhouseSupabase.rpc('usage_set_cap',{p_cap:v});if(error)throw error;toast('Cap set to '+usd(v)+' a month');await spendLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
+
+/* ---------- Change log (web app, app owner only) ----------
+   Who changed scores, bets, money, roles and so on. Recorded by the database (supabase/step13-protect.sql). */
+var CLOG=null,clogAt=0,clogBusy=false,clogMore=true;
+const CLOG_WHAT={scores:'a score',bets:'a bet',trades:'a Calcutta sale',expenses:'an expense',payments:'a payment',poker:'poker',players:'a player',requests:'a handicap request',hcpconf:'a handicap check',trips:'a trip',config:'roles and settings',members:'an account link',aces:'a hole-in-one',honours:'the honour roll'};
+async function clogLoad(more){if(!accessOn()||clogBusy||(!more&&CLOG&&Date.now()-clogAt<60000))return;clogBusy=true;clogAt=Date.now();
+  try{const before=more&&CLOG&&CLOG.length?CLOG[CLOG.length-1].id:null;const {data,error}=await window.ClubhouseSupabase.rpc('change_log_recent',{p_limit:40,p_before:before});
+    if(!error&&Array.isArray(data)){CLOG=more?[...(CLOG||[]),...data]:data;clogMore=data.length===40;schedule()}}catch(e){}finally{clogBusy=false}}
+function clogSubject(x){const d=x.data||{};const base=(String(x.collection).match(/(scores|bets|trades|expenses|payments|poker|players|requests|hcpconf|trips|config|members|aces|honours)$/)||[])[1];
+  if(base==='players')return S.players[x.doc_id]?nameOf(x.doc_id):(d.name||d.nick||'');
+  if(base==='members')return d.playerId&&S.players[d.playerId]?nameOf(d.playerId):'';
+  if(base==='trips')return d.name||'';
+  if(base==='expenses')return d.desc||'';
+  const pid=d.pid||d.bettorId||d.paidBy||d.buyer;return pid&&S.players[pid]?nameOf(pid):''}
+function logCard(){if(!accessOn())return '';clogLoad(false);
+  let h=`<div class="sec-title">Change log</div><div class="card small muted" style="padding:10px 14px">Every change to scores, bets, the Calcutta, money, poker, players, handicaps, trips, roles and account links, and who made it. Only you can see this.</div>`;
+  if(!CLOG)return h+`<div class="card small muted">Loading…</div>`;
+  if(!CLOG.length)return h+`<div class="card small muted">No changes recorded yet.</div>`;
+  h+=`<div class="card flush list">`+CLOG.map(x=>{const base=(String(x.collection).match(/(scores|bets|trades|expenses|payments|poker|players|requests|hcpconf|trips|config|members|aces|honours)$/)||[])[1];
+    const who=x.who==='system'?'⚙️ The Clubhouse':esc(x.name||x.who);const sub=clogSubject(x);const comp=/^c_/.test(x.collection)?' <span class="tiny muted">(other comp)</span>':'';
+    const fields=(x.fields||[]).filter(f=>!/^(ts|updated|at)$/.test(f)).slice(0,5);
+    return `<div class="item" style="display:block"><div class="small"><b>${who}</b> ${esc(x.action)} ${esc(CLOG_WHAT[base]||x.collection)}${sub?': <b>'+esc(sub)+'</b>':''}${comp}</div><div class="tiny muted">${esc(ago(Date.parse(x.at)))}${fields.length?' · '+fields.map(esc).join(', '):''}</div></div>`}).join('')+`</div>`;
+  if(clogMore)h+=`<button class="btn sec block" data-act="clogMore" style="margin-top:8px">Show older changes</button>`;
+  return h}
+ACT.clogMore=()=>clogLoad(true);
 
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);

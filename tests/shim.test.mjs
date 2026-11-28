@@ -130,6 +130,17 @@ async function page(live, noSession) {
   ok(/reliable scorecard for Nowhere/.test(errs[0]), 'a course that can\'t be found says so in plain words');
   ok(/took too long/.test(errs[1]), 'a lookup that hits the time limit says it took too long');
 
+  // A save the database refuses shows its reason and doesn't stick on screen
+  await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
+  await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);
+  ok(await pg.evaluate(() => CAN_WRITE !== false), 'a refused save shows the reason, is undone on screen, and the app stays editable');
+
+  // Change log (owner)
+  await pg.evaluate(() => { window.__fake.insert('players', 'p_kev', { name: 'Kevin Smith', nick: 'Big Kev' }); return clogLoad(false); });
+  await pg.waitForFunction(() => CLOG && CLOG.length === 2 && S.players.p_kev);
+  const lc = await pg.evaluate(() => logCard());
+  ok(/<b>Big Kev<\/b> changed a score: <b>Kevin Smith<\/b>/.test(lc) && /2 h ago · gross</.test(lc) && /The Clubhouse<\/b> added a trip: <b>Canberra Mar 2027<\/b>/.test(lc), 'change log reads as who changed what, when, and which fields');
+
   // Claude spending screen (owner)
   await pg.evaluate(() => spendLoad(true));
   await pg.waitForFunction(() => SPEND && SPEND.spent === 3.42);

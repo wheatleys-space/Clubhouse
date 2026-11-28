@@ -47,6 +47,8 @@
   }
   function mapErr(error) {
     var code = error && error.code, msg = (error && error.message) || '';
+    // A rule in the database said no (see supabase/step13-protect.sql): pass its reason on.
+    if (/^Clubhouse: /.test(msg)) return { code: 'forbidden', message: msg.replace(/^Clubhouse: /, '') };
     if (code === '42501' || /row-level security|permission denied/i.test(msg)) return { code: 'invalid_argument', message: msg };
     if (code === '53100' || /quota|exceeded/i.test(msg)) return { code: 'quota_exceeded', message: msg };
     return { code: 'unavailable', message: msg || 'Network problem' };
@@ -268,6 +270,8 @@
     });
   }
   function refetchAll() { listeners.forEach(function (l) { l.load(); }); }
+  // After a refused save, reload that collection so the screen shows what's really saved.
+  window.CLUBHOUSE_REFETCH = function (col) { listeners.forEach(function (l) { if (l.col === col) l.load(); }); };
 
   function Listener(col, order, limit, cb, onErr) {
     var self = this, map = new Map(), loading = false, pending = [], timer = null;
