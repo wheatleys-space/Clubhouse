@@ -26,6 +26,7 @@ async function page(live) {
   pg.on('pageerror', e => errors.push(e.message));
   // Block external fonts so tests run offline
   await pg.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  if (!live) await pg.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:''};" }));
   if (live) {
     await pg.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'https://fake.supabase.co',SUPABASE_ANON_KEY:'anon'};" }));
     await pg.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8') }));
@@ -39,7 +40,7 @@ async function page(live) {
 {
   const { pg, ctx, errors } = await page(false);
   await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'local', null, { timeout: 10000 });
-  ok(true, 'local mode boots with empty config');
+  ok(true, 'local mode boots when config is empty');
   ok(await pg.evaluate(() => !window.claude), 'shim stays out of the way in local mode');
   ok(await pg.evaluate(() => blobUrl('abc') === '/_blob/abc'), 'blobUrl falls back to /_blob/ without Supabase');
   ok(errors.length === 0, 'no page errors in local mode ' + errors.join(' | '));
