@@ -48,6 +48,17 @@ async function page(live, noSession) {
   ok(true, 'local mode boots when config is empty');
   ok(await pg.evaluate(() => !window.claude), 'shim stays out of the way in local mode');
   ok(await pg.evaluate(() => blobUrl('abc') === '/_blob/abc'), 'blobUrl falls back to /_blob/ without Supabase');
+  // A pull-down refresh keeps your place; a fresh start opens on Me
+  await pg.evaluate(() => { UI.tab = 'settings'; UI.adminView = 'chat'; render(); });
+  await pg.reload();
+  await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'local');
+  ok(await pg.evaluate(() => UI.tab === 'settings' && UI.adminView === 'chat'), 'a refresh keeps you on the same page (Settings › Admin › Chat)');
+  const fresh = await ctx.newPage();
+  await fresh.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await fresh.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:''};" }));
+  await fresh.goto(base);
+  await fresh.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'local');
+  ok(await fresh.evaluate(() => UI.tab === 'board'), 'opening the app fresh still starts on Me');
   ok(errors.length === 0, 'no page errors in local mode ' + errors.join(' | '));
   await ctx.close();
 }

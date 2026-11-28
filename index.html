@@ -347,6 +347,13 @@ function locationFields(t){t=t||{};const other=t.state==='OTHER';
 const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,group:[],boardRound:'all',market:'trip',me:null,scoreView:'hole',season:'all',profile:null,
   alerts:{birdie:true,eagle:true,four:true,wipes:true,bunkers:true,lost:true}},lsGet(LS_UI,{}));
 UI.more=null;
+/* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
+   doesn't send you back to Me. Opening the app fresh still starts on Me. */
+const NAV_KEYS=['tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+let navY=null;
+try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
+function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
+let navT=null;window.addEventListener('scroll',()=>{clearTimeout(navT);navT=setTimeout(saveNav,300)},{passive:true});
 function saveUI(){lsSet(LS_UI,{nameMode:UI.nameMode,tripId:UI.tripId,roundId:UI.roundId,group:UI.group,me:UI.me,market:UI.market,boardRound:UI.boardRound,alerts:UI.alerts,season:UI.season})}
 
 /* ---------- data layer ---------- */
@@ -1258,6 +1265,9 @@ let touchDown=0,touchUp=0,tapRender=0;
 document.addEventListener('pointerdown',()=>{touchDown=Date.now()},{capture:true,passive:true});
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{touchDown=0;touchUp=Date.now()},{capture:true,passive:true}));
 function render(){
+  saveNav();
+  // After a refresh, put you back where you'd scrolled to once everything has loaded (not in the chat, which keeps its own place).
+  if(navY!=null&&(MODE==='local'||(MODE==='live'&&loaded.size>=COLS.length))){const y=navY;navY=null;if(UI.tab!=='chat'&&y>0)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)))}
   const byTap=Date.now()-tapRender<60;
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
