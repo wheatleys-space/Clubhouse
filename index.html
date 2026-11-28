@@ -3508,7 +3508,9 @@ ACT.courseTee=(el)=>{const t=LOOK&&LOOK.tees[+el.dataset.i];const form=document.
   document.querySelectorAll('#lookTees [data-act=courseTee]').forEach(b=>b.classList.toggle('gold',b===el));
   const miss=[t.rating==null||t.slope==null?'rating and slope (leave blank to use par and 113)':'',t.si?'':'stroke index'].filter(Boolean);
   const src=(LOOK.sources||[]).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">source ${i+1}</a>`).join(' · ');
-  document.getElementById('lookStatus').innerHTML=`Filled in ${esc(t.tee)} tees${t.holes===9?' (9 holes)':''}. <b>Check it against the scorecard, then save.</b>${miss.length?' Not found: '+miss.join(' and ')+'.':''}${src?'<br>'+src:''}`};
+  const findQ='https://www.google.com/search?q='+encodeURIComponent(`${LOOK.name} ${t.tee} tees course rating slope`);
+  const find=`<a class="btn sm sec" href="${esc(findQ)}" target="_blank" rel="noopener" style="margin-top:8px;display:inline-block;text-decoration:none">🔎 Find ratings for ${esc(t.tee)} tees ↗</a>`;
+  document.getElementById('lookStatus').innerHTML=`Filled in ${esc(t.tee)} tees${t.holes===9?' (9 holes)':''}. <b>Check it against the scorecard, then save.</b>${miss.length?' Not found: '+miss.join(' and ')+'.':' Ratings can be rounded or out of date, so check them too.'}${src?'<br>'+src:''}<br>${find}`};
 
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);

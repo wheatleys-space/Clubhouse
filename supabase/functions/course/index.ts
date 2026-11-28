@@ -14,13 +14,14 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 
-const MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-opus-5-5";
+// Lookups run on Sonnet (about half Opus's cost); ratings are checked by hand with "Find ratings".
+const MODEL = Deno.env.get("CLAUDE_COURSE_MODEL") || "claude-sonnet-5-5";
 const PRICES: Record<string, { in: number; out: number }> = {
   "claude-opus-5-5": { in: 4, out: 20 },
   "claude-sonnet-5-5": { in: 2, out: 10 },
   "claude-haiku-5-5": { in: 0.1, out: 0.5 },
 };
-const PRICE = PRICES[MODEL] || PRICES["claude-opus-5-5"];
+const PRICE = PRICES[MODEL] || PRICES["claude-opus-5-5"]; // unknown model: count it at Opus prices to be safe
 const SEARCH_USD = 0.01; // per web search
 const CAP = Number(Deno.env.get("CLAUDE_MONTHLY_CAP_USD") || "5");
 const RESERVE_USD = 0.6; // worst case for one lookup, held against the cap until it finishes
@@ -60,9 +61,8 @@ function cleanTee(t: any): Tee | null {
 
 const PROMPT = (name: string, tee: string) => `Find the official scorecard for the golf course "${name}"${tee ? ` (they play the ${tee} tees)` : ""}. It's most likely in Australia.
 
-Always search the web first: don't answer from memory. Work quickly: at most 4 searches and 3 page fetches.
-1. Find the scorecard (par and stroke index per hole): the club's own website first, then reputable golf sites.
-2. Club scorecards often leave out ratings. If any set of tees is missing its course rating or slope, search specifically for "<course name> course rating slope" and check rating sites such as Golf Australia, the state golf body, GolfPass or other course directories.
+Always search the web first: don't answer from memory. Work quickly: at most 3 searches and 2 page fetches.
+Find the scorecard: the club's own website first, then reputable golf sites. Par and stroke index for every hole matter most. Include ratings only if they're on the pages you read; don't go hunting for them.
 
 For each set of tees you can find (men's and women's separately if they differ), give:
 - par for every hole (holes 1 to 18, or 1 to 9 for a 9-hole course)
@@ -125,8 +125,8 @@ Deno.serve(async (req) => {
         system: "You look up golf course scorecards accurately and quickly. Use Australian English. Never use em dashes.",
         output_config: { effort: "medium" },
         tools: [
-          { type: "web_search_20260209", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "AU" } },
-          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3, max_content_tokens: 8000 },
+          { type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "AU" } },
+          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 2, max_content_tokens: 8000 },
         ],
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",

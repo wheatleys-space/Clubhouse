@@ -121,6 +121,7 @@ async function page(live, noSession) {
   ok(true, '"Search again" skips the remembered result');
   await pg.click('[data-act=courseTee][data-i="1"]');
   ok(await pg.evaluate(() => /Not found: rating and slope/.test(document.getElementById('lookStatus').textContent) && document.querySelector('#sheet form[data-form=course]').rating.value === ''), 'missing numbers are left blank and flagged, never guessed');
+  ok(await pg.evaluate(() => { const a = document.querySelector('#lookStatus a.btn'); return a && /Find ratings for Red tees/.test(a.textContent) && /google\.com\/search\?q=Bonville.*Red.*rating.*slope/.test(decodeURIComponent(a.href)) && a.target === '_blank'; }), 'a free Find ratings button searches the web for that course and tee');
   await pg.evaluate(() => closeModal());
   const soc = await pg.evaluate(() => lookupCourseRating('Bonville', 'red'));
   ok(soc.tee === 'Red' && soc.par === 72, 'social round lookup picks the tees you play');
