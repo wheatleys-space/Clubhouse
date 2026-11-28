@@ -1,0 +1,1 @@
+export async function runClaude(_a: any, caller: string, prompt: string) { (globalThis as any).__prompts.push({ caller, prompt }); return { ok: true, text: '{"summary":"Warm with a stiff westerly","advice":"Club up into the wind, Kev. Sunscreen on, excuses ready."}' }; }

@@ -357,3 +357,19 @@ grant execute on function public.access_add(text, text, text) to authenticated;
 grant execute on function public.access_link(text, text) to authenticated;
 revoke all on function public.clubhouse_me() from public, anon;
 grant execute on function public.clubhouse_me() to authenticated;
+
+-- ---------- Weather every 15 minutes ----------
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+
+select cron.unschedule('clubhouse-weather')
+  where exists (select 1 from cron.job where jobname = 'clubhouse-weather');
+
+select cron.schedule('clubhouse-weather', '*/15 * * * *', $$
+  select net.http_post(
+    url := 'https://lbllimydqbxkssyzdfko.supabase.co/functions/v1/weather',
+    headers := '{"Content-Type": "application/json"}'::jsonb,
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+$$);
