@@ -99,7 +99,7 @@ ok(await pg.evaluate(() => /That shot went 23\d m/.test(document.getElementById(
 await ctx.setGeolocation({ latitude: T.lat + mN(500), longitude: T.lon + mE(100), accuracy: 4 });
 await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.1958, null, { timeout: 10000 });
 await open(2);
-ok(await pg.evaluate(() => /isn't on the map yet/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act=gpsSaveGreen]')), "an unmapped hole says so and offers to save the green");
+ok(await pg.evaluate(() => /isn't on the map here/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act=gpsSaveGreen]')), "an unmapped hole says so and offers to save the green");
 await pg.evaluate(() => ACT.gpsSaveGreen(document.querySelector('[data-act=gpsSaveGreen]')));
 await pg.waitForFunction(() => S.courses.c1.greens && S.courses.c1.greens[2]);
 await ctx.setGeolocation({ latitude: T.lat + mN(400), longitude: T.lon + mE(100), accuracy: 4 });
@@ -107,6 +107,25 @@ await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat < -35.1960, null, { time
 await open(2);
 n = await nums();
 ok(near(n.Centre, 100, 2) && !('Front' in n), `after saving, the 2nd shows ${n.Centre} m to the saved centre for everyone`);
+
+// ---- At home: check the course's map, then preview a hole from its tee
+await pg.route(/nominatim\.openstreetmap\.org/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ name: 'Test Links Golf Club', display_name: 'Test Links Golf Club, Canberra, ACT, Australia', type: 'golf_course', lat: String(T.lat + mN(200)), lon: String(T.lon) }]) }));
+await ctx.setGeolocation({ latitude: T.lat + mN(9000), longitude: T.lon, accuracy: 10 });   // about 9 km away
+await pg.waitForFunction(() => GPSS.pos && GPSS.pos.lat > -35.12, null, { timeout: 10000 });
+await open(1);
+ok(await pg.evaluate(() => /not at the course yet/.test(document.getElementById('view').textContent) && !!document.querySelector('[data-act=gpsCheck]')), "away from the course it says so and offers to check the course's map");
+await pg.evaluate(() => ACT.gpsCheck(document.querySelector('[data-act=gpsCheck]')));
+await pg.waitForFunction(() => GPSS.preview && !GPSS.checking);
+await open(1);
+const chk = await pg.evaluate(() => document.getElementById('view').textContent);
+ok(/Test Links Golf Club/.test(chk) && /1 numbered hole, 1 greens on the map/.test(chk) && /save each green/.test(chk), 'the check says how much of the course is mapped and what to do about the rest');
+await pg.evaluate(() => ACT.gpsPreview());
+await open(1);
+n = await nums();
+ok(near(n.Centre, 350, 2) && near(n.Front, 335, 2) && /Preview of Test Links Golf Club from the 1st tee/.test(await pg.evaluate(() => document.getElementById('view').textContent)), `preview shows the 1st from its tee (${n.Centre} m to the centre)`);
+await pg.evaluate(() => ACT.gpsPreviewOff());
+await open(1);
+ok(await pg.evaluate(() => /not at the course yet/.test(document.getElementById('view').textContent)), 'Back to live returns to your real position');
 
 // ---- Leaving the GPS tab stops using location
 await pg.evaluate(() => { UI.holeMode = 'card'; render(); });

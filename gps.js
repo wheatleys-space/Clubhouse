@@ -16,7 +16,8 @@
   var OVERPASS = 'https://overpass-api.de/api/interpreter';
   var RADIUS = 3000;            // metres around you to load the course
   var CACHE_DAYS = 30;
-  var G = window.GPSS = { pos: null, watch: null, err: null, data: null, loading: false, loadErr: null, mark: null, target: null, lastDraw: 0, drawnAt: null };
+  var G = window.GPSS = { pos: null, watch: null, err: null, data: null, loading: false, loadErr: null, mark: null, target: null, lastDraw: 0, drawnAt: null, preview: null, checking: false };
+  var NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 
   /* ---------------- geometry (metres, small areas) ---------------- */
   var R = 6371000, rad = Math.PI / 180;
@@ -102,19 +103,22 @@
       if (c && Date.now() - c.at < CACHE_DAYS * 864e5) { G.data = c.data; return; }
     } catch (e) {}
     G.loading = true; G.loadErr = null;
-    var q = '[out:json][timeout:25];(' +
-      'way["golf"="hole"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
-      'way["golf"~"^(green|bunker|fairway|water_hazard|lateral_water_hazard)$"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
-      'way["natural"="water"](around:' + RADIUS + ',' + G.pos.lat + ',' + G.pos.lon + ');' +
-      ');out geom;';
-    fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
-      .then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); })
+    fetchMap(G.pos)
       .then(function (j) {
         G.data = parse(j, G.pos);
         try { localStorage.setItem(cacheKey(G.pos), JSON.stringify({ at: Date.now(), data: G.data })); } catch (e) {}
       })
       .catch(function () { G.loadErr = 'Couldn\'t load the course map. Check your signal; it will try again.'; setTimeout(function () { G.loadErr = null; }, 30000); })
       .then(function () { G.loading = false; if (typeof schedule === 'function') schedule(); });
+  }
+  function fetchMap(p) {
+    var q = '[out:json][timeout:25];(' +
+      'way["golf"="hole"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
+      'way["golf"~"^(green|bunker|fairway|water_hazard|lateral_water_hazard)$"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
+      'way["natural"="water"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
+      ');out geom;';
+    return fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
+      .then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); });
   }
   window.gpsParse = parse;
   function parse(j, center) {
@@ -202,41 +206,64 @@
   }
 
   /* ---------------- the GPS tab ---------------- */
+  function courseName(rd) {
+    var c = rd.courseId && S.courses[rd.courseId];
+    return String((c && c.name) || rd.courseName || '').replace(/,.*$/, '').replace(/\s+(blue|white|red|black|gold|yellow|green)\s+tees?$/i, '').trim();
+  }
+  function checkCard(t, rd, n) {
+    var p = G.preview, name = courseName(rd);
+    if (G.checking) return '<div class="card small muted">🔎 Looking up ' + esc(name) + ' on the map…</div>';
+    if (!p || p.for !== name) return '<button class="btn sec block" data-act="gpsCheck" data-c="' + esc(name) + '" data-v="' + esc((t && (t.venue || '')) || '') + '" style="margin-top:8px">🔎 Check ' + esc(name || 'this course') + '\'s map</button>';
+    if (p.err) return '<div class="card small">' + esc(p.err) + '</div>';
+    var full = p.holes >= 18 && p.greens >= 18, some = p.holes > 0;
+    return '<div class="card small">' + (full ? '✅' : some ? '⚠️' : '❌') + ' <b>' + esc(p.label) + '</b>: ' + p.holes + ' numbered ' + (p.holes === 1 ? 'hole' : 'holes') + ', ' + p.greens + ' greens on the map. ' +
+      (full ? 'Distances will work there.' : some ? 'Distances will work on the mapped holes. On the others, save each green when you get there.' : 'No holes are numbered, so save each green when you get there.') +
+      (some ? ' <a href="#" data-act="gpsPreview">Preview the ' + ordinal(n) + ' from the tee ›</a>' : '') + '</div>';
+  }
   window.gpsView = function (t, rd, n) {
+    // Preview: show a hole of the checked course from its tee, without being there.
+    if (G.preview && G.preview.on && G.preview.data) {
+      var ph = (G.preview.data.holes || []).filter(function (h) { return h.n === n; })[0];
+      if (ph) return liveView(t, rd, n, { lat: ph.pts[0].lat, lon: ph.pts[0].lon, acc: 0, preview: true }, G.preview.data);
+    }
     startWatch(); loadIfNeeded();
+    return liveView(t, rd, n, G.pos, G.data);
+  };
+  function liveView(t, rd, n, POS, DATA) {
     var i = n - 1, course = rd.courseId && S.courses[rd.courseId];
     var saved = course && course.greens && course.greens[n];
     var head = '<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">' + n + '</div>Par ' + ((rd.par || [])[i] || '–') + ' · Index ' + ((rd.si || [])[i] || '–') + '</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>';
     var back = '<button class="btn block" data-act="holeMode" data-v="card" style="margin-top:4px">📝 Back to the scorecard</button>';
-    if (G.err && !G.pos) return head + '<div class="card small">' + esc(G.err) + '</div>' + back;
-    if (!G.pos) return head + '<div class="card small muted">📍 Finding where you are… Allow location if your phone asks.</div>' + back;
-    if (G.loading && !G.data) return head + '<div class="card small muted">🗺️ Loading the course map…</div>' + back;
+    if (G.err && !POS) return head + '<div class="card small">' + esc(G.err) + '</div>' + back;
+    if (!POS) return head + '<div class="card small muted">📍 Finding where you are… Allow location if your phone asks.</div>' + back;
+    if (G.loading && !DATA) return head + '<div class="card small muted">🗺️ Loading the course map…</div>' + back;
 
-    var info = holeInfo(n, G.pos, G.data, saved);
-    var weak = G.pos.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(G.pos.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(G.pos.acc) + ' m</div>';
-    var canSave = course && (!info.centre || info.source === 'saved');
+    var info = holeInfo(n, POS, DATA, saved);
+    var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(POS.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(POS.acc) + ' m</div>';
+    var canSave = !POS.preview && course && (!info.centre || info.source === 'saved');
     var saveBtn = canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
 
     if (!info.centre) {
-      return head + '<div class="card small">This hole isn\'t on the map yet' + (G.loadErr ? ' (' + esc(G.loadErr) + ')' : '') + '. When you reach the green, stand in the middle and save it, so everyone gets distances to it from then on.</div>' + saveBtn + back;
+      return head + '<div class="card small">This hole isn\'t on the map here' + (G.loadErr ? ' (' + esc(G.loadErr) + ')' : '') + '. When you reach the green, stand in the middle and save it, so everyone gets distances to it from then on.</div>' + saveBtn + checkCard(t, rd, n) + back;
     }
-    var far = dist(G.pos, info.centre) > 1500;
-    if (far) return head + '<div class="card small muted">You\'re not on the course yet. Distances appear when you\'re on the ' + ordinal(n) + ' hole.</div>' + back;
+    var far = dist(POS, info.centre) > 1500;
+    if (far) return head + '<div class="card small muted">You\'re not at the course yet. Live distances appear when you\'re on the ' + ordinal(n) + ' hole.</div>' + checkCard(t, rd, n) + back;
 
     var rows = [];
-    if (info.green) rows.push(['Back', m0(farthestDist(G.pos, info.green))]);
-    rows.push(['Centre', m0(dist(G.pos, info.centre)), 1]);
-    if (info.green) rows.push(['Front', m0(Math.min.apply(null, edgePoints(info.green, G.pos).map(function (p) { return Math.hypot(p.x, p.y); })))]);
+    if (info.green) rows.push(['Back', m0(farthestDist(POS, info.green))]);
+    rows.push(['Centre', m0(dist(POS, info.centre)), 1]);
+    if (info.green) rows.push(['Front', m0(Math.min.apply(null, edgePoints(info.green, POS).map(function (p) { return Math.hypot(p.x, p.y); })))]);
     info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', m0(h.carry)]); rows.push([h.kind, m0(h.reach)]); });
-    var big = m0(dist(G.pos, info.centre)), bigLbl = 'to the centre';
-    if (G.target && G.target.n === n) { big = m0(dist(G.pos, G.target)); bigLbl = 'to target · ' + m0(dist(G.target, info.centre)) + ' m on to the green'; }
-    var shot = G.mark ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, G.pos)) + '</div></div>' : '';
+    var big = m0(dist(POS, info.centre)), bigLbl = 'to the centre';
+    if (G.target && G.target.n === n) { big = m0(dist(POS, G.target)); bigLbl = 'to target · ' + m0(dist(G.target, info.centre)) + ' m on to the green'; }
+    var shot = G.mark && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, POS)) + '</div></div>' : '';
     var h = head + '<div class="card flush gpsw"><div class="gpsl">' + shot + rows.map(function (r) { return '<div class="gpsd' + (r[2] ? ' hi' : '') + '"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('') + weak + '</div>' +
-      '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, G.pos, n) + '</svg>' +
+      '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, POS, n) + '</svg>' +
       '<div class="gpsbig">' + big + '</div>' +
       '<div class="gpsbtns"><button data-act="gpsMark" aria-label="' + (G.mark ? 'Stop measuring' : 'Measure a shot') + '" style="background:' + (G.mark ? '#c49a3a' : '#1d8f55') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 L20 4"/><path d="M14 4h6v6"/></svg></button>' +
       (G.target && G.target.n === n ? '<button data-act="gpsClear" aria-label="Clear target" style="background:#6b726c;color:#fff;font-size:18px">✕</button>' : '') + '</div>' +
       '<div class="gpstag">' + esc(bigLbl) + '</div></div></div>' +
+      (POS.preview ? '<div class="banner" style="margin:0 0 8px">👀 Preview of ' + esc(G.preview.label) + ' from the ' + ordinal(n) + ' tee. <a href="#" data-act="gpsPreviewOff">Back to live</a></div>' : '') +
       '<p class="tiny muted" style="margin:0 4px 10px">Metres. Tap the hole to set a target. ' + (G.mark ? 'Measuring your shot: walk to your ball, then tap 📏 again to stop.' : 'Tap 📏 where you hit from, then walk to your ball to measure the shot.') + (info.source === 'saved' ? ' Distance is to the green\'s middle, saved by the group.' : ' Map from OpenStreetMap.') + '</p>';
     return h + saveBtn + back;
   };
@@ -259,6 +286,30 @@
       schedule();
     },
     gpsClear: function () { G.target = null; schedule(); },
+    gpsCheck: function (el) {
+      var name = el.dataset.c, near = el.dataset.v || '';
+      if (!name) return;
+      G.checking = true; schedule();
+      var q = new URLSearchParams({ q: name, format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
+      fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
+        res = res || [];
+        var golf = res.filter(function (r) { return r.type === 'golf_course' || /golf/i.test(r.display_name || ''); });
+        var pick = golf.filter(function (r) { return near && (r.display_name || '').toLowerCase().indexOf(near.toLowerCase()) >= 0; })[0] || golf[0];
+        if (!pick) throw { msg: 'Couldn\'t find ' + name + ' on OpenStreetMap. You can still save each green on the day.' };
+        var c = { lat: +pick.lat, lon: +pick.lon };
+        return fetchMap(c).then(function (j) {
+          var d = parse(j, c);
+          // Only count holes and greens within about 1.5 km of the club.
+          d.holes = d.holes.filter(function (h) { return dist(c, h.pts[0]) < 1500 || dist(c, h.pts[h.pts.length - 1]) < 1500; });
+          d.greens = d.greens.filter(function (g) { return dist(c, centroid(g)) < 1500; });
+          var refs = {}; d.holes.forEach(function (h) { refs[h.n] = 1; });
+          G.preview = { for: name, label: String(pick.name || pick.display_name || name).split(',')[0], data: d, holes: Object.keys(refs).length, greens: d.greens.length, on: false };
+        });
+      }).catch(function (e) { G.preview = { for: name, err: (e && e.msg) || 'Couldn\'t check the map just now. Try again in a minute.' }; })
+        .then(function () { G.checking = false; schedule(); });
+    },
+    gpsPreview: function () { if (G.preview) { G.preview.on = true; G.target = null; schedule(); } },
+    gpsPreviewOff: function () { if (G.preview) { G.preview.on = false; G.target = null; schedule(); } },
     gpsMark: function () {
       if (G.mark) { var d = G.pos ? m0(dist(G.mark, G.pos)) : null; G.mark = null; if (d != null) toast('That shot went ' + d + ' m'); }
       else if (G.pos) { G.mark = { lat: G.pos.lat, lon: G.pos.lon }; toast('Marked. Walk to your ball.'); }
