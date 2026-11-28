@@ -122,6 +122,9 @@ async function page(live, noSession) {
   const soc = await pg.evaluate(() => lookupCourseRating('Bonville', 'red'));
   ok(soc.tee === 'Red' && soc.par === 72, 'social round lookup picks the tees you play');
   ok(await pg.evaluate(async () => (await lookupCourseRating('Bonville', '')).tee === 'Blue'), "with no tees given it picks the men's tees");
+  const errs = await pg.evaluate(async () => { const m = async (n) => { try { await courseLookup(n); return 'no error'; } catch (e) { return e.message || ''; } }; return [await m('Nowhere'), await m('Slowcourse')]; });
+  ok(/reliable scorecard for Nowhere/.test(errs[0]), 'a course that can\'t be found says so in plain words');
+  ok(/took too long/.test(errs[1]), 'a lookup that hits the time limit says it took too long');
 
   // Owner sees join requests and can approve them
   await pg.evaluate(() => accessLoad(true));

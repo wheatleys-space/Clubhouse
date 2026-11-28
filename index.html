@@ -1481,7 +1481,9 @@ function aceRoll(){const all=kittyLedger();const out=[];
    Returns {name, tees:[{tee, gender, holes, par[], si[], rating, slope}], sources[]}. */
 function courseLookupOn(){return MODE==='live'&&!!window.ClubhouseSupabase}
 async function courseLookup(name,tee,fresh){const {data,error}=await window.ClubhouseSupabase.functions.invoke('course',{body:{name,tee:tee||'',fresh:!!fresh}});
-  if(error){let d=null;try{d=await error.context.json()}catch(e){}throw d||{code:'unavailable'}}return data}
+  if(error){const res=error.context;let d=null;try{d=await res.clone().json()}catch(e){try{d=JSON.parse(await res.text())}catch(e2){}}
+    if(d&&d.message)throw d;const st=res&&res.status;
+    throw {code:'unavailable',message:st===404?'Couldn\'t find a reliable scorecard for that course. Try the full club name and town, or scan the card.':st===546||st===504?'That took too long to find. Try again with the full club name and town, or scan the scorecard.':'Couldn\'t look that up just now. Try again in a minute, or scan the card.'}}return data}
 function pickTee(c,tee){const t=String(tee||'').trim().toLowerCase();const ts=c.tees||[];return (t&&ts.find(x=>x.tee.toLowerCase().includes(t)||t.includes(x.tee.toLowerCase())))||ts.find(x=>x.gender!=='women')||ts[0]}
 async function lookupCourseRating(name,tee){const c=await courseLookup(name,tee);const t=pickTee(c,tee);if(!t)throw {code:'not_found'};return {name:c.name,tee:t.tee,par:sum(t.par),rating:t.rating,slope:t.slope}}
 async function socLookup(btn){const f=btn.closest('form');const name=(f.cname.value||'').trim();const st=f.querySelector('#socLookStatus');

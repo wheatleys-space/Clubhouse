@@ -26,6 +26,10 @@ const CAP = Number(Deno.env.get("CLAUDE_MONTHLY_CAP_USD") || "5");
 const RESERVE_USD = 0.6; // worst case for one lookup, held against the cap until it finishes
 const CACHE_DAYS = 180;
 const MAX_CONTINUES = 3;
+// Supabase's free plan stops a function after about 150 seconds. Finish well before that,
+// so the app gets a clear answer and the cost is always recorded.
+const TIME_BUDGET_MS = 115_000;
+const MIN_FOR_ANOTHER_ROUND_MS = 35_000;
 
 type Tee = { tee: string; gender: string | null; holes: number; par: number[]; si: number[] | null; rating: number | null; slope: number | null };
 
@@ -56,7 +60,7 @@ function cleanTee(t: any): Tee | null {
 
 const PROMPT = (name: string, tee: string) => `Find the official scorecard for the golf course "${name}"${tee ? ` (they play the ${tee} tees)` : ""}. It's most likely in Australia.
 
-Search the web. Prefer the club's own website or scorecard, then Golf Australia or the state golf body, then reputable golf sites. Fetch the page that actually shows the numbers.
+Search the web. Prefer the club's own website or scorecard, then Golf Australia or the state golf body, then reputable golf sites. Be quick: use at most 3 searches, and fetch only the one or two pages that actually show the numbers.
 
 For each set of tees you can find (men's and women's separately if they differ), give:
 - par for every hole (holes 1 to 18, or 1 to 9 for a 9-hole course)
@@ -72,6 +76,8 @@ If you can't find a reliable scorecard, return {"name": null, "tees": [], "sourc
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return reply(405, { code: "method" });
+  const started = Date.now();
+  const left = () => TIME_BUDGET_MS - (Date.now() - started);
   const admin = adminClient();
 
   // Signed in and approved?
@@ -105,24 +111,25 @@ Deno.serve(async (req) => {
     return reply(429, { code: "rate_limited", message: "That's a lot of lookups. Try again later." });
   }
 
-  const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
+  const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 0 });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: PROMPT(name, tee) }];
-  let inTok = 0, outTok = 0, searches = 0, text = "";
+  let inTok = 0, outTok = 0, searches = 0, text = "", timedOut = false;
   try {
     for (let i = 0; i <= MAX_CONTINUES; i++) {
+      if (i > 0 && left() < MIN_FOR_ANOTHER_ROUND_MS) { timedOut = true; break; }
       const msg = await client.beta.messages.create({
         model: MODEL,
-        max_tokens: 8000,
-        system: "You look up golf course scorecards accurately. Use Australian English. Never use em dashes.",
-        output_config: { effort: "medium" },
+        max_tokens: 6000,
+        system: "You look up golf course scorecards accurately and quickly. Use Australian English. Never use em dashes.",
+        output_config: { effort: "low" },
         tools: [
-          { type: "web_search_20260209", name: "web_search", max_uses: 5, user_location: { type: "approximate", country: "AU" } },
-          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 4, max_content_tokens: 12000 },
+          { type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "AU" } },
+          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 2, max_content_tokens: 8000 },
         ],
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         messages,
-      } as Anthropic.Beta.MessageCreateParamsNonStreaming);
+      } as Anthropic.Beta.MessageCreateParamsNonStreaming, { timeout: Math.max(5_000, left()) });
       inTok += (msg.usage.input_tokens || 0) + (msg.usage.cache_creation_input_tokens || 0) + (msg.usage.cache_read_input_tokens || 0);
       outTok += msg.usage.output_tokens || 0;
       // deno-lint-ignore no-explicit-any
@@ -137,9 +144,11 @@ Deno.serve(async (req) => {
       break;
     }
   } catch (e) {
+    if (e instanceof Anthropic.APIConnectionTimeoutError) timedOut = true;
     console.error("course lookup", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
   } finally {
-    const cost = (inTok * PRICE.in + outTok * PRICE.out) / 1_000_000 + searches * SEARCH_USD;
+    // A request we gave up on is still billed by Anthropic, so count the worst case for it.
+    const cost = (inTok * PRICE.in + outTok * PRICE.out) / 1_000_000 + searches * SEARCH_USD + (timedOut && !text ? RESERVE_USD / 2 : 0);
     await admin.rpc("claude_finish", { p_id: gate.id, p_in: inTok, p_out: outTok, p_cost: cost });
   }
 
@@ -149,6 +158,7 @@ Deno.serve(async (req) => {
   const m = text.match(/```json\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})\s*$/);
   try { found = JSON.parse(m ? m[1] : text); } catch { /* no JSON */ }
   const tees = (Array.isArray(found?.tees) ? found.tees : []).map(cleanTee).filter(Boolean) as Tee[];
+  if (!tees.length && timedOut) return reply(504, { code: "slow", message: `That took too long to find. Try again with the full club name and town, or scan the scorecard.` });
   if (!tees.length) return reply(404, { code: "not_found", message: `Couldn't find a reliable scorecard for ${name}. Try the full club name, or scan the card instead.` });
 
   const result = {
