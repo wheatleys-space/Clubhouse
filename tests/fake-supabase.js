@@ -52,6 +52,7 @@
     rpc: async (name, a) => {
       if (name === 'change_log_recent') return { data: [{ id: 9, at: new Date(Date.now() - 7200000).toISOString(), who: 'kev@x.com', name: 'Big Kev', action: 'changed', collection: 'scores', doc_id: 't1_r1_p_kev', data: { pid: 'p_kev' }, fields: ['gross', 'ts'] }, { id: 8, at: new Date().toISOString(), who: 'system', name: null, action: 'added', collection: 'trips', doc_id: 't1', data: { name: 'Canberra Mar 2027' }, fields: [] }], error: null };
       if (name === 'usage_overview') return { data: { month: '2026-11', cap: window.__cap ?? null, spent: 3.42, calls: 17, people: [{ email: 'mel@example.com', name: null, calls: 12, cost: 2.9 }, { email: 'weather-bot', name: null, calls: 5, cost: 0.52 }], months: [{ month: '2026-11', calls: 17, cost: 3.42 }, { month: '2026-10', calls: 3, cost: 0.11 }] }, error: null };
+      if (name === 'claude_charge') { window.__chargeReq = a; return { data: window.__chargeRows || [{ player: 'pa', cost: 2.0 }, { player: 'pb', cost: 1.0 }, { player: null, cost: 0.6 }], error: null }; }
       if (name === 'usage_set_cap') { window.__cap = a.p_cap; return { data: null, error: null }; }
       if (name === 'access_overview') return { data: { pending: window.__decided ? [] : [{ email: 'mate@example.com', name: 'Big Kev', note: 'August trip', at: '2026-11-28T10:00:00Z' }], approved: [{ email: 'mel@example.com', owner: true, name: null }] }, error: null };
       if (name === 'access_decide') { window.__decided = a; return { data: null, error: null }; }

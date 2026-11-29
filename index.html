@@ -1286,7 +1286,7 @@ function render(){
   const byTap=Date.now()-tapRender<60;
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
-  try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px')}catch(e){}
+  try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px');const cb=document.getElementById('ctxbar');document.documentElement.style.setProperty('--ctxH',(cb&&cb.offsetParent!==null?cb.offsetHeight:0)+'px')}catch(e){}
   syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
@@ -1683,7 +1683,46 @@ function modalRoast(){const t=curTrip();const ps=t?tripPlayers(t):Object.keys(S.
   <button class="btn gold block" type="submit" id="roastGo">Roast them</button></form></div>
   <div class="card"><h3>Automatic roasts</h3><p class="small muted">After each round, every bet, Calcutta sale and handicap change. They happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
   <p class="tiny muted" style="margin:10px 0 0">${cfg().roastOff?'⛔ The roast bot is switched off for the group.':'The roast bot is on for the group.'} Admin controls this in ⚙️ Settings › Admin › Chat.</p></div>`)}
-function chatAdminSec(){const A=isAdmin();return `<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div>${spendCard()}
+/* ---------- Claude spending charged back to the trip ----------
+   From a set number of months before the trip starts until the financial controller locks the books,
+   what Claude cost (roasts, help desk, lookups, weather roasts) becomes one expense on the trip,
+   kept up to date by any open phone. Split equally (default) or by who used it; use by people not on
+   the trip is shared equally. t.claudeCharge = {on, months, split:'equal'|'user', rate, payer}. */
+const CHARGE_DEF={on:false,months:3,split:'equal',rate:1.55,payer:''};
+const chargeCfg=t=>({...CHARGE_DEF,...((t&&t.claudeCharge)||{})});
+const chargeId=t=>'claude_'+t.id;
+const ymdOf=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+function addMonths(d,n){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+n);return x}
+function chargeCard(){const t=curTrip();if(!t)return '';const c=chargeCfg(t);const e=S.expenses[chargeId(t)];const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));
+  const payer=c.payer||(UI.me&&S.players[UI.me]?UI.me:'');
+  return `<div class="card"><h3>🧾 Charge Claude to ${esc(t.name)}</h3><p class="small muted" style="margin:4px 0 10px">Adds what Claude cost (roasts, help desk, lookups and weather roasts) to this trip's expenses, from a set time before the trip until the financial controller locks the books. It updates by itself.</p>
+  <form data-form="claudeCharge">
+  <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="on" ${c.on?'checked':''} style="width:20px;height:20px"> Charge Claude spending to this trip</label>
+  <div class="grid2"><label class="f"><span>Starting (months before)</span><select name="months">${[1,2,3,4,6,9,12].map(n=>`<option value="${n}" ${c.months===n?'selected':''}>${n}</option>`).join('')}</select></label>
+  <label class="f"><span>US$ to A$ rate</span><input type="number" name="rate" min="0.5" max="3" step="0.01" value="${c.rate}" inputmode="decimal"></label></div>
+  <label class="f"><span>Split</span><select name="split"><option value="equal" ${c.split!=='user'?'selected':''}>Equally between everyone on the trip</option><option value="user" ${c.split==='user'?'selected':''}>By who used it</option></select></label>
+  <label class="f"><span>Paid by (who pays the Claude bill)</span><select name="payer">${ps.map(p=>`<option value="${p}" ${p===payer?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label>
+  <button class="btn block sec" type="submit">Save</button></form>
+  <p class="tiny muted" style="margin:8px 0 0">${t.start?`Counts from ${esc(fmtDate(ymdOf(addMonths(t.start,-c.months))))} (${c.months} month${c.months===1?'':'s'} before the trip)${booksLocked(t)?', and stopped when the books were locked':' until the books are locked'}. `:'Set the trip dates first. '}${e?`So far: <b>${money(e.amount)}</b> (US$${Number(e.usd||0).toFixed(2)}).`:''} By who used it: each person pays for their own use, and use by anyone not on the trip (and the weather bot) is shared equally.</p></div>`}
+var chargeAt={},chargeBusy=false;
+async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.ClubhouseSupabase||chargeBusy)return;const c=chargeCfg(t);
+  if(!c.on||!t.start||!c.payer||booksLocked(t))return;if(!force&&Date.now()-(chargeAt[t.id]||0)<10*60000)return;chargeAt[t.id]=Date.now();
+  const from=addMonths(t.start,-c.months);if(Date.now()<from.getTime())return;chargeBusy=true;
+  try{const {data,error}=await window.ClubhouseSupabase.rpc('claude_charge',{p_from:from.toISOString(),p_to:new Date().toISOString(),p_prefix:CP});if(error)throw error;
+    const ps=tripPlayers(t);if(!ps.length)return;const rows=data||[];const usd=sum(rows.map(r=>Number(r.cost)||0));const rate=Number(c.rate)||1.55;
+    const amount=Math.round(usd*rate*100)/100;const id=chargeId(t);const prev=S.expenses[id];
+    if(amount<0.01){if(prev)await del('expenses',id);return}
+    let shares=null;
+    if(c.split==='user'){const own={};rows.forEach(r=>{if(r.player&&ps.includes(r.player))own[r.player]=(own[r.player]||0)+Number(r.cost)})
+      const rest=usd-sum(Object.values(own));shares={};ps.forEach(p=>{shares[p]=Math.round(((own[p]||0)+rest/ps.length)*rate*100)/100});
+      const diff=Math.round((amount-sum(Object.values(shares)))*100)/100;if(Math.abs(diff)>=0.01){const k=ps.slice().sort((a,b)=>shares[b]-shares[a])[0];shares[k]=Math.round((shares[k]+diff)*100)/100}
+      Object.keys(shares).forEach(p=>{if(!(shares[p]>0))delete shares[p]})}
+    const split=shares?Object.keys(shares):ps;
+    if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&JSON.stringify(prev.shares||null)===JSON.stringify(shares)&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payer)return;
+    await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
+  catch(e){}finally{chargeBusy=false}}
+setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)chargeSync(curTrip())}catch(e){}},60000);
+function chatAdminSec(){const A=isAdmin();return `<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div>${spendCard()}${A?chargeCard():''}
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
   ${A?`<label class="row small"><input type="checkbox" data-act="roastGroupToggle" ${cfg().roastOff?'':'checked'} style="width:20px;height:20px"> Roast bot allowed for the group</label><p class="tiny muted" style="margin:6px 0 0">Switching it off stops all automatic roasts and reports for everyone.</p>`:`<p class="small" style="margin:0">${cfg().roastOff?'⛔ Switched off for the group.':'✅ On for the group.'} Only admin can change this.</p>`}</div>
   ${A?'<div class="card"><h3>📦 Export all data</h3><p class="small muted">Downloads everything in this comp (players, trips, scores, bets, money, chat and settings) as one JSON file. Use it for backups or moving to the web app.</p><button class="btn sec block" data-act="exportAll">Download JSON</button></div>':''}
@@ -1695,7 +1734,7 @@ function roastTarget(v){const t=curTrip();
   const pid=v.slice(2);return {what:`Roast ${nk(pid)}.`,facts:playerFacts(pid,t)};
 }
 VIEWS.chat=()=>{const help=UI.room==='help';const nu=0;
-  const tabs=`<div class="seg2" style="position:sticky;top:0;z-index:5;margin-bottom:10px"><button class="${help?'':'on'}" data-act="room" data-v="club">💬 Clubhouse Chat</button><button class="${help?'on':''}" data-act="room" data-v="help">🙋 How do I...?</button></div>`;
+  const tabs=`<div class="seg2" style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin-bottom:10px;box-shadow:0 0 0 6px var(--paper)"><button class="${help?'':'on'}" data-act="room" data-v="club">💬 Clubhouse Chat</button><button class="${help?'on':''}" data-act="room" data-v="help">🙋 How do I...?</button></div>`;
   return tabs+(help?helpView():clubChat())};
 function clubChat(){
   const ms=msgsSorted();let h='';
@@ -3255,7 +3294,7 @@ function applyAdj(t,pid,strokes,reason){t={...t,...(S.trips[t.id]||{}),id:t.id};
 const ACT={
   tab:(el)=>{UI.tab=el.dataset.v;UI.more=null;if(el.dataset.bv)UI.betView=el.dataset.bv;if(el.dataset.hof)UI.hof=el.dataset.hof;if(UI.tab==='chat')UI.chatJump=true;window.scrollTo(0,0);render()},
   expDone:(el)=>{const t=curTrip();if(!t||!UI.me)return;saveTrip(t,{expDone:{...(t.expDone||{}),[UI.me]:el.dataset.v==='1'}});toast(el.dataset.v==='1'?'Thanks. Noted that all yours are in':'Undone')},
-  lockBooks:()=>{const t=curTrip();if(!isFinance())return;const pend=expensesFor(t).filter(e=>expStatus(e)==='pending').length;const dis=expensesFor(t).filter(e=>expDisputed(e)).length;askYes(`${pend?pend+' expense'+(pend>1?'s are':' is')+' still waiting for approval. ':''}${dis?dis+' expense'+(dis>1?'s are':' is')+' still challenged. ':''}Lock the books? Settle-up goes out to everyone, with a chat message and a to-do for anyone who owes money.`,()=>{saveTrip(t,{booksLocked:true,booksLockedTs:Date.now()});toast('Books locked. Settle-up is out')},'Lock')},
+  lockBooks:()=>{const t=curTrip();if(!isFinance())return;const pend=expensesFor(t).filter(e=>expStatus(e)==='pending').length;const dis=expensesFor(t).filter(e=>expDisputed(e)).length;askYes(`${pend?pend+' expense'+(pend>1?'s are':' is')+' still waiting for approval. ':''}${dis?dis+' expense'+(dis>1?'s are':' is')+' still challenged. ':''}Lock the books? Settle-up goes out to everyone, with a chat message and a to-do for anyone who owes money.`,async()=>{try{await chargeSync(t,true)}catch(e){}saveTrip(curTrip(),{booksLocked:true,booksLockedTs:Date.now()});toast('Books locked. Settle-up is out')},'Lock')},
   unlockBooks:()=>{const t=curTrip();if(!isFinance())return;askYes('Reopen the books? Settle-up is hidden again until you lock them.',()=>{saveTrip(t,{booksLocked:false});toast('Books reopened')},'Reopen')},
   gaEdit:(el)=>modalGaEdit(el.dataset.p),
   handBack:(el)=>{const r=el.dataset.v;const c=(cfg().roleTemp||{})[r];if(!c)return;const rt={...(cfg().roleTemp||{})};delete rt[r];saveCfg({roleTemp:rt});decree(r==='poker'?'poker':'bet',`${short(c.from||UI.me)} is back in charge of the ${(ROLES[r]||{name:r}).name.toLowerCase()} job. Thanks for minding the shop, ${short(c.to)}.`);toast('Role handed back')},
@@ -3326,11 +3365,11 @@ const ACT={
   calcLock:()=>{const t=curTrip();const lk=!(t.calcutta||{}).locked;askYes(lk?'Lock the Calcutta? No sales or resales until you unlock it.':'Unlock the Calcutta and reopen sales?',()=>{saveTrip(t,{calcutta:{...(t.calcutta||{}),locked:lk}});decree('calc',pick(lk?["The Calcutta is locked. Whoever you own, you're stuck with them. Good luck.","Calcutta's shut. Buyer's remorse is now a permanent condition."]:["The Calcutta is open again. Time to offload your dud.","Calcutta's back open. Sell low, buy high, same as always."]));toast(lk?'Calcutta locked':'Calcutta unlocked')},lk?'Lock':'Unlock')},
   delTrade:(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this sale? Ownership will revert.','delTrade',el.dataset.v);del('trades',el.dataset.v);closeModal()},
   addExpense:()=>{if(!curTrip())return;modalExpense()},
-  editExpense:(el)=>{const e=S.expenses[el.dataset.v];if(e&&!canResolveExp(e)&&e.addedBy!==UI.me)return modalExpView(el.dataset.v);modalExpense(el.dataset.v)},
+  editExpense:(el)=>{const e=S.expenses[el.dataset.v];if(e&&e.auto==='claude')return modalExpView(el.dataset.v);if(e&&!canResolveExp(e)&&e.addedBy!==UI.me)return modalExpView(el.dataset.v);modalExpense(el.dataset.v)},
   viewExpense:(el)=>modalExpView(el.dataset.v),
   expUnchallenge:(el)=>{const e=S.expenses[el.dataset.v];if(!e)return;const c={...(e.challenges||{})};delete c[UI.me];put('expenses',el.dataset.v,{...e,challenges:c});closeModal();toast('Challenge withdrawn')},
   expKeep:(el)=>{const e=S.expenses[el.dataset.v];if(!e||!canResolveExp(e))return;const c={};Object.entries(e.challenges||{}).forEach(([p,x])=>c[p]={...x,resolved:true,resolvedBy:UI.me,resolvedTs:Date.now()});put('expenses',el.dataset.v,{...e,challenges:c});closeModal();toast('Kept as is. Challenge closed')},
-  delExpense:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this expense?','delExpense',el.dataset.v);del('expenses',el.dataset.v);closeModal()},
+  delExpense:(el)=>{if((S.expenses[el.dataset.v]||{}).auto==='claude')return toast('This one is worked out automatically. Turn it off in Settings › Admin › Chat');if(!el.dataset.confirmed)return confirmModal('Delete this expense?','delExpense',el.dataset.v);del('expenses',el.dataset.v);closeModal()},
   approveExp:(el)=>{const e=S.expenses[el.dataset.v];put('expenses',el.dataset.v,{...e,status:'approved',approvedBy:UI.me||null,approvedTs:Date.now()});toast('Approved')},
   rejectExp:(el)=>{const e=S.expenses[el.dataset.v];put('expenses',el.dataset.v,{...e,status:'rejected',approvedBy:UI.me||null,approvedTs:Date.now()});toast('Rejected')},
   addPayment:()=>modalPayment(),
@@ -3631,6 +3670,8 @@ const FORMS={
     const D=testData(t);const list=ks.flatMap(k=>D[k]||[]);if(!list.length)return toast('Nothing to clear');
     const what=ks.map(k=>CLEAR_KINDS.find(x=>x[0]===k)[1].replace(/^\S+ /,'').toLowerCase()).join(', ');
     askYes(`Clear ${list.length} item${list.length===1?'':'s'} (${what}) from ${t.name}? This can't be undone.`,async()=>{for(const [c,id] of list){try{await del(c,id)}catch(e){}}saveTrip(curTrip(),{testCleared:Date.now()});toast('Cleared. '+t.name+' starts clean')},'Clear')},
+  claudeCharge:(fd)=>{const t=curTrip();if(!t||!isAdmin())return toast('Only an admin can change this');const c={on:!!fd.get('on'),months:Number(fd.get('months'))||3,split:fd.get('split')==='user'?'user':'equal',rate:Math.min(3,Math.max(0.5,Number(fd.get('rate'))||1.55)),payer:fd.get('payer')||''};
+    if(c.on&&!c.payer)return toast('Choose who pays the Claude bill');saveTrip(t,{claudeCharge:c});chargeAt[t.id]=0;setTimeout(()=>chargeSync(curTrip(),true),800);toast(c.on?'Claude spending will be charged to '+t.name:'Claude spending won\'t be charged to '+t.name)},
   expAuto:(fd)=>{const t=curTrip();if(!isFinance())return toast('Only the financial controller can change this');const v=num(fd.get('lim'));if(v==null||v<0)return toast('Enter an amount, or 0 to turn it off');saveTrip(t,{expAuto:Math.round(v)});toast(v>0?'Expenses under '+money(Math.round(v))+' are now auto-approved':'Auto-approve is off')},
   expDue:(fd)=>{const t=curTrip();if(!isFinance())return;const v=fd.get('due');if(!v)return toast('Pick a date and time');saveTrip(t,{expDue:v,expDone:{}});closeModal();toast('Deadline set. Everyone will be told')},
   gaEdit:(fd,f)=>{if(!isAdmin())return;const pid=f.dataset.p||fd.get('pid');const prev=S.players[pid];if(!prev)return toast('Pick a golfer');const ga=num(fd.get('ga'));const gaId=String(fd.get('gaId')||'').trim();

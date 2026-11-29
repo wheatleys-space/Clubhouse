@@ -365,6 +365,26 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => /Each way = same stake/.test(APP_GUIDE) && /roast comic/.test(HELP_RULES)), 'the bot answers from a guide to the app, roast-style');
   await pg.evaluate(() => { UI.room = 'club'; UI.tab = 'me'; render(); });
 
+  // The chat choices stay in view
+  await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; render(); });
+  await pg.waitForFunction(() => /Clubhouse Chat/.test(document.querySelector('main').innerHTML));
+  ok(await pg.evaluate(() => { const el = [...document.querySelectorAll('main .seg2')].find(x => /Clubhouse Chat/.test(x.textContent)); const st = getComputedStyle(el); return st.position === 'sticky' && parseFloat(st.top) >= document.querySelector('header').offsetHeight + document.getElementById('ctxbar').offsetHeight - 1; }), 'Clubhouse Chat / How do I...? stay pinned below the header and trip bar when you scroll');
+  if (process.env.SHOT10) { await pg.evaluate(() => { for (let i = 0; i < 25; i++) window.__fake.insert('messages', 'mm' + i, { pid: 'pb', text: 'Message number ' + i + ', the banter continues', ts: Date.now() - (30 - i) * 60000, reactions: {} }); }); await pg.waitForTimeout(500); await pg.evaluate(() => { render(); window.scrollTo(0, document.body.scrollHeight); }); await pg.waitForTimeout(500); await pg.screenshot({ path: process.env.SHOT10 }); await pg.evaluate(() => { for (let i = 0; i < 25; i++) window.__fake.remove('messages', 'mm' + i); }); }
+  await pg.evaluate(() => { UI.tab = 'me'; render(); });
+
+  // Claude spending charged to the trip
+  ok(await pg.evaluate(() => { UI.adminView = 'chat'; const h = adminSec(); UI.adminView = null; return /Charge Claude to Comp trip/.test(h) && /Equally between everyone on the trip/.test(h) && /By who used it/.test(h); }), 'Admin › Chat has the Claude charge settings (equal split by default)');
+  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="on" value="1"><input name="months" value="3"><input name="split" value="equal"><input name="rate" value="1.5"><input name="payer" value="pa">'; FORMS.claudeCharge(new FormData(f), f); });
+  await pg.waitForFunction(() => S.expenses[chargeId(curTrip())], null, { timeout: 8000 });
+  const ce = await pg.evaluate(() => ({ e: S.expenses[chargeId(curTrip())], req: window.__chargeReq, start: curTrip().start }));
+  ok(ce.e.amount === 5.4 && ce.e.paidBy === 'pa' && ce.e.status === 'approved' && !ce.e.shares && ce.e.split.length === 4, 'it becomes one approved trip expense: US$3.60 × 1.5 = $5.40, paid by the bill payer, split equally');
+  ok(new Date(ce.req.p_from) < new Date(ce.start + 'T00:00:00') && new Date(ce.req.p_from) > new Date(new Date(ce.start).getTime() - 100 * 864e5), 'it counts from 3 months before the trip');
+  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="on" value="1"><input name="months" value="3"><input name="split" value="user"><input name="rate" value="1.5"><input name="payer" value="pa">'; FORMS.claudeCharge(new FormData(f), f); });
+  await pg.waitForFunction(() => S.expenses[chargeId(curTrip())].shares, null, { timeout: 8000 });
+  ok(await pg.evaluate(() => { const sh = S.expenses[chargeId(curTrip())].shares; return sh.pa > sh.pb && sh.pb > sh.pc && sh.pc === sh.pd && sh.pc === 0.23 && Math.abs(sh.pa + sh.pb + sh.pc + sh.pd - 5.4) < 0.001; }), 'by who used it: each pays their own, and use by others is shared equally');
+  ok(await pg.evaluate(() => { ACT.delExpense({ dataset: { v: chargeId(curTrip()) } }); return !!S.expenses[chargeId(curTrip())]; }), "the Claude expense can't be deleted by hand");
+  await pg.evaluate(() => { saveTrip(curTrip(), { claudeCharge: { on: false } }); del('expenses', chargeId(curTrip())); });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
