@@ -1,7 +1,7 @@
 // Supabase Edge Function: weather
 // ------------------------------------------------------------------
 // Run every 15 minutes by pg_cron (see supabase/step9-weather.sql).
-// For each trip that is under way or starts within 16 days:
+// For each trip that is under way or starts within 7 days:
 //   * refreshes the forecast from Open-Meteo (free, no key) when it is
 //     more than 3 hours old, into weather/{tripId}, in the shape the app reads;
 //   * about 2 hours before each round's first tee time, writes pre-round
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const now = Date.now();
   const today = new Date(now).toISOString().slice(0, 10);
-  const horizon = new Date(now + 16 * 24 * HOUR).toISOString().slice(0, 10);
+  const horizon = new Date(now + 7 * 24 * HOUR).toISOString().slice(0, 10); // forecasts further out aren't reliable
   const yesterday = new Date(now - 24 * HOUR).toISOString().slice(0, 10);
   const report: string[] = [];
 
