@@ -24,11 +24,14 @@ const PREFIX = /^[a-z0-9_]{0,60}$/i;
 // deno-lint-ignore no-explicit-any
 type Admin = any;
 
-// Logins linked to players in a comp: uid -> playerId.
+// Logins linked to players in a comp: uid -> playerId. Golfers who've retired from Tour are left out,
+// so they get no notifications at all.
 async function members(admin: Admin, prefix: string): Promise<Record<string, string>> {
   const { data } = await admin.from("docs").select("id,data").eq("collection", prefix + "members");
+  const { data: retired } = await admin.from("docs").select("id").eq("collection", prefix + "players").not("data->retired", "is", null);
+  const gone = new Set((retired || []).map((r: { id: string }) => r.id));
   const out: Record<string, string> = {};
-  for (const r of data || []) if (UUID.test(r.id) && r.data?.playerId) out[r.id] = r.data.playerId;
+  for (const r of data || []) if (UUID.test(r.id) && r.data?.playerId && !gone.has(r.data.playerId)) out[r.id] = r.data.playerId;
   return out;
 }
 // deno-lint-ignore no-explicit-any

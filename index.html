@@ -606,6 +606,8 @@ const nameOf=id=>{const p=P(id);return (nickMode()?(p.nick||p.name):(p.name||p.n
 const fl=id=>{const f=flagOf(P(id).country);return f?f+' ':''};
 const pname=id=>fl(id)+nameOf(id);
 const short=id=>fl(id)+nameOf(id);
+/* Retired from Tour: no to-dos, pop-ups or phone notifications, and no "Join the trip?" asks. */
+const isRetired=id=>!!(id&&S.players[id]&&S.players[id].retired);
 function tripsSorted(){return Object.entries(S.trips).map(([id,t])=>({...t,id})).sort((a,b)=>(b.start||'').localeCompare(a.start||''))}
 function curTrip(){
   if(UI.tripId&&S.trips[UI.tripId])return {...S.trips[UI.tripId],id:UI.tripId};
@@ -926,6 +928,7 @@ function flushAlerts(){const by={};alertPend.forEach(e=>{const k=e.rd&&e.rd.id||
 const shownOnce=new Set((()=>{try{return JSON.parse(localStorage.getItem('clubhouse-shown')||'[]')}catch(e){return []}})());
 function alertKey(list){return list.map(e=>e.key||e.k||((e.em||'')+(e.msg||''))).join('|')}
 function pumpAlerts(){
+  if(isRetired(UI.me)){alertQ.length=0;return}
   if(alertBusy||!alertQ.length)return;let list=[].concat(alertQ.shift());const ak='a:'+alertKey(list);
   if(shownOnce.has(ak))return pumpAlerts();shownOnce.add(ak);try{localStorage.setItem('clubhouse-shown',JSON.stringify([...shownOnce].slice(-400)))}catch(e){}
   alertBusy=true;const el=$('#alert');
@@ -1838,7 +1841,7 @@ const ROLE_DUTIES={
   poker:{em:'🃏',duties:['Confirm buy-ins and top-ups','Check cash-outs balance with the buy-ins','Sign off and lock each poker night'],go:['settings','poker']},
 };
 /* Your own to-dos (the Me page). Also used to push new ones to people whose phones are closed. */
-function personalTodos(t,me){const todo=[];const inTrip=tripPlayers(t).includes(me);const comp=tripComplete(t);
+function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const inTrip=tripPlayers(t).includes(me);const comp=tripComplete(t);
   const asked=!!((t.joinReq||{})[me]),upcoming=!comp&&!t.imported&&(!t.start||t.start>=todayStr());
   if(inTrip&&!comp&&isTbc(t,me)&&!asked)todo.unshift(['❔',`Are you in for ${t.name}? You're down as TBC`,'joinTrip']);
   if(!inTrip&&upcoming&&!asked&&!((t.notJoining||{})[me]))todo.push(['🙋',`Join ${t.name}?`,'joinTrip']);
@@ -2390,6 +2393,7 @@ VIEWS.more=()=>{
   return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span>${`<div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div>`}</div>`+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+
   `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
   ${isMgr()?'<button class="btn sec block" data-act="newTrip">＋ New trip</button>':''}${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
+  ${UI.me&&S.players[UI.me]?`<div style="margin-top:8px">${retireBtn(UI.me)}</div>`:''}
   <p class="tiny muted" style="text-align:center;margin:18px 0 0">App version ${esc(APP_VERSION)}</p>`;
 };
 const BACK=(l,v)=>back(l,v);const back=(l,v)=>UI.tab!=='more'?'':`<button class="btn ghost" data-act="goMore" data-v="${v||''}" style="padding-left:0;margin-bottom:6px">‹ ${l||'More'}</button>`;
@@ -2397,7 +2401,8 @@ const BACK=(l,v)=>back(l,v);const back=(l,v)=>UI.tab!=='more'?'':`<button class=
 VIEWS.players=()=>{
   const t=curTrip();const inT=new Set(t?tripPlayers(t):[]);const full=p=>/\S+\s+\S+/.test(String(p.name||'').trim());
   const byName=(a,b)=>pname(a[0]).localeCompare(pname(b[0]));const all=Object.entries(S.players);
-  const groups=[[t?'On '+t.name:'',all.filter(([id])=>inT.has(id)).sort(byName)],[t?'Not on this trip':'Players',all.filter(([id,p])=>!inT.has(id)&&full(p)).sort(byName)],['No full name yet',all.filter(([id,p])=>!inT.has(id)&&!full(p)).sort(byName)]].filter(g=>g[1].length);
+  const act=all.filter(([,p])=>!p.retired);
+  const groups=[[t?'On '+t.name:'',all.filter(([id])=>inT.has(id)).sort(byName)],[t?'Not on this trip':'Players',act.filter(([id,p])=>!inT.has(id)&&full(p)).sort(byName)],['No full name yet',act.filter(([id,p])=>!inT.has(id)&&!full(p)).sort(byName)],['🏖️ Retired from Tour',all.filter(([id,p])=>p.retired&&!inT.has(id)).sort(byName)]].filter(g=>g[1].length);
   const row=([id,p])=>`<div class="item click" data-act="${isMgr()||id===UI.me||can('committee')?'editPlayer':'profile'}" data-v="${id}" data-p="${id}"><div class="grow"><div class="name">${esc(pname(id))}${p.name&&p.nick?` <span class="muted small">${nickMode()?esc(p.name):'"'+esc(p.nick)+'"'}</span>`:''}</div>${Object.values(S.requests).some(r=>r.kind==='ga'&&r.pid===id&&r.status==='pending')?'<div class="tiny" style="color:#8a6a1c">⏳ Handicap increase awaiting committee review</div>':''}<div class="tiny muted">${p.country&&p.city?esc(CNAME[p.country]||'')+' · lives in '+esc(p.city)+' · '+(p.phone?'📞 '+esc(p.phone)+' · ':''):'<span style="color:var(--red)">Country and city needed</span> · '}${hcpLine(p)}</div></div><span class="muted">›</span></div>`;
   return back()+`<div class="spread" style="margin-bottom:10px"><h2>Players</h2>${isMgr()?'<button class="btn sm" data-act="editPlayer">＋ Add</button>':''}</div>`+
   (groups.length?groups.map(([l,g])=>`${l?`<div class="sec-title">${esc(l)} (${g.length})</div>`:''}<div class="card flush list">${g.map(row).join('')}</div>`).join(''):`<div class="card muted">No players yet.</div>`);
@@ -2936,7 +2941,8 @@ function modalPlayer(id,toTrip){const p=id?S.players[id]:{};const A=isMgr();
   <div class="grid2"><label class="f"><span>GA handicap index</span><input type="number" step="0.1" name="ga" value="${p.ga??''}" placeholder="Optional"></label><label class="f"><span>GA ID</span><input type="text" name="gaId" value="${esc(p.gaId||'')}" placeholder="Needed with GA" inputmode="numeric"></label>
   <label class="f"><span>Other handicap</span><input type="number" step="0.1" name="other" value="${p.other??''}" placeholder="Optional"></label><label class="f"><span>Source</span><input type="text" name="otherSource" value="${esc(p.otherSource||'')}" placeholder="e.g. England Golf, club"></label></div>
   <p class="tiny muted">Full name or nickname: at least one is needed. Handicap increases are checked by one member of the handicap committee before they apply. Handicaps are optional; a GA index needs a GA ID, and an other handicap needs its source. Enter plus handicaps as negative numbers (e.g. -1.2). Manual handicaps are set by the handicap committee.</p>
-  <button class="btn block" type="submit">Save</button>${id?`<button class="btn sec block" type="button" data-act="profile" data-p="${id}" style="margin-top:6px">Handicap history</button>`:''}${id&&A?`<button class="btn ghost block" type="button" data-act="delPlayer" data-v="${id}" style="color:var(--red);margin-top:6px">Remove player</button>`:''}</form>`)}
+  <button class="btn block" type="submit">Save</button>${id?`<button class="btn sec block" type="button" data-act="profile" data-p="${id}" style="margin-top:6px">Handicap history</button>`:''}${id&&(isAdmin()||id===UI.me)?retireBtn(id):''}${id&&A?`<button class="btn ghost block" type="button" data-act="delPlayer" data-v="${id}" style="color:var(--red);margin-top:6px">Remove player</button>`:''}</form>`)}
+function retireBtn(id){const r=isRetired(id);return `<button class="btn sec block" type="button" data-act="retire" data-v="${id}" style="margin-top:6px">${r?'🏌️ Come out of Retirement':'🏖️ Retire from Tour'}</button>${r?`<p class="tiny muted" style="margin:4px 0 0;text-align:center">Retired ${esc(fmtDate(new Date(S.players[id].retired).toISOString().slice(0,10)))}. Notifications are off.</p>`:''}`}
 function modalCourse(id){const c=id?S.courses[id]:{par:Array(18).fill(4),si:Array.from({length:18},(_,i)=>i+1)};
   const g=(name,arr)=>`<div class="hgrid">${arr.map((v,i)=>`<div><div class="lbl">${i+1}</div><input type="number" name="${name}${i}" value="${v}" inputmode="numeric"></div>`).join('')}</div>`;
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan scorecard<input type="file" accept="image/*" capture="environment" id="scanInput"></label><div class="tiny muted" id="scanStatus" style="margin-top:6px">Take a photo of the card. Claude reads par, stroke index, rating and slope, and fills them in below for you to check.</div></div>`:
@@ -3805,6 +3811,7 @@ ACT.tpDecline=(el)=>{const t=curTrip(),p=el.dataset.v;if(!t)return;if(!isGTM())r
 var TODO_AS=null,TODO_REAL=null;const todoSeen=new Set();let todoAt=0;
 function todosFor(t,pid){const save=UI.me;TODO_REAL=save;TODO_AS=pid;UI.me=pid;
   try{let ra=[];try{ra=roleActions(t)}catch(e){}
+    if(isRetired(pid))return [];
     ra=ra.filter(a=>a.role==='admin'?roleList('admin').includes(pid):roleList(a.role).includes(pid)).map(a=>[a.em,a.text]);
     let pt=[];try{pt=personalTodos(t,pid).filter(x=>x[2]!=='editMe').map(x=>[x[0],x[1]])}catch(e){}
     return ra.concat(pt)}
@@ -3877,7 +3884,7 @@ function pushCard(){const live=MODE==='live'&&!!window.ClubhouseSupabase;
    already allowed them is switched on automatically, unless they turned it off on that phone. */
 const PUSH_OFF='clubhouse-push-off',PUSH_ASKED='clubhouse-push-asked';
 const lsFlag=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)==='1';if(v)localStorage.setItem(k,'1');else localStorage.removeItem(k)}catch(e){return false}};
-function pushWanted(){if(MODE!=='live'||!window.ClubhouseSupabase||PUSH.on||lsFlag(PUSH_OFF))return false;
+function pushWanted(){if(MODE!=='live'||!window.ClubhouseSupabase||PUSH.on||lsFlag(PUSH_OFF)||isRetired(UI.me))return false;
   if(isIOS()&&!isHomeScreen())return true;
   return pushSupported()&&PUSH.checked&&Notification.permission!=='denied'}
 async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;
@@ -3888,6 +3895,11 @@ async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;
 function modalPush(){lsFlag(PUSH_ASKED,true);openModal(mHead('🔔 Phone notifications')+pushCard().replace('<h3>Phone notifications</h3>','')+`<button class="btn ghost block" style="margin-top:8px" data-act="pushLater">Not now</button>`)}
 ACT.subView=(el)=>{UI[el.dataset.k]=el.dataset.v;saveNav();window.scrollTo(0,0);render()};
 ACT.keepTest=()=>{const t=curTrip();if(!t||!isAdmin())return;saveTrip(t,{testCleared:Date.now()});toast('Kept. No more reminders for '+t.name)};
+ACT.retire=(el)=>{const id=el.dataset.v;if(!id||!S.players[id])return;if(!(isAdmin()||id===UI.me))return toast('Only an admin or the golfer can do this');const me=id===UI.me;const r=isRetired(id);
+  const nm=short(id);const go=()=>{const p={...S.players[id]};if(r)delete p.retired;else p.retired=Date.now();put('players',id,p);closeModal();
+    toast(r?(me?'Welcome back to the Tour! ⛳':nm+' is back on Tour'):(me?'Enjoy retirement. Notifications are off':nm+' has retired. Their notifications are off'))};
+  if(r)return go();
+  askYes(me?'Retire from Tour? You\'ll stop getting notifications, to-dos and pop-ups, and won\'t be asked to join trips. Your history stays, and you can come out of retirement any time.':`Retire ${nm} from Tour? They'll stop getting notifications, to-dos and pop-ups, and won't be asked to join trips. Their history stays.`,go,'Retire')};
 ACT.pushLater=()=>{closeModal();toast('No worries. It stays on your to-do list.')};
 /* Once per phone, after sign-in, ask. */
 let pushAskN=0;function pushAsk(){if(lsFlag(PUSH_ASKED)||!pushWanted())return;if(!UI.me||document.getElementById('modal').classList.contains('open')){if(++pushAskN<60)setTimeout(pushAsk,5000);return}modalPush()}
