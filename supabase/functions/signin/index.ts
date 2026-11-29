@@ -8,6 +8,10 @@
 //        { allowed: false, request: 'pending' | 'declined' | null }
 //   { email, action: 'request', name, note }
 //        -> records a request to join, which the owner approves in the app
+//   { email, action: 'welcome' }      (owners only, signed in)
+//        -> emails a newly approved person to say they're in. Uses Supabase's
+//           "Invite user" email (Authentication > Emails), sent through the
+//           project's own email sender. Only works before their first sign-in.
 //
 // Anyone can call this, so it reveals only whether an email is approved
 // or waiting, and caps how many requests can be waiting at once.
@@ -17,6 +21,7 @@ import { ownerUids, sendTo } from "../_shared/push.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
+const APP = "https://wheatleys-space.github.io/Clubhouse/";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -28,6 +33,26 @@ Deno.serve(async (req) => {
   if (!EMAIL.test(email)) return reply(400, { code: "bad_email" });
 
   const admin = adminClient();
+
+  if (body.action === "welcome") {
+    // Only a signed-in owner can send it, and only to someone already approved.
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: who } = token ? await admin.auth.getUser(token) : { data: { user: null } };
+    const me = who?.user?.email?.toLowerCase();
+    if (!me) return reply(401, { code: "signin" });
+    const { data: owner } = await admin.from("allowed_users").select("email").eq("email", me).eq("is_owner", true).maybeSingle();
+    if (!owner) return reply(403, { code: "forbidden" });
+    const { data: ok } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
+    if (!ok) return reply(404, { code: "not_approved" });
+    const { error: wErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP });
+    if (wErr) {
+      if (/already|exists|registered/i.test(wErr.message)) return reply(200, { sent: false, reason: "has_account" });
+      console.error("welcome", wErr.message);
+      return reply(200, { sent: false, reason: "email_failed" });
+    }
+    return reply(200, { sent: true });
+  }
+
   const { data: allowed, error } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
   if (error) { console.error(error); return reply(500, { code: "unavailable" }); }
 

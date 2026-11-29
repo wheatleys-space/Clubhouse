@@ -349,7 +349,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['gpView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1848,7 +1848,7 @@ function personalTodos(t,me){const todo=[];const inTrip=tripPlayers(t).includes(
   if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
   return todo}
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
-  if(can('logistics')&&!tripComplete(t)){const rq=joinReqs(t);if(rq.length)A.push({role:'logistics',em:'🙋',text:rq.length===1?`Review ${short(rq[0][0])}'s request for ${t.name}`:`Review ${rq.length} requests for ${t.name}`,sub:rq.slice(0,3).map(([p,r])=>short(p)+(r.as==='out'?': out':r.as==='tbc'?': TBC':': in')).join(', '),go:'tripset'})}
+  if(can('logistics')&&!tripComplete(t)){const rq=joinReqs(t);if(rq.length)A.push({role:'logistics',em:'🙋',text:rq.length===1?`Review ${short(rq[0][0])}'s request for ${t.name}`:`Review ${rq.length} requests for ${t.name}`,sub:rq.slice(0,3).map(([p,r])=>short(p)+(r.as==='out'?': out':r.as==='tbc'?': TBC':': in')).join(', '),go:'tripplayers'})}
   Object.keys(FEAT_GROUPS).forEach(g=>{if(featDue(t,g)&&canFeat(g)){const ks=FEAT_GROUPS[g].keys;A.push({role:FEAT_GROUPS[g].role,em:FEATS[ks[0]][0],text:g==='bets'?`Decide if bets are on for ${t.name}`:g==='calcutta'?`Decide if the Calcutta is on for ${t.name}`:`Decide on the kitty, longest drive and nearest the pin for ${t.name}`,sub:ks.map(k=>FEATS[k][1]+(feat(t,k)?' on':' off')).join(' · ')+' at the moment',go:'feat_'+g})}});
   if(isAdmin()&&!tripComplete(t))Object.keys(ROLES).forEach(k=>{const off=roleOffTrip(k);if(!off.length)return;const on=((cfg().roles||{})[k]||[]).filter(p=>S.players[p]&&!off.includes(p));A.push({role:'admin',em:'🔁',text:`Find a new ${ROLES[k].name} for ${t.name}`,sub:`${off.map(short).join(' and ')} ${off.length>1?'aren\'t':'isn\'t'} on this trip. ${on.length?on.map(short).join(' and ')+' carr'+(on.length>1?'y':'ies')+' on':'Admin covers it'} until then`,go:'role_'+k})});
   if(can('logistics')&&roleList('logistics').length){const pe=Object.values(S.events).filter(e=>e.pend);if(pe.length)A.push({role:'logistics',em:'🗓️',text:pe.length===1?`Approve a calendar request from ${short(pe[0].pend.by)}`:`Approve ${pe.length} calendar requests`,sub:pe.slice(0,3).map(e=>e.title).join(' · '),go:'calendar'})}
@@ -2602,16 +2602,16 @@ VIEWS.settings=()=>{
   const c=calcuttaCfg(t),bc=betCfg(t);const all=Object.entries(S.players).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
   const cur=cfg().currentTripId===t.id;const A=isGTM(),CC=can('calcutta'),BK=can('bookie'),LG=can('logistics');
   let h=back()+`<h2 style="margin-bottom:10px">${esc(t.name||'Trip')}</h2>`;
-  h+='<!--S:golf-->';if(A)h+=`<form data-form="tripDetails"><div class="card"><h3>Details</h3>
+  h+='<!--S:golf-->';if(A)h+=`<!--G:details--><form data-form="tripDetails"><div class="card"><h3>Details</h3>
     <label class="f"><span>Name</span><input type="text" name="name" value="${esc(t.name||'')}" required></label>
     <label class="f"><span>Venue</span><input type="text" name="venue" value="${esc(t.venue||'')}"></label>
     ${locationFields(t)}
     <label class="f"><span>Weather location (town)</span><input type="text" name="weatherPlace" value="${esc(t.weatherPlace||'')}" placeholder="Defaults to the venue, e.g. Nelson Bay"></label>
     <div class="grid2"><label class="f"><span>Start</span><input type="date" name="start" value="${esc(t.start||'')}"></label><label class="f"><span>End</span><input type="date" name="end" value="${esc(t.end||'')}"></label></div>
     <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="current" ${cur?'checked':''}> Make this the trip everyone sees first</label>
-    ${tripPlayersCard(t)}${rmLocked(t)?'<p class="tiny muted" style="margin:0 0 10px">Golfers can\'t be removed once the first round day arrives. Mark rounds they miss under 🚑 Rounds not played instead.</p>':''}
-    <button type="button" class="btn sec block" style="margin-bottom:14px" data-act="tripAddPlayer">＋ Add golfer</button>
-    <button class="btn block" type="submit">Save details</button></div></form>`;
+    <button class="btn block" type="submit">Save details</button></div></form>
+    <!--G:players--><div class="card">${tripPlayersCard(t)}${rmLocked(t)?'<p class="tiny muted" style="margin:0 0 10px">Golfers can\'t be removed once the first round day arrives. The golf pro marks rounds they miss under 🚑 Not playing instead.</p>':''}
+    <button type="button" class="btn sec block" data-act="tripAddPlayer">＋ Add golfer</button></div>`;
   h+='<!--S:golfpro-->';if(isGolfPro()&&rounds(t).length)h+=`<!--G:np-->${1?`<div class="card"><h3>🚑 Rounds not played</h3><p class="tiny muted" style="margin:4px 0 8px">Add a golfer and the rounds they can't play. Tap a round to put them back in. Needs ${minRounds(t)} of ${rounds(t).length} to qualify; below that, bets and Calcutta buys on them are refunded and they can't win or take the spoon. Their own bets still stand.</p>
     ${(()=>{const np=tripPlayers(t).filter(p=>rounds(t).some(r=>notPlayed(t,r.id,p))).sort((a,b)=>pname(a).localeCompare(pname(b)));return `<div class="list" style="margin-bottom:10px">${np.map(p=>`<div class="item" style="align-items:flex-start;padding:8px 0"><div class="grow" style="min-width:0"><div class="name">${esc(pname(p))} ${isDNQ(t,p)?'<span class="badge warn">DNQ</span>':''}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rounds(t).filter(r=>notPlayed(t,r.id,p)).map(r=>`<button type="button" class="chip on" style="font-size:13px;padding:4px 10px" data-act="notPlay" data-p="${p}" data-r="${r.id}">${esc(r.name)} ✕</button>`).join('')}<button type="button" class="chip" style="font-size:13px;padding:4px 10px" data-act="npPick" data-v="${p}">＋ Round</button></div></div><button type="button" class="btn ghost" style="flex:none;padding:6px 10px;font-size:13px" data-act="npClear" data-v="${p}">Remove</button></div>`).join('')||'<div class="item muted small" style="padding:8px 0">Everyone is playing every round.</div>'}</div><button type="button" class="btn sec block" data-act="npAdd">＋ Add golfer</button>`})()}</div>`:''}`;
   h+='<!--S:committee-->';if(isCommittee())h+=`<div class="sec-title">Handicaps</div><div class="card">${hcpRulesForm(t)}</div>`;h+='<!--S:golfpro-->'+(isGolfPro()?'<!--G:comps-->':'')+featCard(t,'golf');if(isGolfPro())h+=compFeesForm(t);if(!isGolfPro())h+=roleNote('golfpro','🏌️ Golf pro');if(isGolfPro()){const ac=allCount(t);h+=`<!--G:format--><form data-form="tripFormat"><div class="card"><h3>Trip format</h3>
@@ -2655,23 +2655,26 @@ VIEWS.settings=()=>{
   const roundsCard=(LG,GP)=>`<div class="sec-title">Rounds</div>
   <div class="card flush list">${rounds(t).map(r=>`<div class="item" style="align-items:center"><div class="grow ${LG?'click':''}" ${LG?`data-act="editRound" data-v="${r.id}"`:''} style="min-width:0"><div class="name">${esc(r.name)}${LG?' <span class="muted">›</span>':''}</div><div class="tiny muted">${esc(cleanCourse(r.courseName||"No course"))} · ${fmtDate(r.date)} ${r.tee?fmtTime(r.tee):""}${r.nine?" · "+(r.nine==="front"?"Front 9":"Back 9"):""}</div></div>${GP&&allCount(t)?`<div style="flex:none;max-width:46%;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><select data-change="roundFmt" data-r="${r.id}" style="width:auto;max-width:100%;font-size:13px;padding:6px 8px;${r.fmtReview?'border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset':''}">${Object.entries(FMTS).map(([k,l])=>`<option value="${k}" ${(r.format||'individual')===k?'selected':''}>${l}</option>`).join('')}</select>${r.fmtReview?`<button class="btn sm gold" data-act="fmtOk" data-v="${r.id}">✓ Keep ${esc(FMTS[roundFmt(t,r)])}</button>`:''}</div>`:`<span class="tiny muted" style="flex:none">${esc(FMTS[roundFmt(t,r)])}${r.fmtReview?' · <span class="badge warn">format to review</span>':''}</span>`}</div>`).join('')||'<div class="item muted small">No rounds yet.</div>'}</div>
   <p class="tiny muted" style="margin:6px 4px 10px">${allCount(t)?(GP?'Pick each round\'s format: it saves straight away.':'The golf pro picks each round\'s format.')+' Teams come from each round\'s groups. 2BBB pairs are the first two and last two in each group (a 3-ball plays as one team). Ambrose team handicap is the combined playing handicaps ÷ (2 × team size). Team rounds don\'t count towards handicaps.':'Team formats (2BBB, 4-ball, Ambrose) are only available when every round counts. Change "Rounds that count" in Trip format to use them.'}</p>`;;
-  h+='<!--S:golf-->'+roundsCard(LG,false);
+  h+='<!--S:golf--><!--G:rounds-->'+roundsCard(LG,false);
   if(LG)h+=`<button class="btn sec block" data-act="editRound">＋ Add round</button>`;
   h+='<!--S:golfpro-->';if(isGolfPro())h+='<!--G:rounds-->'+roundsCard(false,true);
   h+='<!--S:money-->'+(isFinance()?fcSettings(t):roleNote('finance','💼 Money'));
   h+='<!--S:admintab-->'+adminSec();
-  h+='<!--S:golf-->';if(A)h+=`<div class="sec-title">Danger zone</div><button class="btn red block" data-act="delTrip">Delete this trip</button>`;
+  h+='<!--S:golf-->';if(A)h+=`<!--G:danger--><div class="sec-title">Danger zone</div><button class="btn red block" data-act="delTrip">Delete this trip</button>`;
   const parts=h.split(/<!--S:(\w+)-->/);const head=parts[0];const sec={};for(let k=1;k<parts.length;k+=2)sec[parts[k]]=(sec[parts[k]]||'')+parts[k+1];
   const TABS=[['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
   const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>myRoles().includes({admintab:'admin',golf:'logistics',betting:'bookie',money:'finance'}[k]||k))||TABS[0])[0];
-  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):sec[tab]);
+  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['players','👥 Players'],['rounds','⛳ Rounds'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
 };
 /* Golf pro settings, one part at a time. */
-function gpSubs(html){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
-  const L=[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & kitty'],['np','🚑 Not playing']].filter(([k])=>(g[k]||'').trim());
-  if(!L.length)return top;const v=L.some(([k])=>k===UI.gpView)?UI.gpView:L[0][0];
-  return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="gpView" data-v="${k}">${l}</button>`).join('')}</div>`+g[v]}
+function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & kitty'],['np','🚑 Not playing']],'gpView')}
+/* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
+function subBtns(html,list,key){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
+  const L=list.filter(([k])=>(g[k]||'').trim());
+  if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
+  const badge=k=>key==='tmView'&&k==='players'?(()=>{const n=joinReqs(curTrip()).length;return n?` <span class="badge warn">${n}</span>`:''})():'';
+  return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
   let h=back()+`<h2 style="margin-bottom:6px">Roles & members</h2><p class="small muted" style="margin-top:0">${A?'Tap a role to assign people.':'Only an admin can change roles.'} A role with nobody in it is open to everyone. The person who created the app is always an admin.</p>`;
@@ -3254,7 +3257,7 @@ const ACT={
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
   meGo:(el)=>{const v=el.dataset.v;UI.more=null;
     if(v==='bets'){UI.tab='betting';UI.betView='bets'}else if(v==='poker'){UI.tab='betting';UI.betView='poker'}else if(v==='money'){UI.tab='money'}
-    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
+    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
     saveUI();window.scrollTo(0,0);try{render()}catch(err){toast('Error: '+(err&&err.message||err))}if(UI.focusFC){setTimeout(()=>{const e=document.getElementById('fcCard');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-(document.querySelector('header').offsetHeight+70),behavior:'smooth'});UI.focusFC=0},150)}},
   roleGo:(el)=>{closeModal();ACT.meRole(el)},
   meRole:(el)=>{const d=ROLE_DUTIES[el.dataset.v];if(!d||!d.go)return;const [a,b]=d.go;UI.more=null;
@@ -3538,7 +3541,7 @@ function accessCard(){if(!accessOn())return '';accessLoad();
   h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div><div class="tiny muted">${a.name?esc(a.email)+' · ':''}${a.player&&S.players[a.player]?'Plays as '+esc(nameOf(a.player)):a.owner?'Links themselves':'No player linked'}</div></div><div class="row" style="gap:6px;flex-wrap:wrap">${a.owner?'':`<button class="btn sm sec" data-act="accLink" data-v="${esc(a.email)}">Player</button><button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div></div>`).join('')}</div>`;
   h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><label class="f"><span>Their player</span>${accPlayerSelect('','')}</label><button class="btn block" type="submit">Add</button></form>`;
   return h}
-async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}}
+async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true);return true}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'));return false}}
 ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCESS&&ACCESS.pending)||[]).find(x=>x.email===em);const who=p?p.name:em;
   if(ok)return accPickModal(em,who,'approve');
   askYes(`Decline ${who}? They won't be able to ask again.`,()=>accessRpc('access_decide',{p_email:em,p_approve:false},`${who} declined`),'Decline')};
@@ -3552,9 +3555,14 @@ function accPlayerSelect(sel,email){const ids=Object.keys(S.players).sort((a,b)=
   return `<select name="player"><option value="">No player for now (they pick on first sign-in)</option>${ids.map(id=>{const t=accTakenBy(id,email);return `<option value="${esc(id)}" ${id===sel?'selected':''}>${esc(nameOf(id))}${t?' · set for '+esc(t):''}</option>`}).join('')}</select>`}
 function accPickModal(email,who,mode){const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===email);const sel=mode==='link'?(a&&a.player)||'':accGuess(who);
   openModal(mHead(mode==='approve'?'Approve '+esc(who):'Player for '+esc(who))+`<form data-form="accPick" data-email="${esc(email)}" data-mode="${mode}" data-who="${esc(who)}"><p class="small muted" style="margin-top:0">${esc(email)}</p><label class="f"><span>Which player are they?</span>${accPlayerSelect(sel,email)}</label><p class="tiny muted">They'll be linked to this player the first time they sign in, so their scores, bets and roles follow them. If the player is linked to an old login, this replaces it.</p><button class="btn block" type="submit">${mode==='approve'?'Approve':'Save'}</button></form>`)}
+/* After approving, email them to say they're in (Supabase's "Invite user" email). */
+async function accWelcome(email,who){if(MODE!=='live'||!window.ClubhouseSupabase)return;
+  try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('signin',{body:{email,action:'welcome'}});if(error)throw error;
+    toast(data&&data.sent?`📧 ${who} has been emailed to say they're in`:data&&data.reason==='has_account'?`${who} already has an account, so no email was needed`:`Couldn't email ${who}. Let them know they can sign in now.`)}
+  catch(e){toast(`Couldn't email ${who}. Let them know they can sign in now.`)}}
 ACT.accLink=(el)=>{const em=el.dataset.v;const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===em);accPickModal(em,(a&&a.name)||em,'link')};
 FORMS.accPick=(fd,f)=>{const em=f.dataset.email,who=f.dataset.who,pl=fd.get('player')||null;closeModal();
-  if(f.dataset.mode==='approve')return accessRpc('access_decide',{p_email:em,p_approve:true,p_player:pl},`${who} can sign in now${pl?' as '+nameOf(pl):''}`);
+  if(f.dataset.mode==='approve')return accessRpc('access_decide',{p_email:em,p_approve:true,p_player:pl},`${who} can sign in now${pl?' as '+nameOf(pl):''}`).then(ok=>ok&&accWelcome(em,who));
   accessRpc('access_link',{p_email:em,p_player:pl},pl?`${who} will play as ${nameOf(pl)}`:'Player link cleared')};
 /* On sign-in, apply the player the owner chose for this login (real Manly Masters data only). */
 var autoLinked=false;
@@ -3757,7 +3765,7 @@ async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;
   const {error}=await window.ClubhouseSupabase.rpc('push_subscribe',{p_sub:sub.toJSON()});if(error)throw error;
   PUSH.on=true;lsFlag(PUSH_OFF,false);if(!PREFS.push)prefsSave({push:{...PUSH_DEFAULTS}})}
 function modalPush(){lsFlag(PUSH_ASKED,true);openModal(mHead('🔔 Phone notifications')+pushCard().replace('<h3>Phone notifications</h3>','')+`<button class="btn ghost block" style="margin-top:8px" data-act="pushLater">Not now</button>`)}
-ACT.gpView=(el)=>{UI.gpView=el.dataset.v;saveNav();window.scrollTo(0,0);render()};
+ACT.subView=(el)=>{UI[el.dataset.k]=el.dataset.v;saveNav();window.scrollTo(0,0);render()};
 ACT.pushLater=()=>{closeModal();toast('No worries. It stays on your to-do list.')};
 /* Once per phone, after sign-in, ask. */
 let pushAskN=0;function pushAsk(){if(lsFlag(PUSH_ASKED)||!pushWanted())return;if(!UI.me||document.getElementById('modal').classList.contains('open')){if(++pushAskN<60)setTimeout(pushAsk,5000);return}modalPush()}

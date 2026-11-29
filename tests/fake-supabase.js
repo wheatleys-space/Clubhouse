@@ -69,6 +69,7 @@
       if (n === 'course') { window.__courseReq = o.body; return { data: { name: 'Bonville Golf Resort', cached: false, sources: ['https://example.com/scorecard'], tees: [
         { tee: 'Blue', gender: 'men', holes: 18, par: [4,5,3,4,4,4,3,5,4,4,4,3,5,4,4,3,4,5], si: [7,1,17,3,11,9,15,5,13,8,2,18,4,12,10,16,6,14], rating: 73.2, slope: 134 },
         { tee: 'Red', gender: 'women', holes: 18, par: [4,5,3,4,4,4,3,5,4,4,4,3,5,4,4,3,4,5], si: null, rating: null, slope: null }] }, error: null }; }
+      if (n === 'signin' && o.body.action === 'welcome') { window.__welcome = o.body; return { data: { sent: true }, error: null }; }
       if (n !== 'signin') return { data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null };
       if (o.body.email !== 'stranger@example.com') return { data: { allowed: true }, error: null };
       if (o.body.action === 'request') { window.__joinReq = o.body; return { data: { allowed: false, request: 'pending' }, error: null }; }
