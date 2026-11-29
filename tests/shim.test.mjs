@@ -318,6 +318,33 @@ async function page(live, noSession) {
   if (process.env.SHOT4) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot4'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = VIEWS.comps().replace(/^[\s\S]*?(<div class="card"><div class="spread"><h3>🕳️)/, '$1') + betRulesCard(S.trips.tc).replace('<details class="card"', '<details open class="card"'); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT4, fullPage: false }); await pg.evaluate(() => document.getElementById('shot4').remove()); }
   await pg.evaluate(() => { const c = S.scores[cid('tc', 'rc', 'pb')]; const g = [...c.gross]; g[2] = 3; window.__fake.insert('scores', cid('tc', 'rc', 'pb'), { ...c, gross: g }); });
 
+  // Social golf gives both reasons
+  ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
+
+  // Betting opens a week before the trip
+  ok(await pg.evaluate(() => { const real = S.trips.tc; S.trips.tc = { ...real, start: addDays(todayStr(), 10) }; const early = betTooEarly(curTrip()); const h = VIEWS.bets(); S.trips.tc = real; return early && /Betting opens/.test(h) && /class="odds"[^>]*disabled/.test(h); }), 'betting is locked until a week before the trip, with the opening date shown');
+  ok(await pg.evaluate(() => { const real = S.trips.tc; S.trips.tc = { ...real, start: addDays(todayStr(), 6) }; const early = betTooEarly(curTrip()); S.trips.tc = real; return !early; }), 'it opens a week out');
+
+  // Clearing test data from a trip, with a reminder a week out
+  await pg.evaluate(() => {
+    const f = window.__fake, d = addDays(todayStr(), 3);
+    f.insert('trips', 'tz', { name: 'Real trip', start: d, end: d, players: ['pa', 'pb'], rounds: [{ id: 'rz', name: 'Day 1', date: d, par: Array(18).fill(4), si: [...Array(18)].map((_, i) => i + 1) }] });
+    f.insert('scores', 'tz_rz_pb', { gross: [5, 4] });
+    f.insert('bets', 'bz1', { tripId: 'tz', bettorId: 'pa', market: 'trip', selection: 'pb', stake: 5, odds: 3 });
+    f.insert('bets', 'bkeep', { tripId: 'tc', bettorId: 'pa', market: 'trip', selection: 'pb', stake: 5, odds: 3 });
+  });
+  await pg.waitForFunction(() => S.trips.tz && S.scores.tz_rz_pb && S.bets.bz1 && S.bets.bkeep);
+  ok(await pg.evaluate(() => { window.__ct = curTrip; curTrip = () => ({ ...S.trips.tz, id: 'tz' }); const ra = roleActions(curTrip()); return ra.some(a => a.role === 'admin' && /Clear test scores and bets before Real trip/.test(a.text) && a.go === 'cleartest'); }), 'a week out, the admin gets a to-do to clear test scores and bets');
+  ok(await pg.evaluate(() => { UI.adminView = 'clear'; const h = adminSec(); return /Clear test data · Real trip/.test(h) && /⛳ Golf <span class="muted small">\(1\)/.test(h) && /🎲 Bets <span class="muted small">\(1\)/.test(h); }), 'Settings › Admin › Clear test data shows what each kind holds for this trip');
+  if (process.env.SHOT6) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot6'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = clearSec(); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT6 }); await pg.evaluate(() => document.getElementById('shot6').remove()); }
+  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="k" value="golf"><input name="k" value="bets">'; FORMS.clearTest(new FormData(f), f); });
+  await pg.waitForFunction(() => typeof YES === 'function');
+  await pg.evaluate(() => YES());
+  await pg.waitForFunction(() => !S.scores.tz_rz_pb && !S.bets.bz1 && S.trips.tz.testCleared);
+  ok(await pg.evaluate(() => !!S.bets.bkeep && !!S.trips.tz.players.length && !!S.trips.tz.rounds.length), "only that trip's scores and bets go; other trips, players and rounds stay");
+  ok(await pg.evaluate(() => !roleActions(curTrip()).some(a => /Clear test/.test(a.text))), 'once cleared, the reminder goes away');
+  await pg.evaluate(() => { curTrip = window.__ct; UI.adminView = null; closeModal(); });
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);
