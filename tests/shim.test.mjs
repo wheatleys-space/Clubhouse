@@ -157,6 +157,19 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const d = Object.getOwnPropertyDescriptor(Notification, 'permission'); Object.defineProperty(Notification, 'permission', { get: () => 'denied', configurable: true }); const h = pushCard(); Object.defineProperty(Notification, 'permission', d); return /blocked/.test(h) && /Settings › Notifications/.test(h); }), "if notifications are blocked, it says where to turn them on");
   ok(await pg.evaluate(() => { const ua = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent'); Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', configurable: true }); const h = pushCard(); delete navigator.userAgent; return /Add to Home Screen/.test(h) && /iOS 16.4/.test(h); }), 'on an iPhone outside the Home Screen app, it explains how to add it first');
   ok(await pg.evaluate(() => { PUSH.on = true; const h = pushCard(); PUSH.on = false; return /Score alerts/.test(h) && /All chat messages/.test(h) && /data-v="chat" checked/.test(h) && /Send me a test/.test(h); }), 'once on, you choose which kinds to get, from your saved settings');
+  // Notifications are on by default: everyone is asked once, and it stays a to-do until done
+  await pg.waitForFunction(() => PUSH.checked, null, { timeout: 8000 });
+  await pg.evaluate(() => { window.__meWas = UI.me; UI.me = UI.me || Object.keys(S.players)[0] || 'px'; pushAsk(); });
+  await pg.waitForFunction(() => /Turn on notifications/.test(document.getElementById('sheet').innerHTML) && /Not now/.test(document.getElementById('sheet').innerHTML), null, { timeout: 8000 });
+  ok(true, 'after sign-in, each golfer is asked once to turn on phone notifications');
+  await pg.evaluate(() => ACT.pushLater());
+  ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; return personalTodos(t, UI.me).some(x => x[1] === 'Turn on phone notifications' && x[2] === 'pushSetup'); }), '"Turn on phone notifications" stays on their to-do list');
+  ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; return !todosFor(t, UI.me).some(x => /notifications/.test(x[1])); }), "it isn't pushed (or worked out for other people's phones)");
+  await pg.evaluate(() => { pushAsk(); });
+  ok(await pg.evaluate(() => !document.getElementById('modal').classList.contains('open')), 'the pop-up is only shown once per phone');
+  ok(await pg.evaluate(() => { lsFlag(PUSH_OFF, true); const w = pushWanted(); lsFlag(PUSH_OFF, false); return !w; }), 'turning them off on a phone stops the reminders there');
+  await pg.evaluate(() => { UI.me = window.__meWas; });
+
   await pg.evaluate(() => { const t = { id: 'trip1', groups: { r1: [['p_a', 'p_b'], ['p_c']] } }; pushAlert(t, { k: 'bird:1', type: 'birdie', em: '🐦', msg: 'Birdie for A', pid: 'p_a', rd: { id: 'r1' } }); pushAlert(t, { k: 'slow:1', type: 'slow', always: true, em: '🐢', msg: 'Slow play', pid: 'p_c', rd: { id: 'r1' } }); });
   await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts'), null, { timeout: 8000 });
   const pc = await pg.evaluate(() => window.__pushCalls.find(c => c.kind === 'alerts'));
