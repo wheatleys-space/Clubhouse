@@ -164,7 +164,7 @@ async function page(live, noSession) {
   ok(true, 'after sign-in, each golfer is asked once to turn on phone notifications');
   await pg.evaluate(() => ACT.pushLater());
   ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; return personalTodos(t, UI.me).some(x => x[1] === 'Turn on phone notifications' && x[2] === 'pushSetup'); }), '"Turn on phone notifications" stays on their to-do list');
-  ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; return !todosFor(t, UI.me).some(x => /notifications/.test(x[1])); }), "it isn't pushed (or worked out for other people's phones)");
+  ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; const pid = UI.me || 'px'; UI.me = pid; return !todosFor(t, pid).some(x => /notifications/.test(x[1])); }), "it isn't pushed (or worked out for other people's phones)");
   await pg.evaluate(() => { pushAsk(); });
   ok(await pg.evaluate(() => !document.getElementById('modal').classList.contains('open')), 'the pop-up is only shown once per phone');
   ok(await pg.evaluate(() => { lsFlag(PUSH_OFF, true); const w = pushWanted(); lsFlag(PUSH_OFF, false); return !w; }), 'turning them off on a phone stops the reminders there');
@@ -303,6 +303,17 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => !Object.values(S.bets).some(b => b.ew));
   ok(true, 'cancelling one half cancels the whole each way bet');
   await pg.evaluate(() => { betLiveLock = window.__keepLock; UI.market = 'trip'; UI.tab = 'me'; render(); });
+
+  // Betting rules, comp fees with the golf pro, and the hole in one on Comps
+  ok(await pg.evaluate(() => { const h = VIEWS.bets(); return /📜 Betting rules/.test(h) && /No betting on yourself/.test(h) && /\$20\.00<\/b> a bet/.test(h); }), 'the Bets page has the betting rules, using this trip\'s limits');
+  ok(await pg.evaluate(() => !/data-form="compFees"/.test(VIEWS.comps())), 'entry fees are no longer on the Comps page');
+  ok(await pg.evaluate(() => { const cfg = S.config.main; S.config.main = { ...cfg, roles: { ...(cfg.roles || {}), golfpro: ['pb'] } }; const was = IS_OWNER; IS_OWNER = false; UI.me = 'pc'; const st = UI.setTab; UI.setTab = 'golfpro'; const no = !/data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pb'; const yes = /data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pa'; UI.setTab = st; IS_OWNER = was; S.config.main = cfg; return no && yes; }), 'only the golf pro sees the entry fees (another golfer doesn\'t)');
+  ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'golfpro'; const h = VIEWS.settings(); UI.setTab = st; return /Comp entry fees/.test(h); }), 'the golf pro sets them in Settings › Golf pro');
+  await pg.evaluate(() => { const c = S.scores[cid('tc', 'rc', 'pb')]; const g = [...c.gross]; g[2] = 1; window.__fake.insert('scores', cid('tc', 'rc', 'pb'), { ...c, gross: g }); });
+  await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pb')].gross[2] === 1);
+  ok(await pg.evaluate(() => { const h = VIEWS.comps(); return /🕳️ Hole in one/.test(h) && /Ace any hole and you take the lot/.test(h) && /Ben Bell[\s\S]*the 3rd[\s\S]*\$\d/.test(h); }), 'Comps explains the hole in one and lists who aced it this trip and what they won');
+  if (process.env.SHOT4) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot4'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = VIEWS.comps().replace(/^[\s\S]*?(<div class="card"><div class="spread"><h3>🕳️)/, '$1') + betRulesCard(S.trips.tc).replace('<details class="card"', '<details open class="card"'); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT4, fullPage: false }); await pg.evaluate(() => document.getElementById('shot4').remove()); }
+  await pg.evaluate(() => { const c = S.scores[cid('tc', 'rc', 'pb')]; const g = [...c.gross]; g[2] = 3; window.__fake.insert('scores', cid('tc', 'rc', 'pb'), { ...c, gross: g }); });
 
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
