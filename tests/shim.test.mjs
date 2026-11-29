@@ -318,6 +318,18 @@ async function page(live, noSession) {
   if (process.env.SHOT4) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot4'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = VIEWS.comps().replace(/^[\s\S]*?(<div class="card"><div class="spread"><h3>🕳️)/, '$1') + betRulesCard(S.trips.tc).replace('<details class="card"', '<details open class="card"'); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT4, fullPage: false }); await pg.evaluate(() => document.getElementById('shot4').remove()); }
   await pg.evaluate(() => { const c = S.scores[cid('tc', 'rc', 'pb')]; const g = [...c.gross]; g[2] = 3; window.__fake.insert('scores', cid('tc', 'rc', 'pb'), { ...c, gross: g }); });
 
+  // Round stats, next to Card view and Group
+  await pg.evaluate(() => { const g = [4, 5, 2, 7, 5, 4, 0, 3, 4, null, null, null, null, null, null, null, null, null]; const p = [2, 2, 1, 3, 2, 2, null, 1, 2, null, null, null, null, null, null, null, null, null]; const fw = [1, 0, null, 1, 1, 0, null, null, 1, null, null, null, null, null, null, null, null, null]; window.__fake.insert('scores', cid('tc', 'rc', 'pc'), { gross: g, putts: p, fw, bunkers: Array(18).fill(0).map((x, i) => i === 3 ? 1 : 0), lost: Array(18).fill(0), ts: Date.now() }); });
+  await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pc')] && S.scores[cid('tc', 'rc', 'pc')].putts);
+  await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'scores'; UI.roundId = 'rc'; UI.scoreView = 'hole'; render(); });
+  ok(await pg.evaluate(() => /Card view<\/button><button class="btn sm sec" data-act="statsView">📊 Stats<\/button><button class="btn sm sec" data-act="pickGroup">Group/.test(document.querySelector('main').innerHTML)), 'Golf has a 📊 Stats button between Card view and Group');
+  await pg.evaluate(() => ACT.statsView());
+  const sh = await pg.evaluate(() => document.querySelector('main').innerHTML);
+  ok(/Highlights/.test(sh) && /Most birdies/.test(sh) && /Cat Cole/.test(sh), 'Round stats shows highlights (Cat has the most birdies)');
+  ok(/Scoring/.test(sh) && /Putts/.test(sh) && /GIR/.test(sh) && /Hole by hole/.test(sh) && /Toughest/.test(sh), 'with a scoring table for everyone and a hole-by-hole breakdown');
+  if (process.env.SHOT7) { await pg.evaluate(() => window.scrollTo(0, 150)); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT7 }); await pg.evaluate(() => window.scrollTo(0, 900)); await pg.waitForTimeout(200); await pg.screenshot({ path: process.env.SHOT7.replace('.png', '2.png') }); }
+  await pg.evaluate(() => { UI.scoreView = 'hole'; UI.tab = 'me'; render(); window.__fake.remove('scores', cid('tc', 'rc', 'pc')); });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

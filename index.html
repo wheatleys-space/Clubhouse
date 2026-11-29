@@ -2114,6 +2114,46 @@ VIEWS.score=()=>{
   if(UI.golfView==='analysis')return gtab+VIEWS.analysis();
   if(UI.golfView==='records')return gtab+VIEWS.records();
   return gtab+scoreInner(t)};
+/* ---------- Round stats: the whole field for one round ----------
+   Uses what's on the cards: scores, putts, fairways, bunkers and lost balls. A pick-up counts as a double bogey or worse. */
+function roundStats(t,rd){const R=holeRange(rd);const stroke=isStroke(t);
+  const rows=tripPlayers(t).filter(p=>!notPlayed(t,rd.id,p)).map(pid=>{const c=calcCard(t,rd.id,pid);if(c.summary||!c.holes)return null;
+    const o={pid,c,thru:c.holes,gross:0,eag:0,bir:0,par:0,bog:0,dbl:0,blob:0,putts:0,ph:0,three:0,one:0,fwH:0,fwN:0,gir:0,girN:0,bunk:0,lost:0,pick:0};
+    R.forEach(i=>{const g=c.gross[i];if(g==null)return;const par=rd.par[i];
+      if(g===0){o.pick++;o.dbl++}else{o.gross+=g;const d=g-par;if(d<=-2)o.eag++;else if(d===-1)o.bir++;else if(d===0)o.par++;else if(d===1)o.bog++;else o.dbl++}
+      if(!stroke&&c.per[i]===0)o.blob++;
+      const pu=c.putts[i];if(pu!=null&&g>0){o.putts+=pu;o.ph++;if(pu>=3)o.three++;if(pu===1)o.one++;o.girN++;if(g-pu<=par-2)o.gir++}
+      if(par>3&&c.fw[i]!=null){o.fwN++;if(c.fw[i]===1)o.fwH++}
+      o.bunk+=num(c.bunkers[i])||0;o.lost+=num(c.lost[i])||0});
+    o.score=stroke?c.netTot-c.parPlayed:c.pts;return o}).filter(Boolean);
+  if(!rows.length)return `<div class="card empty"><p class="muted">No scores in for ${esc(rd.name)} yet. Stats appear as cards come in.</p></div>`;
+  rows.sort((a,b)=>stroke?a.score-b.score:b.score-a.score);
+  const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–';const dash=v=>v?v:'<span class="muted">–</span>';
+  let h='';
+  // Highlights
+  const top=(f,min,lo,fmt,need)=>{const L=rows.filter(r=>!need||need(r));if(!L.length)return null;const v=L.map(f);const best=lo?Math.min(...v):Math.max(...v);if(!lo&&best<=(min||0))return null;const who=L.filter(r=>f(r)===best).map(r=>short(r.pid));return {who,val:fmt?fmt(best):best}};
+  const HL=[
+    ['🐦','Most birdies (or better)',top(r=>r.bir+r.eag,0)],
+    ['⛳','Fewest putts per hole',top(r=>r.ph?Math.round(r.putts/r.ph*100)/100:99,0,true,v=>v.toFixed(2),r=>r.ph>=6)],
+    ['🎯','Best off the tee',top(r=>r.fwN?Math.round(100*r.fwH/r.fwN):0,0,false,v=>v+'% fairways',r=>r.fwN>=4)],
+    ['🟢','Most greens in regulation',top(r=>r.gir,0,false,v=>v+' greens',r=>r.girN>=6)],
+    [stroke?'💥':'🥚',stroke?'Most doubles or worse':'Most blobs',top(r=>stroke?r.dbl:r.blob,0)],
+    ['🏖️','Beach holiday (most bunkers)',top(r=>r.bunk,0)],
+    ['🔎','Ball donor (most lost balls)',top(r=>r.lost,0)]].filter(x=>x[2]);
+  if(HL.length)h+=`<div class="card"><h3>Highlights</h3><div class="list">${HL.map(([em,l,x])=>`<div class="item" style="padding:8px 0;gap:8px"><span style="font-size:20px;flex:none">${em}</span><div class="grow" style="min-width:0"><div class="tiny muted">${l}</div><div class="name">${x.who.map(esc).join(' & ')}</div></div><b style="flex:none">${x.val}</b></div>`).join('')}</div></div>`;
+  // Player table
+  const th=(l,t)=>`<th class="num"${t?` title="${t}"`:''}>${l}</th>`;
+  h+=`<div class="sec-title">Scoring</div><div class="card flush" style="overflow-x:auto"><table class="baltab"><thead><tr><th class="stk0">Player</th><th class="num stk1">${stroke?'Net':'Pts'}</th>${th('Thru')}${th('Gross')}${th('🦅+','Eagles or better')}${th('🐦','Birdies')}${th('Par')}${th('Bog')}${th('Dbl+','Double bogey or worse, including pick-ups')}${th('Putts')}${th('/hole')}${th('3-putt')}${th('FW')}${th('GIR')}${th('🏖️')}${th('🔎')}</tr></thead><tbody>`+
+    rows.map(r=>`<tr class="${r.pid===UI.me?'me':''}"><td class="name stk0">${esc(short(r.pid))}</td><td class="num amt stk1">${stroke?fPar(r.score):r.score}</td><td class="num small">${r.thru===r.c.nH?'F':r.thru}</td><td class="num small">${r.pick?r.gross+'<span class="muted">+'+r.pick+'P</span>':r.gross}</td><td class="num small">${dash(r.eag)}</td><td class="num small">${dash(r.bir)}</td><td class="num small">${dash(r.par)}</td><td class="num small">${dash(r.bog)}</td><td class="num small">${dash(r.dbl)}</td><td class="num small">${r.ph?r.putts:'–'}</td><td class="num small">${r.ph?(r.putts/r.ph).toFixed(1):'–'}</td><td class="num small">${r.ph?dash(r.three):'–'}</td><td class="num small">${pct(r.fwH,r.fwN)}</td><td class="num small">${pct(r.gir,r.girN)}</td><td class="num small">${dash(r.bunk)}</td><td class="num small">${dash(r.lost)}</td></tr>`).join('')+
+    `</tbody></table></div><p class="tiny muted" style="margin:0 4px 12px">Swipe across for more. FW is fairways hit on par 4s and 5s. GIR (greens in regulation) needs putts entered. P is a pick-up. Only holes with a score count.</p>`;
+  // Hole by hole
+  const hs=R.map(i=>{const sc=rows.map(r=>r.c.gross[i]).filter(g=>g!=null);const par=rd.par[i];const val=sc.map(g=>g===0?par+3:g);
+    return {i,par,si:rd.si[i],n:sc.length,avg:sc.length?sum(val)/sc.length:null,bir:sc.filter(g=>g>0&&g<par).length,blow:sc.filter(g=>g===0||g>=par+2).length}}).filter(x=>x.n);
+  if(hs.length){const tough=hs.slice().sort((a,b)=>(b.avg-b.par)-(a.avg-a.par));const hard=tough[0],easy=tough[tough.length-1];
+    h+=`<div class="sec-title">Hole by hole</div>`;
+    if(hs.length>1)h+=`<p class="small" style="margin:0 4px 8px">Toughest: <b>the ${ord(hard.i+1)}</b> (${fPar(Math.round((hard.avg-hard.par)*10)/10)} on average) · Easiest: <b>the ${ord(easy.i+1)}</b> (${fPar(Math.round((easy.avg-easy.par)*10)/10)})</p>`;
+    h+=`<div class="card flush"><table><thead><tr><th>Hole</th><th class="num">Par</th><th class="num">Index</th><th class="num">Avg</th><th class="num">vs par</th><th class="num">🐦</th><th class="num">Dbl+</th></tr></thead><tbody>${hs.map(x=>{const d=Math.round((x.avg-x.par)*10)/10;return `<tr><td>${x.i+1}</td><td class="num">${x.par}</td><td class="num small">${x.si}</td><td class="num">${x.avg.toFixed(1)}</td><td class="num ${d>0?'neg-amt':d<0?'pos-amt':''}">${d===0?'E':fPar(d)}</td><td class="num small">${dash(x.bir)}</td><td class="num small">${dash(x.blow)}</td></tr>`}).join('')}</tbody></table></div>`}
+  return h}
 function scoreInner(t){
   const rs=rounds(t);if(!rs.length)return VIEWS.board();
   if(!roundOf(t,UI.roundId)){const lr=liveRound(t)||rs.find(r=>!roundComplete(t,r.id))||rs[0];UI.roundId=lr.id}
@@ -2122,7 +2162,8 @@ function scoreInner(t){
   if(!UI.group.length&&UI.me&&tripPlayers(t).includes(UI.me)){const dg=myDrawGroup(t,rd.id,UI.me);UI.group=dg?[...dg]:[UI.me]}
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="pickRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':''}</button>`).join('')}</div>`;
   h+=`<div class="spread" style="margin-bottom:10px"><div class="small muted">${esc(rd.courseName||'')}${rd.date?' · '+(t.approxDates?monYr(rd.date):fmtDate(rd.date)):''}${rd.tee?' · '+esc(rd.tee):''}</div>
-    <div class="row"><button class="btn sm sec" data-act="toggleScoreView">${UI.scoreView==='hole'?'Card view':'Hole view'}</button><button class="btn sm sec" data-act="pickGroup">Group (${UI.group.length})</button></div></div>`;
+    <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:flex-end"><button class="btn sm sec" data-act="toggleScoreView">${UI.scoreView==='hole'?'Card view':'Hole view'}</button><button class="btn sm ${UI.scoreView==='stats'?'':'sec'}" data-act="statsView">📊 Stats</button><button class="btn sm sec" data-act="pickGroup">Group (${UI.group.length})</button></div></div>`;
+  if(UI.scoreView==='stats')return h+roundStats(t,rd);
   {const f=roundFmt(t,rd);const fmtLine=(isStroke(t)?'Stroke play':'Stableford')+(f!=='individual'?' · '+FMTS[f]:'');
    let note='';if(f==='ambrose'){const mem=UI.me?teamOf(t,rd.id,UI.me):[];note=`Enter one team score per hole. It copies to your teammates automatically.${mem.length>1?' Team handicap '+ambroseHcp(t,rd.id,mem)+'.':''}`}
    else if(f!=='individual')note=`Everyone enters their own score. The best ${isStroke(t)?'net score':'points'} on each hole counts for the ${f==='2bbb'?'pair':'group'}.`;
@@ -3144,6 +3185,7 @@ const ACT={
   socialDel:(el)=>{const x=(S.social||{})[el.dataset.v];if(!x||!(x.pid===UI.me||x.addedBy===UI.me||isMgr()))return;askYes('Delete this social round?',()=>del('social',el.dataset.v),'Delete')},
   holeMode:(el)=>{UI.holeMode=el.dataset.v;saveUI();render()},
   toggleScoreView:()=>{UI.scoreView=UI.scoreView==='hole'?'card':'hole';render()},
+  statsView:()=>{UI.scoreView=UI.scoreView==='stats'?'hole':'stats';saveNav();render()},
   hole:(el)=>{const rd=roundOf(curTrip(),UI.roundId);const rg=holeRange(rd);let j=rg.indexOf(UI.hole-1);if(j<0)j=0;j=(j+Number(el.dataset.v)+rg.length)%rg.length;UI.hole=rg[j]+1;render()},
   goHole:(el)=>{UI.hole=Number(el.dataset.v);UI.scoreView='hole';render()},
   gross:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const g=[...c.gross];const at=[...c.at];
