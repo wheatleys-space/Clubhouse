@@ -296,7 +296,7 @@ const CP=BASE+(TEST?'t_':'');
 let COMPS={};
 if(TEST){try{const td=localStorage.getItem('clubhouse-testdate');if(td){const [d,tm]=td.split('T');const target=new Date(d+'T'+(tm||'09:00')).getTime();const RealDate=Date;const off=target-RealDate.now();
   class TDate extends RealDate{constructor(...a){if(a.length)super(...a);else super(RealDate.now()+off)}static now(){return RealDate.now()+off}};window.Date=TDate}}catch(e){}}
-const COLS=['players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf'];
+const COLS=['askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf'];
 const S={};COLS.forEach(c=>S[c]={});
 let db=null,userCap=null,ASSETS=null,SAMPLE=null,SAMPLE_IMG=null,uid=null,IS_OWNER=false,CAN_WRITE=null,MODE='connecting',STALE=false,DBERR=null;
 const loaded=new Set();
@@ -349,7 +349,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1214,7 +1214,7 @@ function lineChart(series,opt={}){
 /* =========================================================
    Rendering
    ========================================================= */
-const NAV=[['board','👤','Me'],['score','⛳','Golf'],['hall','🏅','Hall'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','Chat'],['settings','⚙️','Settings'],['more','☰','More']];
+const NAV=[['board','👤','Me'],['score','⛳','Golf'],['hall','🏅','Hall'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','The 19th'],['settings','⚙️','Settings'],['more','☰','More']];
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -1266,7 +1266,8 @@ function renderChrome(){
   const pend=pendingForMe(t);
   $('#nav').innerHTML=NAV.map(([k,ic,l])=>`<button class="${UI.tab===k?'on':''}" data-act="tab" data-v="${k}"><span class="ic">${ic}</span>${l}${(()=>{const n=k==='more'?pend:k==='chat'?unread():k==='score'?hcpPend():0;return n?`<span class="dotbadge" style="position:absolute;top:4px;left:50%;margin-left:6px">${n}</span>`:''})()}</button>`).join('');
   document.body.classList.toggle('chat',UI.tab==='chat'&&MODE!=='connecting');
-  $('#photoBtn').style.display=ASSETS?'':'none';$('#roastBtn').style.display=SAMPLE?'':'none';
+  const help=UI.room==='help';$('#photoBtn').style.display=ASSETS&&!help?'':'none';$('#roastBtn').style.display=SAMPLE&&!help?'':'none';
+  {const mb=$('#msgBox');const ph=help?'Ask how to do something…':'Say something…';if(mb&&mb.placeholder!==ph)mb.placeholder=ph}
 }
 /* Don't redraw while someone is swiping a wide table sideways: wait until they've stopped. */
 let lastHScroll=0,deferT=null;
@@ -1308,7 +1309,7 @@ function render(){
   [...v.querySelectorAll(XSEL)].forEach((c,i)=>{const k=xkey(c,i);if(keepX2[k])c.scrollLeft=keepX2[k]});
   keepF.forEach(k=>{const e=v.querySelector(`form[data-form="${k.f}"] [name="${k.n}"]`);if(e){if(k.cb)e.checked=k.v;else e.value=k.v;e.dataset.dirty='1'}});v.querySelectorAll('select[name=cutDays]').forEach(x=>{if(x.dataset.dirty&&x.onchange)x.onchange()});v.querySelectorAll('select[name=hcpMethod]').forEach(x=>{const h=x.form&&x.form.querySelector('.mhelp');if(h)h.textContent=METHOD_HELP[x.value]||''});
   v.querySelectorAll('.chips').forEach((c,i)=>{if(keepX[i])c.scrollLeft=keepX[i];const on=c.querySelector('.chip.on');if(on){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft+8||r>c.scrollLeft+c.clientWidth-8)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});
-  if(UI.tab==='chat'){const ms=msgsSorted();const lastTs=ms.length?ms[ms.length-1].ts:0;if(lastTs>lastRead())lsSet('clubhouse-read',lastTs);
+  if(UI.tab==='chat'){const ms=UI.room==='help'?helpSorted():msgsSorted();const lastTs=ms.length?ms[ms.length-1].ts:0;if(UI.room!=='help'&&lastTs>lastRead())lsSet('clubhouse-read',lastTs);
     const grew=ms.length>chatCount;chatCount=ms.length;
     if(UI.chatJump||(chatStick&&grew)){UI.chatJump=false;chatStick=true;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
   checkAlerts();try{checkRoasts()}catch(e){}
@@ -1693,7 +1694,10 @@ function roastTarget(v){const t=curTrip();
   if(v==='calc'){const tr=t?tradesFor(t):[];return {what:'Roast the Calcutta auction: who bought whom and for how much.',facts:tr.map(x=>`${nk(x.buyerId)} paid $${x.price} for ${nk(x.golferId)}`).join('; ')||'No sales yet.'}}
   const pid=v.slice(2);return {what:`Roast ${nk(pid)}.`,facts:playerFacts(pid,t)};
 }
-VIEWS.chat=()=>{
+VIEWS.chat=()=>{const help=UI.room==='help';const nu=0;
+  const tabs=`<div class="seg2" style="position:sticky;top:0;z-index:5;margin-bottom:10px"><button class="${help?'':'on'}" data-act="room" data-v="club">💬 Clubhouse Chat</button><button class="${help?'on':''}" data-act="room" data-v="help">🙋 How do I...?</button></div>`;
+  return tabs+(help?helpView():clubChat())};
+function clubChat(){
   const ms=msgsSorted();let h='';
   if(!ms.length)h+=`<div class="card empty"><div class="big">💬</div><h3>The 19th hole</h3><p class="muted">Banter, plans and general chat for the whole group. Get it started.</p></div>`;
   if(ms.length>=200)h+=`<p class="tiny muted" style="text-align:center">Showing the latest 200 messages</p>`;
@@ -1708,7 +1712,54 @@ VIEWS.chat=()=>{
   if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you post.</div>`;
   if(SAMPLE)h+=`<p class="tiny muted" style="text-align:center;margin-top:16px"><a href="#" data-act="roastMenu">Roast bot settings</a></p>`;
   return h;
-};
+}
+/* ---------- How do I...? Ask the bot how the app works (answers come roast-style) ----------
+   Kept in its own collection (askbot), so questions don't notify the whole group. */
+const helpSorted=()=>Object.entries(S.askbot||{}).map(([id,m])=>({...m,id})).filter(m=>m.ts).sort((a,b)=>a.ts-b.ts).slice(-150);
+var HELP_BUSY=false;
+function helpView(){const ms=helpSorted();let h='';
+  if(!ms.length)h+=`<div class="card empty"><div class="big">🙋</div><h3>How do I...?</h3><p class="muted">Ask how to do anything in the Clubhouse and the bot will tell you, with the usual respect. Try "How do I place an each way bet?" or "Where do I enter my putts?"</p></div>`;
+  let lastDay='';
+  ms.forEach(m=>{const d=new Date(m.ts);const day=d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});if(day!==lastDay){h+=`<div class="daysep">${esc(day)}</div>`;lastDay=day}
+    const bot=m.pid==='claude';const mine=!bot&&m.pid===UI.me;
+    h+=`<div class="msg ${mine?'mine':''} ${bot?'bot':''}">${mine?'':`<div class="who">${bot?'🎤 Claude, help desk':esc(short(m.pid))}</div>`}<div class="bub" style="white-space:pre-wrap">${esc(m.text||'')}</div>
+      <div class="meta"><span class="tiny muted">${d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}</span>${mine||isAdmin()?`<button class="react add" data-act="delHelp" data-v="${m.id}" aria-label="Delete">✕</button>`:''}</div></div>`});
+  if(HELP_BUSY)h+=`<div class="msg bot"><div class="who">🎤 Claude, help desk</div><div class="bub"><span class="muted">Typing…</span></div></div>`;
+  if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you ask.</div>`;
+  if(!SAMPLE)h+=`<p class="tiny muted" style="text-align:center">The help bot needs the live app.</p>`;
+  return h}
+const HELP_RULES=`You are the help desk for "The Clubhouse", a phone web app a group of mates use for their golf trips. Someone has asked how to do something. Answer in the voice of the group's resident roast comic: get them the right answer first, in plain steps (tab names in bold are fine, use › between screens), then finish with one short cheeky jab about needing to ask. Keep it under 90 words. Australian English, no em dashes, at most one emoji.
+Style: sharp, cheeky 19th-hole banter between old mates. Clean: no swearing, nothing sexual, no jokes about race, nationality, accents, religion, body, age, health, family or money troubles. Affectionate underneath.
+Only use the guide below. If the guide doesn't cover it, say you're not sure, suggest who to ask (the trip manager, an admin or the role holder) and still have a crack at them. Never make up buttons or screens. Reply with the message only.`;
+const APP_GUIDE=`THE CLUBHOUSE: HOW IT WORKS
+Bottom tabs: Me, Golf, Hall, Betting, Money, The 19th, Settings, More. The trip picker and "Who are you?" are at the top.
+ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
+GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
+- Scores: pick the round, then Hole view (one hole at a time with ‹ › arrows) or Card view (the whole card). Group (n) picks who you're scoring for. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. 📊 Stats shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
+- Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
+- Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
+HALL: honours, records, Fame, Shame, Pain, Aces (hole-in-one honour roll).
+BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
+- Bets: 1. pick a course (Overall or a round), 2. pick a position: Winner, Top 3, Each way, Wooden spoon / Last place. Tap the odds to bet. Each way = same stake on win and on top 3 (so $5 each way costs $10). 📜 Betting rules card has the limits. Betting opens a week before the trip and locks while golf is being played. Big bets wait for the bookmaker to confirm. No betting on yourself. Everyone on the trip owns a stake in the Clubhouse Bank unless they opt out on the Bets page before betting starts.
+- Comps: nearest the pin and longest drive for each round, and the Hole in one kitty (every par 3 puts money in; an ace takes the lot).
+- Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
+MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
+THE 19TH: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
+SETTINGS: buttons for each role you hold: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money.
+- Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending), Import, Clear test data.
+- Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.
+- Golf pro: Trip format (scoring, rounds that count, cut, tie-breaks, pace of play), Round formats (individual, 2BBB, Ambrose and so on), Comps & kitty (turn them on or off, entry fees), Not playing (golfers missing rounds).
+- Committee: handicap rules and votes. Calcutta: auction settings. Bookmaker: open or close the book, stake limits, margin, longest odds. Money: financial controller settings including auto-approve level.
+MORE: Weather, Calendar (tee times, dinners, travel), Alerts (which pop-ups you get), Phone notifications (turn on; iPhone needs the app added to the Home Screen first: Share › Add to Home Screen), names as full names or nicknames, Test mode (admins), Retire from Tour / Come out of Retirement, and the App version at the bottom.
+TO-DOS: Join a trip (I'm in / Maybe (TBC) / Not this time) and "Are you in?" for TBC golfers both live on the Me page to-do list; the trip manager confirms.
+SIGNING IN: enter your email, get a code by email. New people ask to join and an admin approves them; they get an email when approved.
+ROLES: admin, trip manager (logistics), golf pro, handicap committee, Calcutta co-ordinator, bookmaker, poker manager, financial controller. A role with nobody in it is open to the trip manager or admins.`;
+async function askHelp(q,qid){if(!SAMPLE)return;HELP_BUSY=true;schedule();
+  const prev=helpSorted().filter(m=>m.id!==qid).slice(-6).map(m=>(m.pid==='claude'?'Help desk: ':'Q from '+nameOf(m.pid)+': ')+String(m.text||'').slice(0,400)).join('\n');
+  try{const {text}=await SAMPLE(HELP_RULES+'\n\n'+APP_GUIDE+(prev?'\n\nRecent questions and answers in this chat:\n'+prev:'')+`\n\nQuestion from ${nameOf(UI.me)||'a golfer'}: ${q}`,{cache:false});
+    const a=String(text||'').trim().replace(/^["']|["']$/g,'').slice(0,1200);if(a)await put('askbot',newId(),{pid:'claude',bot:true,text:a,re:qid,ts:Date.now()})}
+  catch(e){const c=e&&e.code;toast(c==='quota_exceeded'?'The help desk is resting until next month (spending cap reached)':c==='rate_limited'?'Easy, tiger. Too many questions just now. Try again later':'The help desk is out to lunch. Try again in a moment')}
+  finally{HELP_BUSY=false;UI.chatJump=true;schedule()}}
 const noTrip=()=>`<div class="card empty"><div class="big">⛳</div><h2>Welcome to the Clubhouse</h2><p class="muted">Add your players and courses, then set up the first trip.</p>
   <div class="row wrap" style="justify-content:center"><button class="btn" data-act="setTabGo" data-v="admintab">Add players</button>${isMgr()?'<button class="btn sec" data-act="newTrip">New trip</button>':''}</div></div>`;
 const pLink=(pid,label)=>`<a href="#" data-act="profile" data-p="${pid}" style="color:inherit;text-decoration:none">${label}</a>`;
@@ -3435,10 +3486,13 @@ const ACT={
   roastMenu:(el,e)=>{e&&e.preventDefault();if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalRoast()},
   roastGroupToggle:(el)=>{if(!isAdmin()){el.checked=!cfg().roastOff;return toast('Only admin can change this')}saveCfg({roastOff:!el.checked});toast(el.checked?'Roast bot allowed':'Roast bot switched off for everyone')},
   sendMsg:()=>{const box=$('#msgBox');const txt=box.value.trim();if(!txt)return;if(!UI.me){toast('Pick who you are first');return modalMe()}
+    if(UI.room==='help'){if(HELP_BUSY)return toast('Hang on, still answering the last one');const id=newId();put('askbot',id,{pid:UI.me,text:txt.slice(0,500),ts:Date.now()});box.value='';box.style.height='';UI.chatJump=true;askHelp(txt.slice(0,500),id);return}
     put('messages',newId(),{pid:UI.me,text:txt.slice(0,500),ts:Date.now(),tripId:(curTrip()||{}).id||null,reactions:{}});box.value='';box.style.height='';UI.chatJump=true},
   reactPick:(el)=>{const id=el.dataset.v;openModal(mHead('React')+`<div class="row" style="justify-content:space-around;font-size:30px">${REACTS.map(e=>`<button class="btn ghost" style="font-size:30px" data-act="react" data-v="${id}" data-e="${e}">${e}</button>`).join('')}</div>`)},
   react:(el)=>{if(!UI.me){toast('Pick who you are first');return}const id=el.dataset.v,e=el.dataset.e;const m=S.messages[id];if(!m)return;const rx={...(m.reactions||{})};const l=new Set(rx[e]||[]);l.has(UI.me)?l.delete(UI.me):l.add(UI.me);rx[e]=[...l];
     put('messages',id,{...m,reactions:rx});if($('#modal').classList.contains('open'))closeModal()},
+  room:(el)=>{UI.room=el.dataset.v==='help'?'help':'club';UI.chatJump=true;saveNav();render()},
+  delHelp:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this?','delHelp',el.dataset.v);del('askbot',el.dataset.v);closeModal()},
   delMsg:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this message?','delMsg',el.dataset.v);del('messages',el.dataset.v);closeModal()},
   rw:(el)=>{UI.rw=el.dataset.v;render()},
   rk:(el)=>{UI.rk=el.dataset.v;render()},

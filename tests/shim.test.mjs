@@ -350,6 +350,21 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => S.players.pb && !S.players.pb.retired);
   ok(true, 'coming out of retirement turns everything back on');
 
+  // The 19th: Clubhouse Chat and How do I...?
+  ok(await pg.evaluate(() => /The 19th/.test(document.getElementById('nav').innerHTML) && !/>Chat</.test(document.getElementById('nav').innerHTML)), 'the Chat tab is now called The 19th');
+  await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; render(); });
+  ok(await pg.evaluate(() => /💬 Clubhouse Chat/.test(document.querySelector('main').innerHTML) && /🙋 How do I\.\.\.\?/.test(document.querySelector('main').innerHTML)), 'it has two choices: Clubhouse Chat and How do I...?');
+  await pg.evaluate(() => ACT.room({ dataset: { v: 'help' } }));
+  ok(await pg.evaluate(() => document.getElementById('msgBox').placeholder === 'Ask how to do something…' && document.getElementById('photoBtn').style.display === 'none' && document.getElementById('roastBtn').style.display === 'none'), 'How do I...? has its own box (no photos or roast button)');
+  const before19 = await pg.evaluate(() => Object.keys(S.messages).length);
+  await pg.evaluate(() => { document.getElementById('msgBox').value = 'How do I place an each way bet?'; ACT.sendMsg(); });
+  await pg.waitForFunction(() => Object.values(S.askbot || {}).some(m => m.pid === 'claude'), null, { timeout: 8000 });
+  ok(await pg.evaluate(() => { const ms = helpSorted(); const q = ms.find(m => m.pid === UI.me), a = ms.find(m => m.pid === 'claude'); return q && /each way/.test(q.text) && a && a.re === q.id && /Clubhouse/.test(document.querySelector('main').innerHTML) && /Claude, help desk/.test(document.querySelector('main').innerHTML); }), 'a question gets an answer from the bot, shown in How do I...?');
+  if (process.env.SHOT9) { await pg.evaluate(() => { render(); window.scrollTo(0, 0); }); await pg.waitForTimeout(400); await pg.screenshot({ path: process.env.SHOT9 }); }
+  ok(await pg.evaluate((n) => Object.keys(S.messages).length === n, before19), "questions and answers stay out of Clubhouse Chat (so the group isn't notified)");
+  ok(await pg.evaluate(() => /Each way = same stake/.test(APP_GUIDE) && /roast comic/.test(HELP_RULES)), 'the bot answers from a guide to the app, roast-style');
+  await pg.evaluate(() => { UI.room = 'club'; UI.tab = 'me'; render(); });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
