@@ -257,6 +257,25 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => !personalTodos(S.trips.tc, 'pe').some(x => /Join/.test(x[1])) && !S.trips.tc.players.includes('pe')), '"Not this time" stops the Join to-do');
   await pg.waitForFunction(() => UI.me === 'pa');
 
+  // Small expenses are auto-approved (under $50 to begin with; the financial controller can change it)
+  const addExp = (amt) => pg.evaluate((amt) => { UI.me = 'pc'; modalExpense(); const f = document.querySelector('#sheet form[data-form=expense]'); f.amount.value = amt; const c = f.querySelector('[name=cat]'); if (c.tagName === 'SELECT') c.value = c.options[1].value; else f.querySelector('[name=cat]').checked = true; if (f.querySelector('[name=cat]:checked') == null && c.type === 'radio') c.checked = true; if (f.desc) f.desc.value = 'Snacks'; const before = new Set(Object.keys(S.expenses)); FORMS.expense(new FormData(f), f); UI.me = 'pa'; return [...before].length; }, amt);
+  ok(await pg.evaluate(() => expAutoLimit(S.trips.tc) === 50), 'auto-approve starts at $50');
+  await addExp(30);
+  await pg.waitForFunction(() => Object.values(S.expenses).some(e => e.amount === 30));
+  ok(await pg.evaluate(() => { const e = Object.values(S.expenses).find(e => e.amount === 30); return e.status === 'approved' && e.approvedBy === 'auto'; }), 'a $30 expense from a golfer is approved straight away');
+  await addExp(80);
+  await pg.waitForFunction(() => Object.values(S.expenses).some(e => e.amount === 80));
+  ok(await pg.evaluate(() => Object.values(S.expenses).find(e => e.amount === 80).status === 'pending'), 'an $80 expense still waits for the financial controller');
+  await pg.evaluate(() => { UI.me = 'pb'; const f = document.createElement('form'); f.innerHTML = '<input name="lim" value="0">'; FORMS.expAuto(new FormData(f), f); UI.me = 'pa'; });
+  await pg.waitForFunction(() => expAutoLimit(S.trips.tc) === 0);
+  await addExp(20);
+  await pg.waitForFunction(() => Object.values(S.expenses).some(e => e.amount === 20));
+  ok(await pg.evaluate(() => Object.values(S.expenses).find(e => e.amount === 20).status === 'pending'), 'the financial controller can turn it off (0), then everything waits');
+  await pg.evaluate(() => { UI.me = 'pc'; const f = document.createElement('form'); f.innerHTML = '<input name="lim" value="500">'; FORMS.expAuto(new FormData(f), f); UI.me = 'pa'; });
+  await new Promise(r => setTimeout(r, 600));
+  ok(await pg.evaluate(() => expAutoLimit(S.trips.tc) === 0), 'only the financial controller can change the level');
+  if (process.env.SHOT2) { await pg.evaluate(() => { UI.me = 'pb'; const d = document.createElement('div'); d.id = 'shot2'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = fcSettings(S.trips.tc); document.body.appendChild(d); }); await pg.waitForTimeout(300); await (await pg.$('#shot2 .card')).screenshot({ path: process.env.SHOT2 }); await pg.evaluate(() => { document.getElementById('shot2').remove(); UI.me = 'pa'; }); }
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);
