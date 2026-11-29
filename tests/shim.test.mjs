@@ -218,6 +218,45 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => UI.me === 'pa' && !TODO_AS), "working out others' to-dos leaves your own view untouched");
   ok(await pg.evaluate(() => { PUSH.on = true; const h = pushCard(); PUSH.on = false; return /Your to-dos/.test(h); }), 'Phone notifications has a "Your to-dos" choice');
 
+  // Who's coming: Join, TBC, Confirmed and Awaiting review
+  await pg.evaluate(() => { window.__fake.insert('players', 'pd', { name: 'Dan Dunn', country: 'AU', city: 'Sydney' }); window.__fake.insert('players', 'pe', { name: 'Eve East', country: 'AU', city: 'Sydney' }); });
+  await pg.waitForFunction(() => S.players.pd && S.players.pe);
+  const tt = () => pg.evaluate(() => S.trips.tc);
+  ok(await pg.evaluate(() => personalTodos(S.trips.tc, 'pd').some(x => /^Join Comp trip\?$/.test(x[1]))), "golfers not on an upcoming trip get a 'Join …?' to-do");
+  // Dan asks to join as TBC (acting as Dan's phone)
+  await pg.evaluate(() => { UI.me = 'pd'; ACT.joinAs({ dataset: { v: 'tbc' } }); });
+  await pg.waitForFunction(() => S.trips.tc.joinReq && S.trips.tc.joinReq.pd);
+  await pg.evaluate(() => { UI.me = 'pa'; });
+  ok((await tt()).joinReq.pd.as === 'tbc' && !(await tt()).players.includes('pd'), "asking to join doesn't put him on the trip until the trip manager says so");
+  ok(await pg.evaluate(() => /Awaiting review \(1\)/.test(tripPlayersCard(S.trips.tc)) && /Dan Dunn[\s\S]*wants to join as TBC/.test(tripPlayersCard(S.trips.tc))), 'the trip manager sees him under Awaiting review: "wants to join as TBC"');
+  if (process.env.SHOT) { await pg.evaluate(() => ACT.tpStatus({ dataset: { v: 'pc' } })); await pg.waitForFunction(() => isTbc(S.trips.tc, 'pc')); await pg.evaluate(() => { UI.tab = 'settings'; UI.setTab = 'golf'; render(); }); await pg.waitForTimeout(400); const h = await pg.evaluateHandle(() => [...document.querySelectorAll('h3')].find(x => /^Players/.test(x.textContent)).parentElement); await h.screenshot({ path: process.env.SHOT }); await pg.evaluate(() => ACT.tpStatus({ dataset: { v: 'pc' } })); await pg.waitForFunction(() => !isTbc(S.trips.tc, 'pc')); }
+  ok(await pg.evaluate(() => roleActions(S.trips.tc).some(a => a.role === 'logistics' && /Review .*Dan Dunn's request for Comp trip/.test(a.text))), 'the trip manager gets a to-do to review it');
+  ok(await pg.evaluate(() => !personalTodos(S.trips.tc, 'pd').some(x => /Join/.test(x[1]))), 'once asked, the Join to-do goes away');
+  await pg.evaluate(() => ACT.tpApprove({ dataset: { v: 'pd' } }));
+  await pg.waitForFunction(() => S.trips.tc.players.includes('pd') && !(S.trips.tc.joinReq || {}).pd);
+  ok(await pg.evaluate(() => isTbc(S.trips.tc, 'pd') && /TBC \(1\)[\s\S]*Dan Dunn/.test(tripPlayersCard(S.trips.tc))), 'approved, he is on the trip as TBC');
+  ok(await pg.evaluate(() => personalTodos(S.trips.tc, 'pd').some(x => /Are you in for Comp trip\? You're down as TBC/.test(x[1]))), "a TBC golfer has 'Are you in…? You're down as TBC' on their to-do list");
+  // Dan says he's in: back to the trip manager to confirm
+  await pg.evaluate(() => { UI.me = 'pd'; ACT.joinAs({ dataset: { v: 'confirmed' } }); });
+  await pg.waitForFunction(() => S.trips.tc.joinReq && S.trips.tc.joinReq.pd);
+  await pg.evaluate(() => { UI.me = 'pa'; });
+  ok(await pg.evaluate(() => /Dan Dunn[\s\S]*is now confirmed \(was TBC\)/.test(tripPlayersCard(S.trips.tc))), 'saying "I\'m in" shows as "now confirmed (was TBC)" for the trip manager to review');
+  await pg.evaluate(() => ACT.tpApprove({ dataset: { v: 'pd' } }));
+  await pg.waitForFunction(() => !isTbc(S.trips.tc, 'pd') && !(S.trips.tc.joinReq || {}).pd);
+  ok(await pg.evaluate(() => /Confirmed \(\d+\)[\s\S]*Dan Dunn/.test(tripPlayersCard(S.trips.tc)) && !personalTodos(S.trips.tc, 'pd').some(x => /TBC/.test(x[1]))), 'approved, he is Confirmed and the TBC to-do is gone');
+  // The trip manager can switch anyone between Confirmed and TBC
+  await pg.evaluate(() => ACT.tpStatus({ dataset: { v: 'pc' } }));
+  await pg.waitForFunction(() => isTbc(S.trips.tc, 'pc'));
+  await pg.evaluate(() => ACT.tpStatus({ dataset: { v: 'pc' } }));
+  await pg.waitForFunction(() => !isTbc(S.trips.tc, 'pc'));
+  ok(true, 'the trip manager can switch a golfer to TBC and back to Confirmed');
+  // "Not this time" stops the Join to-do
+  await pg.evaluate(() => { UI.me = 'pe'; ACT.joinAs({ dataset: { v: 'no' } }); });
+  await pg.waitForFunction(() => S.trips.tc.notJoining && S.trips.tc.notJoining.pe);
+  await pg.evaluate(() => { UI.me = 'pa'; });
+  ok(await pg.evaluate(() => !personalTodos(S.trips.tc, 'pe').some(x => /Join/.test(x[1])) && !S.trips.tc.players.includes('pe')), '"Not this time" stops the Join to-do');
+  await pg.waitForFunction(() => UI.me === 'pa');
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);
