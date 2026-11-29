@@ -2128,13 +2128,19 @@ function rsPlayer(t,rd,pid){const stroke=isStroke(t);const c=calcCard(t,rd.id,pi
     if(par>3&&c.fw[i]!=null){o.fwN++;if(c.fw[i]===1)o.fwH++}
     o.bunk+=num(c.bunkers[i])||0;o.lost+=num(c.lost[i])||0});
   o.score=stroke?c.netTot-c.parPlayed:c.pts;return o}
+/* Longest drive and nearest the pin, one golfer across the trip: best distances and wins. */
+function compStatsFor(t,pid){const o={ld:null,ldRd:null,ntp:null,ntpRd:null,wins:[]};
+  rounds(t).forEach(rd=>['ld','ntp'].forEach(k=>{const b=compBoard(t,rd,k);if(!b)return;const r=b.ok.find(x=>x.pid===pid);
+    if(r){if(k==='ld'&&(o.ld==null||r.v>o.ld)){o.ld=r.v;o.ldRd=rd}if(k==='ntp'&&(o.ntp==null||r.v<o.ntp)){o.ntp=r.v;o.ntpRd=rd}}
+    if(b.winners.includes(pid))o.wins.push({k,rd,v:r?r.v:null,done:b.done,amt:b.winners.length?b.pot/b.winners.length:0,shared:b.winners.length})}));
+  return o}
 /* A golfer's whole trip, added up from every round with hole-by-hole scores. */
 function tripStatsFor(t,pid){const keys=['thru','gross','eag','bir','par','bog','dbl','blob','putts','ph','three','one','fwH','fwN','gir','girN','bunk','lost','pick'];
   const per=rounds(t).map(rd=>{const o=rsPlayer(t,rd,pid);return o?{...o,rd}:null}).filter(Boolean);if(!per.length)return null;
   const T={pid,rounds:per,n:per.length};keys.forEach(k=>T[k]=sum(per.map(o=>o[k])));
   T.best=per.filter(o=>o.best).map(o=>({...o.best,rd:o.rd})).sort((a,b)=>a.d-b.d||a.si-b.si)[0]||null;return T}
 function meStatsCard(t,me){if(!me||!tripPlayers(t).includes(me))return '';const T=tripStatsFor(t,me);if(!T)return '';
-  const stroke=isStroke(t);let h=meHideBar('stats','📊 My weekend in stats');if(lsGet('clubhouse-hide-stats',false))return h;
+  const stroke=isStroke(t);let h=meHideBar('stats','📊 My weekend in stats');if(lsGet('clubhouse-hide-stats',false))return h;const CS=compStatsFor(t,me);
   const all=tripPlayers(t).map(p=>tripStatsFor(t,p)).filter(Boolean);
   const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–';
   const bestRd=T.rounds.slice().sort((a,b)=>stroke?a.score-b.score:b.score-a.score)[0];
@@ -2144,11 +2150,17 @@ function meStatsCard(t,me){if(!me||!tripPlayers(t).includes(me))return '';const 
     ...(stroke?[]:[[T.blob,T.blob===1?'blob':'blobs']]),
     ...(T.ph?[[(T.putts/T.ph).toFixed(1),'putts a hole'],[T.three,'3-putts'],[T.one,'1-putts']]:[]),
     ...(T.fwN?[[pct(T.fwH,T.fwN),'fairways']]:[]),...(T.girN?[[pct(T.gir,T.girN),'greens (GIR)']]:[]),
-    ...(T.bunk?[[T.bunk,'bunkers']]:[]),...(T.lost?[[T.lost,'lost balls']]:[])];
+    ...(T.bunk?[[T.bunk,'bunkers']]:[]),...(T.lost?[[T.lost,'lost balls']]:[]),
+    ...(CS.ld!=null?[[CS.ld+' m','🚀 longest drive']]:[]),...(CS.ntp!=null?[[CS.ntp+' ft','🎯 closest to pin']]:[])];
   h+=`<div class="card"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${tiles.map(([v,l])=>tile(v,l)).join('')}</div>`;
   const lines=[];
   if(bestRd&&T.n>1)lines.push(`🏆 Best round: <b>${esc(bestRd.rd.name)}</b>, ${stroke?fPar(bestRd.score)+' net':bestRd.score+' points'}`);
   if(T.best){const nm=T.best.d<=-3?'albatross':T.best.d===-2?(T.best.g===1?'hole in one':'eagle'):'birdie';lines.push(`✨ Best hole: ${nm==='eagle'||nm==='albatross'?'an':'a'} <b>${nm}</b> on the ${ord(T.best.hole)} at ${esc(T.best.rd.name)}`)}
+  CS.wins.forEach(w=>lines.push(`${w.done?'🏆 Won':'👑 Leading'} the <b>${w.k==='ld'?'longest drive':'nearest the pin'}</b> at ${esc(w.rd.name)}${w.v!=null?` (${w.v} ${w.k==='ld'?'m':'ft'})`:''}${w.done&&w.amt?`, ${money(w.amt)}${w.shared>1?' shared':''}`:''}`));
+  {const others=tripPlayers(t).map(p=>({p,c:compStatsFor(t,p)}));const rk=(k,lo)=>{const v=CS[k];if(v==null)return 0;const L=others.filter(x=>x.c[k]!=null);if(L.length<2)return 0;return 1+L.filter(x=>lo?x.c[k]<v:x.c[k]>v).length};
+    const a=rk('ld'),b=rk('ntp',true);
+    if(a&&a<=3)lines.push(`🚀 ${a===1?'<b>Longest drive</b>':'<b>'+ord(a)+'</b> longest drive'} of the trip`);
+    if(b&&b<=3)lines.push(`🎯 ${b===1?'<b>Closest to the pin</b>':'<b>'+ord(b)+'</b> closest to the pin'} on the trip`)}
   // Where you rank on the trip (top 3 only, at least 2 golfers with stats)
   if(all.length>1){const rank=(f,lo,need)=>{const L=all.filter(x=>!need||need(x));const me_=L.find(x=>x.pid===me);if(!me_)return 0;const v=f(me_);if(!lo&&!v)return 0;return 1+L.filter(x=>lo?f(x)<v:f(x)>v).length};
     const R=[['🐦',rank(x=>x.bir+x.eag),'most birdies'],['⛳',rank(x=>x.ph?x.putts/x.ph:99,true,x=>x.ph>=9),'fewest putts a hole'],['🎯',rank(x=>x.fwN?x.fwH/x.fwN:0,false,x=>x.fwN>=5),'best fairways'],['🟢',rank(x=>x.girN?x.gir/x.girN:0,false,x=>x.girN>=9),'most greens in regulation'],
@@ -2174,6 +2186,13 @@ function roundStats(t,rd){const R=holeRange(rd);const stroke=isStroke(t);
     ['🏖️','Beach holiday (most bunkers)',top(r=>r.bunk,0)],
     ['🔎','Ball donor (most lost balls)',top(r=>r.lost,0)]].filter(x=>x[2]);
   if(HL.length)h+=`<div class="card"><h3>Highlights</h3><div class="list">${HL.map(([em,l,x])=>`<div class="item" style="padding:8px 0;gap:8px"><span style="font-size:20px;flex:none">${em}</span><div class="grow" style="min-width:0"><div class="tiny muted">${l}</div><div class="name">${x.who.map(esc).join(' & ')}</div></div><b style="flex:none">${x.val}</b></div>`).join('')}</div></div>`;
+  // Longest drive and nearest the pin
+  {const cards=['ld','ntp'].map(k=>{const b=compBoard(t,rd,k);if(!b)return '';const isN=k==='ntp',u=isN?'ft':'m';
+      const miss=b.rows.filter(r=>r.v==='na'||r.v==='miss').length;
+      return `<div style="margin-top:8px"><div class="spread"><b>${isN?'🎯 Nearest the pin':'🚀 Longest drive'}</b><span class="tiny muted">the ${ord(b.hole+1)} · pot ${money(b.pot)}</span></div>
+        ${b.ok.length?`<div class="list">${b.ok.slice(0,3).map((r,i)=>`<div class="item${r.pid===UI.me?' me':''}" style="padding:6px 0"><span class="muted small" style="width:20px;flex:none">${i+1}</span><div class="grow">${esc(short(r.pid))}${b.winners.includes(r.pid)?(b.done?' 🏆':' 👑'):''}</div><b>${r.v} ${u}</b></div>`).join('')}</div>`:`<p class="small muted" style="margin:4px 0">No qualifying ${isN?'shot':'drive'} yet.</p>`}
+        <p class="tiny muted" style="margin:2px 0 0">${b.ok.length} qualified${miss?` · ${miss} missed the ${isN?'green':'fairway'}`:''}${(()=>{const q=b.ok.map(r=>r.v);return q.length>1?` · average ${Math.round(sum(q)/q.length)} ${u}`:''})()}</p></div>`}).join('');
+    if(cards)h+=`<div class="card"><h3>Longest drive &amp; nearest the pin</h3>${cards}</div>`}
   // Player table
   const th=(l,t)=>`<th class="num"${t?` title="${t}"`:''}>${l}</th>`;
   h+=`<div class="sec-title">Scoring</div><div class="card flush" style="overflow-x:auto"><table class="baltab"><thead><tr><th class="stk0">Player</th><th class="num stk1">${stroke?'Net':'Pts'}</th>${th('Thru')}${th('Gross')}${th('🦅+','Eagles or better')}${th('🐦','Birdies')}${th('Par')}${th('Bog')}${th('Dbl+','Double bogey or worse, including pick-ups')}${th('Putts')}${th('/hole')}${th('3-putt')}${th('FW')}${th('GIR')}${th('🏖️')}${th('🔎')}</tr></thead><tbody>`+
