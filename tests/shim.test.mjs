@@ -351,7 +351,7 @@ async function page(live, noSession) {
   ok(true, 'coming out of retirement turns everything back on');
 
   // The 19th: Clubhouse Chat and How do I...?
-  ok(await pg.evaluate(() => /The 19th/.test(document.getElementById('nav').innerHTML) && !/>Chat</.test(document.getElementById('nav').innerHTML)), 'the Chat tab is now called The 19th');
+  ok(await pg.evaluate(() => /19th Hole/.test(document.getElementById('nav').innerHTML) && !/>Chat</.test(document.getElementById('nav').innerHTML)), 'the Chat tab is now called 19th Hole');
   await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; render(); });
   ok(await pg.evaluate(() => /💬 Clubhouse Chat/.test(document.querySelector('main').innerHTML) && /🙋 How do I\.\.\.\?/.test(document.querySelector('main').innerHTML)), 'it has two choices: Clubhouse Chat and How do I...?');
   await pg.evaluate(() => ACT.room({ dataset: { v: 'help' } }));

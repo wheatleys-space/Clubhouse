@@ -1214,7 +1214,7 @@ function lineChart(series,opt={}){
 /* =========================================================
    Rendering
    ========================================================= */
-const NAV=[['board','👤','Me'],['score','⛳','Golf'],['hall','🏅','Hall'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','The 19th'],['settings','⚙️','Settings'],['more','☰','More']];
+const NAV=[['board','👤','Me'],['score','⛳','Golf'],['hall','🏅','Hall'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['settings','⚙️','Settings'],['more','☰','More']];
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -1732,7 +1732,7 @@ const HELP_RULES=`You are the help desk for "The Clubhouse", a phone web app a g
 Style: sharp, cheeky 19th-hole banter between old mates. Clean: no swearing, nothing sexual, no jokes about race, nationality, accents, religion, body, age, health, family or money troubles. Affectionate underneath.
 Only use the guide below. If the guide doesn't cover it, say you're not sure, suggest who to ask (the trip manager, an admin or the role holder) and still have a crack at them. Never make up buttons or screens. Reply with the message only.`;
 const APP_GUIDE=`THE CLUBHOUSE: HOW IT WORKS
-Bottom tabs: Me, Golf, Hall, Betting, Money, The 19th, Settings, More. The trip picker and "Who are you?" are at the top.
+Bottom tabs: Me, Golf, Hall, Betting, Money, 19th Hole, Settings, More. The trip picker and "Who are you?" are at the top.
 ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
 GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
 - Scores: pick the round, then Hole view (one hole at a time with ‹ › arrows) or Card view (the whole card). Group (n) picks who you're scoring for. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. 📊 Stats shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
@@ -1744,7 +1744,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 - Comps: nearest the pin and longest drive for each round, and the Hole in one kitty (every par 3 puts money in; an ace takes the lot).
 - Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
-THE 19TH: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
+19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
 SETTINGS: buttons for each role you hold: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money.
 - Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending), Import, Clear test data.
 - Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.
