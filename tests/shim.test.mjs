@@ -328,6 +328,9 @@ async function page(live, noSession) {
   ok(/Highlights/.test(sh) && /Most birdies/.test(sh) && /Cat Cole/.test(sh), 'Round stats shows highlights (Cat has the most birdies)');
   ok(/Scoring/.test(sh) && /Putts/.test(sh) && /GIR/.test(sh) && /Hole by hole/.test(sh) && /Toughest/.test(sh), 'with a scoring table for everyone and a hole-by-hole breakdown');
   if (process.env.SHOT7) { await pg.evaluate(() => window.scrollTo(0, 150)); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT7 }); await pg.evaluate(() => window.scrollTo(0, 900)); await pg.waitForTimeout(200); await pg.screenshot({ path: process.env.SHOT7.replace('.png', '2.png') }); }
+  ok(await pg.evaluate(() => { const h = meStatsCard(curTrip(), 'pc'); return /My weekend in stats/.test(h) && /birdies/.test(h) && /putts a hole/.test(h) && /fairways/.test(h) && /Best hole: a <b>birdie<\/b> on the 3rd/.test(h) && /<b>Most birdies<\/b> on the trip/.test(h); }), 'the Me page has "My weekend in stats": totals, best hole and where you rank');
+  ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; render(); const on = /My weekend in stats/.test(document.querySelector('main').innerHTML); UI.me = 'pa'; return on; }), 'it shows on the Me page once golf has started');
+  if (process.env.SHOT8) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot8'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = meStatsCard(curTrip(), 'pc'); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT8 }); await pg.evaluate(() => document.getElementById('shot8').remove()); }
   await pg.evaluate(() => { UI.scoreView = 'hole'; UI.tab = 'me'; render(); window.__fake.remove('scores', cid('tc', 'rc', 'pc')); });
 
   // Social golf gives both reasons
