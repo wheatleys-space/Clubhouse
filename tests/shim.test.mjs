@@ -276,6 +276,21 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => expAutoLimit(S.trips.tc) === 0), 'only the financial controller can change the level');
   if (process.env.SHOT2) { await pg.evaluate(() => { UI.me = 'pb'; const d = document.createElement('div'); d.id = 'shot2'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = fcSettings(S.trips.tc); document.body.appendChild(d); }); await pg.waitForTimeout(300); await (await pg.$('#shot2 .card')).screenshot({ path: process.env.SHOT2 }); await pg.evaluate(() => { document.getElementById('shot2').remove(); UI.me = 'pa'; }); }
 
+  // Each way: a chip after Top 3, a note on what it is, and two linked bets
+  await pg.evaluate(() => { window.__keepLock = betLiveLock; betLiveLock = () => null; UI.me = 'pa'; UI.tab = 'bets'; UI.market = 'EW:trip'; });
+  const ewv = await pg.evaluate(() => VIEWS.bets());
+  ok(/Top 3<\/button><button class="chip on"[^>]*>Each way/.test(ewv), 'betting has an Each way choice straight after Top 3');
+  ok(/What's each way\?/.test(ewv) && /Win \/ Top 3/.test(ewv), 'it explains what each way is and shows both odds');
+  if (process.env.SHOT3) { await pg.evaluate(() => { const fb = window.feat; render(); }); await pg.waitForTimeout(500); await pg.screenshot({ path: process.env.SHOT3 + '-screen.png', fullPage: false }); await pg.evaluate(() => modalBet('pb')); await pg.waitForTimeout(400); await pg.screenshot({ path: process.env.SHOT3 + '-slip.png' }); await pg.evaluate(() => closeModal()); }
+  await pg.evaluate(() => { modalBet('pb'); const f = document.querySelector('#sheet form[data-form=bet]'); f.stake.value = 4; FORMS.bet(new FormData(f), f); });
+  await pg.waitForFunction(() => Object.values(S.bets).filter(b => b.ew).length === 2);
+  const ewb = await pg.evaluate(() => Object.entries(S.bets).filter(([, b]) => b.ew).map(([id, b]) => ({ id, ...b })));
+  ok(ewb.map(b => b.market).sort().join() === 'T3:trip,trip' && ewb.every(b => b.stake === 4 && b.selection === 'pb' && b.ew === ewb[0].ew), 'a $4 each way bet is $4 to win plus $4 top 3, linked together');
+  await pg.evaluate((id) => ACT.delBet({ dataset: { v: id, confirmed: '1' } }), ewb[0].id);
+  await pg.waitForFunction(() => !Object.values(S.bets).some(b => b.ew));
+  ok(true, 'cancelling one half cancels the whole each way bet');
+  await pg.evaluate(() => { betLiveLock = window.__keepLock; UI.market = 'trip'; UI.tab = 'me'; render(); });
+
   // A save the database refuses shows its reason and doesn't stick on screen
   await pg.evaluate(() => put('messages', 'refused_doc', { pid: 'p_someone', text: 'pretend', ts: 1, reactions: {} }));
   await pg.waitForFunction(() => /only post as yourself/.test(document.getElementById('toast').textContent) && !S.messages.refused_doc);
