@@ -1852,6 +1852,7 @@ GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, R
 - Scores can only be entered from the day of the round (Test mode is always open).
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Handicaps: the trip index includes the winner's cut (1 off the index for each title in the previous 5 trips, if the committee has it on); playing handicaps are worked out from that index.
+- Historic rounds: Golf › Handicaps › 📚 Historic rounds › ＋ Add historic round. Anyone can add one, for themselves or another golfer. Tap 'Fill in from the scorecard' and pick up to 2 photos or screenshots (front and back nine) to fill it in, then add the date. If it would put the golfer's trip handicap up, it goes to the handicap committee (under Requests), showing the before and after.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: Aces (hole-in-one honour roll), Fame (Champions, Longest drive, Nearest the pin, Best round net or gross), Shame (Wooden spoons, Worst round net or gross), Pain (betting losses), plus records.
 BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
@@ -2603,7 +2604,7 @@ VIEWS.handicaps=()=>{
   if(!hcpCheckOpen(t)&&(isMgr()||com)){const ch=hcpChanges(t).filter(x=>!x.reviewed);if(ch.length)h+=`<div class="card"><b>Handicap changes to review</b><div class="list" style="margin:8px -14px -6px">${ch.map(x=>`<div class="item"><div class="grow small"><b>${esc(short(x.pid))}</b> ${fHI(x.was)} → <b>${fHI(x.now)}</b> <span class="tiny ${x.now<x.was?'mpos':'mneg'}">(${x.now>x.was?'+':''}${r1(x.now-x.was)})</span></div>${hcpReviewCtl(x)}</div>`).join('')}</div></div>`}
   h+='<!--G:req-->';
   h+=`<button class="btn gold block" data-act="newRequest" style="margin-bottom:12px">Request a handicap change</button>`;
-  if(pend.length){const needOf=r=>r.kind==='ga'?1:votesNeeded();h+=`<div class="sec-title">Change requests (${pend.length})</div><div class="card flush list">`+pend.map(r=>{const v=r.votes||{};const yes=Object.values(v).filter(x=>x==='yes').length,no=Object.values(v).filter(x=>x==='no').length;const myV=v[UI.me||'admin'];
+  if(pend.length){const needOf=r=>r.kind==='ga'||r.kind==='hround'?1:votesNeeded();h+=`<div class="sec-title">Change requests (${pend.length})</div><div class="card flush list">`+pend.map(r=>{const v=r.votes||{};const yes=Object.values(v).filter(x=>x==='yes').length,no=Object.values(v).filter(x=>x==='no').length;const myV=v[UI.me||'admin'];
     return `<div class="item" style="display:block"><div><b>${esc(pname(r.pid))}</b>: ${reqText(r)}</div><div class="small">${esc(r.reason||'')}</div><div class="tiny muted">Asked by ${esc(short(r.requestedBy))} · ${yes} yes, ${no} no · needs ${needOf(r)}</div>
     ${com&&r.pid!==UI.me?`<div class="vote"><button class="btn sm ${myV==='yes'?'':'sec'}" data-act="vote" data-v="${r.id}" data-x="yes">Approve</button><button class="btn sm ${myV==='no'?'red':'sec'}" data-act="vote" data-v="${r.id}" data-x="no">Decline</button></div>`:''}</div>`}).join('')+`</div>`}
   h+='<!--G:hcp-->';
@@ -2620,10 +2621,10 @@ VIEWS.handicaps=()=>{
   const done=reqs.filter(r=>(r.status==='approved'||r.status==='declined')&&!/\(replaced\)$/.test(r.reason||''));
   if(done.length)h+=`<div class="sec-title">Past requests</div><div class="card flush list">`+done.slice(0,20).map(r=>`<div class="item"><div class="grow">${esc(pname(r.pid))}: ${reqText(r)}<div class="tiny muted">${esc(r.reason||'')}</div></div><span class="badge ${r.status==='approved'?'live':'warn'}">${r.status==='approved'?'Approved':'Declined'}</span></div>`).join('')+`</div>`;
   h+='<!--G:hist-->';
-  h+=`<div class="sec-title">Historic rounds</div><div class="card small muted" style="padding:10px 14px">Back-fill rounds from past trips so the trip handicap and history have data. Rounds scored in this app count automatically. Whole past trips can also be added with round totals (Score › Card view).</div>`;
-  if(com)h+=`<button class="btn sec block" data-act="addHround">＋ Add historic round</button>`;
+  h+=`<div class="sec-title">Historic rounds</div><div class="card small muted" style="padding:10px 14px">Back-fill rounds from past trips so the trip handicap and history have data. Anyone can add one; if it would put a golfer's trip handicap up, the committee approves it first. Rounds scored in this app count automatically. Whole past trips can also be added with round totals (Score › Card view).</div>`;
+  if(UI.me)h+=`<button class="btn sec block" data-act="addHround">＋ Add historic round</button>`;
   const hr=Object.entries(S.hrounds).sort((a,b)=>(b[1].date||'').localeCompare(a[1].date||''));
-  if(hr.length)h+=`<div class="card flush list" style="margin-top:12px">`+hr.slice(0,60).map(([id,x])=>`<div class="item"><div class="grow"><b>${esc(short(x.pid))}</b> · ${esc(x.course||'')}<div class="tiny muted">${fmtDateY(x.date)} · AGS ${x.ags}${x.pts!=null?' · '+x.pts+' pts':''} · CR ${x.rating} / ${x.slope}</div></div><div class="amt">${r1(113/(num(x.slope)||113)*(x.ags-x.rating))}</div>${com?`<button class="btn ghost sm" data-act="delHround" data-v="${id}" aria-label="Remove">✕</button>`:''}</div>`).join('')+`</div>`;
+  if(hr.length)h+=`<div class="card flush list" style="margin-top:12px">`+hr.slice(0,60).map(([id,x])=>`<div class="item"><div class="grow"><b>${esc(short(x.pid))}</b> · ${esc(x.course||'')}<div class="tiny muted">${fmtDateY(x.date)} · AGS ${x.ags}${x.pts!=null?' · '+x.pts+' pts':''} · CR ${x.rating} / ${x.slope}</div></div><div class="amt">${r1(113/(num(x.slope)||113)*(x.ags-x.rating))}</div>${com||(x.addedBy&&x.addedBy===UI.me)?`<button class="btn ghost sm" data-act="delHround" data-v="${id}" aria-label="Remove">✕</button>`:''}</div>`).join('')+`</div>`;
   return subBtns(h,[['hcp','📐 Handicaps'],['req','📝 Requests'],['hist','📚 Historic rounds']],'hcpView');
 };
 VIEWS.profile=()=>{const pid=UI.profile;if(!S.players[pid])return back();return `<button class="btn ghost" data-act="profileBack" style="padding-left:0;margin-bottom:6px">‹ Back</button>`+profileBody(pid)};
@@ -3363,13 +3364,33 @@ function modalHcpRulesOld(){const t=curTrip();
   openModal(mHead('Handicap rules')+`<form data-form="hcpRules"><label class="f"><span>Method</span><select name="hcpMethod">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${(t.hcpMethod||'ga')===k?'selected':''}>${v}</option>`).join('')}</select></label>
   <label class="f"><span>Stableford allowance %</span><input type="number" name="allowance" value="${num(t.allowance)??93}" min="0" max="100"><span class="tiny muted">93 matches Golf Australia's Daily Handicap. The World Handicap System default elsewhere is 95.</span></label>
   <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="winnerCut" ${t.winnerCut===false?'':'checked'}> Winner's cut: 1 off the trip index for each title in the previous 5 trips</label><button class="btn block" type="submit">Save</button></form>`)}
-function modalHround(){const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-  openModal(mHead('Historic round')+`<form data-form="hround"><label class="f"><span>Player</span><select name="pid">${opts(ids,UI.me)}</select></label>
+/* What a historic round would do to the golfer's handicap on the current trip (trip WHS and the index they play off). */
+function hroundImpact(round){const t=curTrip();const pid=round.pid;const pick=x=>({hi:x.hi,whs:x.whs});const before=pick(hiFor(pid,t));
+  const tmp='__hr_check';S.hrounds[tmp]=round;let after;try{titleCache={};after=pick(hiFor(pid,t))}finally{delete S.hrounds[tmp];titleCache={}}
+  const up=(a,b)=>a!=null&&b!=null&&b>a+0.0001;return {before,after,up:up(before.hi,after.hi)||up(before.whs,after.whs),changed:before.hi!==after.hi}}
+function modalHround(){const ids=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+  const scan=SAMPLE?`<div class="scanbox" style="margin-bottom:10px"><label class="btn sec block" style="cursor:pointer">📷 Fill in from the scorecard (up to 2 photos)<input type="file" accept="image/*" multiple id="hrScanInput" style="display:none"></label><p class="tiny muted" id="hrScanStatus" style="margin:6px 0 0">Screenshots of the front and back nine work well. Check everything before you add it.</p></div>`:'';
+  openModal(mHead('Historic round')+scan+`<form data-form="hround"><input type="hidden" name="holes"><input type="hidden" name="par"><label class="f"><span>Player</span><select name="pid">${opts(ids,UI.me)}</select></label>
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" required></label><label class="f"><span>Course</span><input type="text" name="course"></label>
   <label class="f"><span>Course rating</span><input type="number" step="0.1" name="rating" required></label><label class="f"><span>Slope</span><input type="number" name="slope" value="113" required></label>
   <label class="f"><span>Adjusted gross</span><input type="number" name="ags" required></label><label class="f"><span>Stableford pts</span><input type="number" name="pts"></label></div>
-  <p class="tiny muted">Adjusted gross caps each hole at net double bogey. Points are optional and feed the form figures.</p>
+  <p class="tiny muted">Adjusted gross caps each hole at net double bogey. Points are optional and feed the form figures. If the round would put the golfer's trip handicap up, it goes to the handicap committee to approve first.</p>
   <button class="btn block" type="submit">Add round</button></form>`)}
+/* Read up to 2 scorecard photos (e.g. front and back nine) into the historic round form. */
+async function hrScan(files){const st=$('#hrScanStatus');const form=$('#sheet form[data-form=hround]');if(!form||!files.length)return;
+  if(files.length>2){st.textContent='Up to 2 photos, please (front and back nine).';return}
+  st.textContent='Reading the scorecard… this can take up to a minute.';const who=P(form.pid.value);const names=[who.name,who.nick].filter(Boolean).join(' or ');
+  const prompt=`${files.length>1?'These photos are two halves of':'This photo is'} one golf scorecard (it may be an app screenshot). Read it.
+Reply with only JSON: {"course":"course name","tees":"tee name or null","date":"YYYY-MM-DD or null","rating":number or null,"slope":number or null,"handicap":number or null,"par":[18 integers in hole order 1-18],"scores":[18 integers in hole order 1-18],"points":[18 integers or null],"pickups":[hole numbers marked X or picked up]}
+A score shown like "X7" is a pick-up recorded as 7: use 7 in scores and list the hole in pickups. "71.0/120" means rating 71.0, slope 120. The golfer is ${names?`"${names}"`:'the first player'}. Put holes 1-9 and 10-18 in order even if the photos are the other way round.`;
+  try{const r=await SAMPLE.json(prompt,{images:files});const ok18=a=>Array.isArray(a)&&a.length===18&&a.every(x=>x!=null&&isFinite(x));
+    if(!r||!ok18(r.scores))throw {code:'bad'};
+    const sc=r.scores.map(Number);form.ags.value=sum(sc);form.holes.value=JSON.stringify(sc);if(ok18(r.par))form.par.value=JSON.stringify(r.par.map(Number));
+    if(r.course)form.course.value=String(r.course)+(r.tees?' ('+r.tees+')':'');if(num(r.rating)!=null)form.rating.value=num(r.rating);if(num(r.slope)!=null)form.slope.value=num(r.slope);
+    if(Array.isArray(r.points)&&r.points.every(x=>x!=null&&isFinite(x)))form.pts.value=sum(r.points.map(Number));
+    if(r.date&&/^\d{4}-\d\d-\d\d$/.test(r.date))form.date.value=r.date;
+    st.innerHTML=`✓ Read 18 holes: adjusted gross <b>${sum(sc)}</b>${(r.pickups||[]).length?' (pick-ups on '+r.pickups.join(', ')+')':''}. ${form.date.value?'':'<b>Add the date.</b> '}Check it, then tap Add round.`}
+  catch(e){const c=e&&e.code;st.textContent=c==='quota_exceeded'?'Claude is resting until next month (spending cap). Fill it in by hand.':'Couldn\'t read that. Try clearer screenshots, or fill it in by hand.'}}
 function modalTotals(){const t=curTrip();const rd=roundOf(t,UI.roundId);
   openModal(mHead('Round totals · '+esc(rd.name))+`<p class="small muted">For back-filling past trips. Players with hole-by-hole scores are skipped.</p><form data-form="totals"><div class="card flush">${tripPlayers(t).map(p=>{const c=S.scores[cid(t.id,rd.id,p)];const s=c&&c.summary||{};const hasHoles=c&&!c.summary&&c.gross&&c.gross.some(g=>g!=null);
     return `<div class="item"><div class="grow name">${esc(short(p))}</div>${hasHoles?'<span class="tiny muted">hole scores</span>':`<input type="number" name="pts_${p}" placeholder="Pts" value="${s.pts??''}" style="width:70px"><input type="number" name="gross_${p}" placeholder="Gross" value="${s.gross??''}" style="width:76px">`}</div>`}).join('')}</div>
@@ -3420,7 +3441,7 @@ function saveCfg(patch){return put('config','main',{...cfg(),...patch})}
 function setManual(t,pid,man,reason){put('players',pid,{...S.players[pid],manual:man});const tt=S.trips[t.id];if(tt)put('trips',t.id,{...tt,adjLog:[...(tt.adjLog||[]),{pid,kind:'manual',manual:man,reason,by:UI.me||null,ts:Date.now()}].slice(-200)})}
 const logText=a=>a.kind==='manual'?(a.manual==null?'manual handicap cleared':'manual handicap set to '+fHI(a.manual)):'now '+(a.strokes>0?'+':'')+a.strokes+' shots';
 const hcpTxt=o=>{const a=[];if(o.ga!=null)a.push('GA '+fHI(o.ga));if(o.other!=null)a.push('Unofficial '+fHI(o.other));return a.join(' / ')||'none'};
-const reqText=r=>r.kind==='ga'?'handicap increase '+hcpTxt(r.from||{})+' → '+hcpTxt(r.to||{}):r.kind==='manual'?'set manual handicap to '+fHI(r.manual):(r.strokes>0?'+':'')+r.strokes+' shot'+(Math.abs(r.strokes)===1?'':'s');
+const reqText=r=>r.kind==='hround'?`historic round at ${esc((r.round&&r.round.course)||'a course')}${r.round&&r.round.date?' ('+fmtDateY(r.round.date)+')':''}, adjusted gross ${r.round?r.round.ags:'?'} off ${r.round?r.round.rating+'/'+r.round.slope:'?'}: trip handicap <b>${fHI(r.from&&r.from.hi)} → ${fHI(r.to&&r.to.hi)}</b>${r.from&&r.to&&r.from.whs!==r.from.hi?` (trip WHS ${fHI(r.from.whs)} → ${fHI(r.to.whs)})`:''}`:r.kind==='ga'?'handicap increase '+hcpTxt(r.from||{})+' → '+hcpTxt(r.to||{}):r.kind==='manual'?'set manual handicap to '+fHI(r.manual):(r.strokes>0?'+':'')+r.strokes+' shot'+(Math.abs(r.strokes)===1?'':'s');
 function applyAdj(t,pid,strokes,reason){t={...t,...(S.trips[t.id]||{}),id:t.id};const adj={...(t.adj||{})};adj[pid]={strokes,reason,by:UI.me||null,ts:Date.now()};const log=[...(t.adjLog||[]),{pid,strokes,reason,by:UI.me||null,ts:Date.now()}].slice(-200);return saveTrip(t,{adj,adjLog:log})}
 const ACT={
   tab:(el)=>{UI.tab=el.dataset.v;UI.more=null;if(el.dataset.bv)UI.betView=el.dataset.bv;if(el.dataset.hof)UI.hof=el.dataset.hof;if(UI.tab==='chat')UI.chatJump=true;window.scrollTo(0,0);render()},
@@ -3526,11 +3547,12 @@ const ACT={
   newRequest:(el)=>{if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalRequest(el.dataset.p)},
   vote:(el)=>{const t=curTrip();const r=S.requests[el.dataset.v];if(!r||r.status!=='pending')return;if(!isCommittee())return toast('Only the handicap committee can vote on this');const who=UI.me||'admin';const votes={...(r.votes||{}),[who]:el.dataset.x};
     if(r.pid===UI.me&&MODE==='live')return toast('Someone else on the committee needs to review your own handicap');
-    const yes=Object.values(votes).filter(x=>x==='yes').length,no=Object.values(votes).filter(x=>x==='no').length;const need=r.kind==='ga'?1:votesNeeded();let status='pending';
+    const yes=Object.values(votes).filter(x=>x==='yes').length,no=Object.values(votes).filter(x=>x==='no').length;const need=r.kind==='ga'||r.kind==='hround'?1:votesNeeded();let status='pending';
     if(yes>=need)status='approved';else if(no>=need)status='declined';
     put('requests',el.dataset.v,{...r,votes,status,decidedTs:status!=='pending'?Date.now():null});
     const nm=short(r.pid);
     if(status==='declined')decree('hcp',fill(pick(RULE.declined),{n:nm,x:reqText(r).replace(/<[^>]+>/g,'')}));
+    if(status==='approved'&&r.kind==='hround'){put('hrounds',newId(),{...r.round,approvedBy:UI.me||null});toast('Approved: round added');return}
     if(status==='approved'&&r.kind==='ga'){const a=num(r.from&&(r.from.ga??r.from.other)),b=num(r.to&&(r.to.ga??r.to.other));if(a!=null&&b!=null)decree('hcp',fill(pick(b<a?RULE.cut:RULE.up),{n:nm,a:fHI(a),b:fHI(b)}));put('players',r.pid,{...S.players[r.pid],...(r.to||{})});toast('Approved: handicap updated');return}
     if(status==='approved'){if(r.kind==='manual'){const a=hiFor(r.pid,t).hi;setManual(t,r.pid,r.manual,'Request approved: '+(r.reason||''));if(a!=null)decree('hcp',fill(pick(r.manual<a?RULE.cut:RULE.up),{n:nm,a:fHI(a),b:fHI(r.manual)}))}else{const cur=num(t.adj&&t.adj[r.pid]&&t.adj[r.pid].strokes)||0;applyAdj(t,r.pid,cur+r.strokes,'Request approved: '+(r.reason||''));decree('hcp',fill(pick(RULE.shots),{n:nm,s:(r.strokes>0?'+':'')+r.strokes+' shot'+(Math.abs(r.strokes)===1?'':'s'),why:r.reason?'Reason: '+r.reason+'.':''}))}toast('Approved and applied')}
     else toast(status==='declined'?'Request declined':'Vote recorded')},
@@ -3710,6 +3732,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name
   if(e.target.dataset.actChange==='tripState'){const f=e.target.form;const sel=f.country;const other=e.target.value==='OTHER';sel.disabled=!other;sel.required=other;sel.innerHTML=other?countryOpts(''):`<option value="AU">${flagOf('AU')} Australia</option>`}
   if(e.target.id==='scanInput'&&e.target.files&&e.target.files[0])scanCard(e.target.files[0]);
   if(e.target.id==='socScanInput'&&e.target.files&&e.target.files[0])socScan(e.target.files[0]);
+  if(e.target.id==='hrScanInput'&&e.target.files&&e.target.files.length)hrScan([...e.target.files]);
 });
 
 function readLoc(fd){const st=fd.get('state');if(!st){toast('Choose a state');return null}if(st==='OTHER'){const c=fd.get('country');if(!c){toast('Choose a country');return null}return {state:'OTHER',country:c}}return {state:st,country:'AU'}}
@@ -3872,7 +3895,12 @@ const FORMS={
   request:(fd)=>{const t=curTrip();const kind=fd.get('kind');const strokes=num(fd.get('strokes'));const manual=num(fd.get('manual'));
     if(kind==='shots'&&!strokes)return toast('Enter a change in shots');if(kind==='manual'&&manual==null)return toast('Enter the proposed handicap');
     put('requests',newId(),{tripId:t.id,pid:fd.get('pid'),requestedBy:UI.me||null,kind,strokes:kind==='shots'?strokes:0,manual:kind==='manual'?manual:null,reason:fd.get('reason').trim(),status:'pending',votes:{},ts:Date.now()});closeModal();toast('Sent to the handicap committee')},
-  hround:(fd)=>{put('hrounds',newId(),{pid:fd.get('pid'),date:fd.get('date'),course:fd.get('course').trim(),rating:num(fd.get('rating')),slope:num(fd.get('slope'))||113,ags:num(fd.get('ags')),pts:num(fd.get('pts'))});closeModal();toast('Round added')},
+  hround:(fd)=>{const pid=fd.get('pid');if(!S.players[pid])return toast('Choose the golfer');const js=k=>{try{const a=JSON.parse(fd.get(k)||'null');return Array.isArray(a)?a:null}catch(e){return null}};
+    const round={pid,date:fd.get('date'),course:String(fd.get('course')||'').trim(),rating:num(fd.get('rating')),slope:num(fd.get('slope'))||113,ags:num(fd.get('ags')),pts:num(fd.get('pts')),holes:js('holes'),par:js('par'),addedBy:UI.me||null};
+    if(round.ags==null||round.rating==null)return toast('Enter the adjusted gross and course rating');
+    const imp=hroundImpact(round);
+    if(imp.up&&!(isCommittee()&&pid!==UI.me)){put('requests',newId(),{kind:'hround',pid,round,from:imp.before,to:imp.after,requestedBy:UI.me||null,reason:'Historic round added',status:'pending',votes:{},tripId:(curTrip()||{}).id||null,ts:Date.now()});closeModal();return toast(`It puts ${short(pid)}'s trip handicap up (${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}), so it's gone to the handicap committee`)}
+    put('hrounds',newId(),round);closeModal();toast(imp.changed?`Round added. ${short(pid)}'s trip handicap ${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}`:'Round added')},
   totals:(fd)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);let n=0;
     tripPlayers(t).forEach(p=>{const pts=num(fd.get('pts_'+p)),gross=num(fd.get('gross_'+p));if(pts==null&&gross==null)return;const id=cid(t.id,rd.id,p);const prev=S.scores[id];if(prev&&!prev.summary&&prev.gross&&prev.gross.some(g=>g!=null))return;
       const {ph,ch}=playingHcp(p,t,rd);put('scores',id,{tripId:t.id,roundId:rd.id,pid:p,ph:prev?prev.ph:ph,ch:prev?prev.ch:ch,summary:{pts,gross},ts:Date.now()});n++});

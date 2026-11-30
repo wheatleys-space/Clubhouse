@@ -504,6 +504,25 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.golfView = 'hcp'; UI.hcpView = 'req'; const h = VIEWS.score ? VIEWS.score() : ''; const past = (h.split('Past requests')[1] || ''); return /Ben Bell/.test(h) && !/Ben Bell/.test(past); }), "a request replaced by a newer one isn't shown as declined under Past requests");
   await pg.evaluate(() => { ['rq1', 'rq2', 'rq3'].forEach(id => del('requests', id)); UI.golfView = 'scores'; UI.hcpView = null; });
 
+  // Historic rounds: anyone can add; one that puts the trip handicap up goes to the committee
+  await pg.evaluate(() => { const f = window.__fake; [['h1', 80], ['h2', 82], ['h3', 81]].forEach(([id, ags], i) => f.insert('hrounds', id, { pid: 'pc', date: '2026-0' + (i + 1) + '-10', course: 'Test GC', rating: 71, slope: 120, ags })); });
+  await pg.waitForFunction(() => S.hrounds.h1 && S.hrounds.h2 && S.hrounds.h3);
+  await pg.evaluate(() => { window.__hr = { was: IS_OWNER, cfg: S.config.main, trip: S.trips.tc }; IS_OWNER = false; S.config.main = { ...S.config.main, roles: { admin: ['pa'], committee: ['pb'] } }; S.trips.tc = { ...S.trips.tc, hcpMethod: 'whs' }; UI.me = 'pc'; UI.golfView = 'hcp'; UI.hcpView = 'hist'; });
+  ok(await pg.evaluate(() => /＋ Add historic round/.test(VIEWS.score())), 'anyone can add a historic round (not just the committee)');
+  ok(await pg.evaluate(() => { modalHround(); const h = document.getElementById('sheet').innerHTML; closeModal(); return /Fill in from the scorecard \(up to 2 photos\)/.test(h) && /id="hrScanInput"[^>]*|multiple id="hrScanInput"/.test(h); }), 'the form can be filled in from up to 2 scorecard photos');
+  const submit = (ags) => pg.evaluate((ags) => { modalHround(); const f = document.querySelector('#sheet form[data-form=hround]'); f.pid.value = 'pc'; f.date.value = '2026-06-01'; f.course.value = 'Launceston Golf Club (White)'; f.rating.value = 71; f.slope.value = 120; f.ags.value = ags; f.pts.value = 24; FORMS.hround(new FormData(f), f); }, ags);
+  await submit(99);
+  await pg.waitForFunction(() => Object.values(S.requests).some(r => r.kind === 'hround' && r.status === 'pending'));
+  ok(await pg.evaluate(() => { const r = Object.values(S.requests).find(r => r.kind === 'hround'); return r.pid === 'pc' && r.to.whs > r.from.whs && !Object.values(S.hrounds).some(x => x.ags === 99) && /historic round at Launceston Golf Club \(White\)[\s\S]*adjusted gross 99 off 71\/120[\s\S]*trip handicap <b>[\d.]+ → [\d.]+<\/b>/.test(reqText(r)); }), "a round that would put the trip handicap up goes to the committee, showing the handicap before and after");
+  const rid = await pg.evaluate(() => Object.entries(S.requests).find(([, r]) => r.kind === 'hround')[0]);
+  await pg.evaluate((id) => { UI.me = 'pb'; ACT.vote({ dataset: { v: id, x: 'yes' } }); UI.me = 'pc'; }, rid);
+  await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 99 && x.course === 'Launceston Golf Club (White)'));
+  ok(true, 'once a committee member approves it, the round is added');
+  await submit(78);
+  await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 78));
+  ok(await pg.evaluate(() => !Object.values(S.requests).some(r => r.kind === 'hround' && r.round.ags === 78)), "a round that doesn't put it up is added straight away");
+  await pg.evaluate((id) => { IS_OWNER = window.__hr.was; S.config.main = window.__hr.cfg; S.trips.tc = window.__hr.trip; UI.me = 'pa'; UI.golfView = 'scores'; UI.hcpView = null; Object.entries(S.hrounds).forEach(([k, x]) => { if (x.pid === 'pc') del('hrounds', k); }); del('requests', id); }, rid);
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
