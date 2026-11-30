@@ -492,6 +492,11 @@ async function page(live, noSession) {
   ok(await pg.evaluate((id) => S.suggestions[id].decidedBy === 'claude' && S.suggestions[id].reply === 'Added a putting contest in Comps' && /made by Claude/.test(ideasView()), sid), 'a suggestion Claude has made is ticked off automatically from its reference');
   await pg.evaluate((id) => { window.fetch = window.__realFetch3; del('suggestions', id); UI.room = 'club'; UI.tab = 'me'; render(); }, sid);
 
+  // Winner's cut comes off the trip index
+  ok(await pg.evaluate(() => { const pl = S.players.pa; S.players.pa = { ...pl, ga: 13.9 }; const t = { ...curTrip(), hcpMethod: 'ga' }, rd = { ...rounds(curTrip())[0], rating: 72, slope: 130 }; const keep = winnerCut; const base = hiForBase('pa', t).hi; winnerCut = () => ({ n: 2, titles: [{ label: 'Aug 2026' }] });
+    const x = hiFor('pa', t); const ph = playingHcp('pa', t, rd); const ch = courseHcp(x.hi, rd); winnerCut = keep; S.players.pa = pl;
+    return base === 13.9 && x.hi === 11.9 && x.base === base && x.cut === 2 && ph.ch === ch && ph.ph === Math.round(ch * (num(t.allowance) ?? 93) / 100) + (num(t.adj && t.adj.pa && t.adj.pa.strokes) || 0); }), "the winner's cut comes off the trip index (13.9 becomes 11.9), and isn't taken off again from the playing handicap");
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

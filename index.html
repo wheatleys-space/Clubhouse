@@ -719,7 +719,9 @@ function socialIndex(pid){const all=[...roundRecords(pid),...socialRecords(pid)]
 function formOf(pid){const r=roundRecords(pid).filter(x=>x.pts!=null).slice(0,5);return r.length?r1(sum(r.map(x=>x.pts))/r.length):null}
 const METHODS={ga:'GA handicap (or other)',whs:'Trip handicap (WHS)',combo:'Combined (GA + trip)',manual:'Manual (committee)'};
 function hcpLine(p){const a=[];if(p.ga!=null)a.push('GA '+fHI(p.ga)+(p.gaId?' (ID '+esc(p.gaId)+')':''));if(p.other!=null)a.push('Other '+fHI(p.other)+(p.otherSource?' ('+esc(p.otherSource)+')':''));if(p.manual!=null)a.push('Manual '+fHI(p.manual));return a.join(' · ')||'No handicap yet'}
-function hiFor(pid,t){
+/* The index a golfer plays off on a trip, with the winner's cut taken off it. hiForBase is before the cut. */
+function hiFor(pid,t){const x=hiForBase(pid,t);if(!t||inTitles||x.hi==null)return x;const wc=winnerCut(pid,t);if(!wc.n)return x;return {...x,hi:r1(x.hi-wc.n),base:x.hi,cut:wc.n}}
+function hiForBase(pid,t){
   const p=P(pid);const gaOnly=num(p.ga),oth=num(p.other),man=num(p.manual);const ga=gaOnly??oth;const gaN=gaOnly!=null?'GA':oth!=null?'Other'+(p.otherSource?' ('+p.otherSource+')':''):'GA';
   const ds=diffsFor(pid,t&&t.start);const n=Math.min(ds.length,20);const w=whsIndex(ds);
   const m=(t&&t.hcpMethod)||'ga';let hi=null,note='';
@@ -755,7 +757,7 @@ function winnerCut(pid,t){if(inTitles||!t||t.winnerCut===false)return {n:0,title
 function playingHcp(pid,t,rd){
   const {hi}=hiFor(pid,t);if(hi==null||!rd)return {ph:0,ch:0};
   const ch=courseHcp(hi,rd);const adj=num(t.adj&&t.adj[pid]&&t.adj[pid].strokes)||0;
-  return {ch,ph:Math.round(ch*(num(t.allowance)??93)/100)+adj-winnerCut(pid,t).n};
+  return {ch,ph:Math.round(ch*(num(t.allowance)??93)/100)+adj};
 }
 const blank=v=>Array(18).fill(v);
 function calcCard(t,rid,pid){
@@ -1849,6 +1851,7 @@ GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, R
 - Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n): who you're scoring for. It's set automatically to your group in the draw for that round (or just you if no groups are drawn); only the trip manager or an admin can change it, for example to score for another group. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
 - Scores can only be entered from the day of the round (Test mode is always open).
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
+- Handicaps: the trip index includes the winner's cut (1 off the index for each title in the previous 5 trips, if the committee has it on); playing handicaps are worked out from that index.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: Aces (hole-in-one honour roll), Fame (Champions, Longest drive, Nearest the pin, Best round net or gross), Shame (Wooden spoons, Worst round net or gross), Pain (betting losses), plus records.
 BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
@@ -2603,7 +2606,7 @@ VIEWS.handicaps=()=>{
     ${com&&r.pid!==UI.me?`<div class="vote"><button class="btn sm ${myV==='yes'?'':'sec'}" data-act="vote" data-v="${r.id}" data-x="yes">Approve</button><button class="btn sm ${myV==='no'?'red':'sec'}" data-act="vote" data-v="${r.id}" data-x="no">Decline</button></div>`:''}</div>`}).join('')+`</div>`}
   h+=`<div class="card flush"><table><thead><tr><th>Player</th><th class="num">GA</th><th class="num">Trip</th><th class="num">Index</th><th class="num">Adj</th>${rs.map((r,i)=>`<th class="num">PH R${i+1}</th>`).join('')}</tr></thead><tbody>`;
   tripPlayers(t).forEach(pid=>{const x=hiFor(pid,t);const a=t.adj&&t.adj[pid];const wc=winnerCut(pid,t);
-    h+=`<tr data-act="profile" data-p="${pid}" style="cursor:pointer" class="${pid===UI.me?'me':''}"><td><div class="name">${esc(short(pid))}</div><div class="tiny muted">${esc(x.note)}${wc.n?' · 🏆 −'+wc.n+' ('+wc.titles.map(z=>z.label).join(', ')+')':''}</div></td><td class="num">${fHI(x.ga)}</td><td class="num">${fHI(x.whs)}<div class="tiny muted">${x.n} rds</div></td><td class="num"><b>${fHI(x.hi)}</b></td><td class="num" ${com?`data-act="adjust" data-p="${pid}"`:''}>${a&&a.strokes?(a.strokes>0?'+':'')+a.strokes:'–'}${com?'<div class="tiny" style="color:var(--fairway)">edit</div>':''}</td>${rs.map(r=>`<td class="num">${calcCard(t,r.id,pid).ph}</td>`).join('')}</tr>`});
+    h+=`<tr data-act="profile" data-p="${pid}" style="cursor:pointer" class="${pid===UI.me?'me':''}"><td><div class="name">${esc(short(pid))}</div><div class="tiny muted">${esc(x.note)}${wc.n?' · 🏆 −'+wc.n+' off the index ('+wc.titles.map(z=>z.label).join(', ')+')':''}</div></td><td class="num">${fHI(x.ga)}</td><td class="num">${fHI(x.whs)}<div class="tiny muted">${x.n} rds</div></td><td class="num"><b>${fHI(x.hi)}</b></td><td class="num" ${com?`data-act="adjust" data-p="${pid}"`:''}>${a&&a.strokes?(a.strokes>0?'+':'')+a.strokes:'–'}${com?'<div class="tiny" style="color:var(--fairway)">edit</div>':''}</td>${rs.map(r=>`<td class="num">${calcCard(t,r.id,pid).ph}</td>`).join('')}</tr>`});
   h+=`</tbody></table></div>`;
   h+=`<p class="tiny muted" style="margin:0 4px 10px">Tap a player for their handicap history and form.${com?' Committee: tap <b>edit</b> to add or cut shots or set a manual handicap.':''} Trip handicap uses the WHS method on rounds before this trip. Combined blends trip and GA by trip rounds played (under 10), then uses trip only. PH is locked on a card once scoring starts.</p>`;
   const log=(t.adjLog||[]).slice().reverse();
@@ -2755,9 +2758,9 @@ function analysisExtras(pid,t){
     rowH('Unofficial handicap',fHI(p.other),p.otherSource?esc(p.otherSource):'')+
     rowH('Manual (committee)',fHI(p.manual),'')+
     rowH('Trip handicap (WHS)',fHI(x.whs),x.n+' rounds on record')+
-    (t?rowH('Index for '+esc(t.name||'this trip'),fHI(x.hi),esc(x.note)+' · '+METHODS[t.hcpMethod||'ga']):'')+
+    (t?rowH('Index for '+esc(t.name||'this trip'),fHI(x.hi),esc(x.note)+' · '+METHODS[t.hcpMethod||'ga']+(x.cut?' · '+fHI(x.base)+' less the winner\'s cut':'')):'')+
     (t?rowH('Committee shots',adjS?(adjS>0?'+':'')+adjS:'–',esc((t.adj&&t.adj[pid]&&t.adj[pid].reason)||'')):'')+
-    (t&&wc.n?rowH("Winner's cut",'−'+wc.n,wc.titles.map(z=>z.label).join(', ')):'')+
+    (t&&wc.n?rowH("Winner's cut",'−'+wc.n,'Off the index · '+wc.titles.map(z=>z.label).join(', ')):'')+
     (t&&rounds(t).length&&tripPlayers(t).includes(pid)?rowH('Playing handicaps',rounds(t).map(r=>calcCard(t,r.id,pid).ph).join(' / '),rounds(t).map(r=>esc(r.name)).join(' / ')):'')+
     `</tbody></table></div>`;
   // trip results
@@ -3348,11 +3351,11 @@ function modalRequest(pid){const t=curTrip();if(!t)return;
 const METHOD_HELP={ga:'Everyone plays off their GA handicap (or unofficial one if they have no GA).',whs:'Worked out only from rounds played on trips. Harsh on anyone with only a few trip rounds.',combo:'Trip rounds blended with GA: under 10 trip rounds, the gap is topped up from their GA. 10+ trip rounds uses trip form only.',manual:'The committee sets every handicap by hand.'};
 function hcpRulesForm(t){return `<form data-form="hcpRules"><label class="f"><span>Handicap method</span><select name="hcpMethod" onchange="this.form.querySelector('.mhelp').textContent=METHOD_HELP[this.value]">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${(t.hcpMethod||'ga')===k?'selected':''}>${v}</option>`).join('')}</select><span class="tiny muted mhelp">${METHOD_HELP[t.hcpMethod||'ga']}</span></label>
   <label class="f"><span>Stableford allowance %</span><input type="number" name="allowance" value="${num(t.allowance)??93}" min="0" max="100"><span class="tiny muted">93 matches Golf Australia's Daily Handicap. The World Handicap System default elsewhere is 95.</span></label>
-  <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="winnerCut" ${t.winnerCut===false?'':'checked'}> Winner's cut: 1 shot off for each title in the previous 5 trips</label><button class="btn block" type="submit">Save handicap rules</button></form>`}
+  <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="winnerCut" ${t.winnerCut===false?'':'checked'}> Winner's cut: 1 off the trip index for each title in the previous 5 trips</label><button class="btn block" type="submit">Save handicap rules</button></form>`}
 function modalHcpRulesOld(){const t=curTrip();
   openModal(mHead('Handicap rules')+`<form data-form="hcpRules"><label class="f"><span>Method</span><select name="hcpMethod">${Object.entries(METHODS).map(([k,v])=>`<option value="${k}" ${(t.hcpMethod||'ga')===k?'selected':''}>${v}</option>`).join('')}</select></label>
   <label class="f"><span>Stableford allowance %</span><input type="number" name="allowance" value="${num(t.allowance)??93}" min="0" max="100"><span class="tiny muted">93 matches Golf Australia's Daily Handicap. The World Handicap System default elsewhere is 95.</span></label>
-  <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="winnerCut" ${t.winnerCut===false?'':'checked'}> Winner's cut: 1 shot off for each title in the previous 5 trips</label><button class="btn block" type="submit">Save</button></form>`)}
+  <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="winnerCut" ${t.winnerCut===false?'':'checked'}> Winner's cut: 1 off the trip index for each title in the previous 5 trips</label><button class="btn block" type="submit">Save</button></form>`)}
 function modalHround(){const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
   openModal(mHead('Historic round')+`<form data-form="hround"><label class="f"><span>Player</span><select name="pid">${opts(ids,UI.me)}</select></label>
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" required></label><label class="f"><span>Course</span><input type="text" name="course"></label>
