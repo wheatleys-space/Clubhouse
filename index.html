@@ -1803,7 +1803,7 @@ const APP_GUIDE=`THE CLUBHOUSE: HOW IT WORKS
 Bottom tabs: Me, Golf, Hall, Betting, Money, 19th Hole, Settings, More. The trip picker and "Who are you?" are at the top.
 ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
 GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
-- Scores: pick the round, then Hole view (one hole at a time with ‹ › arrows) or Card view (the whole card). Group (n) picks who you're scoring for. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. 📊 Stats shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
+- Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n), which picks who you're scoring for. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: honours, records, Fame, Shame, Pain, Aces (hole-in-one honour roll).
@@ -2335,8 +2335,9 @@ function scoreInner(t){
   UI.group=UI.group.filter(p=>tripPlayers(t).includes(p));
   if(!UI.group.length&&UI.me&&tripPlayers(t).includes(UI.me)){const dg=myDrawGroup(t,rd.id,UI.me);UI.group=dg?[...dg]:[UI.me]}
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="pickRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':''}</button>`).join('')}</div>`;
-  h+=`<div class="spread" style="margin-bottom:10px"><div class="small muted">${esc(rd.courseName||'')}${rd.date?' · '+(t.approxDates?monYr(rd.date):fmtDate(rd.date)):''}${rd.tee?' · '+esc(rd.tee):''}</div>
-    <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:flex-end"><button class="btn sm sec" data-act="toggleScoreView">${UI.scoreView==='hole'?'Card view':'Hole view'}</button><button class="btn sm ${UI.scoreView==='stats'?'':'sec'}" data-act="statsView">📊 Stats</button><button class="btn sm sec" data-act="pickGroup">Group (${UI.group.length})</button></div></div>`;
+  {const sv=['card','stats'].includes(UI.scoreView)?UI.scoreView:'hole';const vc=(k,l)=>`<button class="chip ${sv===k?'on':''}" data-act="scoreViewSet" data-v="${k}">${l}</button>`;
+   h+=`<div class="golfnav g4" style="margin-bottom:8px">${vc('hole','⛳ Hole')}${vc('card','📋 Card')}${vc('stats','📊 Stats')}<button class="chip" data-act="pickGroup">👥 Group (${UI.group.length})</button></div>`}
+  {const bits=[rd.courseName||'',rd.date?(t.approxDates?monYr(rd.date):fmtDate(rd.date)):'',rd.tee||''].filter(Boolean);if(bits.length)h+=`<div class="small muted" style="margin:0 4px 10px">${bits.map(esc).join(' · ')}</div>`}
   if(UI.scoreView==='stats')return h+roundStats(t,rd);
   {const f=roundFmt(t,rd);const fmtLine=(isStroke(t)?'Stroke play':'Stableford')+(f!=='individual'?' · '+FMTS[f]:'');
    let note='';if(f==='ambrose'){const mem=UI.me?teamOf(t,rd.id,UI.me):[];note=`Enter one team score per hole. It copies to your teammates automatically.${mem.length>1?' Team handicap '+ambroseHcp(t,rd.id,mem)+'.':''}`}
@@ -3375,6 +3376,7 @@ const ACT={
   holeMode:(el)=>{UI.holeMode=el.dataset.v;saveUI();render()},
   toggleScoreView:()=>{UI.scoreView=UI.scoreView==='hole'?'card':'hole';render()},
   meStatsRound:()=>{UI.tab='score';UI.golfView='scores';UI.scoreView='stats';UI.more=null;saveUI();saveNav();window.scrollTo(0,0);render()},
+  scoreViewSet:(el)=>{UI.scoreView=['card','stats'].includes(el.dataset.v)?el.dataset.v:'hole';saveNav();render()},
   statsView:()=>{UI.scoreView=UI.scoreView==='stats'?'hole':'stats';saveNav();render()},
   hole:(el)=>{const rd=roundOf(curTrip(),UI.roundId);const rg=holeRange(rd);let j=rg.indexOf(UI.hole-1);if(j<0)j=0;j=(j+Number(el.dataset.v)+rg.length)%rg.length;UI.hole=rg[j]+1;render()},
   goHole:(el)=>{UI.hole=Number(el.dataset.v);UI.scoreView='hole';render()},

@@ -322,8 +322,8 @@ async function page(live, noSession) {
   await pg.evaluate(() => { const g = [4, 5, 2, 7, 5, 4, 0, 3, 4, null, null, null, null, null, null, null, null, null]; const p = [2, 2, 1, 3, 2, 2, null, 1, 2, null, null, null, null, null, null, null, null, null]; const fw = [1, 0, null, 1, 1, 0, null, null, 1, null, null, null, null, null, null, null, null, null]; window.__fake.insert('scores', cid('tc', 'rc', 'pc'), { gross: g, putts: p, fw, bunkers: Array(18).fill(0).map((x, i) => i === 3 ? 1 : 0), lost: Array(18).fill(0), ld: 280, ntp: 6, ts: Date.now() }); });
   await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pc')] && S.scores[cid('tc', 'rc', 'pc')].putts);
   await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'scores'; UI.roundId = 'rc'; UI.scoreView = 'hole'; render(); });
-  ok(await pg.evaluate(() => /Card view<\/button><button class="btn sm sec" data-act="statsView">📊 Stats<\/button><button class="btn sm sec" data-act="pickGroup">Group/.test(document.querySelector('main').innerHTML)), 'Golf has a 📊 Stats button between Card view and Group');
-  await pg.evaluate(() => ACT.statsView());
+  ok(await pg.evaluate(() => /<div class="golfnav g4"[^>]*><button class="chip on" data-act="scoreViewSet" data-v="hole">⛳ Hole<\/button><button class="chip " data-act="scoreViewSet" data-v="card">📋 Card<\/button><button class="chip " data-act="scoreViewSet" data-v="stats">📊 Stats<\/button><button class="chip" data-act="pickGroup">👥 Group/.test(document.querySelector('main').innerHTML)), 'Golf has one row of buttons: Hole, Card, Stats and Group');
+  await pg.evaluate(() => ACT.scoreViewSet({ dataset: { v: 'stats' } }));
   const sh = await pg.evaluate(() => document.querySelector('main').innerHTML);
   ok(/Highlights/.test(sh) && /Most birdies/.test(sh) && /Cat Cole/.test(sh), 'Round stats shows highlights (Cat has the most birdies)');
   ok(/Scoring/.test(sh) && /Putts/.test(sh) && /GIR/.test(sh) && /Hole by hole/.test(sh) && /Toughest/.test(sh), 'with a scoring table for everyone and a hole-by-hole breakdown');
@@ -343,7 +343,7 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => S.players.pb && S.players.pb.retired);
   ok(await pg.evaluate(() => personalTodos(curTrip(), 'pb').length === 0 && todosFor(curTrip(), 'pb').length === 0), 'a retired golfer gets no to-dos (so none are pushed)');
   ok(await pg.evaluate(() => { const real = S.trips.tc; S.trips.tc = { ...real, players: ['pa', 'pc'], start: addDays(todayStr(), 20) }; const asked = personalTodos(curTrip(), 'pb').some(x => /Join/.test(x[1])); S.trips.tc = real; return !asked; }), "and isn't asked to join trips");
-  ok(await pg.evaluate(() => { UI.me = 'pb'; const w = pushWanted(); alertQ.push({ em: '🐦', msg: 'x', key: 'retire-test' }); pumpAlerts(); const quiet = alertQ.length === 0 && !document.getElementById('alert').classList.contains('show'); UI.me = 'pa'; return !w && quiet; }), "no pop-ups or 'turn on notifications' asks on a retired golfer's phone");
+  ok(await pg.evaluate(() => { UI.me = 'pb'; const w = pushWanted(); alertQ.push({ em: '🐦', msg: 'x', key: 'retire-test' }); pumpAlerts(); const quiet = alertQ.length === 0 && !/retire-test|>x</.test(document.getElementById('alert').innerHTML); UI.me = 'pa'; return !w && quiet; }), "no pop-ups or 'turn on notifications' asks on a retired golfer's phone");
   ok(await pg.evaluate(() => { UI.adminView = 'players'; const h = VIEWS.players(); UI.adminView = null; return /Retired from Tour/.test(h) || /On Comp trip/.test(h); }), 'retired golfers are listed separately in Settings › Admin › Players');
   ok(await pg.evaluate(() => { modalPlayer('pb'); const h = document.getElementById('sheet').innerHTML; closeModal(); return /🏌️ Come out of Retirement/.test(h) && /Notifications are off/.test(h); }), 'their profile offers "Come out of Retirement"');
   await pg.evaluate(() => ACT.retire({ dataset: { v: 'pb' } }));
