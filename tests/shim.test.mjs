@@ -586,6 +586,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'board'; render(); const h = document.querySelector('main').innerHTML; return /mehero[\s\S]{0,400}(Morning|Afternoon|Evening), Ann</.test(h); }), "the Me page greeting uses the golfer's first name (not their flag)");
   ok(await pg.evaluate(() => /class="card"[^>]*>[\s\S]*Your comp[\s\S]*(History ›|Add a history)[\s\S]*<\/div><a href="#" data-act="compsOpen"/.test(compBar()) && !/margin:-6px 4px 12px/.test(compBar())), 'the comp history link sits inside the comp card');
 
+  ok(await pg.evaluate(() => { const t = curTrip(); const ok1 = tripPlayers(t).every(p => { const b = betSplit(t, p); return Math.abs(b.own + b.bank - b.bets) < 0.001 && Math.abs(b.pOwn + b.pBank - b.pBets) < 0.001; }); const h = meTripCard(t, 'pa', ''); return ok1 && /🎲<\/span><div class="grow small">Bets</.test(h) && /🏦<\/span><div class="grow small">Bookie gain\/\(loss\)</.test(h); }), 'Me › Money splits Bets (your own bets) from Bookie gain/(loss) (your Clubhouse Bank share), adding up to the same total');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

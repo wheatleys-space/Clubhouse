@@ -1358,13 +1358,13 @@ setInterval(()=>{try{if(UI.tab==='board'&&!document.querySelector('#modal.open')
 
 function marketStarted(t,m){return marketRids(t,m).some(rid=>tripPlayers(t).some(pid=>calcCard(t,rid,pid).holes>0))}
 function projResult(t,b){const r=betResult(t,b);if(r!=null)return r;if(!marketStarted(t,b.market))return null;return betWon(t,b)?b.stake*(b.odds-1):-b.stake}
-function betSplit(t,pid){let bets=0,calc=0,staked=0,n=0,won=0,settled=0;const bk=bookies(t);
-  betsFor(t).forEach(x=>{const r=betResult(t,x);if(x.bettorId===pid){n++;staked+=(+x.stake||0)}if(r==null||!bk.length)return;if(x.bettorId===pid){bets+=r;settled++;if(r>0)won++}if(bk.includes(pid))bets-=r/bk.length});
+function betSplit(t,pid){let bets=0,calc=0,staked=0,n=0,won=0,settled=0,own=0,bank=0,pOwn=0,pBank=0;const bk=bookies(t);
+  betsFor(t).forEach(x=>{const r=betResult(t,x);if(x.bettorId===pid){n++;staked+=(+x.stake||0)}if(r==null||!bk.length)return;if(x.bettorId===pid){bets+=r;own+=r;settled++;if(r>0)won++}if(bk.includes(pid)){bets-=r/bk.length;bank-=r/bk.length}});
   tradesMoney(t).forEach(x=>{const sp=tradeSplit(x);if(x.buyerId===pid)calc-=(+x.price||0);if(x.sellerId===pid)calc+=sp.seller;if(x.golferId===pid)calc+=sp.golfer});
-  let pBets=0,pCalc=calc;betsFor(t).forEach(x=>{const r=projResult(t,x);if(r==null||!bk.length)return;if(x.bettorId===pid)pBets+=r;if(bk.includes(pid))pBets-=r/bk.length});
+  let pBets=0,pCalc=calc;betsFor(t).forEach(x=>{const r=projResult(t,x);if(r==null||!bk.length)return;if(x.bettorId===pid){pBets+=r;pOwn+=r}if(bk.includes(pid)){pBets-=r/bk.length;pBank-=r/bk.length}});
   const started=rounds(t).some(r=>tripPlayers(t).some(q=>calcCard(t,r.id,q).holes>0));
   if(tripComplete(t)||started)calcuttaPayouts(t).forEach(q=>{const v=(q.golfer===pid?(q.toGolfer||0):0)+(q.owner===pid?(q.toOwner||0):0);pCalc+=v;if(tripComplete(t))calc+=v});
-  return {bets,calc,net:bets+calc,pBets,pCalc,pNet:pBets+pCalc,staked,n,won,settled}}
+  return {bets,calc,net:bets+calc,pBets,pCalc,pNet:pBets+pCalc,staked,n,won,settled,own,bank,pOwn,pBank,inBank:bk.includes(pid)}}
 const sgn=v=>`<b style="color:${v<-0.004?'var(--bad,#c2412d)':v>0.004?'var(--good,#1a8a4e)':'inherit'}">${v>0.004?'+':''}${money(v)}</b>`;
 const pc=(v,pv)=>`${sgn(v)}${Math.abs(pv-v)>0.004?`<div class="tiny muted" style="font-weight:600;white-space:nowrap">proj ${pv>0.004?'+':''}${money(pv)}</div>`:''}`;
 function hofChips(){const v=UI.hof||'fame';const c=(k,l)=>`<button class="chip ${v===k?'on':''}" data-act="hof" data-v="${k}">${l}</button>`;return `<div class="chips tight hof">${c('aces','⛳ Aces')}${c('fame','🏆 Fame')}${c('shame','🥄 Shame')}${c('pain','💸 Pain')}</div>`}
@@ -2092,7 +2092,7 @@ function meTripCard(t,me,settle){
   expensesFor(t).forEach(e=>{const sp=(e.split||[]).filter(Boolean);if(!sp.includes(me))return;const sh=expShare(e,me);const st=expStatus(e);if(st==='rejected')return;if(st==='pending'){pend+=sh;return}
     const c=e.cat&&EXP_CATS.some(x=>x[0]===e.cat)?e.cat:'Other';cats[c]=(cats[c]||0)+sh;exp+=sh});
   const bs=betSplit(t,me),pk=pokerSplit(t,me),cp=compSplit(t,me);
-  const games=[['🎲','Bets',bs.bets,bs.pBets],['🔨','Calcutta',bs.calc,bs.pCalc],['🃏','Poker',pk.set,pk.proj],['🎯','Comps & kitty',cp.set,cp.proj]];
+  const games=[['🎲','Bets',bs.own,bs.pOwn],...(bs.inBank||Math.abs(bs.bank)>0.004?[['🏦','Bookie gain/(loss)',bs.bank,bs.pBank]]:[]),['🔨','Calcutta',bs.calc,bs.pCalc],['🃏','Poker',pk.set,pk.proj],['🎯','Comps & kitty',cp.set,cp.proj]];
   const gNow=sum(games.map(g=>g[2])),gProj=sum(games.map(g=>g[3]));const total=-exp+gNow,totalP=-exp+gProj;
   const sg=v=>`<b class="${v>0.004?'mpos':v<-0.004?'mneg':''}">${v>0.004?'+':v<-0.004?'−':''}${money(Math.abs(v))}</b>`;
   if(hid)return head+`<div class="card flush list"><a href="#" class="item" data-act="tripShow" style="text-decoration:none;color:inherit"><div class="grow small">Trip so far</div>${sg(total)}</a>${settle?`<a href="#" class="item" data-act="meDo" data-v="goMoney" style="text-decoration:none;color:inherit"><span class="em">💸</span><div class="grow small">${settle}</div><span class="muted">›</span></a>`:''}</div>`;
