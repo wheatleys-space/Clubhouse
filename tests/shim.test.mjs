@@ -421,6 +421,12 @@ async function page(live, noSession) {
   await pg.evaluate(() => { window.fetch = window.__realFetch2; Object.entries(S.expenses).filter(([, e]) => e.orig && e.orig.cur === 'EUR').forEach(([id]) => del('expenses', id)); saveTrip(curTrip(), { currency: 'AUD' }); });
   await pg.waitForFunction(() => curTrip().currency === 'AUD');
 
+  // Scoring group follows the draw
+  ok(await pg.evaluate(() => { const t = curTrip(); UI.me = 'pa'; UI.roundId = 'rc'; UI.group = ['pc']; UI.groupKey = null; scoreInner(t); return UI.group.join() === 'pa,pb'; }), 'the scoring group is set from the draw (Ann is with Ben)');
+  ok(await pg.evaluate(() => { const t = curTrip(); UI.me = 'pc'; scoreInner(t); const r = UI.group.join() === 'pc'; UI.me = 'pa'; scoreInner(t); return r && UI.group.join() === 'pa,pb'; }), "it follows who you are (Cat's group is just Cat)");
+  ok(await pg.evaluate(() => { const t = { ...curTrip(), groups: {} }; UI.groupKey = null; scoreInner(t); return UI.group.join() === 'pa'; }), 'with no groups drawn, it is just you');
+  ok(await pg.evaluate(() => { const t = curTrip(); UI.groupKey = null; scoreInner(t); const f = document.createElement('form'); f.innerHTML = '<input name="g" value="pa"><input name="g" value="pc">'; FORMS.group(new FormData(f), f); scoreInner(t); const kept = UI.group.join() === 'pa,pc'; const t2 = { ...t, groups: { rc: [['pa', 'pc'], ['pb']] } }; scoreInner(t2); const moved = UI.group.join() === 'pa,pc' && UI.groupAuto === true; UI.groupKey = null; scoreInner(t); return kept && moved; }), 'a group picked by hand sticks until the draw changes, then it follows the draw again');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

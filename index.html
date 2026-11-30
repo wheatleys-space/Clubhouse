@@ -363,7 +363,7 @@ let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
 let navT=null;window.addEventListener('scroll',()=>{clearTimeout(navT);navT=setTimeout(saveNav,300)},{passive:true});
-function saveUI(){lsSet(LS_UI,{nameMode:UI.nameMode,tripId:UI.tripId,roundId:UI.roundId,group:UI.group,me:UI.me,market:UI.market,boardRound:UI.boardRound,alerts:UI.alerts,season:UI.season})}
+function saveUI(){lsSet(LS_UI,{nameMode:UI.nameMode,tripId:UI.tripId,roundId:UI.roundId,group:UI.group,groupKey:UI.groupKey,groupAuto:UI.groupAuto,me:UI.me,market:UI.market,boardRound:UI.boardRound,alerts:UI.alerts,season:UI.season})}
 
 /* ---------- data layer ---------- */
 const timers={},chains={},dirty=new Set();
@@ -1803,7 +1803,7 @@ const APP_GUIDE=`THE CLUBHOUSE: HOW IT WORKS
 Bottom tabs: Me, Golf, Hall, Betting, Money, 19th Hole, Settings, More. The trip picker and "Who are you?" are at the top.
 ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
 GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
-- Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n), which picks who you're scoring for. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
+- Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n): who you're scoring for. It's set automatically to your group in the draw for that round (or just you if no groups are drawn); tap it to score for someone else. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: honours, records, Fame, Shame, Pain, Aces (hole-in-one honour roll).
@@ -2149,6 +2149,9 @@ function makeDraw(t,mode,onlyRid){
     if(v>bestV){bestV=v;best=out}}
   if(lastId){const rd=roundOf(t,lastId);best[lastId]=isTeamRound(t,rd)?balanceTeams(t,rd,roundPlayers(t,rd)):finalRound(t,rd,mode,roundPlayers(t,rd))}
   return best}
+/* Scoring group: set from the draw for the round (or just you), and kept if picked by hand until the round, draw or you change. */
+function grpKey(t,rid){const dg=myDrawGroup(t,rid,UI.me);return rid+'|'+(UI.me||'')+'|'+(dg?dg.join(','):'')}
+function autoGroup(t,rid){const dg=myDrawGroup(t,rid,UI.me);UI.group=dg?[...dg]:(UI.me&&tripPlayers(t).includes(UI.me)?[UI.me]:[]);UI.groupKey=grpKey(t,rid);UI.groupAuto=true}
 function myDrawGroup(t,rid,pid){const G=(t.groups||{})[rid];if(!G)return null;return G.find(g=>g.includes(pid))||null}
 
 VIEWS.groups=()=>{
@@ -2332,8 +2335,9 @@ function scoreInner(t){
   const rs=rounds(t);if(!rs.length)return VIEWS.board();
   if(!roundOf(t,UI.roundId)){const lr=liveRound(t)||rs.find(r=>!roundComplete(t,r.id))||rs[0];UI.roundId=lr.id}
   const rd=roundOf(t,UI.roundId);if(rd&&!holeRange(rd).includes(UI.hole-1))UI.hole=holeRange(rd)[0]+1;
+  if(UI.groupKey!==grpKey(t,rd.id))autoGroup(t,rd.id);
   UI.group=UI.group.filter(p=>tripPlayers(t).includes(p));
-  if(!UI.group.length&&UI.me&&tripPlayers(t).includes(UI.me)){const dg=myDrawGroup(t,rd.id,UI.me);UI.group=dg?[...dg]:[UI.me]}
+  if(!UI.group.length&&UI.me&&tripPlayers(t).includes(UI.me))autoGroup(t,rd.id);
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="pickRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':''}</button>`).join('')}</div>`;
   {const sv=['card','stats'].includes(UI.scoreView)?UI.scoreView:'hole';const vc=(k,l)=>`<button class="chip ${sv===k?'on':''}" data-act="scoreViewSet" data-v="${k}">${l}</button>`;
    h+=`<div class="golfnav g4" style="margin-bottom:8px">${vc('hole','⛳ Hole')}${vc('card','📋 Card')}${vc('stats','📊 Stats')}<button class="chip" data-act="pickGroup">👥 Group (${UI.group.length})</button></div>`}
@@ -3251,7 +3255,8 @@ function modalMe(){const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).locale
   openModal(mHead('Who are you?')+(MODE==='live'?'<p class="small muted">This links your Claude account to your player, so your roles and bets follow you. Pick carefully: only an admin can undo it.</p>':'')+
   (ids.length?`<div class="card flush list">${ids.map(id=>`<div class="item ${taken.has(id)?'':'click'}" ${taken.has(id)?'':`data-act="setMe" data-v="${id}"`} style="${taken.has(id)?'opacity:.5':''}"><div class="grow name">${esc(pname(id))}</div>${UI.me===id?'✓':taken.has(id)?'<span class="tiny muted">linked</span>':''}</div>`).join('')}</div>`:`<p class="muted">No players yet.</p>${isMgr()?'<button class="btn" data-act="addPlayerFromMe">Add players</button>':''}`))}
 function modalGroup(){const t=curTrip();
-  openModal(mHead('Scoring group')+`<p class="small muted">Choose the players in your group (usually up to 4).</p><form data-form="group"><div class="checks" style="margin-bottom:12px">${tripPlayers(t).map(p=>`<label><input type="checkbox" name="g" value="${p}" ${UI.group.includes(p)?'checked':''}>${esc(short(p))}</label>`).join('')}</div><button class="btn block" type="submit">Done</button></form>`)}
+  const dg=t?myDrawGroup(t,UI.roundId,UI.me):null;
+  openModal(mHead('Scoring group')+`<p class="small muted">${dg?`Set automatically from the draw: your group for this round.`:`No groups drawn for this round yet, so it's just you.`} Change it if you're scoring for someone else.</p>${UI.groupAuto===false?`<button class="btn sec block" type="button" data-act="groupAuto" style="margin-bottom:10px">↩️ Back to ${dg?'my drawn group':'just me'}</button>`:''}<form data-form="group"><div class="checks" style="margin-bottom:12px">${tripPlayers(t).map(p=>`<label><input type="checkbox" name="g" value="${p}" ${UI.group.includes(p)?'checked':''}>${esc(short(p))}</label>`).join('')}</div><button class="btn block" type="submit">Done</button></form>`)}
 function modalAdjust(pid){const t=curTrip();const a=(t.adj&&t.adj[pid])||{};const x=hiFor(pid,t);
   openModal(mHead('Adjust '+esc(short(pid)))+`<p class="small muted">Index ${fHI(x.hi)} (${esc(x.note)}). The adjustment is added to playing handicap for cards started after you save. Use "Reset PH" on a card to apply it to one already in progress.</p>
   <form data-form="adjust" data-p="${pid}"><label class="f"><span>Total shots (negative = cut)</span><input type="number" step="1" name="strokes" value="${a.strokes??0}"></label>
@@ -3548,7 +3553,7 @@ const ACT={
     if(v==='leaderboard'||v==='analysis')return go('score',v);if(v==='goMoney')return go('money');if(v==='goMore')return go('more');
     if(v==='editMe'){el.dataset.v=UI.me;return ACT.editPlayer(el)}if(v==='hcpCheck')return modalHcpCheck();if(v==='bankAsk')return modalBank()},
   bankIn:()=>bankSet(true),bankOut:()=>bankSet(false),
-  meScore:(el)=>{const t=curTrip();UI.roundId=el.dataset.v;const g=myDrawGroup(t,el.dataset.v,UI.me);UI.group=g?[...g]:[UI.me];UI.tab='score';UI.golfView='scores';UI.scoreView='hole';saveUI();window.scrollTo(0,0);render()},
+  meScore:(el)=>{const t=curTrip();UI.roundId=el.dataset.v;autoGroup(t,el.dataset.v);UI.tab='score';UI.golfView='scores';UI.scoreView='hole';saveUI();window.scrollTo(0,0);render()},
   golfView:(el)=>{UI.golfView=el.dataset.v;window.scrollTo(0,0);render()},
   grpView:(el)=>{UI.grpView=el.dataset.v;render()},
   grpRound:(el)=>{UI.grpRound=el.dataset.v;UI.gsel=null;render()},
@@ -3563,7 +3568,7 @@ const ACT={
     Object.keys(t.groups||{}).length?askYes('Redo the groups for every round? Any changes you have made by hand will be lost.',go,'Redo all'):go()},
   drawOne:(el)=>{const t=curTrip();const rid=el.dataset.v;if(!isGTM())return;askYes('Redo the groups for this round?',()=>{saveTrip(t,{groups:makeDraw(t,t.lastDraw||'reverse',rid)});toast('Round redrawn')},'Redo')},
   grpNew:(el)=>{if(!isGTM())return;const t=curTrip();const rid=el.dataset.r;const G=[...((t.groups||{})[rid]||[]),[]];saveTrip(t,{groups:{...(t.groups||{}),[rid]:G}})},
-  scoreGroup:(el)=>{const t=curTrip();const g=((t.groups||{})[el.dataset.r]||[])[+el.dataset.gi]||[];UI.roundId=el.dataset.r;UI.group=[...g];UI.golfView='scores';UI.scoreView='hole';window.scrollTo(0,0);render()},
+  scoreGroup:(el)=>{const t=curTrip();const g=((t.groups||{})[el.dataset.r]||[])[+el.dataset.gi]||[];UI.roundId=el.dataset.r;UI.group=[...g];UI.groupKey=grpKey(t,el.dataset.r);UI.groupAuto=false;UI.golfView='scores';UI.scoreView='hole';window.scrollTo(0,0);render()},
   viewImg:(el)=>openModal(mHead('Photo')+`<img src="${esc(blobUrl(el.dataset.v))}" alt="Photo" style="max-width:100%;border-radius:12px">`),
   roastMenu:(el,e)=>{e&&e.preventDefault();if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalRoast()},
   roastGroupToggle:(el)=>{if(!isAdmin()){el.checked=!cfg().roastOff;return toast('Only admin can change this')}saveCfg({roastOff:!el.checked});toast(el.checked?'Roast bot allowed':'Roast bot switched off for everyone')},
@@ -3760,7 +3765,8 @@ const FORMS={
     if(stake*odds>payoutRoom(t,UI.me,UI.market,f.dataset.p)+0.005)return toast('That would take your payout on '+short(f.dataset.p)+' over '+money(payoutCap(t)));
     const prior=priorPayout(t,UI.me,UI.market,f.dataset.p);const pend=num(bc.confirmOver)>0&&prior+stake*odds>num(bc.confirmOver);const appr=approverLabel({bettorId:UI.me});if(pend&&isBookie(UI.me)&&!coBookies(UI.me).length)return toast('You need a co-bookie to approve this one. Ask an admin to appoint a second bookmaker.');
     put('bets',newId(),{tripId:t.id,bettorId:UI.me,market:UI.market,selection:f.dataset.p,stake,odds,ts:Date.now(),...(pend?{pending:true}:{})});closeModal();toast(pend?`${prior?'With your earlier bets it':'It'} pays over ${money(bc.confirmOver)}, so it's gone to ${appr} to confirm`:'Bet placed at $'+odds.toFixed(2))},
-  group:(fd)=>{UI.group=fd.getAll('g');saveUI();closeModal()},
+  group:(fd)=>{const t=curTrip();UI.group=fd.getAll('g');UI.groupKey=t?grpKey(t,UI.roundId):null;UI.groupAuto=false;saveUI();closeModal()},
+  groupAuto:()=>{const t=curTrip();if(t)autoGroup(t,UI.roundId);saveUI();closeModal();render()},
   adjust:(fd,f)=>{if(!isCommittee())return toast('Only the handicap committee can adjust handicaps');const t=curTrip();const pid=f.dataset.p;const reason=fd.get('reason').trim();const st=num(fd.get('strokes'))||0;const man=num(fd.get('manual'));
     if(man!==(P(pid).manual??null)){const a=hiFor(pid,t).hi;setManual(t,pid,man,reason);if(man!=null&&a!=null&&man!==a)decree('hcp',fill(pick(man<a?RULE.cut:RULE.up),{n:short(pid),a:fHI(a),b:fHI(man)}))}
     const curSt=num(t.adj&&t.adj[pid]&&t.adj[pid].strokes)||0;if(st!==curSt||(st!==0&&reason!==((t.adj&&t.adj[pid]&&t.adj[pid].reason)||''))){applyAdj(curTrip(),pid,st,reason);if(st!==curSt)decree('hcp',fill(pick(RULE.shots),{n:short(pid),s:st===0?'their shots back to normal':(st>0?'+':'')+st+' shot'+(Math.abs(st)===1?'':'s'),why:reason?'Reason: '+reason+'.':''}))}closeModal();toast('Saved')},
