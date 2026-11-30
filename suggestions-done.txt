@@ -1,0 +1,3 @@
+# Suggestions Claude has made, by reference (from Copy for Claude in the 19th Hole › Suggestions).
+# One per line: the 6-character reference, then a short note. No names or suggestion text: this file is public.
+# The owner's phone reads this and ticks each one off as Done.

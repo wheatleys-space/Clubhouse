@@ -465,6 +465,33 @@ async function page(live, noSession) {
     return before === after && /Scoring opens on [^<]*, the day of the round/.test(h) && !/data-act="gross"/.test(h); }), "scores, putts, fairways, pick-ups and comp distances can't be entered before the day of the round");
   ok(await pg.evaluate(() => !scoreClosed({ date: todayStr() }) && !scoreClosed({ date: addDays(todayStr(), -1) }) && scoreClosed({ date: addDays(todayStr(), 1) }) && !scoreClosed({})), 'they open on the day (and stay open after); rounds with no date are open');
 
+  // Suggestion box on the 19th Hole
+  await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'chat'; UI.room = 'club'; render(); });
+  await pg.evaluate(() => ACT.room({ dataset: { v: 'ideas' } }));
+  ok(await pg.evaluate(() => /💡 Suggestions/.test(document.querySelector('main').innerHTML) && document.getElementById('msgBox').placeholder === 'Your idea…'), 'the 19th Hole has a 💡 Suggestions choice with its own box');
+  await pg.evaluate(() => { window.__pushCalls = []; document.getElementById('msgBox').value = 'Add a putting contest'; ACT.sendMsg(); });
+  await pg.waitForFunction(() => Object.values(S.suggestions || {}).some(x => x.text === 'Add a putting contest'));
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'suggest'), null, { timeout: 5000 });
+  ok(true, 'a new suggestion notifies the owners');
+  const sid = await pg.evaluate(() => Object.entries(S.suggestions).find(([, x]) => x.text === 'Add a putting contest')[0]);
+  ok(await pg.evaluate(() => personalTodos(curTrip(), UI.me).some(x => /1 suggestion to look at/.test(x[1]) && x[2] === 'goIdeas')), 'the owner gets a to-do: "1 suggestion to look at"');
+  await pg.evaluate((id) => ACT.ideaVote({ dataset: { v: id } }), sid);
+  await pg.waitForFunction((id) => (S.suggestions[id].votes || {}).pa, sid);
+  ok(await pg.evaluate(() => /👍 1/.test(ideasView()) && /📋 Copy for Claude/.test(ideasView()) && /✅ Done/.test(ideasView()) && /🚫 Won't do/.test(ideasView()) && /⛔ Can't do/.test(ideasView())), 'people can 👍 it, and the owner can mark it Done, Won\'t do or Can\'t do, or copy it for Claude');
+  await pg.evaluate((id) => { ACT.ideaSet({ dataset: { v: id, s: 'wont' } }); const f = document.querySelector('#sheet form[data-form=ideaDecide]'); f.note.value = 'Not this year'; window.__pushCalls = []; FORMS.ideaDecide(new FormData(f), f); }, sid);
+  await pg.waitForFunction((id) => S.suggestions[id].status === 'wont', sid);
+  if (process.env.SHOT15) { await pg.evaluate(() => { window.__fake.insert('suggestions', 'zz1', { pid: 'pb', text: 'Can we have a nearest the pin on every par 3?', ts: Date.now() - 86400000, status: 'open', votes: { pa: true, pc: true } }); window.__fake.insert('suggestions', 'zz2', { pid: 'pc', text: 'Dark mode please', ts: Date.now() - 2 * 86400000, status: 'done', reply: "It's in More", decidedBy: 'pa', decidedTs: Date.now() }); }); await pg.waitForTimeout(500); await pg.evaluate(() => { closeModal(); UI.tab = 'chat'; UI.room = 'ideas'; render(); window.scrollTo(0, 0); }); await pg.waitForTimeout(500); await pg.screenshot({ path: process.env.SHOT15 }); await pg.evaluate(() => { del('suggestions', 'zz1'); del('suggestions', 'zz2'); }); }
+  ok(await pg.evaluate(() => /Not happening \(1\)[\s\S]*🚫 Won't do<\/b>: Not this year/.test(ideasView())), 'marked Won\'t do with a note, it moves to Not happening');
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => /Your suggestion "Add a putting contest": 🚫 Won't do. Not this year/.test(e.text) && e.only.join() === 'pa')), null, { timeout: 6000 });
+  ok(true, 'the person who suggested it is told');
+  // Claude ticks it off through suggestions-done.txt
+  await pg.evaluate((id) => ACT.ideaSet({ dataset: { v: id, s: 'open' } }), sid);
+  await pg.waitForFunction((id) => S.suggestions[id].status === 'open', sid);
+  await pg.evaluate((ref) => { window.__realFetch3 = window.fetch; window.fetch = async (u, o) => /suggestions-done\.txt/.test(u) ? new Response('# header\n' + ref + ' Added a putting contest in Comps\n', { status: 200 }) : window.__realFetch3(u, o); ideasSyncAt = 0; return ideasSync(); }, sid.slice(0, 6));
+  await pg.waitForFunction((id) => S.suggestions[id].status === 'done', sid, { timeout: 6000 });
+  ok(await pg.evaluate((id) => S.suggestions[id].decidedBy === 'claude' && S.suggestions[id].reply === 'Added a putting contest in Comps' && /made by Claude/.test(ideasView()), sid), 'a suggestion Claude has made is ticked off automatically from its reference');
+  await pg.evaluate((id) => { window.fetch = window.__realFetch3; del('suggestions', id); UI.room = 'club'; UI.tab = 'me'; render(); }, sid);
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

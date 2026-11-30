@@ -297,7 +297,7 @@ const CP=BASE+(TEST?'t_':'');
 let COMPS={};
 if(TEST){try{const td=localStorage.getItem('clubhouse-testdate');if(td){const [d,tm]=td.split('T');const target=new Date(d+'T'+(tm||'09:00')).getTime();const RealDate=Date;const off=target-RealDate.now();
   class TDate extends RealDate{constructor(...a){if(a.length)super(...a);else super(RealDate.now()+off)}static now(){return RealDate.now()+off}};window.Date=TDate}}catch(e){}}
-const COLS=['askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf'];
+const COLS=['suggestions','askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf'];
 const S={};COLS.forEach(c=>S[c]={});
 let db=null,userCap=null,ASSETS=null,SAMPLE=null,SAMPLE_IMG=null,uid=null,IS_OWNER=false,CAN_WRITE=null,MODE='connecting',STALE=false,DBERR=null;
 const loaded=new Set();
@@ -1277,8 +1277,8 @@ function renderChrome(){
   const pend=pendingForMe(t);
   $('#nav').innerHTML=NAV.map(([k,ic,l])=>`<button class="${UI.tab===k?'on':''}" data-act="tab" data-v="${k}"><span class="ic">${ic}</span>${l}${(()=>{const n=k==='more'?pend:k==='chat'?unread():k==='score'?hcpPend():0;return n?`<span class="dotbadge" style="position:absolute;top:4px;left:50%;margin-left:6px">${n}</span>`:''})()}</button>`).join('');
   document.body.classList.toggle('chat',UI.tab==='chat'&&MODE!=='connecting');
-  const help=UI.room==='help';$('#photoBtn').style.display=ASSETS&&!help?'':'none';$('#roastBtn').style.display=SAMPLE&&!help?'':'none';
-  {const mb=$('#msgBox');const ph=help?'Ask how to do something…':'Say something…';if(mb&&mb.placeholder!==ph)mb.placeholder=ph}
+  const help=UI.room==='help'||UI.room==='ideas';$('#photoBtn').style.display=ASSETS&&!help?'':'none';$('#roastBtn').style.display=SAMPLE&&!help?'':'none';
+  {const mb=$('#msgBox');const ph=UI.room==='ideas'?'Your idea…':UI.room==='help'?'Ask how to do something…':'Say something…';if(mb&&mb.placeholder!==ph)mb.placeholder=ph}
 }
 /* Don't redraw while someone is swiping a wide table sideways: wait until they've stopped. */
 let lastHScroll=0,deferT=null;
@@ -1320,7 +1320,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
   [...v.querySelectorAll(XSEL)].forEach((c,i)=>{const k=xkey(c,i);if(keepX2[k])c.scrollLeft=keepX2[k]});
   keepF.forEach(k=>{const e=v.querySelector(`form[data-form="${k.f}"] [name="${k.n}"]`);if(e){if(k.cb)e.checked=k.v;else e.value=k.v;e.dataset.dirty='1'}});v.querySelectorAll('select[name=cutDays]').forEach(x=>{if(x.dataset.dirty&&x.onchange)x.onchange()});v.querySelectorAll('select[name=hcpMethod]').forEach(x=>{const h=x.form&&x.form.querySelector('.mhelp');if(h)h.textContent=METHOD_HELP[x.value]||''});
   v.querySelectorAll('.chips').forEach((c,i)=>{if(keepX[i])c.scrollLeft=keepX[i];const on=c.querySelector('.chip.on');if(on){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft+8||r>c.scrollLeft+c.clientWidth-8)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});
-  if(UI.tab==='chat'){const ms=UI.room==='help'?helpSorted():msgsSorted();const lastTs=ms.length?ms[ms.length-1].ts:0;if(UI.room!=='help'&&lastTs>lastRead())lsSet('clubhouse-read',lastTs);
+  if(UI.tab==='chat'&&UI.room!=='ideas'){const ms=UI.room==='help'?helpSorted():msgsSorted();const lastTs=ms.length?ms[ms.length-1].ts:0;if(UI.room!=='help'&&lastTs>lastRead())lsSet('clubhouse-read',lastTs);
     const grew=ms.length>chatCount;chatCount=ms.length;
     if(UI.chatJump||(chatStick&&grew)){UI.chatJump=false;chatStick=true;requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}}
   checkAlerts();try{checkRoasts()}catch(e){}
@@ -1768,9 +1768,46 @@ function roastTarget(v){const t=curTrip();
   if(v==='calc'){const tr=t?tradesFor(t):[];return {what:'Roast the Calcutta auction: who bought whom and for how much.',facts:tr.map(x=>`${nk(x.buyerId)} paid $${x.price} for ${nk(x.golferId)}`).join('; ')||'No sales yet.'}}
   const pid=v.slice(2);return {what:`Roast ${nk(pid)}.`,facts:playerFacts(pid,t)};
 }
-VIEWS.chat=()=>{const help=UI.room==='help';const nu=0;
-  const tabs=`<div class="seg2" style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin-bottom:10px;box-shadow:0 0 0 6px var(--paper)"><button class="${help?'':'on'}" data-act="room" data-v="club">💬 Clubhouse Chat</button><button class="${help?'on':''}" data-act="room" data-v="help">🙋 How do I...?</button></div>`;
-  return tabs+(help?helpView():clubChat())};
+VIEWS.chat=()=>{const room=['help','ideas'].includes(UI.room)?UI.room:'club';const nI=IS_OWNER?ideasOpen().length:0;
+  const b=(k,l)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:13px;line-height:1.2">${l}</button>`;
+  const tabs=`<div class="seg2" style="grid-template-columns:1fr 1fr 1fr;position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin-bottom:10px;box-shadow:0 0 0 6px var(--paper)">${b('club','💬 Clubhouse Chat')}${b('help','🙋 How do I...?')}${b('ideas','💡 Suggestions'+(nI?` <span class="dotbadge">${nI}</span>`:''))}</div>`;
+  return tabs+(room==='help'?helpView():room==='ideas'?ideasView():clubChat())};
+/* ---------- Suggestion box ----------
+   Anyone suggests and +1s. The owners are notified, and mark each one Done, Won't do or Can't do (with a note);
+   the person who suggested it is told. "Copy for Claude" gives a reference (#abc123) to paste when asking for the change;
+   once it's made, the reference goes in suggestions-done.txt and the app ticks it off by itself. */
+const IDEA_ST={done:['✅','Done'],wont:['🚫',"Won't do"],cant:['⛔',"Can't do"]};
+const ideaRef=id=>String(id).slice(0,6);
+const ideasAll=()=>Object.entries(S.suggestions||{}).map(([id,x])=>({...x,id})).filter(x=>x.text);
+const ideasOpen=()=>ideasAll().filter(x=>!x.status||x.status==='open');
+function ideasView(){const all=ideasAll();const votes=x=>Object.keys(x.votes||{}).filter(p=>S.players[p]).length;
+  const open=all.filter(x=>!x.status||x.status==='open').sort((a,b)=>votes(b)-votes(a)||b.ts-a.ts);
+  const done=all.filter(x=>x.status==='done').sort((a,b)=>(b.decidedTs||0)-(a.decidedTs||0));
+  const no=all.filter(x=>x.status==='wont'||x.status==='cant').sort((a,b)=>(b.decidedTs||0)-(a.decidedTs||0));
+  const card=x=>{const v=votes(x);const mine=UI.me&&(x.votes||{})[UI.me];const st=IDEA_ST[x.status];
+    return `<div class="card" style="padding:12px 14px"><div class="small" style="white-space:pre-wrap">${esc(x.text)}</div>
+      <div class="tiny muted" style="margin-top:4px">${x.pid&&S.players[x.pid]?esc(short(x.pid)):'Someone'} · ${esc(fmtDate(ymdOf(new Date(x.ts))))}${IS_OWNER?` · <span title="Reference for Claude">#${esc(ideaRef(x.id))}</span>`:''}</div>
+      ${st?`<div class="small" style="margin-top:6px"><b>${st[0]} ${st[1]}</b>${x.reply?': '+esc(x.reply):''}${x.decidedBy==='claude'?' <span class="tiny muted">(made by Claude)</span>':''}</div>`:''}
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${!st?`<button class="react ${mine?'on':''}" data-act="ideaVote" data-v="${x.id}">👍 ${v||''}</button>`:v?`<span class="tiny muted">👍 ${v}</span>`:''}
+        ${IS_OWNER&&!st?`<button class="btn sm" data-act="ideaSet" data-v="${x.id}" data-s="done">✅ Done</button><button class="btn sm sec" data-act="ideaSet" data-v="${x.id}" data-s="wont">🚫 Won't do</button><button class="btn sm sec" data-act="ideaSet" data-v="${x.id}" data-s="cant">⛔ Can't do</button><button class="btn sm ghost" data-act="ideaCopy" data-v="${x.id}">📋 Copy for Claude</button>`:''}
+        ${IS_OWNER&&st?`<button class="btn sm ghost" data-act="ideaSet" data-v="${x.id}" data-s="open">↩️ Reopen</button>`:''}
+        ${(!st&&x.pid===UI.me)||isAdmin()?`<button class="react add" data-act="ideaDel" data-v="${x.id}" aria-label="Delete">✕</button>`:''}</div></div>`};
+  let h=`<div class="card small" style="padding:10px 14px;background:#eef3f8">💡 <b>Got an idea for the Clubhouse?</b> Type it below. ${IS_OWNER?'You get a notification for each one. Mark it Done, Won\'t do or Can\'t do and they\'re told. Asking Claude? Use Copy for Claude and it gets ticked off once it\'s made.':'The owner gets a notification, and you\'ll hear back when it\'s done (or not). Give others\' ideas a 👍.'}</div>`;
+  if(!all.length)h+=`<div class="card empty"><div class="big">💡</div><p class="muted">No suggestions yet. Be the first.</p></div>`;
+  if(open.length)h+=`<div class="sec-title">Open (${open.length})</div>`+open.map(card).join('');
+  if(done.length)h+=`<div class="sec-title">✅ Done (${done.length})</div>`+done.map(card).join('');
+  if(no.length)h+=`<div class="sec-title">Not happening (${no.length})</div>`+no.map(card).join('');
+  if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you suggest something.</div>`;
+  return h}
+function ideaNotify(x,status,note){if(!x||!x.pid)return;const st=IDEA_ST[status];if(!st)return;const short_=String(x.text).slice(0,60)+(String(x.text).length>60?'…':'');
+  if(typeof pushQueue==='function')pushQueue({key:'idea_'+x.id+'_'+status,type:'todo',text:`💡 Your suggestion "${short_}": ${st[0]} ${st[1]}${note?'. '+note:''}`,only:[x.pid]})}
+/* The owner's phone ticks off suggestions Claude has made (listed by reference in suggestions-done.txt). */
+var ideasSyncAt=0;
+async function ideasSync(){if(!IS_OWNER||MODE!=='live'||TEST||Date.now()-ideasSyncAt<10*60000)return;ideasSyncAt=Date.now();
+  try{const r=await fetch('suggestions-done.txt?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;const txt=await r.text();
+    txt.split('\n').forEach(line=>{const m=/^#?([a-z0-9]{6})\b\s*(.*)$/i.exec(line.trim());if(!m)return;const ref=m[1].toLowerCase(),note=m[2].trim();
+      ideasOpen().filter(x=>ideaRef(x.id)===ref).forEach(x=>{const {id,...rest}=x;put('suggestions',id,{...rest,status:'done',reply:note||'Made by Claude',decidedBy:'claude',decidedTs:Date.now()});ideaNotify(x,'done',note)})})}catch(e){}}
+setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)ideasSync()}catch(e){}},60000);
 function clubChat(){
   const ms=msgsSorted();let h='';
   if(!ms.length)h+=`<div class="card empty"><div class="big">💬</div><h3>The 19th hole</h3><p class="muted">Banter, plans and general chat for the whole group. Get it started.</p></div>`;
@@ -1819,7 +1856,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 - Comps: nearest the pin and longest drive for each round, and the Hole in one kitty (every par 3 puts money in; an ace takes the lot).
 - Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Each trip has a currency (Trip manager › Details › Trip currency). To add an expense in another currency, pick the currency next to the amount: today's rate is filled in (change it to match your bank) and it's converted to the trip currency. Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
-19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
+19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here), How do I...? (this help desk) and 💡 Suggestions (type an idea for the app in the box at the bottom; others can 👍 it; the owner marks it Done, Won't do or Can't do and you're told).
 SETTINGS: buttons for each role: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money. Everyone can look at every role's settings; if you don't hold the role they're read only, with a note saying who can change them.
 - Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending, the monthly cap, an alert every US$5 or whatever amount the owner sets, and charging Claude spending to the trip: from a set number of months before the trip until the books are locked, split equally or by who used it; overlapping trips share the days they have in common; the A$ to US$ rate updates itself weekly, then daily from a week before the trip), Import, Clear test data.
 - Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.
@@ -1974,6 +2011,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(inTrip&&!comp){const np=myPicks(t,me).length;const drawn=Object.keys(t.groups||{}).length;if(!drawn&&!golfStarted(t)&&!pickDecided(t,me))todo.push(['🤝','Pick who you want to play with','pickNow'])}
   if(inTrip&&feat(t,'bets')&&bankSwitchable(t)&&!golfStarted(t)&&!(TODO_AS&&TODO_AS!==TODO_REAL)&&!bankAcked(t))todo.push(['🏦','Decide if you want a stake in the Clubhouse Bank','bankAsk']);
   if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
+  if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
   if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
   if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
@@ -3585,7 +3623,7 @@ const ACT={
     openModal(mHead('Add golfer')+`<p class="small muted" style="margin-top:0">Tap a golfer to add them to ${esc(t.name||'this trip')}.</p><div class="card flush list" style="max-height:50vh;overflow-y:auto">${rest.map(id=>`<div class="item click" data-act="tripAddOne" data-v="${id}"><div class="grow name">${esc(pname(id))}</div><span class="muted">＋</span></div>`).join('')||'<div class="item muted small">Everyone\'s already on this trip.</div>'}</div><button class="btn block" style="margin-top:12px" data-act="tripNewPlayer">＋ New golfer</button>`)},
   tripAddOne:(el)=>{const t=curTrip(),id=el.dataset.v;if(!t)return;if(!isGTM())return toast('Only the trip manager can change the players');if(!(t.players||[]).includes(id))saveTrip(t,{players:[...(t.players||[]),id]});toast(pname(id)+' added');el.remove()},
   tripNewPlayer:()=>{if(!isGTM())return;closeModal();setTimeout(()=>modalPlayer(undefined,true),60)},
-  meDo:(el)=>{const v=el.dataset.v;if(v==='joinTrip')return modalJoinTrip();if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
+  meDo:(el)=>{const v=el.dataset.v;if(v==='joinTrip')return modalJoinTrip();if(v==='goIdeas'){UI.tab='chat';UI.room='ideas';saveNav();window.scrollTo(0,0);return render()}if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
     if(v==='pickNow'){UI.grpView='picks';return go('score','groups')}if(v==='groups'){UI.grpView='draw';return go('score','groups')}
     if(v==='leaderboard'||v==='analysis')return go('score',v);if(v==='goMoney')return go('money');if(v==='goMore')return go('more');
     if(v==='editMe'){el.dataset.v=UI.me;return ACT.editPlayer(el)}if(v==='hcpCheck')return modalHcpCheck();if(v==='bankAsk')return modalBank()},
@@ -3610,12 +3648,21 @@ const ACT={
   roastMenu:(el,e)=>{e&&e.preventDefault();if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalRoast()},
   roastGroupToggle:(el)=>{if(!isAdmin()){el.checked=!cfg().roastOff;return toast('Only admin can change this')}saveCfg({roastOff:!el.checked});toast(el.checked?'Roast bot allowed':'Roast bot switched off for everyone')},
   sendMsg:()=>{const box=$('#msgBox');const txt=box.value.trim();if(!txt)return;if(!UI.me){toast('Pick who you are first');return modalMe()}
+    if(UI.room==='ideas'){const id=newId();const x={pid:UI.me,text:txt.slice(0,600),ts:Date.now(),status:'open',votes:{}};put('suggestions',id,x);box.value='';box.style.height='';toast('Thanks! The owner has been told');
+      if(MODE==='live'&&!TEST&&window.ClubhouseSupabase)window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'suggest',collection:CP+'suggestions',id}}).catch(()=>{});return}
     if(UI.room==='help'){if(HELP_BUSY)return toast('Hang on, still answering the last one');const id=newId();put('askbot',id,{pid:UI.me,text:txt.slice(0,500),ts:Date.now()});box.value='';box.style.height='';UI.chatJump=true;askHelp(txt.slice(0,500),id);return}
     put('messages',newId(),{pid:UI.me,text:txt.slice(0,500),ts:Date.now(),tripId:(curTrip()||{}).id||null,reactions:{}});box.value='';box.style.height='';UI.chatJump=true},
   reactPick:(el)=>{const id=el.dataset.v;openModal(mHead('React')+`<div class="row" style="justify-content:space-around;font-size:30px">${REACTS.map(e=>`<button class="btn ghost" style="font-size:30px" data-act="react" data-v="${id}" data-e="${e}">${e}</button>`).join('')}</div>`)},
   react:(el)=>{if(!UI.me){toast('Pick who you are first');return}const id=el.dataset.v,e=el.dataset.e;const m=S.messages[id];if(!m)return;const rx={...(m.reactions||{})};const l=new Set(rx[e]||[]);l.has(UI.me)?l.delete(UI.me):l.add(UI.me);rx[e]=[...l];
     put('messages',id,{...m,reactions:rx});if($('#modal').classList.contains('open'))closeModal()},
-  room:(el)=>{UI.room=el.dataset.v==='help'?'help':'club';UI.chatJump=true;saveNav();render()},
+  room:(el)=>{UI.room=['help','ideas'].includes(el.dataset.v)?el.dataset.v:'club';UI.chatJump=true;saveNav();render()},
+  ideaVote:(el)=>{if(!UI.me){toast('Pick who you are first');return modalMe()}const x=S.suggestions[el.dataset.v];if(!x)return;const v={...(x.votes||{})};if(v[UI.me])delete v[UI.me];else v[UI.me]=true;put('suggestions',el.dataset.v,{...x,votes:v})},
+  ideaSet:(el)=>{if(!IS_OWNER)return toast('Only the owner can do this');const id=el.dataset.v,st=el.dataset.s;const x=S.suggestions[id];if(!x)return;
+    if(st==='open'){put('suggestions',id,{...x,status:'open',reply:null,decidedBy:null,decidedTs:null});return toast('Reopened')}
+    openModal(mHead(IDEA_ST[st][0]+' '+IDEA_ST[st][1])+`<p class="small muted" style="margin-top:0">${esc(String(x.text).slice(0,200))}</p><form data-form="ideaDecide" data-v="${id}" data-s="${st}"><label class="f"><span>Note for ${x.pid&&S.players[x.pid]?esc(short(x.pid)):'them'} (optional)</span><input type="text" name="note" maxlength="200" placeholder="${st==='done'?'e.g. It\'s in Golf › Stats':'e.g. Phones don\'t allow that'}"></label><button class="btn block" type="submit">Save</button></form>`)},
+  ideaCopy:async(el)=>{const x=S.suggestions[el.dataset.v];if(!x)return;const t=`Clubhouse suggestion #${ideaRef(el.dataset.v)} from ${x.pid&&S.players[x.pid]?nameOf(x.pid):'someone'}: ${x.text}`;
+    try{await navigator.clipboard.writeText(t);toast('Copied. Paste it to Claude')}catch(e){openModal(mHead('Copy for Claude')+`<textarea readonly style="width:100%;min-height:120px">${esc(t)}</textarea>`)}},
+  ideaDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this suggestion?','ideaDel',el.dataset.v);del('suggestions',el.dataset.v);closeModal()},
   delHelp:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this?','delHelp',el.dataset.v);del('askbot',el.dataset.v);closeModal()},
   delMsg:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this message?','delMsg',el.dataset.v);del('messages',el.dataset.v);closeModal()},
   rw:(el)=>{UI.rw=el.dataset.v;render()},
@@ -3762,6 +3809,8 @@ const FORMS={
     const c={...(t.claudeCharge||{}),on:!!fd.get('on'),months:Number(fd.get('months'))||3,split:fd.get('split')==='user'?'user':'equal',audUsd:r,rateAuto:!!fd.get('rateAuto'),payer:fd.get('payer')||''};delete c.rate;
     if(Math.abs(r-old.audUsd)>=0.00005){c.rateAt=Date.now();c.rateDate='';c.rateSrc='you';c.rateCur=tripCur(t)}
     if(c.on&&!c.payer)return toast('Choose who pays the Claude bill');saveTrip(t,{claudeCharge:c});chargeAt[t.id]=0;setTimeout(()=>chargeSync(curTrip(),true),800);toast(c.on?'Claude spending will be charged to '+t.name:'Claude spending won\'t be charged to '+t.name)},
+  ideaDecide:(fd,f)=>{if(!IS_OWNER)return;const id=f.dataset.v,st=f.dataset.s;const x=S.suggestions[id];if(!x)return;const note=String(fd.get('note')||'').trim().slice(0,200);
+    put('suggestions',id,{...x,status:st,reply:note||null,decidedBy:UI.me||'owner',decidedTs:Date.now()});ideaNotify(x,st,note);closeModal();toast('Saved. '+(x.pid&&S.players[x.pid]?short(x.pid)+' will be told':'Done'))},
   expAuto:(fd)=>{const t=curTrip();if(!isFinance())return toast('Only the financial controller can change this');const v=num(fd.get('lim'));if(v==null||v<0)return toast('Enter an amount, or 0 to turn it off');saveTrip(t,{expAuto:Math.round(v)});toast(v>0?'Expenses under '+money(Math.round(v))+' are now auto-approved':'Auto-approve is off')},
   expDue:(fd)=>{const t=curTrip();if(!isFinance())return;const v=fd.get('due');if(!v)return toast('Pick a date and time');saveTrip(t,{expDue:v,expDone:{}});closeModal();toast('Deadline set. Everyone will be told')},
   gaEdit:(fd,f)=>{if(!isAdmin())return;const pid=f.dataset.p||fd.get('pid');const prev=S.players[pid];if(!prev)return toast('Pick a golfer');const ga=num(fd.get('ga'));const gaId=String(fd.get('gaId')||'').trim();

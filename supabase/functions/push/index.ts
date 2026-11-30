@@ -140,6 +140,21 @@ Deno.serve(async (req) => {
     return reply(200, { sent });
   }
 
+  // ------------------------------------------- a new suggestion for the owners
+  if (body.kind === "suggest") {
+    const coll = String(body.collection || ""), id = String(body.id || "");
+    if (!/suggestions$/.test(coll) || /(^|_)t_/.test(coll) || !PREFIX.test(coll.slice(0, -"suggestions".length))) return reply(400, { code: "bad_request" });
+    const { data: row } = await admin.from("docs").select("data").eq("collection", coll).eq("id", id).maybeSingle();
+    const x = row?.data;
+    if (!x || !x.text) return reply(404, { code: "not_found" });
+    if (!(await claim(admin, `sg:${coll}:${id}`))) return reply(200, { sent: 0, already: true });
+    const prefix = coll.slice(0, -"suggestions".length);
+    const { data: p } = await admin.from("docs").select("data").eq("collection", prefix + "players").eq("id", String(x.pid || "")).maybeSingle();
+    const who = p?.data?.nick || p?.data?.name || "Someone";
+    const sent = await sendTo(admin, await ownerUids(admin), { title: "💡 New suggestion", body: `${who}: ${String(x.text).slice(0, 250)}`, url: APP, tag: `sg:${id}` });
+    return reply(200, { sent });
+  }
+
   if (body.kind === "test") {
     const sent = await sendTo(admin, [uid], { title: "The Clubhouse", body: "Notifications are working. Now go and make a birdie.", url: APP, tag: "test" });
     return reply(200, { sent });
