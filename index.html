@@ -619,9 +619,24 @@ const pname=id=>fl(id)+nameOf(id);
 const short=id=>fl(id)+nameOf(id);
 /* Retired from Tour: no to-dos, pop-ups or phone notifications, and no "Join the trip?" asks. */
 const isRetired=id=>!!(id&&S.players[id]&&S.players[id].retired);
+/* Earlier trips the app only has results for (winner, runner-up, wooden spoon on the honour roll), not full trips.
+   They show in the trip list and open a results page. Read only. */
+function pastTripView(t){const h=t.h||{};const pl=n=>{const p=pidByName(n);return p?pLink(p,esc(pname(p))):esc(n||'')};
+  const ym=t.start.slice(0,7);const rds=Object.values(S.hrounds||{}).filter(x=>String(x.date||'').slice(0,7)===ym).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  let o=`<h2 style="margin-bottom:4px">${esc(t.name)}</h2><p class="small muted" style="margin:0 0 12px">${esc(t.venue)}</p>`;
+  o+=`<div class="card"><div class="list">${h.champion?`<div class="item" style="padding:8px 0"><span style="font-size:22px">🏆</span><div class="grow"><div class="tiny muted">Champion</div><div class="name">${pl(h.champion)}</div></div>${h.score?`<b>${esc(String(h.score))} pts</b>`:''}</div>`:''}${h.runnerUp?`<div class="item" style="padding:8px 0"><span style="font-size:22px">🥈</span><div class="grow"><div class="tiny muted">Runner-up</div><div class="name">${pl(h.runnerUp)}</div></div></div>`:''}${h.loser?`<div class="item" style="padding:8px 0"><span style="font-size:22px">🥄</span><div class="grow"><div class="tiny muted">Wooden spoon</div><div class="name">${pl(h.loser)}</div></div></div>`:''}</div>
+    ${h.hofNote?`<p class="small" style="margin:8px 0 0;font-style:italic">${esc(h.hofNote)}</p>`:''}${h.hofSpoonNote?`<p class="small" style="margin:6px 0 0;font-style:italic">🥄 ${esc(h.hofSpoonNote)}</p>`:''}</div>`;
+  if(rds.length)o+=`<div class="sec-title">Rounds on record</div><div class="card flush list">${rds.map(x=>`<div class="item"><div class="grow"><b>${esc(short(x.pid))}</b> · ${esc(x.course||'')}<div class="tiny muted">${fmtDateY(x.date)} · AGS ${x.ags}${x.pts!=null?' · '+x.pts+' pts':''}</div></div></div>`).join('')}</div>`;
+  o+=`<p class="tiny muted" style="margin:0 4px 10px">Only the results were recorded for this trip, so there are no scorecards, bets or money. Rounds added as historic rounds (Me page) dated in ${esc(MONTHS[num(ym.slice(5))-1]||'')} ${ym.slice(0,4)} show here.${isAdmin()?' Change the results in Hall › Fame.':''}</p>`;
+  if(isAdmin())o+=`<button class="btn sec block" data-act="editHonour" data-v="${esc(t.hid)}">Edit results</button>`;
+  return o}
+function pastOnlyTrips(){const months=new Set(Object.values(S.trips).map(t=>String(t.start||'').slice(0,7)));
+  return Object.entries(S.honours||{}).map(([hid,h])=>{const y=num(h.year),m=num(h.month)||1;if(!y)return null;const ym=y+'-'+String(m).padStart(2,'0');if(months.has(ym))return null;
+    const place=String(h.venue||'Trip').split(',')[0].trim();return {id:'hon:'+hid,hid,name:`${place} ${MONTHS[m-1]||''} ${y}`.replace(/\s+/g,' '),venue:h.venue||'',start:ym+'-01',status:'complete',virtual:true,players:[],rounds:[],h}}).filter(Boolean).sort((a,b)=>b.start.localeCompare(a.start))}
 function tripsSorted(){return Object.entries(S.trips).map(([id,t])=>({...t,id})).sort((a,b)=>(b.start||'').localeCompare(a.start||''))}
 function curTrip(){
   if(UI.tripId&&S.trips[UI.tripId])return {...S.trips[UI.tripId],id:UI.tripId};
+  if(UI.tripId&&String(UI.tripId).startsWith('hon:')){const v=pastOnlyTrips().find(x=>x.id===UI.tripId);if(v)return v}
   const c=cfg().currentTripId;if(c&&S.trips[c])return {...S.trips[c],id:c};
   return tripsSorted()[0]||null;
 }
@@ -1264,7 +1279,8 @@ function renderNext(){const el=$('#nextev');if(!el)return;const x=nextEvent();if
 function renderChrome(){
   const ts=tripsSorted();const t=curTrip();
   const sel=$('#tripsel');
-  sel.innerHTML=ts.length?ts.map(x=>`<option value="${esc(x.id)}" ${t&&x.id===t.id?'selected':''}>${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>';
+  {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
+   const want=t?t.id:'';if(document.activeElement!==sel){if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html}if(sel.value!==want&&[...sel.options].some(o=>o.value===want))sel.value=want}}
   sel.style.display=ts.length?'':'none';
   const meName=UI.me&&S.players[UI.me]?short(UI.me):'Who are you?';
   const status=t?(t.status==='complete'?'<span class="badge done">Final</span>':liveRound(t)?'<span class="badge live">Live</span>':''):'';
@@ -1310,7 +1326,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     if(CAN_WRITE===false)h+=`<div class="banner">You have view-only access. Ask the organiser to add you as an editor to enter scores.</div>`;
     if(MODE==='live'&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
     if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
-    const fn=VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
+    const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
   const keepX=[...v.querySelectorAll('.chips')].map(c=>c.scrollLeft);
@@ -3451,7 +3467,7 @@ function ensureCard(t,rid,pid){
   const rd=roundOf(t,rid);const {ph,ch}=playingHcp(pid,t,rd);
   return {tripId:t.id,roundId:rid,pid,gross:blank(null),putts:blank(null),bunkers:blank(0),lost:blank(0),fw:blank(null),at:blank(0),ph,ch};
 }
-function saveTrip(t,patch){const {id,...rest}=t;return put('trips',id,{...rest,...patch})}
+function saveTrip(t,patch){if(t&&t.virtual){toast('This earlier trip only has results. An admin can change them in the Hall of Fame.');return Promise.resolve()}const {id,...rest}=t;return put('trips',id,{...rest,...patch})}
 function saveCfg(patch){return put('config','main',{...cfg(),...patch})}
 function setManual(t,pid,man,reason){put('players',pid,{...S.players[pid],manual:man});const tt=S.trips[t.id];if(tt)put('trips',t.id,{...tt,adjLog:[...(tt.adjLog||[]),{pid,kind:'manual',manual:man,reason,by:UI.me||null,ts:Date.now()}].slice(-200)})}
 const logText=a=>a.kind==='manual'?(a.manual==null?'manual handicap cleared':'manual handicap set to '+fHI(a.manual)):'now '+(a.strokes>0?'+':'')+a.strokes+' shots';

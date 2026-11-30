@@ -530,6 +530,18 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; render(); const on = /📚 My historic rounds/.test(document.querySelector('main').innerHTML); return on; }), 'and the card shows on the Me page');
   await pg.evaluate((id) => { IS_OWNER = window.__hr.was; S.config.main = window.__hr.cfg; S.trips.tc = window.__hr.trip; UI.me = 'pa'; UI.golfView = 'scores'; UI.hcpView = null; Object.entries(S.hrounds).forEach(([k, x]) => { if (x.pid === 'pc') del('hrounds', k); }); del('requests', id); }, rid);
 
+  // Earlier trips that only have results, and a trip list that doesn't jump
+  await pg.evaluate(() => window.__fake.insert('honours', 'h2016', { year: 2016, month: 3, venue: 'Barnbougle, TAS', champion: 'Ben Bell', loser: 'Cat Cole', hofNote: 'Windy' }));
+  await pg.waitForFunction(() => S.honours.h2016);
+  await pg.evaluate(() => { UI.tab = 'board'; render(); });
+  ok(await pg.evaluate(() => { const sel = document.getElementById('tripsel'); return /<optgroup label="Earlier trips \(results only\)"><option value="hon:h2016">Barnbougle Mar 2016<\/option>/.test(sel.innerHTML); }), 'earlier trips with only results (e.g. Barnbougle Mar 2016) are in the trip list');
+  ok(await pg.evaluate(() => { const sel = document.getElementById('tripsel'); sel.focus(); const before = sel.innerHTML; sel.dataset.mark = 'x'; const opt = sel.options[0]; render(); const same = sel.options[0] === opt; sel.blur(); return same; }), "the trip list isn't rebuilt while it's open, so it doesn't jump back to the top");
+  ok(await pg.evaluate(() => { const opt = document.getElementById('tripsel').options[0]; render(); return document.getElementById('tripsel').options[0] === opt; }), "or when nothing in it has changed");
+  await pg.evaluate(() => { UI.tripId = 'hon:h2016'; render(); });
+  ok(await pg.evaluate(() => { const h = document.querySelector('main').innerHTML; return /Barnbougle Mar 2016/.test(h) && /Champion[\s\S]*Ben Bell/.test(h) && /Wooden spoon[\s\S]*Cat Cole/.test(h) && /Windy/.test(h) && /Only the results were recorded/.test(h); }), 'picking one shows its results: champion, wooden spoon and notes');
+  ok(await pg.evaluate(() => { const n = Object.keys(S.trips).length; saveTrip(curTrip(), { name: 'x' }); return Object.keys(S.trips).length === n && !S.trips['hon:h2016']; }), "it's read only (nothing can be saved to it)");
+  await pg.evaluate(() => { UI.tripId = 'tc'; del('honours', 'h2016'); UI.tab = 'me'; render(); });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
