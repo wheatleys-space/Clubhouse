@@ -373,15 +373,34 @@ async function page(live, noSession) {
   await pg.evaluate(() => { UI.tab = 'me'; render(); });
 
   // Claude spending charged to the trip
-  ok(await pg.evaluate(() => { UI.adminView = 'chat'; const h = adminSec(); UI.adminView = null; return /Charge Claude to Comp trip/.test(h) && /Equally between everyone on the trip/.test(h) && /By who used it/.test(h); }), 'Admin › Chat has the Claude charge settings (equal split by default)');
-  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="on" value="1"><input name="months" value="3"><input name="split" value="equal"><input name="rate" value="1.5"><input name="payer" value="pa">'; FORMS.claudeCharge(new FormData(f), f); });
+  ok(await pg.evaluate(() => { UI.adminView = 'chat'; const h = adminSec(); UI.adminView = null; return /Charge Claude to Comp trip/.test(h) && /Equally between everyone on the trip/.test(h) && /By who used it/.test(h) && /A\$1 = US\$/.test(h) && /Update the rate automatically/.test(h); }), 'Admin › Chat has the Claude charge settings: equal split by default, and an A$ to US$ rate that updates itself');
+  const form = (o) => pg.evaluate((o) => { const f = document.createElement('form'); f.innerHTML = Object.entries(o).map(([k, v]) => `<input name="${k}" value="${v}">`).join(''); FORMS.claudeCharge(new FormData(f), f); }, o);
+  await form({ on: 1, months: 3, split: 'equal', audUsd: 0.6, payer: 'pa' });
   await pg.waitForFunction(() => S.expenses[chargeId(curTrip())], null, { timeout: 8000 });
   const ce = await pg.evaluate(() => ({ e: S.expenses[chargeId(curTrip())], req: window.__chargeReq, start: curTrip().start }));
-  ok(ce.e.amount === 5.4 && ce.e.paidBy === 'pa' && ce.e.status === 'approved' && !ce.e.shares && ce.e.split.length === 4, 'it becomes one approved trip expense: US$3.60 × 1.5 = $5.40, paid by the bill payer, split equally');
+  ok(ce.e.amount === 6 && ce.e.paidBy === 'pa' && ce.e.status === 'approved' && !ce.e.shares && ce.e.split.length === 4, 'it becomes one approved trip expense: US$3.60 at A$1 = US$0.60 is $6.00, paid by the bill payer, split equally');
   ok(new Date(ce.req.p_from) < new Date(ce.start + 'T00:00:00') && new Date(ce.req.p_from) > new Date(new Date(ce.start).getTime() - 100 * 864e5), 'it counts from 3 months before the trip');
-  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="on" value="1"><input name="months" value="3"><input name="split" value="user"><input name="rate" value="1.5"><input name="payer" value="pa">'; FORMS.claudeCharge(new FormData(f), f); });
+  await form({ on: 1, months: 3, split: 'user', audUsd: 0.6, payer: 'pa' });
   await pg.waitForFunction(() => S.expenses[chargeId(curTrip())].shares, null, { timeout: 8000 });
-  ok(await pg.evaluate(() => { const sh = S.expenses[chargeId(curTrip())].shares; return sh.pa > sh.pb && sh.pb > sh.pc && sh.pc === sh.pd && sh.pc === 0.23 && Math.abs(sh.pa + sh.pb + sh.pc + sh.pd - 5.4) < 0.001; }), 'by who used it: each pays their own, and use by others is shared equally');
+  ok(await pg.evaluate(() => { const sh = S.expenses[chargeId(curTrip())].shares; return sh.pa > sh.pb && sh.pb > sh.pc && sh.pc === sh.pd && sh.pc === 0.25 && Math.abs(sh.pa + sh.pb + sh.pc + sh.pd - 6) < 0.001; }), 'by who used it: each pays their own, and use by others is shared equally');
+  // Overlapping trips share the days they have in common
+  await pg.evaluate(() => { const d = addDays(todayStr(), 20); window.__fake.insert('trips', 'tov', { name: 'Other trip', start: d, end: d, players: ['pa', 'pb'], claudeCharge: { on: true, months: 3, split: 'equal', audUsd: 0.6, payer: 'pb' } }); });
+  await pg.waitForFunction(() => S.trips.tov);
+  await form({ on: 1, months: 3, split: 'equal', audUsd: 0.6, payer: 'pa' });
+  await pg.waitForFunction(() => S.expenses[chargeId(curTrip())].amount === 3, null, { timeout: 8000 });
+  ok(true, 'when two trips are counting on the same days, each pays half of those days ($3.00 each)');
+  await pg.evaluate(() => del('trips', 'tov'));
+  await pg.waitForFunction(() => !S.trips.tov);
+  // The rate updates itself
+  await pg.evaluate(() => { window.__realFetch = window.fetch; window.fetch = async (u) => /frankfurter/.test(u) ? new Response(JSON.stringify({ amount: 1, base: 'AUD', date: '2026-11-27', rates: { USD: 0.72 } }), { status: 200 }) : window.__realFetch(u); });
+  await pg.evaluate(() => saveTrip(curTrip(), { claudeCharge: { ...curTrip().claudeCharge, rateAuto: true, rateAt: 0 } }));
+  await pg.waitForFunction(() => curTrip().claudeCharge.rateAt === 0);
+  await pg.evaluate(() => { chargeAt = {}; chargeSync(curTrip(), true); });
+  await pg.waitForFunction(() => curTrip().claudeCharge.audUsd === 0.72 && S.expenses[chargeId(curTrip())].amount === 5, null, { timeout: 8000 });
+  ok(await pg.evaluate(() => curTrip().claudeCharge.rateDate === '2026-11-27' && /European Central Bank/.test(curTrip().claudeCharge.rateSrc)), 'the A$ to US$ rate is fetched automatically (A$1 = US$0.72 makes it $5.00)');
+  ok(await pg.evaluate(() => { const t = curTrip(), c = chargeCfg(t); const soon = rateDue({ ...t, start: addDays(todayStr(), 3) }, { ...c, rateAt: Date.now() - 2 * 864e5 }); const far = rateDue({ ...t, start: addDays(todayStr(), 40) }, { ...c, rateAt: Date.now() - 2 * 864e5 }); const farWeek = rateDue({ ...t, start: addDays(todayStr(), 40) }, { ...c, rateAt: Date.now() - 8 * 864e5 }); const locked = rateDue({ ...t, booksLocked: true }, { ...c, rateAt: 0 }); return soon && !far && farWeek && !locked; }), 'weekly until a week before the trip, then daily, and never once the books are locked');
+  await pg.evaluate(() => { window.fetch = window.__realFetch; });
+  if (process.env.SHOT11) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot11'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = chargeCard(); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT11, fullPage: true }); await pg.evaluate(() => document.getElementById('shot11').remove()); }
   ok(await pg.evaluate(() => { ACT.delExpense({ dataset: { v: chargeId(curTrip()) } }); return !!S.expenses[chargeId(curTrip())]; }), "the Claude expense can't be deleted by hand");
   await pg.evaluate(() => { saveTrip(curTrip(), { claudeCharge: { on: false } }); del('expenses', chargeId(curTrip())); });
 

@@ -33,6 +33,7 @@ label.tick input{width:20px;height:20px}
 <script>
 // Newest first. Each file lives in supabase/ in the Clubhouse repository.
 const STEPS = [
+  ['step16-claude-charge-days.sql', 'Overlapping trips share Claude charges', 'Gives Claude spending day by day, so trips whose charging periods overlap each pay an equal part of the days they share.'],
   ['step15-claude-charge.sql', 'Charge Claude spending to trips', 'Lets the app add each trip\'s Claude spending (roasts, help desk, lookups) to that trip\'s expenses, split equally or by who used it.'],
   ['step14-push.sql', 'Push notifications and settings that follow you', 'Lets phones get alerts, rulings and roasts when the Clubhouse is closed, and keeps everyone\'s alert settings the same on all their phones.'],
   ['step13-protect.sql', 'Protect identities and roles, and keep a change log', 'Stops anyone linking to someone else\'s player or posting as them, keeps roles in the right hands, and records who changed what.'],

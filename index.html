@@ -1688,38 +1688,56 @@ function modalRoast(){const t=curTrip();const ps=t?tripPlayers(t):Object.keys(S.
    what Claude cost (roasts, help desk, lookups, weather roasts) becomes one expense on the trip,
    kept up to date by any open phone. Split equally (default) or by who used it; use by people not on
    the trip is shared equally. t.claudeCharge = {on, months, split:'equal'|'user', rate, payer}. */
-const CHARGE_DEF={on:false,months:3,split:'equal',rate:1.55,payer:''};
-const chargeCfg=t=>({...CHARGE_DEF,...((t&&t.claudeCharge)||{})});
+const CHARGE_DEF={on:false,months:3,split:'equal',audUsd:0.65,rateAuto:true,rateAt:0,rateDate:'',rateSrc:'',payer:''};
+const chargeCfg=t=>{const c={...CHARGE_DEF,...((t&&t.claudeCharge)||{})};if(!(t&&t.claudeCharge&&t.claudeCharge.audUsd)&&t&&t.claudeCharge&&t.claudeCharge.rate)c.audUsd=Math.round(1/t.claudeCharge.rate*10000)/10000;return c};
 const chargeId=t=>'claude_'+t.id;
 const ymdOf=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 function addMonths(d,n){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+n);return x}
+/* A trip's charging window, as Sydney dates: from N months before it starts to the day the books were locked (or today). */
+function chargeWin(t){const c=chargeCfg(t);if(!c.on||!t.start)return null;const from=ymdOf(addMonths(t.start,-c.months));
+  const to=booksLocked(t)&&t.booksLockedTs?ymdOf(new Date(t.booksLockedTs)):todayStr();return to<from?null:{from,to}}
+/* Trips charging on a given day: each takes an equal part of that day's cost. */
+function chargeTrips(){return tripsSorted().filter(x=>!x.imported).map(x=>({t:x,w:chargeWin(x)})).filter(x=>x.w)}
 function chargeCard(){const t=curTrip();if(!t)return '';const c=chargeCfg(t);const e=S.expenses[chargeId(t)];const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));
-  const payer=c.payer||(UI.me&&S.players[UI.me]?UI.me:'');
+  const payer=c.payer||(UI.me&&S.players[UI.me]?UI.me:'');const others=chargeTrips().filter(x=>x.t.id!==t.id).map(x=>x.t.name);
   return `<div class="card"><h3>🧾 Charge Claude to ${esc(t.name)}</h3><p class="small muted" style="margin:4px 0 10px">Adds what Claude cost (roasts, help desk, lookups and weather roasts) to this trip's expenses, from a set time before the trip until the financial controller locks the books. It updates by itself.</p>
   <form data-form="claudeCharge">
   <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="on" ${c.on?'checked':''} style="width:20px;height:20px"> Charge Claude spending to this trip</label>
   <div class="grid2"><label class="f"><span>Starting (months before)</span><select name="months">${[1,2,3,4,6,9,12].map(n=>`<option value="${n}" ${c.months===n?'selected':''}>${n}</option>`).join('')}</select></label>
-  <label class="f"><span>US$ to A$ rate</span><input type="number" name="rate" min="0.5" max="3" step="0.01" value="${c.rate}" inputmode="decimal"></label></div>
+  <label class="f"><span>A$1 = US$</span><input type="number" name="audUsd" min="0.3" max="1.5" step="0.0001" value="${c.audUsd}" inputmode="decimal"></label></div>
+  <label class="row small" style="margin:-4px 0 4px"><input type="checkbox" name="rateAuto" ${c.rateAuto?'checked':''} style="width:20px;height:20px"> Update the rate automatically</label>
+  <p class="tiny muted" style="margin:0 0 10px">${c.rateAuto?'Weekly until a week before the trip, then daily until the books are locked. ':''}${c.rateAt?`Last updated ${esc(fmtDate(ymdOf(new Date(c.rateAt))))}${c.rateDate?' (rate for '+esc(fmtDate(c.rateDate))+')':''}${c.rateSrc?' from '+esc(c.rateSrc):''}.`:''}</p>
   <label class="f"><span>Split</span><select name="split"><option value="equal" ${c.split!=='user'?'selected':''}>Equally between everyone on the trip</option><option value="user" ${c.split==='user'?'selected':''}>By who used it</option></select></label>
   <label class="f"><span>Paid by (who pays the Claude bill)</span><select name="payer">${ps.map(p=>`<option value="${p}" ${p===payer?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label>
   <button class="btn block sec" type="submit">Save</button></form>
-  <p class="tiny muted" style="margin:8px 0 0">${t.start?`Counts from ${esc(fmtDate(ymdOf(addMonths(t.start,-c.months))))} (${c.months} month${c.months===1?'':'s'} before the trip)${booksLocked(t)?', and stopped when the books were locked':' until the books are locked'}. `:'Set the trip dates first. '}${e?`So far: <b>${money(e.amount)}</b> (US$${Number(e.usd||0).toFixed(2)}).`:''} By who used it: each person pays for their own use, and use by anyone not on the trip (and the weather bot) is shared equally.</p></div>`}
+  <p class="tiny muted" style="margin:8px 0 0">${t.start?`Counts from ${esc(fmtDate(ymdOf(addMonths(t.start,-c.months))))} (${c.months} month${c.months===1?'':'s'} before the trip)${booksLocked(t)?', and stopped when the books were locked':' until the books are locked'}. `:'Set the trip dates first. '}${e?`So far: <b>${money(e.amount)}</b> (US$${Number(e.usd||0).toFixed(2)}).`:''} By who used it: each person pays for their own use, and use by anyone not on the trip (and the weather bot) is shared equally. ${others.length?`Overlaps with ${esc(others.join(', '))}: on days both are counting, each trip pays an equal part.`:'If trips overlap, each pays an equal part of the days they share.'}</p></div>`}
+/* The A$ to US$ rate: from Frankfurter (European Central Bank), or open.er-api.com if that's down. */
+async function fetchAudUsd(){const tryOne=async(url,pick,src)=>{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),8000);try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)return null;const j=await r.json();const v=Number(pick(j));return v>0.3&&v<1.5?{rate:Math.round(v*10000)/10000,date:String(j.date||(j.time_last_update_utc?new Date(j.time_last_update_utc).toISOString().slice(0,10):'')),src}:null}catch(e){return null}finally{clearTimeout(tm)}};
+  return await tryOne('https://api.frankfurter.dev/v1/latest?base=AUD&symbols=USD',j=>j.rates&&j.rates.USD,'the European Central Bank')||await tryOne('https://open.er-api.com/v6/latest/AUD',j=>j.rates&&j.rates.USD,'open.er-api.com')}
+/* Weekly until a week before the trip, then daily, until the books are locked. */
+function rateDue(t,c){if(!c.rateAuto||booksLocked(t))return false;const days=t.start?(new Date(t.start+'T00:00:00')-Date.now())/864e5:99;return Date.now()-(c.rateAt||0)>=(days>7?7:1)*864e5-3600e3}
 var chargeAt={},chargeBusy=false;
-async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.ClubhouseSupabase||chargeBusy)return;const c=chargeCfg(t);
+async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.ClubhouseSupabase||chargeBusy)return;let c=chargeCfg(t);
   if(!c.on||!t.start||!c.payer||booksLocked(t))return;if(!force&&Date.now()-(chargeAt[t.id]||0)<10*60000)return;chargeAt[t.id]=Date.now();
-  const from=addMonths(t.start,-c.months);if(Date.now()<from.getTime())return;chargeBusy=true;
-  try{const {data,error}=await window.ClubhouseSupabase.rpc('claude_charge',{p_from:from.toISOString(),p_to:new Date().toISOString(),p_prefix:CP});if(error)throw error;
-    const ps=tripPlayers(t);if(!ps.length)return;const rows=data||[];const usd=sum(rows.map(r=>Number(r.cost)||0));const rate=Number(c.rate)||1.55;
-    const amount=Math.round(usd*rate*100)/100;const id=chargeId(t);const prev=S.expenses[id];
+  const win=chargeWin(t);if(!win||todayStr()<win.from)return;chargeBusy=true;
+  try{
+    if(rateDue(t,c)){const r=await fetchAudUsd();if(r){c={...c,audUsd:r.rate,rateAt:Date.now(),rateDate:r.date,rateSrc:r.src};await saveTrip(curTrip()&&curTrip().id===t.id?curTrip():t,{claudeCharge:{...(t.claudeCharge||{}),audUsd:r.rate,rateAt:c.rateAt,rateDate:r.date,rateSrc:r.src}})}}
+    const all=chargeTrips();const lo=all.map(x=>x.w.from).sort()[0]||win.from;
+    const {data,error}=await window.ClubhouseSupabase.rpc('claude_charge_days',{p_from:new Date(lo+'T00:00:00').toISOString(),p_to:new Date().toISOString(),p_prefix:CP});if(error)throw error;
+    const ps=tripPlayers(t);if(!ps.length)return;
+    // This trip's part of each day it's counting: shared equally with any other trips counting that day
+    const rows=(data||[]).filter(r=>r.day>=win.from&&r.day<=win.to).map(r=>{const n=all.filter(x=>r.day>=x.w.from&&r.day<=x.w.to).length||1;return {player:r.player,cost:(Number(r.cost)||0)/n}});
+    const usd=sum(rows.map(r=>r.cost));const rate=Number(c.audUsd)||0.65;
+    const amount=Math.round(usd/rate*100)/100;const id=chargeId(t);const prev=S.expenses[id];
     if(amount<0.01){if(prev)await del('expenses',id);return}
     let shares=null;
-    if(c.split==='user'){const own={};rows.forEach(r=>{if(r.player&&ps.includes(r.player))own[r.player]=(own[r.player]||0)+Number(r.cost)})
-      const rest=usd-sum(Object.values(own));shares={};ps.forEach(p=>{shares[p]=Math.round(((own[p]||0)+rest/ps.length)*rate*100)/100});
+    if(c.split==='user'){const own={};rows.forEach(r=>{if(r.player&&ps.includes(r.player))own[r.player]=(own[r.player]||0)+r.cost})
+      const rest=usd-sum(Object.values(own));shares={};ps.forEach(p=>{shares[p]=Math.round(((own[p]||0)+rest/ps.length)/rate*100)/100});
       const diff=Math.round((amount-sum(Object.values(shares)))*100)/100;if(Math.abs(diff)>=0.01){const k=ps.slice().sort((a,b)=>shares[b]-shares[a])[0];shares[k]=Math.round((shares[k]+diff)*100)/100}
       Object.keys(shares).forEach(p=>{if(!(shares[p]>0))delete shares[p]})}
     const split=shares?Object.keys(shares):ps;
     if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&JSON.stringify(prev.shares||null)===JSON.stringify(shares)&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payer)return;
-    await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
+    await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,audUsd:rate,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
   catch(e){}finally{chargeBusy=false}}
 setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)chargeSync(curTrip())}catch(e){}},60000);
 function chatAdminSec(){const A=isAdmin();return `<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div>${spendCard()}${A?chargeCard():''}
@@ -1785,7 +1803,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
 19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
 SETTINGS: buttons for each role you hold: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money.
-- Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending, and charging Claude spending to the trip: from a set number of months before the trip until the books are locked, split equally or by who used it), Import, Clear test data.
+- Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending, and charging Claude spending to the trip: from a set number of months before the trip until the books are locked, split equally or by who used it; overlapping trips share the days they have in common; the A$ to US$ rate updates itself weekly, then daily from a week before the trip), Import, Clear test data.
 - Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.
 - Golf pro: Trip format (scoring, rounds that count, cut, tie-breaks, pace of play), Round formats (individual, 2BBB, Ambrose and so on), Comps & kitty (turn them on or off, entry fees), Not playing (golfers missing rounds).
 - Committee: handicap rules and votes. Calcutta: auction settings. Bookmaker: open or close the book, stake limits, margin, longest odds. Money: financial controller settings including auto-approve level.
@@ -3670,7 +3688,9 @@ const FORMS={
     const D=testData(t);const list=ks.flatMap(k=>D[k]||[]);if(!list.length)return toast('Nothing to clear');
     const what=ks.map(k=>CLEAR_KINDS.find(x=>x[0]===k)[1].replace(/^\S+ /,'').toLowerCase()).join(', ');
     askYes(`Clear ${list.length} item${list.length===1?'':'s'} (${what}) from ${t.name}? This can't be undone.`,async()=>{for(const [c,id] of list){try{await del(c,id)}catch(e){}}saveTrip(curTrip(),{testCleared:Date.now()});toast('Cleared. '+t.name+' starts clean')},'Clear')},
-  claudeCharge:(fd)=>{const t=curTrip();if(!t||!isAdmin())return toast('Only an admin can change this');const c={on:!!fd.get('on'),months:Number(fd.get('months'))||3,split:fd.get('split')==='user'?'user':'equal',rate:Math.min(3,Math.max(0.5,Number(fd.get('rate'))||1.55)),payer:fd.get('payer')||''};
+  claudeCharge:(fd)=>{const t=curTrip();if(!t||!isAdmin())return toast('Only an admin can change this');const old=chargeCfg(t);const r=Math.min(1.5,Math.max(0.3,Number(fd.get('audUsd'))||old.audUsd));
+    const c={...(t.claudeCharge||{}),on:!!fd.get('on'),months:Number(fd.get('months'))||3,split:fd.get('split')==='user'?'user':'equal',audUsd:r,rateAuto:!!fd.get('rateAuto'),payer:fd.get('payer')||''};delete c.rate;
+    if(r!==old.audUsd){c.rateAt=Date.now();c.rateDate='';c.rateSrc='you'}
     if(c.on&&!c.payer)return toast('Choose who pays the Claude bill');saveTrip(t,{claudeCharge:c});chargeAt[t.id]=0;setTimeout(()=>chargeSync(curTrip(),true),800);toast(c.on?'Claude spending will be charged to '+t.name:'Claude spending won\'t be charged to '+t.name)},
   expAuto:(fd)=>{const t=curTrip();if(!isFinance())return toast('Only the financial controller can change this');const v=num(fd.get('lim'));if(v==null||v<0)return toast('Enter an amount, or 0 to turn it off');saveTrip(t,{expAuto:Math.round(v)});toast(v>0?'Expenses under '+money(Math.round(v))+' are now auto-approved':'Auto-approve is off')},
   expDue:(fd)=>{const t=curTrip();if(!isFinance())return;const v=fd.get('due');if(!v)return toast('Pick a date and time');saveTrip(t,{expDue:v,expDone:{}});closeModal();toast('Deadline set. Everyone will be told')},

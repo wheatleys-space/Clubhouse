@@ -33,6 +33,7 @@ insert into public.claude_calls (email, at, reserved_usd, cost_usd) values
   ('dan@x.com', '2026-12-25', 0.5, 9.99);
 `);
 await db.exec(fs.readFileSync(path.join(root, 'supabase/step15-claude-charge.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(root, 'supabase/step16-claude-charge-days.sql'), 'utf8'));
 
 const as = async (email) => db.exec(`select set_config('test.email', '${email}', false)`);
 const q = async (from, to) => (await db.query(`select public.claude_charge($1, $2, '') as r`, [from, to])).rows[0].r;
@@ -50,6 +51,16 @@ ok(refused, 'people not on the list are refused');
 await as('dan@x.com');
 let long = false; try { await q('2024-01-01', '2026-11-01'); } catch (e) { long = /up to a year/.test(e.message); }
 ok(long, 'periods longer than a year are refused');
+
+// By day (step 16), Sydney dates
+await as('dan@x.com');
+const d = (await db.query(`select public.claude_charge_days($1, $2, '') as r`, ['2026-09-01', '2026-11-01'])).rows[0].r;
+const mel = d.filter(x => x.player === 'p_mel');
+ok(mel.length === 2 && mel[0].day === '2026-10-01' && Math.abs(Number(mel[0].cost) - 0.10) < 1e-9, 'by day: each day\'s cost per player, in Sydney dates (Mel 1 Oct $0.10)');
+ok(Math.abs(d.reduce((a, x) => a + Number(x.cost), 0) - 0.72) < 1e-9, 'by day adds up to the same total');
+await as('stranger@x.com');
+let r2 = false; try { await db.query(`select public.claude_charge_days($1, $2, '') as r`, ['2026-09-01', '2026-11-01']); } catch (e) { r2 = /Not on the list/.test(e.message); }
+ok(r2, 'by day: people not on the list are refused');
 
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
 process.exit(failed ? 1 : 0);
