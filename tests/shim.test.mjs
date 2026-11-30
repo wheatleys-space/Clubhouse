@@ -539,6 +539,11 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const opt = document.getElementById('tripsel').options[0]; render(); return document.getElementById('tripsel').options[0] === opt; }), "or when nothing in it has changed");
   await pg.evaluate(() => { UI.tripId = 'hon:h2016'; render(); });
   ok(await pg.evaluate(() => { const h = document.querySelector('main').innerHTML; return /Barnbougle Mar 2016/.test(h) && /Champion[\s\S]*Ben Bell/.test(h) && /Wooden spoon[\s\S]*Cat Cole/.test(h) && /Windy/.test(h) && /Only the results were recorded/.test(h); }), 'picking one shows its results: champion, wooden spoon and notes');
+  ok(await pg.evaluate(() => /＋ Add a round to this trip/.test(document.querySelector('main').innerHTML)), 'earlier trips have an Add a round button');
+  await pg.evaluate(() => { UI.me = 'pb'; ACT.addPastRound({ dataset: { v: 'hon:h2016' } }); const f = document.querySelector('#sheet form[data-form=hround]'); window.__pre = { date: f.date.value, course: f.course.value, pid: f.pid.value, hon: f.dataset.hon }; f.rating.value = 71; f.slope.value = 120; f.ags.value = 99; f.pts.value = 24; f.course.value = 'Launceston Golf Club (White)'; FORMS.hround(new FormData(f), f); });
+  await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.honId === 'h2016'));
+  ok(await pg.evaluate(() => { const p = window.__pre; render(); const h = document.querySelector('main').innerHTML; return p.date === '2016-03-01' && p.course === 'Barnbougle' && p.pid === 'pb' && p.hon === 'h2016' && /Rounds \(1\)[\s\S]*Ben Bell[\s\S]*Launceston Golf Club \(White\)/.test(h) && roundRecords('pb').some(r => r.src === 'Launceston Golf Club (White)'); }), "adding one fills in the trip's month and course, and the round shows on the trip and in the golfer's records");
+  await pg.evaluate(() => Object.entries(S.hrounds).forEach(([k, x]) => { if (x.honId === 'h2016') del('hrounds', k); }));
   ok(await pg.evaluate(() => { const n = Object.keys(S.trips).length; saveTrip(curTrip(), { name: 'x' }); return Object.keys(S.trips).length === n && !S.trips['hon:h2016']; }), "it's read only (nothing can be saved to it)");
   await pg.evaluate(() => { UI.tripId = 'tc'; del('honours', 'h2016'); UI.tab = 'me'; render(); });
 
