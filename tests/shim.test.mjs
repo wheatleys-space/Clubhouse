@@ -404,6 +404,23 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { ACT.delExpense({ dataset: { v: chargeId(curTrip()) } }); return !!S.expenses[chargeId(curTrip())]; }), "the Claude expense can't be deleted by hand");
   await pg.evaluate(() => { saveTrip(curTrip(), { claudeCharge: { on: false } }); del('expenses', chargeId(curTrip())); });
 
+  // Currencies: the trip's own, expenses in another, and the Claude rate to 4 decimal places
+  ok(await pg.evaluate(() => { const h = chargeCard(); return /name="audUsd"[^>]*value="0\.6500"/.test(h); }), 'the Claude charge rate shows to 4 decimal places (0.6500)');
+  ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'golf'; UI.tmView = 'details'; const h = VIEWS.settings(); UI.setTab = st; UI.tmView = null; return /Trip currency/.test(h) && /NZD · New Zealand dollar/.test(h) && /<option value="AUD" selected>/.test(h); }), 'Trip manager › Details has a trip currency (Australian dollar by default)');
+  await pg.evaluate(() => saveTrip(curTrip(), { currency: 'NZD' }));
+  await pg.waitForFunction(() => curTrip().currency === 'NZD');
+  ok(await pg.evaluate(() => { render(); return money(12.5) === 'NZ$12.50' && money(-3) === '-NZ$3.00'; }), 'money on an NZD trip shows as NZ$');
+  await pg.evaluate(() => { window.__realFetch2 = window.fetch; window.fetch = async (u) => /frankfurter.*base=EUR&symbols=NZD/.test(u) ? new Response(JSON.stringify({ amount: 1, base: 'EUR', date: '2026-11-28', rates: { NZD: 1.85 } }), { status: 200 }) : window.__realFetch2(u); });
+  await pg.evaluate(() => { UI.me = 'pc'; modalExpense(); const f = document.querySelector('#sheet form[data-form=expense]'); f.cat.value = f.cat.options[1].value; f.cat.onchange && f.cat.onchange(); if (f.desc) f.desc.value = 'Green fees'; f.amount.value = 40; f.cur.value = 'EUR'; expCur(f); });
+  await pg.waitForFunction(() => { const f = document.querySelector('#sheet form[data-form=expense]'); return f && f.fxRate.value === '1.85'; }, null, { timeout: 8000 });
+  if (process.env.SHOT12) { await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT12 }); }
+  ok(await pg.evaluate(() => /€40\.00 = <b>NZ\$74\.00<\/b>/.test(document.querySelector('#sheet .exp-fx').innerHTML)), "choosing another currency fetches the rate and shows what it comes to (€40.00 = NZ$74.00)");
+  await pg.evaluate(() => { const f = document.querySelector('#sheet form[data-form=expense]'); FORMS.expense(new FormData(f), f); UI.me = 'pa'; });
+  await pg.waitForFunction(() => Object.values(S.expenses).some(e => e.orig && e.orig.cur === 'EUR'), null, { timeout: 8000 });
+  ok(await pg.evaluate(() => { const e = Object.values(S.expenses).find(e => e.orig && e.orig.cur === 'EUR'); return e.amount === 74 && e.orig.amount === 40 && e.orig.rate === 1.85 && /Paid €40\.00 at 1 EUR = 1\.8500 NZD/.test(fxNote(e)); }), 'it is saved in the trip currency ($74.00), keeping the original €40.00 and the rate');
+  await pg.evaluate(() => { window.fetch = window.__realFetch2; Object.entries(S.expenses).filter(([, e]) => e.orig && e.orig.cur === 'EUR').forEach(([id]) => del('expenses', id)); saveTrip(curTrip(), { currency: 'AUD' }); });
+  await pg.waitForFunction(() => curTrip().currency === 'AUD');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
