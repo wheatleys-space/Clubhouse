@@ -3435,6 +3435,9 @@ A score shown like "X7" is a pick-up recorded as 7: use 7. Put holes 1-9 and 10-
       slot.dataset.holes=JSON.stringify(pl.scores.map(Number));n++});
     st.textContent=n?`✓ Filled in ${n} partner${n===1?'':'s'}. Check the names and scores, then tap Add partners.`:'Couldn\'t find partners on the card. Type them in.'}
   catch(e){st.textContent='Couldn\'t read that. Type the scores in.'}}
+/* A golfer's existing round on the same day and course: their own upload, or one a partner added for them. */
+const sameCourse=(a,b)=>(a.honId&&b.honId&&a.honId===b.honId&&String(a.course||'').toLowerCase()===String(b.course||'').toLowerCase())||String(a.course||'').toLowerCase()===String(b.course||'').toLowerCase();
+function hrExisting(pid,date,course,honId){return Object.entries(S.hrounds).filter(([,y])=>y.pid===pid&&y.date===date&&sameCourse(y,{course,honId}))}
 /* Others with a round on the same day and course. */
 /* Golfers likely to be playing partners: those on the trip the round belongs to (or everyone). */
 function tripPlayersAny(x){const ids=Object.keys(S.players).filter(p=>!isRetired(p));return ids.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)))}
@@ -3916,12 +3919,14 @@ const FORMS={
     if(c.on&&!c.payer)return toast('Choose who pays the Claude bill');saveTrip(t,{claudeCharge:c});chargeAt[t.id]=0;setTimeout(()=>chargeSync(curTrip(),true),800);toast(c.on?'Claude spending will be charged to '+t.name:'Claude spending won\'t be charged to '+t.name)},
   ideaDecide:(fd,f)=>{if(!IS_OWNER)return;const id=f.dataset.v,st=f.dataset.s;const x=S.suggestions[id];if(!x)return;const note=String(fd.get('note')||'').trim().slice(0,200);
     put('suggestions',id,{...x,status:st,reply:note||null,decidedBy:UI.me||'owner',decidedTs:Date.now()});ideaNotify(x,st,note);closeModal();toast('Saved. '+(x.pid&&S.players[x.pid]?short(x.pid)+' will be told':'Done'))},
-  hrPartners:(fd,f)=>{const x=S.hrounds[f.dataset.v];if(!x)return;const had=new Set(hrSameRound(x).map(([,y])=>y.pid));const add=[];
-    for(let i=0;i<3;i++){const pid=fd.get('p'+i);if(!pid)continue;if(had.has(pid)||add.some(a=>a.pid===pid))return toast(short(pid)+' is already in this round');const ags=num(fd.get('a'+i));if(ags==null)return toast('Enter '+short(pid)+'\'s adjusted gross');
+  hrPartners:(fd,f)=>{const x=S.hrounds[f.dataset.v];if(!x)return;const had=new Set(hrSameRound(x).map(([,y])=>y.pid));const add=[],kept=[];
+    for(let i=0;i<3;i++){const pid=fd.get('p'+i);if(!pid)continue;if(add.some(a=>a.pid===pid))return toast(short(pid)+' is picked twice');
+      if(had.has(pid)||hrExisting(pid,x.date,x.course,x.honId).length){kept.push(pid);continue}const ags=num(fd.get('a'+i));if(ags==null)return toast('Enter '+short(pid)+'\'s adjusted gross');
       let holes=null;try{holes=JSON.parse(f.querySelector('select[name=p'+i+']').dataset.holes||'null')}catch(e){}
       add.push({pid,date:x.date,course:x.course,rating:x.rating,slope:x.slope,par:x.par||null,holes,ags,pts:num(fd.get('s'+i)),honId:x.honId||null,partnerOf:f.dataset.v,addedBy:UI.me||null})}
-    if(!add.length)return toast('Pick at least one partner');if(had.size+add.length>4)return toast('Up to 3 playing partners');
-    add.forEach(r=>put('hrounds',newId(),r));closeModal();toast(`Added ${add.length} playing partner${add.length===1?'':'s'}`)},
+    if(!add.length&&!kept.length)return toast('Pick at least one partner');if(had.size+add.length>4)return toast('Up to 3 playing partners');
+    add.forEach(r=>put('hrounds',newId(),r));closeModal();
+    toast((add.length?`Added ${add.length} playing partner${add.length===1?'':'s'}`:'Nothing added')+(kept.length?`. ${kept.map(short).join(', ')} already ${kept.length===1?'has':'have'} a score for this round, so ${kept.length===1?'it was':'theirs were'} kept`:''))},
   expAuto:(fd)=>{const t=curTrip();if(!isFinance())return toast('Only the financial controller can change this');const v=num(fd.get('lim'));if(v==null||v<0)return toast('Enter an amount, or 0 to turn it off');saveTrip(t,{expAuto:Math.round(v)});toast(v>0?'Expenses under '+money(Math.round(v))+' are now auto-approved':'Auto-approve is off')},
   expDue:(fd)=>{const t=curTrip();if(!isFinance())return;const v=fd.get('due');if(!v)return toast('Pick a date and time');saveTrip(t,{expDue:v,expDone:{}});closeModal();toast('Deadline set. Everyone will be told')},
   gaEdit:(fd,f)=>{if(!isAdmin())return;const pid=f.dataset.p||fd.get('pid');const prev=S.players[pid];if(!prev)return toast('Pick a golfer');const ga=num(fd.get('ga'));const gaId=String(fd.get('gaId')||'').trim();
@@ -3974,10 +3979,14 @@ const FORMS={
     const round={pid,date:fd.get('date'),course:String(fd.get('course')||'').trim(),rating:num(fd.get('rating')),slope:num(fd.get('slope'))||113,ags:num(fd.get('ags')),pts:num(fd.get('pts')),holes:js('holes'),par:js('par'),honId:(f&&f.dataset.hon)||(prevR&&prevR.honId)||null,addedBy:prevR?prevR.addedBy||null:UI.me||null,...(prevR?{editedBy:UI.me||null,editedTs:Date.now()}:{})};
     if(round.ags==null||round.rating==null)return toast('Enter the adjusted gross and course rating');
     if(round.honId){const pt=pastOnlyTrips().find(q=>q.hid===round.honId);if(pt&&pt.end&&(round.date<pt.start||round.date>pt.end))return toast(`${pt.name} was ${fmtDateY(pt.start)} to ${fmtDateY(pt.end)}. Pick a day in that range`)}
-    const imp=hroundImpact(round,eid||null);
-    if(imp.up&&!(isCommittee()&&pid!==UI.me)){put('requests',newId(),{kind:'hround',pid,round,replaces:eid||null,from:imp.before,to:imp.after,requestedBy:UI.me||null,reason:'Historic round added',status:'pending',votes:{},tripId:(curTrip()||{}).id||null,ts:Date.now()});closeModal();return toast(`It puts ${short(pid)}'s trip handicap up (${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}), so it's gone to the handicap committee`)}
+    // Your own upload replaces a score a playing partner added for you on the same day and course
+    const pRep=!eid?hrExisting(pid,round.date,round.course,round.honId).find(([,y])=>y.partnerOf):null;const repId=eid||(pRep&&pRep[0])||null;
+    if(!eid&&!pRep&&hrExisting(pid,round.date,round.course,round.honId).length)return toast(short(pid)+' already has a round for that day and course. Open it to change it');
+    const imp=hroundImpact(round,repId);
+    if(imp.up&&!(isCommittee()&&pid!==UI.me)){put('requests',newId(),{kind:'hround',pid,round,replaces:repId,from:imp.before,to:imp.after,requestedBy:UI.me||null,reason:'Historic round added',status:'pending',votes:{},tripId:(curTrip()||{}).id||null,ts:Date.now()});closeModal();return toast(`It puts ${short(pid)}'s trip handicap up (${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}), so it's gone to the handicap committee`)}
     if(eid&&prevR&&prevR.pid!==pid)del('hrounds',eid);
-    put('hrounds',eid&&prevR&&prevR.pid===pid?eid:newId(),round);closeModal();toast(imp.changed?`Round ${eid?'saved':'added'}. ${short(pid)}'s trip handicap ${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}`:'Round added')},
+    if(pRep)del('hrounds',pRep[0]);
+    put('hrounds',eid&&prevR&&prevR.pid===pid?eid:newId(),round);closeModal();toast(pRep?`Round added, replacing the score ${S.players[pRep[1].addedBy]?short(pRep[1].addedBy):'a partner'} entered`:imp.changed?`Round ${eid?'saved':'added'}. ${short(pid)}'s trip handicap ${fHI(imp.before.hi)} → ${fHI(imp.after.hi)}`:'Round added')},
   totals:(fd)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);let n=0;
     tripPlayers(t).forEach(p=>{const pts=num(fd.get('pts_'+p)),gross=num(fd.get('gross_'+p));if(pts==null&&gross==null)return;const id=cid(t.id,rd.id,p);const prev=S.scores[id];if(prev&&!prev.summary&&prev.gross&&prev.gross.some(g=>g!=null))return;
       const {ph,ch}=playingHcp(p,t,rd);put('scores',id,{tripId:t.id,roundId:rd.id,pid:p,ph:prev?prev.ph:ph,ch:prev?prev.ch:ch,summary:{pts,gross},ts:Date.now()});n++});
