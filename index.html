@@ -359,7 +359,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1343,7 +1343,7 @@ function betSplit(t,pid){let bets=0,calc=0,staked=0,n=0,won=0,settled=0;const bk
   return {bets,calc,net:bets+calc,pBets,pCalc,pNet:pBets+pCalc,staked,n,won,settled}}
 const sgn=v=>`<b style="color:${v<-0.004?'var(--bad,#c2412d)':v>0.004?'var(--good,#1a8a4e)':'inherit'}">${v>0.004?'+':''}${money(v)}</b>`;
 const pc=(v,pv)=>`${sgn(v)}${Math.abs(pv-v)>0.004?`<div class="tiny muted" style="font-weight:600;white-space:nowrap">proj ${pv>0.004?'+':''}${money(pv)}</div>`:''}`;
-function hofChips(){const v=UI.hof||'fame';const c=(k,l)=>`<button class="chip ${v===k?'on':''}" data-act="hof" data-v="${k}">${l}</button>`;return `<div class="chips tight hof">${c('aces','⛳ Aces')}${c('fame','🏆 Fame')}${c('shame','🥄 Shame')}${c('pain','💸 Pain')}${c('rounds','📊 Rounds')}</div>`}
+function hofChips(){const v=UI.hof||'fame';const c=(k,l)=>`<button class="chip ${v===k?'on':''}" data-act="hof" data-v="${k}">${l}</button>`;return `<div class="chips tight hof">${c('aces','⛳ Aces')}${c('fame','🏆 Fame')}${c('shame','🥄 Shame')}${c('pain','💸 Pain')}</div>`}
 VIEWS.betBoard=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick a trip.</div>';
   const m=['bets','calc','poker','comps'].includes(UI.lbMode)?UI.lbMode:'total';
   const rows=tripPlayers(t).map(pid=>{const x=betSplit(t,pid),pk=pokerSplit(t,pid);const cp=compSplit(t,pid);return {pid,...x,pk:pk.set,pPk:pk.proj,cp:cp.set,pCp:cp.proj,tot:x.net+pk.set+cp.set,pTot:x.pNet+pk.proj+cp.proj}});
@@ -1808,7 +1808,7 @@ GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, R
 - Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n): who you're scoring for. It's set automatically to your group in the draw for that round (or just you if no groups are drawn); only the trip manager or an admin can change it, for example to score for another group. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
-HALL: honours, records, Fame, Shame, Pain, Aces (hole-in-one honour roll).
+HALL: Aces (hole-in-one honour roll), Fame (Champions, Longest drive, Nearest the pin, Best round net or gross), Shame (Wooden spoons, Worst round net or gross), Pain (betting losses), plus records.
 BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 - Bets: 1. pick a course (Overall or a round), 2. pick a position: Winner, Top 3, Each way, Wooden spoon / Last place. Tap the odds to bet. Each way = same stake on win and on top 3 (so $5 each way costs $10). 📜 Betting rules card has the limits. Betting opens a week before the trip and locks while golf is being played. Big bets wait for the bookmaker to confirm. No betting on yourself. Everyone on the trip owns a stake in the Clubhouse Bank unless they opt out on the Bets page before betting starts.
 - Comps: nearest the pin and longest drive for each round, and the Hole in one kitty (every par 3 puts money in; an ace takes the lot).
@@ -3016,26 +3016,36 @@ VIEWS.records=()=>{
   return h;
 };
 VIEWS.history=()=>{
-  const ts=tripsSorted();const done=ts.filter(t=>tripComplete(t)&&rounds(t).length);const se=UI.season||'all';
-  const inSeason=d=>se==='all'||seasonOfMonth(String(d).slice(5,7))===se;
+  const ts=tripsSorted();const done=ts.filter(t=>tripComplete(t)&&rounds(t).length);const se='all';
+  const inSeason=()=>true;
+  if(UI.hof==='rounds'){UI.hof=UI.rw==='worst'?'shame':'fame';if(UI.hof==='fame')UI.fameView='best';else UI.shameView='worst'}
   const back=()=>UI.tab==='hall'?'':BACK();
   if(UI.hof==='aces')return back()+hofChips()+`<h2 style="margin-bottom:10px">Hole-in-one honour roll</h2>`+aceHonour();
   if(UI.hof==='pain')return back()+hofChips()+`<h2 style="margin-bottom:10px">Hall of Pain</h2>`+VIEWS.betAll();
-  const shame=UI.hof==='shame',rds=UI.hof==='rounds';
+  const shame=UI.hof==='shame';
+  const fv=['champs','ld','ntp','best'].includes(UI.fameView)?UI.fameView:'champs',sv=UI.shameView==='worst'?'worst':'spoons';
+  const rds=shame?sv==='worst':fv==='best';
   const spoons=[...done.map(t=>{const l=lastPlace(t);return {date:t.start||'',venue:(tripFlag(t)?tripFlag(t)+' ':'')+[t.venue||t.name,tripPlace(t)].filter(Boolean).join(', '),champ:l?pname(l.pid):'',pid:l&&l.pid,score:l&&l.tot,tid:t.id,note:t.hofSpoonNote||''}}),
     ...Object.entries(S.honours).map(([id,x])=>({date:String(x.year||'')+'-'+String(x.month||1).padStart(2,'0')+'-01',venue:x.venue,champ:x.loser?honName(x.loser):'',pid:pidByName(x.loser),hid:id,note:x.hofSpoonNote||''}))].filter(x=>inSeason(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
   const honours=[...done.map(t=>{const lb=leaderboard(t,rounds(t).map(r=>r.id));const cp=tripChamp(t);const cr=lb.find(r=>r.pid===cp);const ru=lb.find(r=>r.pid!==cp);return {date:t.start||'',venue:(tripFlag(t)?tripFlag(t)+' ':'')+[t.venue||t.name,tripPlace(t)].filter(Boolean).join(', ')+(t.championHow?' · '+t.championHow:''),champ:pname(cp),ru:ru?pname(ru.pid):'',score:cr?cr.tot:null,tid:t.id,note:t.hofNote||''}}),
     ...Object.entries(S.honours).map(([id,x])=>({date:String(x.year||'')+'-'+String(x.month||1).padStart(2,'0')+'-01',venue:x.venue,champ:honName(x.champion),ru:x.runnerUp?honName(x.runnerUp):'',score:x.score,hid:id,note:x.hofNote||''}))].filter(x=>inSeason(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
-  let h=back()+hofChips()+`<h2 style="margin-bottom:10px">${rds?'Best & worst rounds':shame?'Hall of Shame':'Hall of Fame'}</h2><div class="chips">${['all','febmar','aug','other'].map(k=>`<button class="chip ${se===k?'on':''}" data-act="season" data-v="${k}">${SEASONS[k]}</button>`).join('')}</div>`;
-  if(rds){
+  const sb=(key,v,list)=>`<div class="chips">${list.map(([k,l])=>`<button class="chip ${v===k?'on':''}" data-act="hofSub" data-k="${key}" data-v="${k}">${l}</button>`).join('')}</div>`;
+  let h=back()+hofChips()+`<h2 style="margin-bottom:10px">${shame?'Hall of Shame':'Hall of Fame'}</h2>`+(shame?sb('shameView',sv,[['spoons','🥄 Wooden spoons'],['worst','📉 Worst round']]):sb('fameView',fv,[['champs','🏆 Champions'],['ld','🚀 Longest drive'],['ntp','🎯 Nearest the pin'],['best','⛳ Best round']]));
+  if(!shame&&(fv==='ld'||fv==='ntp')){const isN=fv==='ntp',u=isN?'ft':'m';const all=[];
+    ts.forEach(t=>rounds(t).forEach(rd=>{let b=null;try{b=compBoard(t,rd,fv)}catch(e){}if(!b)return;b.ok.forEach(r=>all.push({pid:r.pid,v:r.v,won:b.done&&b.winners.includes(r.pid),where:cleanCourse(rd.courseName||rd.name)+' · the '+ord(b.hole+1)+' · '+monYr(rd.date||t.start),tid:t.id}))}));
+    const list=all.sort((a,b)=>isN?a.v-b.v:b.v-a.v).slice(0,10);
+    h+=list.length?`<div class="card flush"><table><thead><tr><th>#</th><th>Player</th><th class="num">${isN?'Feet':'Metres'}</th></tr></thead><tbody>`+list.map((r,i)=>{const pos=list.findIndex(x=>x.v===r.v)+1;return `<tr class="${r.pid===UI.me?'me':''}" data-act="profile" data-p="${r.pid}" style="cursor:pointer"><td class="pos">${pos===1?'🏆':''}${pos}</td><td><div class="name">${esc(short(r.pid))}${r.won?' <span class="tiny" title="Won the comp">🏅</span>':''}</div><div class="tiny muted">${esc(r.where)}</div></td><td class="num tot">${r.v} ${u}</td></tr>`}).join('')+`</tbody></table></div>`:`<div class="card muted small">No ${isN?'nearest the pin':'longest drive'} results yet. They're recorded from each round's comp.</div>`;
+    h+=`<p class="tiny muted" style="margin:0 4px 10px">The 10 ${isN?'closest shots to the pin (green hit)':'longest drives (fairway hit)'} from every trip played in the app. 🏅 won that round's comp.</p>`;
+  }
+  else if(rds){
     const all=[];ts.filter(t=>inSeason(t.start||'')).forEach(t=>rounds(t).forEach(rd=>tripPlayers(t).forEach(pid=>{const c=calcCard(t,rd.id,pid);if(c.holes<18)return;
       let g,n;if(c.summary){g=num(c.summary.gross);if(g==null)return;n=36-c.pts}else{g=c.grossTot;n=rd.parUnknown?36-c.pts:c.netTot-sum(rd.par)}
       all.push({pid,g,n,pts:c.pts,where:(rd.courseName||rd.name)+' · '+monYr(rd.date||t.start),tid:t.id})})));
-    const k=UI.rk==='gross'?'g':'n',worst=UI.rw==='worst';
+    const k=UI.rk==='gross'?'g':'n',worst=shame;
     const list=all.slice().sort((a,b)=>worst?b[k]-a[k]||a.pts-b.pts:a[k]-b[k]||b.pts-a.pts).slice(0,10);
-    h+=`<div class="chips"><button class="chip ${worst?'':'on'}" data-act="rw" data-v="best">Top 10</button><button class="chip ${worst?'on':''}" data-act="rw" data-v="worst">Worst 10</button><span style="width:10px"></span><button class="chip ${k==='n'?'on':''}" data-act="rk" data-v="net">Net</button><button class="chip ${k==='g'?'on':''}" data-act="rk" data-v="gross">Gross</button></div>`;
+    h+=`<div class="chips"><button class="chip ${k==='n'?'on':''}" data-act="rk" data-v="net">Net</button><button class="chip ${k==='g'?'on':''}" data-act="rk" data-v="gross">Gross</button></div>`;
     h+=list.length?`<div class="card flush"><table><thead><tr><th>#</th><th>Player</th><th class="num">${k==='n'?'Net':'Gross'}</th><th class="num">${k==='n'?'Gross':'Net'}</th><th class="num">Pts</th></tr></thead><tbody>`+list.map((r,i)=>{const pos=list.findIndex(x=>x[k]===r[k])+1;return `<tr class="${r.pid===UI.me?'me':''}" data-act="profile" data-p="${r.pid}" style="cursor:pointer"><td class="pos">${pos===1?(worst?'🥄':'🏆'):''}${pos}</td><td><div class="name">${esc(short(r.pid))}</div><div class="tiny muted">${esc(r.where)}</div></td><td class="num tot ${k==='n'?parCls(r.n):''}">${k==='n'?fPar(r.n):r.g}</td><td class="num small muted">${k==='n'?r.g:fPar(r.n)}</td><td class="num small">${r.pts}</td></tr>`}).join('')+`</tbody></table></div>`:`<div class="card muted small">No completed rounds yet.</div>`;
-    h+=`<p class="tiny muted" style="margin:0 4px 10px">From ${all.length} completed rounds${se!=='all'?' in '+SEASONS[se]+' trips':''}. Net is shown against par after handicap (e.g. +4 = four over net par), the same 2-points-a-hole scale as the leaderboard. Gross is adjusted gross for imported past rounds (each hole capped at net double bogey).</p>`;
+    h+=`<p class="tiny muted" style="margin:0 4px 10px">The ${worst?'10 worst':'10 best'} from ${all.length} completed rounds. Net is shown against par after handicap (e.g. +4 = four over net par), the same 2-points-a-hole scale as the leaderboard. Gross is adjusted gross for imported past rounds (each hole capped at net double bogey).</p>`;
   }
   else if(shame){h+=spoons.length?`<div class="card flush">`+spoons.map(x=>`<div class="honour" ${x.tid?`data-act="openTrip" data-v="${x.tid}" style="cursor:pointer"`:x.hid&&isAdmin()?`data-act="editHonour" data-v="${x.hid}" style="cursor:pointer"`:''}><div class="yr" style="width:64px;line-height:1.05;color:var(--muted)">${x.date.slice(0,4)}<div class="tiny" style="font-family:Inter">${MONTHS[Number(x.date.slice(5,7))-1]||''}</div></div><div class="grow"><div class="name">${x.champ?'🥄 '+esc(x.champ):'<span class="muted">Not recorded yet</span>'}</div><div class="tiny muted">${esc(x.venue||'')}${x.score?' · '+x.score+' pts':''}</div>${x.note?`<div class="small" style="margin-top:5px;font-style:italic;line-height:1.4">${esc(x.note)}</div>`:''}</div>${isAdmin()&&x.champ?`<button type="button" class="btn ghost sm" style="flex:none;align-self:center;padding:4px 8px;font-size:13px" data-act="hofNote" data-v="${x.tid?'ts:'+x.tid:'hs:'+x.hid}">${x.note?'✎':'＋ Line'}</button>`:''}</div>`).join('')+`</div>`:`<div class="card muted small">Last place appears here when a trip is final.</div>`;
     h+=`<p class="tiny muted" style="margin:0 4px 10px">Last place among players who completed the trip's counting rounds.</p>`;if(isAdmin())h+=`<button class="btn sec block" data-act="editHonour">＋ Add a past trip</button>`+hofDraftBtn();}
@@ -3491,6 +3501,7 @@ const ACT={
   unlink:(el)=>{if(!el.dataset.confirmed)return confirmModal('Release this player so someone else can link to it?','unlink',el.dataset.v);del('members',el.dataset.v);closeModal()},
   bookieToggle:(el)=>{const t=curTrip();const p=el.dataset.p;if(p!==UI.me||!bankSwitchable(t))return;const out=new Set(t.bookieOptOut||[]);out.has(p)?out.delete(p):out.add(p);saveTrip(t,{bookieOptOut:[...out]});toast(out.has(p)?'You\'ve opted out of the Clubhouse Bank':'You\'re a Clubhouse Bank owner again')},
   hof:(el)=>{UI.hof=el.dataset.v;render()},
+  hofSub:(el)=>{const k=el.dataset.k;if(k==='fameView'||k==='shameView')UI[k]=el.dataset.v;saveNav();render()},
   recSort:(el)=>{UI.recSort=el.dataset.v;render()},
   recWho:(el)=>{UI.recWho=el.dataset.v;render()},
   advHide:(el,e)=>{e&&e.preventDefault&&e.preventDefault();const h=lsGet('clubhouse-hidden',{});h[el.dataset.v]=Number(el.dataset.ts);lsSet('clubhouse-hidden',h);render()},
