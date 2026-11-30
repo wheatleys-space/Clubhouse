@@ -359,7 +359,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -2036,7 +2036,7 @@ function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)
   if(can('finance')&&roleList('finance').length){const e=expensesFor(t).filter(x=>expStatus(x)==='pending');if(e.length)A.push({role:'finance',em:'💼',text:`Approve ${pl(e.length,'expense')}`,sub:e.slice(0,3).map(x=>`${short(x.paidBy)} ${money(x.amount)}${x.desc?" "+x.desc:""}`).join(' · '),go:'money'})}
   if(can('committee')&&roleList('committee').length||isMgr()&&!roleList('committee').length){socialSuggest(t).filter(x=>x.flag).forEach(x=>A.push({role:'committee',em:'🚨',text:`Sandbagger alert: ${short(x.p)}`,sub:x.sb.map(z=>`Played to ${fHI(z.r.d)} off ${fHI(z.ref)}`).join(' · '),go:'social'}))}
   if(isCommittee()){hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>A.push({role:'committee',em:'📐',text:`Handicap change: ${short(x.pid)}`,sub:`${fHI(x.was)} → ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)})`,go:'hcp'}))}
-  if(isCommittee()){const r=requestsFor(t).filter(x=>x.status==='pending'&&!(x.votes||{})[me||'admin']);if(r.length)A.push({role:'committee',em:'📐',text:`Vote on ${pl(r.length,'handicap request')}`,sub:r.slice(0,3).map(x=>short(x.pid)).join(' · '),go:'hcp'})}
+  if(isCommittee()){const r=requestsFor(t).filter(x=>x.status==='pending'&&!(x.votes||{})[me||'admin']);if(r.length)A.push({role:'committee',em:'📐',text:`Vote on ${pl(r.length,'handicap request')}`,sub:r.slice(0,3).map(x=>short(x.pid)).join(' · '),go:'hcpreq'})}
   if(pkMgr()){let nb=0,nl=0,ne=0;pokerSessions(t).forEach(ss=>{if(ss.locked)return;nb+=pokerBuys(ss).filter(b=>!b.confirmed).length;if(Object.keys(ss.cashout||{}).length)nl++;ne+=Object.values(ss.early||{}).filter(e=>e.status==='pending').length});
     if(ne)A.push({role:'poker',em:'💸',text:`Approve ${pl(ne,'early cash-out')}`,go:'poker'});
     if(nb)A.push({role:'poker',em:'🃏',text:`Confirm ${pl(nb,'buy-in')}`,go:'poker'});if(nl)A.push({role:'poker',em:'🃏',text:`Check and lock ${pl(nl,'poker night')}`,go:'poker'})}
@@ -2595,15 +2595,18 @@ VIEWS.handicaps=()=>{
   const t=curTrip();if(!t)return back()+noTrip();
   const rs=rounds(t);const com=isCommittee();const reqs=requestsFor(t);const pend=reqs.filter(r=>r.status==='pending');
   let h=back()+`<h2 style="margin-bottom:6px">Handicaps</h2><p class="small muted" style="margin-top:0">Method: <b>${METHODS[t.hcpMethod||'ga']}</b> · ${num(t.allowance)??93}% allowance${t.winnerCut===false?'':' · winner\'s cut on'}${com?` · <a href="#" data-act="hcpRules">change</a>`:''}</p>`;
+  h+='<!--G:hcp-->';
   if(hcpCheckOpen(t)){const me=UI.me;if(me&&tripPlayers(t).includes(me)&&!hcpConf(t,me))h+=`<div class="banner" style="margin-bottom:10px"><b>📐 Confirm your handicap.</b> ${esc(t.name)} is ${daysUntil(t.start)<=0?'here':'nearly here'}. Check your GA or unofficial handicap is up to date.<div style="margin-top:8px"><button class="btn sm" data-act="hcpCheckOpen">Check my handicap</button></div></div>`;
     if(isMgr()||com){const ps=tripPlayers(t);const done=ps.filter(p=>hcpConf(t,p));const ch=hcpChanges(t);
       h+=`<div class="card"><div class="spread"><b>Pre-trip handicap check</b><span class="small muted">${done.length} of ${ps.length} confirmed</span></div>${ps.length-done.length?`<div class="tiny muted" style="margin-top:4px">Still to confirm: ${ps.filter(p=>!hcpConf(t,p)).map(p=>esc(short(p))).join(', ')}</div>`:''}
       ${ch.length?`<div class="list" style="margin:8px -14px -6px">${ch.map(x=>`<div class="item"><div class="grow small"><b>${esc(short(x.pid))}</b> ${fHI(x.was)} → <b>${fHI(x.now)}</b> <span class="tiny ${x.now<x.was?'mpos':'mneg'}">(${x.now>x.was?'+':''}${r1(x.now-x.was)})</span><div class="tiny muted">${x.to.ga!=null?'GA':'Unofficial'} · ${fmtDate(new Date(x.ts).toISOString().slice(0,10))}${gaCounts(x.pid,t)?'':' · info only (10+ trip rounds)'}</div></div>${hcpReviewCtl(x)}</div>`).join('')}</div>`:''}</div>`}}
   if(!hcpCheckOpen(t)&&(isMgr()||com)){const ch=hcpChanges(t).filter(x=>!x.reviewed);if(ch.length)h+=`<div class="card"><b>Handicap changes to review</b><div class="list" style="margin:8px -14px -6px">${ch.map(x=>`<div class="item"><div class="grow small"><b>${esc(short(x.pid))}</b> ${fHI(x.was)} → <b>${fHI(x.now)}</b> <span class="tiny ${x.now<x.was?'mpos':'mneg'}">(${x.now>x.was?'+':''}${r1(x.now-x.was)})</span></div>${hcpReviewCtl(x)}</div>`).join('')}</div></div>`}
+  h+='<!--G:req-->';
   h+=`<button class="btn gold block" data-act="newRequest" style="margin-bottom:12px">Request a handicap change</button>`;
   if(pend.length){const needOf=r=>r.kind==='ga'?1:votesNeeded();h+=`<div class="sec-title">Change requests (${pend.length})</div><div class="card flush list">`+pend.map(r=>{const v=r.votes||{};const yes=Object.values(v).filter(x=>x==='yes').length,no=Object.values(v).filter(x=>x==='no').length;const myV=v[UI.me||'admin'];
     return `<div class="item" style="display:block"><div><b>${esc(pname(r.pid))}</b>: ${reqText(r)}</div><div class="small">${esc(r.reason||'')}</div><div class="tiny muted">Asked by ${esc(short(r.requestedBy))} · ${yes} yes, ${no} no · needs ${needOf(r)}</div>
     ${com&&r.pid!==UI.me?`<div class="vote"><button class="btn sm ${myV==='yes'?'':'sec'}" data-act="vote" data-v="${r.id}" data-x="yes">Approve</button><button class="btn sm ${myV==='no'?'red':'sec'}" data-act="vote" data-v="${r.id}" data-x="no">Decline</button></div>`:''}</div>`}).join('')+`</div>`}
+  h+='<!--G:hcp-->';
   // GA and trip handicaps sit under the name, so the index and every round's playing handicap fit on a phone
   const cp='padding-left:4px;padding-right:4px';
   h+=`<div class="card flush" style="overflow-x:auto"><table class="hcptab"><thead><tr><th>Player</th><th class="num" style="${cp}">Index</th><th class="num" style="${cp}">Adj</th>${rs.map((r,i)=>`<th class="num" style="${cp}" title="${esc(r.name)}">PH R${i+1}</th>`).join('')}</tr></thead><tbody>`;
@@ -2613,13 +2616,15 @@ VIEWS.handicaps=()=>{
   h+=`<p class="tiny muted" style="margin:0 4px 10px">Tap a player for their handicap history and form. ${rs.map((r,i)=>'R'+(i+1)+' '+esc(r.name)).join(' · ')}.${com?' Committee: tap <b>edit</b> to add or cut shots or set a manual handicap.':''} Trip handicap uses the WHS method on rounds before this trip. Combined blends trip and GA by trip rounds played (under 10), then uses trip only. PH is locked on a card once scoring starts.</p>`;
   const log=(t.adjLog||[]).slice().reverse();
   if(log.length)h+=`<div class="sec-title">Adjustment log</div><div class="card flush list">`+log.slice(0,30).map(a=>`<div class="item"><div class="grow"><b>${esc(pname(a.pid))}</b> ${logText(a)}<div class="tiny muted">${esc(a.reason||'')}${a.by?' · '+esc(short(a.by)):''} · ${new Date(a.ts).toLocaleDateString('en-AU',{day:'numeric',month:'short'})}</div></div></div>`).join('')+`</div>`;
+  h+='<!--G:req-->';
   const done=reqs.filter(r=>(r.status==='approved'||r.status==='declined')&&!/\(replaced\)$/.test(r.reason||''));
   if(done.length)h+=`<div class="sec-title">Past requests</div><div class="card flush list">`+done.slice(0,20).map(r=>`<div class="item"><div class="grow">${esc(pname(r.pid))}: ${reqText(r)}<div class="tiny muted">${esc(r.reason||'')}</div></div><span class="badge ${r.status==='approved'?'live':'warn'}">${r.status==='approved'?'Approved':'Declined'}</span></div>`).join('')+`</div>`;
+  h+='<!--G:hist-->';
   h+=`<div class="sec-title">Historic rounds</div><div class="card small muted" style="padding:10px 14px">Back-fill rounds from past trips so the trip handicap and history have data. Rounds scored in this app count automatically. Whole past trips can also be added with round totals (Score › Card view).</div>`;
   if(com)h+=`<button class="btn sec block" data-act="addHround">＋ Add historic round</button>`;
   const hr=Object.entries(S.hrounds).sort((a,b)=>(b[1].date||'').localeCompare(a[1].date||''));
   if(hr.length)h+=`<div class="card flush list" style="margin-top:12px">`+hr.slice(0,60).map(([id,x])=>`<div class="item"><div class="grow"><b>${esc(short(x.pid))}</b> · ${esc(x.course||'')}<div class="tiny muted">${fmtDateY(x.date)} · AGS ${x.ags}${x.pts!=null?' · '+x.pts+' pts':''} · CR ${x.rating} / ${x.slope}</div></div><div class="amt">${r1(113/(num(x.slope)||113)*(x.ags-x.rating))}</div>${com?`<button class="btn ghost sm" data-act="delHround" data-v="${id}" aria-label="Remove">✕</button>`:''}</div>`).join('')+`</div>`;
-  return h;
+  return subBtns(h,[['hcp','📐 Handicaps'],['req','📝 Requests'],['hist','📚 Historic rounds']],'hcpView');
 };
 VIEWS.profile=()=>{const pid=UI.profile;if(!S.players[pid])return back();return `<button class="btn ghost" data-act="profileBack" style="padding-left:0;margin-bottom:6px">‹ Back</button>`+profileBody(pid)};
 VIEWS.analysis=()=>{
@@ -2986,7 +2991,7 @@ function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['round
 function subBtns(html,list,key){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
-  const badge=k=>key==='tmView'&&k==='players'?(()=>{const n=joinReqs(curTrip()).length;return n?` <span class="badge warn">${n}</span>`:''})():'';
+  const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:0;return n?` <span class="badge warn">${n}</span>`:''};
   return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
@@ -3597,7 +3602,7 @@ const ACT={
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
   meGo:(el)=>{const v=el.dataset.v;UI.more=null;
     if(v==='bets'){UI.tab='betting';UI.betView='bets'}else if(v==='poker'){UI.tab='betting';UI.betView='poker'}else if(v==='money'){UI.tab='money'}
-    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
+    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
     saveUI();window.scrollTo(0,0);try{render()}catch(err){toast('Error: '+(err&&err.message||err))}if(UI.focusFC){setTimeout(()=>{const e=document.getElementById('fcCard');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-(document.querySelector('header').offsetHeight+70),behavior:'smooth'});UI.focusFC=0},150)}},
   roleGo:(el)=>{closeModal();ACT.meRole(el)},
   meRole:(el)=>{const d=ROLE_DUTIES[el.dataset.v];if(!d||!d.go)return;const [a,b]=d.go;UI.more=null;
