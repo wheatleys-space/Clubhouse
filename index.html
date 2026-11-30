@@ -432,7 +432,8 @@ function myComps(){const all=compsAll();return ['main',...Object.keys(all).filte
 function isCompCreator(){if(COMP==='main')return false;const c=compsAll()[COMP];return !!(c&&c.createdBy&&c.createdBy===myId())}
 async function compsPut(id,data){if(MODE==='live'&&db){await db.collection('comps').doc(id).set(data);COMPS={...COMPS,[id]:data}}else{const all=compsLocal();all[id]=data;localStorage.setItem('clubhouse-comps',JSON.stringify(all))}}
 function compSwitch(id){testSet('clubhouse-comp',id==='main'?null:id);testSet('clubhouse-testmode',null);testSet('clubhouse-testme',null);testSet('clubhouse-testdate',null);reloadApp()}
-function compBar(){const n=myComps().length;return `<a href="#" class="card" data-act="compsOpen" style="display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;color:inherit;margin-bottom:12px"><span style="font-size:20px">🏆</span><div class="grow" style="min-width:0"><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600">Your comp</div><b>${esc(compName(COMP))}</b></div><span class="small muted">${n>1?'Switch':'Comps'} ›</span></a>${compHistory()?`<a href="#" data-act="histOpen" class="small" style="display:block;margin:-6px 4px 12px;font-weight:600">📜 History of ${esc(compName(COMP))} ›</a>`:isAdmin()?`<a href="#" data-act="histEdit" class="small muted" style="display:block;margin:-6px 4px 12px">＋ Add a history of ${esc(compName(COMP))} (optional)</a>`:''}`}
+function compBar(){const n=myComps().length;const hist=compHistory()?`<a href="#" data-act="histOpen" class="tiny" style="font-weight:600;white-space:nowrap">📜 History ›</a>`:isAdmin()?`<a href="#" data-act="histEdit" class="tiny muted" style="white-space:nowrap">＋ Add a history</a>`:'';
+  return `<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px"><span style="font-size:20px" data-act="compsOpen">🏆</span><div class="grow" style="min-width:0"><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600" data-act="compsOpen">Your comp</div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b data-act="compsOpen" style="cursor:pointer">${esc(compName(COMP))}</b>${hist}</div></div><a href="#" data-act="compsOpen" class="small muted" style="flex:none;text-decoration:none">${n>1?'Switch':'Comps'} ›</a></div>`}
 function compHistory(){return String((compsAll()[COMP]||{}).history||'').trim()}
 /* Light formatting for the history: "## " headings, "- " bullets, **bold**, blank line = new paragraph. */
 function histHtml(src){const inl=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');let h='',list=false;
@@ -1952,14 +1953,14 @@ function meCalCard(t){const hid=!!lsGet('clubhouse-hide-cal',false);let h=meHide
 function boardInner(){
   const t=curTrip();if(!t)return noTrip();const me=UI.me;
   if(!me||!S.players[me])return `<div class="card empty"><div class="big">👤</div><h3>Who are you?</h3><p class="muted">Tap the name button at the top to pick yourself, then this page becomes your own home screen.</p></div>`;
-  const inTrip=tripPlayers(t).includes(me);const first=String(pname(me)).split(' ')[0];
+  const inTrip=tripPlayers(t).includes(me);const first=String(nameOf(me)||'').trim().split(/\s+/)[0];
   const hr=new Date().getHours();const hello=hr<12?'Morning':hr<17?'Afternoon':'Evening';
   const rs=rounds(t);const comp=tripComplete(t);const lr=liveRound(t);
   let lb=[];try{lb=rs.length?leaderboard(t,rs.map(r=>r.id)):[]}catch(e){}
   const mine=lb.find(r=>r.pid===me);const started=lb.some(r=>r.holes);
   let status='';
   if(!inTrip)status=`You're not playing ${esc(t.name)}`;
-  else if(comp)status=mine?(mine.dnq?'Finished DNQ':`Finished ${mine.tied?'T':''}${mine.pos}${mine.pos===1?' 🏆':''} · ${fPar(mine.toPar)}`):'Trip complete';
+  else if(comp)status=mine?(mine.dnq?'Finished DNQ':`Finished ${mine.tied?'T':''}${ord(mine.pos)}${mine.pos===1?' 🏆':''} · ${fPar(mine.toPar)}`):'Trip complete';
   else if(started&&mine)status=`${lr?esc(lr.name)+' in progress · ':''}You're ${mine.dnq?'DNQ':(mine.tied?'T':'')+ord(mine.pos)} · ${mine.holes?fPar(mine.toPar):'not started'}`;
   else{const d=daysUntil(t.start);status=d==null?esc(t.name):d>1?`${d} days to ${esc(t.venue||t.name)}`:d===1?`${esc(t.venue||t.name)} tomorrow`:d===0?'Game day':esc(t.name)}
   let h=`<div class="card banner-photo mehero" style="color:#fff;border:0"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${hello}, ${esc(first)}</div><h2 style="color:#fff;margin:4px 0 2px">${status}</h2><div class="small" style="opacity:.85">${esc(t.name)}</div></div>`;

@@ -583,6 +583,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'board'; UI.meView = null; render(); const h = document.querySelector('main').innerHTML; const btns = [...h.matchAll(/data-act="subView" data-k="meView" data-v="(\w+)"/g)].map(m => m[1]); return btns[0] === 'todo' && btns.includes('round') && btns.includes('record') && /<h3>|sec-title">To do</.test(h) && h.indexOf('data-k="meView"') > h.indexOf('mehero') && !/Your record/.test(h); }), 'the Me page has buttons under the countdown (To do first), showing one section at a time');
   ok(await pg.evaluate(() => { ACT.subView({ dataset: { k: 'meView', v: 'record' } }); const h = document.querySelector('main').innerHTML; UI.meView = null; return /Your record/.test(h) && !/sec-title">To do</.test(h); }), 'tapping a button shows that section');
 
+  ok(await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'board'; render(); const h = document.querySelector('main').innerHTML; return /mehero[\s\S]{0,400}(Morning|Afternoon|Evening), Ann</.test(h); }), "the Me page greeting uses the golfer's first name (not their flag)");
+  ok(await pg.evaluate(() => /class="card"[^>]*>[\s\S]*Your comp[\s\S]*(History ›|Add a history)[\s\S]*<\/div><a href="#" data-act="compsOpen"/.test(compBar()) && !/margin:-6px 4px 12px/.test(compBar())), 'the comp history link sits inside the comp card');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
