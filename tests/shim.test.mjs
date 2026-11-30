@@ -515,12 +515,17 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => Object.values(S.requests).some(r => r.kind === 'hround' && r.status === 'pending'));
   ok(await pg.evaluate(() => { const r = Object.values(S.requests).find(r => r.kind === 'hround'); return r.pid === 'pc' && r.to.whs > r.from.whs && !Object.values(S.hrounds).some(x => x.ags === 99) && /historic round at Launceston Golf Club \(White\)[\s\S]*adjusted gross 99 off 71\/120[\s\S]*trip handicap <b>[\d.]+ → [\d.]+<\/b>/.test(reqText(r)); }), "a round that would put the trip handicap up goes to the committee, showing the handicap before and after");
   const rid = await pg.evaluate(() => Object.entries(S.requests).find(([, r]) => r.kind === 'hround')[0]);
+  ok(await pg.evaluate(() => /⏳ Waiting for the committee \(1\)[\s\S]*Launceston Golf Club \(White\)/.test(VIEWS.score())), 'a round waiting for the committee shows in Historic rounds, marked ⏳');
   await pg.evaluate((id) => { UI.me = 'pb'; ACT.vote({ dataset: { v: id, x: 'yes' } }); UI.me = 'pc'; }, rid);
   await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 99 && x.course === 'Launceston Golf Club (White)'));
   ok(true, 'once a committee member approves it, the round is added');
   await submit(78);
   await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 78));
   ok(await pg.evaluate(() => !Object.values(S.requests).some(r => r.kind === 'hround' && r.round.ags === 78)), "a round that doesn't put it up is added straight away");
+  ok(await pg.evaluate(() => { const [id] = Object.entries(S.hrounds).find(([, x]) => x.ags === 78); const h = VIEWS.score(); ACT.editHround({ dataset: { v: id } }); const m = document.getElementById('sheet').innerHTML; return /data-act="editHround"/.test(h) && /added by/.test(h) && /Edit historic round/.test(m) && /name="ags" value="78"/.test(m) && /Save changes/.test(m) && /Remove round/.test(m); }), 'tapping a round you added opens it to change or remove');
+  await pg.evaluate(() => { const f = document.querySelector('#sheet form[data-form=hround]'); f.ags.value = 77; FORMS.hround(new FormData(f), f); });
+  await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 77) && !Object.values(S.hrounds).some(x => x.ags === 78));
+  ok(true, 'changes are saved to the same round');
   await pg.evaluate((id) => { IS_OWNER = window.__hr.was; S.config.main = window.__hr.cfg; S.trips.tc = window.__hr.trip; UI.me = 'pa'; UI.golfView = 'scores'; UI.hcpView = null; Object.entries(S.hrounds).forEach(([k, x]) => { if (x.pid === 'pc') del('hrounds', k); }); del('requests', id); }, rid);
 
   // Social golf gives both reasons
