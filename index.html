@@ -1873,7 +1873,7 @@ GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, R
 - Scores can only be entered from the day of the round (Test mode is always open).
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Handicaps: the trip index includes the winner's cut (1 off the index for each title in the previous 5 trips, if the committee has it on); playing handicaps are worked out from that index.
-- Earlier trips (2016 to 2018, results only) are at the bottom of the trip list. Pick one and tap ＋ Add a round to this trip to record a round from it (counts in stats and handicap history). Dates are limited to the trip's days (Barnbougle 18-20 Mar 2016, Mornington 3-6 Mar 2017, Mornington 9-11 Mar 2018). Open a round you added and tap ＋ Add a playing partner's score to add others from the same round.
+- Earlier trips (2016 to 2018, results only) are at the bottom of the trip list. Pick one and tap ＋ Add a round to this trip to record a round from it (counts in stats and handicap history). Dates are limited to the trip's days (Barnbougle 18-20 Mar 2016, Mornington 3-6 Mar 2017, Mornington 9-11 Mar 2018). Open a round you added and tap ＋ Add playing partners to add up to 3 others from the same round (no committee approval needed; scanning the same photos fills them in).
 - Historic rounds: Me page › 📚 My historic rounds › ＋ Add historic round (tap one of yours there to change it; everyone's are listed in Golf › Handicaps › 📚 Historic rounds). Anyone can add one, for themselves or another golfer. Tap 'Fill in from the scorecard' and pick up to 2 photos or screenshots (front and back nine) to fill it in, then add the date. If it would put the golfer's trip handicap up, it goes to the handicap committee (under Requests), showing the before and after.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: Aces (hole-in-one honour roll), Fame (Champions, Longest drive, Nearest the pin, Best round net or gross), Shame (Wooden spoons, Worst round net or gross), Pain (betting losses), plus records.
@@ -3413,7 +3413,28 @@ function modalHround(id,preset){const ids=Object.keys(S.players).filter(p=>!isRe
   <label class="f"><span>Course rating</span><input type="number" step="0.1" name="rating" value="${v('rating')}" required></label><label class="f"><span>Slope</span><input type="number" name="slope" value="${x.slope!=null?v('slope'):'113'}" required></label>
   <label class="f"><span>Adjusted gross</span><input type="number" name="ags" value="${v('ags')}" required></label><label class="f"><span>Stableford pts</span><input type="number" name="pts" value="${v('pts')}"></label></div>
   <p class="tiny muted">Adjusted gross caps each hole at net double bogey. Points are optional and feed the form figures. If the round would put the golfer's trip handicap up, it goes to the handicap committee to approve first.</p>
-  <button class="btn block" type="submit">${id?'Save changes':'Add round'}</button>${id?`<button class="btn sec block" type="button" data-act="hrPartner" data-v="${id}" style="margin-top:6px">＋ Add a playing partner's score</button><button class="btn ghost block" type="button" data-act="delHround" data-v="${id}" style="color:var(--red);margin-top:6px">Remove round</button>`:''}</form>${id?hrPartnersLine(id):''}`)}
+  <button class="btn block" type="submit">${id?'Save changes':'Add round'}</button>${id?`${hrSameRound(S.hrounds[id]||{}).length<4?`<button class="btn sec block" type="button" data-act="hrPartner" data-v="${id}" style="margin-top:6px">＋ Add playing partners (up to 3)</button>`:''}<button class="btn ghost block" type="button" data-act="delHround" data-v="${id}" style="color:var(--red);margin-top:6px">Remove round</button>`:''}</form>${id?hrPartnersLine(id):''}`)}
+/* Playing partners for a round: up to 3, added in one go and without committee approval. */
+function modalHrPartners(id){const x=S.hrounds[id];if(!x)return;const had=hrSameRound(x).map(([,y])=>y.pid);const slots=Math.max(0,4-had.length);
+  if(!slots)return toast('This round already has 3 playing partners');const ids=tripPlayersAny(x).filter(p=>!had.includes(p));
+  const row=i=>`<div class="grid3" style="grid-template-columns:2fr 1fr 1fr;gap:6px;margin-bottom:6px"><label class="f" style="margin:0"><span>Partner ${i+1}</span><select name="p${i}"><option value="">None</option>${opts(ids,'')}</select></label><label class="f" style="margin:0"><span>Adj gross</span><input type="number" name="a${i}" inputmode="numeric"></label><label class="f" style="margin:0"><span>Pts</span><input type="number" name="s${i}" inputmode="numeric"></label></div>`;
+  openModal(mHead('Playing partners')+`<p class="small muted" style="margin-top:0">${esc(x.course||'Round')} · ${esc(fmtDateY(x.date))} · ${x.rating} / ${x.slope}. Same day, course, rating and slope as ${esc(short(x.pid))}'s round.${had.length>1?' Already in: '+had.filter(p=>p!==x.pid).map(p=>esc(short(p))).join(', ')+'.':''}</p>
+  ${SAMPLE?`<div class="scanbox" style="margin-bottom:10px"><label class="btn sec block" style="cursor:pointer">📷 Fill in from the scorecard (up to 2 photos)<input type="file" accept="image/*" multiple id="hrpScanInput" style="display:none"></label><p class="tiny muted" id="hrpScanStatus" style="margin:6px 0 0">Reads every partner on the card it can match to a golfer.</p></div>`:''}
+  <form data-form="hrPartners" data-v="${id}">${Array.from({length:slots},(_,i)=>row(i)).join('')}<p class="tiny muted">Partners' scores are added straight away, without the handicap committee.</p><button class="btn block" type="submit">Add partners</button></form>`)}
+async function hrpScan(files){const st=$('#hrpScanStatus');const form=$('#sheet form[data-form=hrPartners]');if(!form||!files.length)return;if(files.length>2){st.textContent='Up to 2 photos, please.';return}
+  const x=S.hrounds[form.dataset.v];st.textContent='Reading the scorecard… this can take up to a minute.';
+  const prompt=`${files.length>1?'These photos are two halves of':'This photo is'} one golf scorecard. Read every player on it.
+Reply with only JSON: {"players":[{"name":"name as written","scores":[18 integers in hole order 1-18],"points":[18 integers or null]}]}
+A score shown like "X7" is a pick-up recorded as 7: use 7. Put holes 1-9 and 10-18 in order even if the photos are the other way round.`;
+  try{const r=await SAMPLE.json(prompt,{images:files});const ps=(r&&r.players)||[];const rows=[...form.querySelectorAll('select[name^=p]')];let n=0;
+    const owner=[P(x.pid).name,P(x.pid).nick].filter(Boolean).map(z=>String(z).toLowerCase());
+    ps.forEach(pl=>{const nm=String(pl.name||'').toLowerCase();if(!nm||owner.some(o=>o.includes(nm)||nm.includes(o.split(' ')[0])))return;
+      const pid=Object.keys(S.players).find(p=>[P(p).name,P(p).nick].filter(Boolean).some(z=>{z=String(z).toLowerCase();return z===nm||z.split(' ')[0]===nm.split(' ')[0]}));
+      const slot=rows.find(s_=>!s_.value);if(!slot||!Array.isArray(pl.scores)||pl.scores.length!==18)return;const i=slot.name.slice(1);
+      if(pid&&[...slot.options].some(o=>o.value===pid))slot.value=pid;form['a'+i].value=sum(pl.scores.map(Number));if(Array.isArray(pl.points)&&pl.points.every(v=>v!=null))form['s'+i].value=sum(pl.points.map(Number));
+      slot.dataset.holes=JSON.stringify(pl.scores.map(Number));n++});
+    st.textContent=n?`✓ Filled in ${n} partner${n===1?'':'s'}. Check the names and scores, then tap Add partners.`:'Couldn\'t find partners on the card. Type them in.'}
+  catch(e){st.textContent='Couldn\'t read that. Type the scores in.'}}
 /* Others with a round on the same day and course. */
 /* Golfers likely to be playing partners: those on the trip the round belongs to (or everyone). */
 function tripPlayersAny(x){const ids=Object.keys(S.players).filter(p=>!isRetired(p));return ids.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)))}
@@ -3601,9 +3622,7 @@ const ACT={
     else toast(status==='declined'?'Request declined':'Vote recorded')},
   addHround:()=>modalHround(),
   hrMine:(el)=>{UI.hrMine=el.dataset.v==='1';render()},
-  hrPartner:(el)=>{const x=S.hrounds[el.dataset.v];if(!x)return;const had=new Set(hrSameRound(x).map(([,y])=>y.pid));
-    const next=tripPlayersAny(x).find(p=>!had.has(p))||Object.keys(S.players).find(p=>!had.has(p)&&!isRetired(p))||'';
-    modalHround(null,{pid:next,date:x.date,course:x.course,rating:x.rating,slope:x.slope,par:x.par,honId:x.honId||null});const st=$('#hrScanStatus');if(st)st.textContent='Pick the partner, then scan the same photos (it reads their row) or type their scores in.'},
+  hrPartner:(el)=>modalHrPartners(el.dataset.v),
   addPastRound:(el)=>{const v=pastOnlyTrips().find(x=>x.id===el.dataset.v);if(!v)return;if(!UI.me)return toast('Pick who you are first');modalHround(null,{honId:v.hid,date:v.start,course:'',pid:UI.me})},
   editHround:(el)=>{const x=S.hrounds[el.dataset.v];if(!x)return;if(!(isCommittee()||x.addedBy===UI.me))return toast('Only the person who added it or the committee can change it');modalHround(el.dataset.v)},
   delHround:(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this historic round?','delHround',el.dataset.v);del('hrounds',el.dataset.v);closeModal()},
@@ -3782,6 +3801,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name
   if(e.target.id==='scanInput'&&e.target.files&&e.target.files[0])scanCard(e.target.files[0]);
   if(e.target.id==='socScanInput'&&e.target.files&&e.target.files[0])socScan(e.target.files[0]);
   if(e.target.id==='hrScanInput'&&e.target.files&&e.target.files.length)hrScan([...e.target.files]);
+  if(e.target.id==='hrpScanInput'&&e.target.files&&e.target.files.length)hrpScan([...e.target.files]);
 });
 
 function readLoc(fd){const st=fd.get('state');if(!st){toast('Choose a state');return null}if(st==='OTHER'){const c=fd.get('country');if(!c){toast('Choose a country');return null}return {state:'OTHER',country:c}}return {state:st,country:'AU'}}
@@ -3896,6 +3916,12 @@ const FORMS={
     if(c.on&&!c.payer)return toast('Choose who pays the Claude bill');saveTrip(t,{claudeCharge:c});chargeAt[t.id]=0;setTimeout(()=>chargeSync(curTrip(),true),800);toast(c.on?'Claude spending will be charged to '+t.name:'Claude spending won\'t be charged to '+t.name)},
   ideaDecide:(fd,f)=>{if(!IS_OWNER)return;const id=f.dataset.v,st=f.dataset.s;const x=S.suggestions[id];if(!x)return;const note=String(fd.get('note')||'').trim().slice(0,200);
     put('suggestions',id,{...x,status:st,reply:note||null,decidedBy:UI.me||'owner',decidedTs:Date.now()});ideaNotify(x,st,note);closeModal();toast('Saved. '+(x.pid&&S.players[x.pid]?short(x.pid)+' will be told':'Done'))},
+  hrPartners:(fd,f)=>{const x=S.hrounds[f.dataset.v];if(!x)return;const had=new Set(hrSameRound(x).map(([,y])=>y.pid));const add=[];
+    for(let i=0;i<3;i++){const pid=fd.get('p'+i);if(!pid)continue;if(had.has(pid)||add.some(a=>a.pid===pid))return toast(short(pid)+' is already in this round');const ags=num(fd.get('a'+i));if(ags==null)return toast('Enter '+short(pid)+'\'s adjusted gross');
+      let holes=null;try{holes=JSON.parse(f.querySelector('select[name=p'+i+']').dataset.holes||'null')}catch(e){}
+      add.push({pid,date:x.date,course:x.course,rating:x.rating,slope:x.slope,par:x.par||null,holes,ags,pts:num(fd.get('s'+i)),honId:x.honId||null,partnerOf:f.dataset.v,addedBy:UI.me||null})}
+    if(!add.length)return toast('Pick at least one partner');if(had.size+add.length>4)return toast('Up to 3 playing partners');
+    add.forEach(r=>put('hrounds',newId(),r));closeModal();toast(`Added ${add.length} playing partner${add.length===1?'':'s'}`)},
   expAuto:(fd)=>{const t=curTrip();if(!isFinance())return toast('Only the financial controller can change this');const v=num(fd.get('lim'));if(v==null||v<0)return toast('Enter an amount, or 0 to turn it off');saveTrip(t,{expAuto:Math.round(v)});toast(v>0?'Expenses under '+money(Math.round(v))+' are now auto-approved':'Auto-approve is off')},
   expDue:(fd)=>{const t=curTrip();if(!isFinance())return;const v=fd.get('due');if(!v)return toast('Pick a date and time');saveTrip(t,{expDue:v,expDone:{}});closeModal();toast('Deadline set. Everyone will be told')},
   gaEdit:(fd,f)=>{if(!isAdmin())return;const pid=f.dataset.p||fd.get('pid');const prev=S.players[pid];if(!prev)return toast('Pick a golfer');const ga=num(fd.get('ga'));const gaId=String(fd.get('gaId')||'').trim();
