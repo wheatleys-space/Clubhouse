@@ -359,7 +359,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1963,13 +1963,16 @@ function boardInner(){
   else if(started&&mine)status=`${lr?esc(lr.name)+' in progress · ':''}You're ${mine.dnq?'DNQ':(mine.tied?'T':'')+ord(mine.pos)} · ${mine.holes?fPar(mine.toPar):'not started'}`;
   else{const d=daysUntil(t.start);status=d==null?esc(t.name):d>1?`${d} days to ${esc(t.venue||t.name)}`:d===1?`${esc(t.venue||t.name)} tomorrow`:d===0?'Game day':esc(t.name)}
   let h=`<div class="card banner-photo mehero" style="color:#fff;border:0"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${hello}, ${esc(first)}</div><h2 style="color:#fff;margin:4px 0 2px">${status}</h2><div class="small" style="opacity:.85">${esc(t.name)}</div></div>`;
+  h+='<!--G:todo-->';
   // to-dos
   const todo=personalTodos(t,me);
 
   let ra=[];try{ra=roleActions(t)}catch(e){}
   try{ra=accessActions().concat(ra)}catch(e){}
+  ME_TODO_N=todo.length+ra.length;
   const early=['hcpCheck','pickNow'];const tRow=([em,txt,act])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b></div><span class="muted">›</span></a>`;
   h+=`<div class="sec-title">To do</div><div class="card flush list">${todo.filter(x=>early.includes(x[2])).map(tRow).join('')}${ra.map(actRow).join('')}${todo.filter(x=>!early.includes(x[2])).map(tRow).join('')}<a href="#" class="item" data-act="goMore" data-v="alerts" style="text-decoration:none;color:inherit"><span class="em">🔔</span><div class="grow small"><b>My alerts</b><div class="tiny muted">Choose which pop-ups you get</div></div><span class="muted">›</span></a></div>`;
+  h+='<!--G:round-->';
   // tonight
   {const td=todayStr();const evs=Object.values(S.events).filter(e=>e&&!(e.pend&&e.pend.kind==='add')&&e.date===td&&(!e.time||e.time>='15:00')).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
     if(evs.length)h+=`<div class="sec-title">Tonight</div><div class="card flush list">${evs.map(e=>`<div class="item"><span class="em">${/dinner|lunch|restaurant|bbq|pizza|eat/i.test(e.title||'')?'🍽️':/drink|beer|pub|bar|club|wine/i.test(e.title||'')?'🍻':/poker|cards/i.test(e.title||'')?'🃏':'🌙'}</span><div class="grow small"><b>${esc(e.title||'Event')}</b>${e.time?' · '+fmtTime(e.time):''}${e.location?`<div class="tiny"><a href="https://maps.google.com/?q=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">📍 ${esc(e.location)}</a></div>`:''}${e.notes?`<div class="tiny muted">${esc(e.notes)}</div>`:''}</div></div>`).join('')}<a href="#" class="item" data-act="goMore" data-v="calendar" style="text-decoration:none;color:var(--green)"><div class="grow small"><b>Full calendar</b></div><span>›</span></a></div>`}
@@ -1982,29 +1985,35 @@ function boardInner(){
     <div class="row" style="gap:8px;margin-top:12px">${isLive||d===0?`<button class="btn" style="flex:1" data-act="meScore" data-v="${nr.id}">⛳ ${isLive?'Keep scoring':'Start scoring'}</button>`:''}<button class="btn sec" style="flex:1" data-act="meDo" data-v="groups">👥 See the groups</button></div></div>`}
   // roast / advice
   if(inTrip&&!comp){try{const a=adviceCard(t);if(a)h+=a}catch(e){}}
+  h+='<!--G:roles-->';
   h+=meRolesCard();
+  h+='<!--G:board-->';
   // standings snapshot
   if(started&&lb.length){const top=lb.filter(r=>!r.dnq).slice(0,3);const show=[...top];if(mine&&!top.includes(mine))show.push(mine);
     h+=`<div class="sec-title">${comp?'Final standings':'Leaderboard'}</div><div class="card flush list">${show.map(r=>`<div class="item ${r.pid===me?'meRow':''}"><span class="em" style="font-weight:800;font-size:15px">${r.dnq?'–':(r.tied?'T':'')+r.pos}</span><div class="grow small"><b>${esc(short(r.pid))}</b>${r.pid===me?' (you)':''}</div><span class="small ${parCls(r.toPar)}" style="font-weight:700">${r.holes?fPar(r.toPar):'–'}</span></div>`).join('')}<a href="#" class="item" data-act="meDo" data-v="leaderboard" style="text-decoration:none;color:var(--green)"><div class="grow small"><b>Full leaderboard</b></div><span>›</span></a></div>`}
   if(started&&inTrip){try{h+=meStatsCard(t,me)}catch(e){}}
+  h+='<!--G:money-->';
   // money
   if(inTrip){let line='';try{const v=(balances(t,true).b[me])||0;const pre=booksLocked(t)?'':'So far: ';line=Math.abs(v)<0.5?pre+'All square':v>0?`${pre}You're owed <b class="mpos">${money(v)}</b>`:`${pre}You owe <b class="mneg">${money(-v)}</b>`}catch(e){}
     h+=meTripCard(t,me,line);const bc=meBetsCard(t,me)+meCalcCard(t,me);if(bc)h+=`<div class="sec-title">Your bets &amp; Calcutta</div>${bc}`;h+=meBankCard(t,me)}
+  h+='<!--G:wx-->';
   // weather
   if(!comp){try{h+=meWxCard(t)}catch(e){}}
   try{h+=meCalCard(t)}catch(e){}
+  h+='<!--G:record-->';
   // career
   {const cw=careerWS(me);const hi=hiFor(me,t).hi;let best=null,bestG=null;try{tripsSorted().forEach(tt=>rounds(tt).forEach(rd=>{const c=S.scores[cid(tt.id,rd.id,me)];if(!c)return;const cc=calcCard(tt,rd.id,me);const pts=cc.pts;if(pts&&(!best||pts>best.pts))best={pts,where:cleanCourse(rd.courseName)||tt.name,yr:(rd.date||tt.start||'').slice(0,4)};if(cc.full&&cc.nH===18&&cc.grossTot&&(!bestG||cc.grossTot<bestG.g))bestG={g:cc.grossTot,where:cleanCourse(rd.courseName)||tt.name,yr:(rd.date||tt.start||'').slice(0,4)}}))}catch(e){}
     let fin=null;try{tripsSorted().filter(tt=>tripComplete(tt)&&tripPlayers(tt).includes(me)).forEach(tt=>{const r=leaderboard(tt,rounds(tt).map(x=>x.id)).find(x=>x.pid===me);if(r&&!r.dnq&&r.holes&&(!fin||r.pos<fin.pos))fin={pos:r.pos,tied:r.tied,trip:tt.name}})}catch(e){}
     h+=`<div class="sec-title">Your record</div><a href="#" class="card" data-act="meDo" data-v="analysis" style="display:block;text-decoration:none;color:inherit"><div class="megrid"><div><b>${cw.wins?'🏆'.repeat(Math.min(cw.wins,5)):'0'}</b><span>Wins</span></div><div><b>${cw.spoons?'🥄'.repeat(Math.min(cw.spoons,5)):'0'}</b><span>Spoons</span></div><div><b>${hi==null?'–':fHI(hi)}</b><span>Trip index</span></div><div><b>${best?best.pts:'–'}</b><span>Best pts</span></div><div><b>${bestG?bestG.g:'–'}</b><span>Best gross</span></div><div><b>${fin?(fin.tied?'T':'')+ord(fin.pos):'–'}</b><span>Highest finish</span></div></div><p class="small" style="margin:10px 0 0;line-height:1.45">${esc(meCommentary(me,cw))}</p><div class="tiny muted" style="margin-top:8px;text-align:center;line-height:1.5">${best?`Best points: ${best.pts} at ${esc(best.where)}${best.yr?' '+best.yr:''}<br>`:''}${bestG?`Best gross: ${bestG.g} at ${esc(bestG.where)}${bestG.yr?' '+bestG.yr:''}<br>`:''}${fin?`Highest finish: ${(fin.tied?'T':'')+ord(fin.pos)} at ${esc(fin.trip)}<br>`:''}Tap for your full analysis ›</div></a>`}
   try{h+=meHroundsCard(me)}catch(e){}
+  h+='<!--G:chat-->';
   // chatter
   {const ev=eventsFor(t).filter(e=>String(e.k||'').split(':')[0].endsWith(me)).slice(0,3);const ms=msgsSorted();const last=ms[ms.length-1];const un=unread();
     if(ev.length||last){h+=`<div class="sec-title">Around the clubhouse</div><div class="card flush list">`;
       ev.forEach(e=>h+=`<div class="item"><span class="em">${e.em}</span><div class="grow small">${esc(e.msg)}</div></div>`);
       if(last)h+=`<a href="#" class="item" data-act="tab" data-v="chat" style="text-decoration:none;color:inherit"><span class="em">💬</span><div class="grow small"><b>${esc(short(last.pid)||'Clubhouse bot')}:</b> ${esc(String(last.text||'').slice(0,90))}${String(last.text||'').length>90?'…':''}${un?`<div class="tiny" style="color:var(--green);font-weight:700;margin-top:2px">${un} unread</div>`:''}</div><span class="muted">›</span></a>`;
       h+=`</div>`}}
-  return h};
+  return subBtns(h,[['todo','✅ To do'],['round','⛳ Next round'],['roles','🎖️ Roles'],['board','🏆 Leaderboard'],['money','💰 Money'],['wx','🌤️ Coming up'],['record','📈 My record'],['chat','💬 Clubhouse']],'meView')};
 /* Chance of each finishing place for the trip (same model as the betting odds) */
 const placeCache={};
 function placeProbs(t,K){
@@ -3018,10 +3027,11 @@ function readOnlyHtml(h){return String(h).replace(/<button\b[^>]*type="submit"[^
 /* Golf pro settings, one part at a time. */
 function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & kitty'],['np','🚑 Not playing']],'gpView')}
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
+var ME_TODO_N=0;
 function subBtns(html,list,key){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
-  const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:0;return n?` <span class="badge warn">${n}</span>`:''};
+  const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:0;return n?` <span class="badge warn">${n}</span>`:''};
   return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
@@ -3398,7 +3408,9 @@ function hroundImpact(round,replaceId){let t=curTrip();if(!t||t.virtual){const c
   const tmp='__hr_check';const old=replaceId?S.hrounds[replaceId]:null;if(old)delete S.hrounds[replaceId];S.hrounds[tmp]=round;let after;try{titleCache={};after=pick(hiFor(pid,t))}finally{delete S.hrounds[tmp];if(old)S.hrounds[replaceId]=old;titleCache={}}
   const up=(a,b)=>a!=null&&b!=null&&b>a+0.0001;return {before,after,up:up(before.hi,after.hi)||up(before.whs,after.whs),changed:before.hi!==after.hi}}
 /* Me page: your historic rounds, and adding one. */
-function meHroundsCard(me){if(!me||!S.players[me])return '';let h=meHideBar('hr','📚 My historic rounds');if(lsGet('clubhouse-hide-hr',false))return h;
+function meHroundsCard(me){if(!me||!S.players[me])return '';
+  return `<div class="card"><div class="spread" style="align-items:center;gap:10px"><div class="small"><b>📚 Historic rounds</b><div class="tiny muted">Add a round from a past trip. A photo of the scorecard fills it in.</div></div><button class="btn sec" style="flex:none" data-act="addHround">＋ Add</button></div><a href="#" data-act="meDo" data-v="hcpHist" class="tiny" style="display:block;margin-top:6px">See your historic rounds ›</a></div>`;
+  let h='';
   const mine=Object.entries(S.hrounds).filter(([,x])=>x.pid===me||x.addedBy===me).sort((a,b)=>(b[1].date||'').localeCompare(a[1].date||''));
   const wait=Object.values(S.requests).filter(r=>r.kind==='hround'&&r.status==='pending'&&r.round&&(r.pid===me||r.requestedBy===me));
   h+=`<div class="card"><p class="small muted" style="margin:0 0 10px">Add rounds from past trips so your trip handicap and history are complete. A photo or screenshot of the scorecard fills it in.</p><button class="btn sec block" data-act="addHround">＋ Add historic round</button>`;

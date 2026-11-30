@@ -340,7 +340,7 @@ async function page(live, noSession) {
   ok(/Longest drive &amp; nearest the pin/.test(sh) && /Cat Cole[^<]*👑<\/div><b>280 m/.test(sh) && /Cat Cole[^<]*👑<\/div><b>6 ft/.test(sh), 'Round stats shows the longest drive and nearest the pin, leaders first');
   if (process.env.SHOT7) { await pg.evaluate(() => window.scrollTo(0, 150)); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT7 }); await pg.evaluate(() => { const e = [...document.querySelectorAll('h3')].find(x => /Longest drive/.test(x.textContent)); if (e) e.scrollIntoView(); window.scrollBy(0, -80); }); await pg.waitForTimeout(200); await pg.screenshot({ path: process.env.SHOT7.replace('.png', '2.png') }); }
   ok(await pg.evaluate(() => { const h = meStatsCard(curTrip(), 'pc'); return /My weekend in stats/.test(h) && /birdies/.test(h) && /putts a hole/.test(h) && /fairways/.test(h) && /Best hole: a <b>birdie<\/b> on the 3rd/.test(h) && /<b>Most birdies<\/b> on the trip/.test(h) && /280 m<\/div><div class="tiny muted"[^>]*>🚀 longest drive/.test(h) && /6 ft<\/div><div class="tiny muted"[^>]*>🎯 closest to pin/.test(h) && /👑 Leading the <b>longest drive<\/b> at Round 1 \(280 m\)/.test(h); }), 'the Me page has "My weekend in stats": totals, best hole and where you rank');
-  ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; render(); const on = /My weekend in stats/.test(document.querySelector('main').innerHTML); UI.me = 'pa'; return on; }), 'it shows on the Me page once golf has started');
+  ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; UI.meView = 'board'; render(); const on = /My weekend in stats/.test(document.querySelector('main').innerHTML); UI.me = 'pa'; UI.meView = null; return on; }), 'it shows on the Me page (under Leaderboard) once golf has started');
   if (process.env.SHOT8) { await pg.evaluate(() => { const d = document.createElement('div'); d.id = 'shot8'; d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--bg,#fff);padding:12px;overflow:auto'; d.innerHTML = meStatsCard(curTrip(), 'pc'); document.body.appendChild(d); }); await pg.waitForTimeout(300); await pg.screenshot({ path: process.env.SHOT8 }); await pg.evaluate(() => document.getElementById('shot8').remove()); }
   await pg.evaluate(() => { UI.scoreView = 'hole'; UI.tab = 'me'; render(); window.__fake.remove('scores', cid('tc', 'rc', 'pc')); });
 
@@ -512,7 +512,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { const f = window.__fake; [['h1', 80], ['h2', 82], ['h3', 81]].forEach(([id, ags], i) => f.insert('hrounds', id, { pid: 'pc', date: '2026-0' + (i + 1) + '-10', course: 'Test GC', rating: 71, slope: 120, ags })); });
   await pg.waitForFunction(() => S.hrounds.h1 && S.hrounds.h2 && S.hrounds.h3);
   await pg.evaluate(() => { window.__hr = { was: IS_OWNER, cfg: S.config.main, trip: S.trips.tc }; IS_OWNER = false; S.config.main = { ...S.config.main, roles: { admin: ['pa'], committee: ['pb'] } }; S.trips.tc = { ...S.trips.tc, hcpMethod: 'whs' }; UI.me = 'pc'; UI.golfView = 'hcp'; UI.hcpView = 'hist'; });
-  ok(await pg.evaluate(() => /📚 My historic rounds[\s\S]*＋ Add historic round/.test(meHroundsCard('pc')) && !/data-act="addHround"/.test(VIEWS.score()) && /Me page<\/a> › 📚 My historic rounds/.test(VIEWS.score())), 'anyone can add a historic round, from the Me page (Handicaps points there)');
+  ok(await pg.evaluate(() => /📚 Historic rounds[\s\S]*data-act="addHround"/.test(meHroundsCard('pc')) && !/data-act="addHround"/.test(VIEWS.score()) && /Me page<\/a>/.test(VIEWS.score())), 'anyone can add a historic round, from the Me page (Handicaps points there)');
   ok(await pg.evaluate(() => { modalHround(); const h = document.getElementById('sheet').innerHTML; closeModal(); return /Fill in from the scorecard \(up to 2 photos\)/.test(h) && /id="hrScanInput"[^>]*|multiple id="hrScanInput"/.test(h); }), 'the form can be filled in from up to 2 scorecard photos');
   const submit = (ags) => pg.evaluate((ags) => { UI.me = 'pc'; modalHround(); const f = document.querySelector('#sheet form[data-form=hround]'); f.pid.value = 'pc'; f.date.value = ags === 99 ? '2026-06-01' : '2026-06-02'; f.course.value = 'Launceston Golf Club (White)'; f.rating.value = 71; f.slope.value = 120; f.ags.value = ags; f.pts.value = 24; FORMS.hround(new FormData(f), f); }, ags);
   await submit(99);
@@ -530,8 +530,8 @@ async function page(live, noSession) {
   await pg.evaluate(() => { UI.me = 'pc'; const f = document.querySelector('#sheet form[data-form=hround]'); f.ags.value = 77; FORMS.hround(new FormData(f), f); });
   await pg.waitForFunction(() => Object.values(S.hrounds).some(x => x.ags === 77) && !Object.values(S.hrounds).some(x => x.ags === 78));
   ok(true, 'changes are saved to the same round');
-  ok(await pg.evaluate(() => /Test GC|Launceston/.test(meHroundsCard('pc')) && /data-act="editHround"/.test(meHroundsCard('pc'))), 'your historic rounds are listed on the Me page, tap to change');
-  ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; render(); const on = /📚 My historic rounds/.test(document.querySelector('main').innerHTML); return on; }), 'and the card shows on the Me page');
+  ok(await pg.evaluate(() => !/data-act="editHround"/.test(meHroundsCard('pc')) && /See your historic rounds/.test(meHroundsCard('pc'))), 'the Me page just has the way to add one (and a link to your rounds), not the list');
+  ok(await pg.evaluate(() => { UI.me = 'pc'; UI.tab = 'board'; UI.meView = 'record'; render(); const on = /📚 Historic rounds/.test(document.querySelector('main').innerHTML); UI.meView = null; return on; }), 'and it shows on the Me page (under My record)');
   await pg.evaluate((id) => { IS_OWNER = window.__hr.was; S.config.main = window.__hr.cfg; S.trips.tc = window.__hr.trip; UI.me = 'pa'; UI.golfView = 'scores'; UI.hcpView = null; Object.entries(S.hrounds).forEach(([k, x]) => { if (x.pid === 'pc') del('hrounds', k); }); del('requests', id); }, rid);
 
   // Earlier trips that only have results, and a trip list that doesn't jump
@@ -578,6 +578,10 @@ async function page(live, noSession) {
   await pg.evaluate(() => Object.entries(S.hrounds).forEach(([k, x]) => { if (x.honId === 'h2016') del('hrounds', k); }));
   ok(await pg.evaluate(() => { const n = Object.keys(S.trips).length; saveTrip(curTrip(), { name: 'x' }); return Object.keys(S.trips).length === n && !S.trips['hon:h2016']; }), "it's read only (nothing can be saved to it)");
   await pg.evaluate(() => { UI.tripId = 'tc'; del('honours', 'h2016'); UI.tab = 'me'; render(); });
+
+  // Me page sections as buttons under the countdown
+  ok(await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'board'; UI.meView = null; render(); const h = document.querySelector('main').innerHTML; const btns = [...h.matchAll(/data-act="subView" data-k="meView" data-v="(\w+)"/g)].map(m => m[1]); return btns[0] === 'todo' && btns.includes('round') && btns.includes('record') && /<h3>|sec-title">To do</.test(h) && h.indexOf('data-k="meView"') > h.indexOf('mehero') && !/Your record/.test(h); }), 'the Me page has buttons under the countdown (To do first), showing one section at a time');
+  ok(await pg.evaluate(() => { ACT.subView({ dataset: { k: 'meView', v: 'record' } }); const h = document.querySelector('main').innerHTML; UI.meView = null; return /Your record/.test(h) && !/sec-title">To do</.test(h); }), 'tapping a button shows that section');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
