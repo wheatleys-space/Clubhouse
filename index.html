@@ -92,6 +92,7 @@ body.chat #composer{display:block}
 .gp.slot{border-style:dashed;background:transparent;color:var(--muted);font-weight:500}
 .gp.lift{opacity:.35}
 .gp.ghost{position:fixed;z-index:99;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(-2deg)}
+input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{background:#f3f1ea;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .golfnav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .golfnav.g4{grid-template-columns:repeat(4,1fr)}.golfnav.g4 .chip{font-size:12.5px;letter-spacing:-.2px;padding:7px 2px}
 .golfnav .chip{text-align:center;padding:7px 4px;font-size:13.5px;justify-content:center}
@@ -595,14 +596,15 @@ const roleList=r=>{const c=roleCover(r);if(c)return [c.to];const all=((cfg().rol
 function isAdmin(){if(TODO_AS)return roleList('admin').includes(UI.me)||(TODO_AS===TODO_REAL&&(IS_OWNER||isCompCreator()));return MODE==='local'||isCompCreator()||(IS_OWNER&&!(TEST&&localStorage.getItem('clubhouse-testme')))||roleList('admin').includes(UI.me)}
 /* Trip manager runs the trip. Admins keep override access; with no manager appointed, admins cover it. */
 /* Only the trip manager draws and edits groups. If none is appointed, admins cover it. */
-function isGTM(){const l=roleList('logistics');return l.length?(!!UI.me&&l.includes(UI.me)):isAdmin()}
+var PEEK=false,PEEK_BUILD=false;
+function isGTM(){if(PEEK)return true;const l=roleList('logistics');return l.length?(!!UI.me&&l.includes(UI.me)):isAdmin()}
 /* Committee votes: only appointed committee members. With no committee, the trip manager or an admin decides. */
-function isCommittee(){const l=roleList('committee');return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
+function isCommittee(){if(PEEK)return true;const l=roleList('committee');return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
 /* Golf pro: trip format, round formats, prizes, rounds not played. With no golf pro appointed, the trip manager covers it. */
-function isGolfPro(){const l=roleList('golfpro');return l.length?(!!UI.me&&l.includes(UI.me)):isGTM()}
-function isMgr(){return isAdmin()||(!!UI.me&&roleList('logistics').includes(UI.me))}
+function isGolfPro(){if(PEEK)return true;const l=roleList('golfpro');return l.length?(!!UI.me&&l.includes(UI.me)):isGTM()}
+function isMgr(){if(PEEK)return true;return isAdmin()||(!!UI.me&&roleList('logistics').includes(UI.me))}
 /* Role powers belong to the role holders only. An unfilled role is open to everyone; admins don't get a back door into filled ones. */
-function can(r){if(r==='admin')return isAdmin();const l=roleList(r);if(l.length)return !!UI.me&&l.includes(UI.me);return true}
+function can(r){if(r==='admin')return isAdmin();if(PEEK)return true;const l=roleList(r);if(l.length)return !!UI.me&&l.includes(UI.me);return true}
 function myRoles(){return Object.keys(ROLES).filter(r=>roleList(r).includes(UI.me))}
 /* Permanent roles only (ignores short-term cover), used for the you've-got-a-new-role pop-up. */
 function myPermRoles(){return Object.keys(ROLES).filter(r=>(((cfg().roles||{})[r])||[]).includes(UI.me))}
@@ -991,7 +993,7 @@ const RULE={
 function fill(tpl,v){return tpl.replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:'')}
 let socTimer=null;
 /* ---------- Expenses deadline and locking the books (financial controller) ---------- */
-function isFinance(){const l=roleList('finance');return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
+function isFinance(){if(PEEK)return true;const l=roleList('finance');return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
 const booksLocked=t=>!!(t&&t.booksLocked);
 function expDueMs(t){return t&&t.expDue?new Date(t.expDue.length<=10?t.expDue+'T23:59':t.expDue).getTime():null}
 function fmtDue(t){const ms=expDueMs(t);if(!ms)return '';const d=new Date(ms);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' at '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}
@@ -1375,7 +1377,7 @@ const FEAT_GROUPS={bets:{keys:['bets'],role:'bookie',who:'the bookmaker'},golf:{
 function featDefaults(){return Object.assign({bets:true,calcutta:true,kitty:true,ntp:true,ld:true},cfg().featDefaults||{})}
 function feat(t,k){if(!t)return true;const v=(t.features||{})[k];if(v!=null)return !!v;if(t.imported||tripComplete(t))return true;return featDefaults()[k]!==false}
 function featGroupOf(k){return Object.keys(FEAT_GROUPS).find(g=>FEAT_GROUPS[g].keys.includes(k))}
-function canFeat(g){const r=FEAT_GROUPS[g].role;if(r==='golfpro')return isGolfPro();const l=roleList(r);return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
+function canFeat(g){if(PEEK)return true;const r=FEAT_GROUPS[g].role;if(r==='golfpro')return isGolfPro();const l=roleList(r);return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
 function featDue(t,g){if(!t||t.imported||tripComplete(t)||!t.start)return false;const d=daysUntil(t.start);return d!=null&&d<=5&&d>=0&&!golfStarted(t)&&!FEAT_GROUPS[g].keys.every(k=>(t.featSet||{})[k])}
 function rmLocked(t){const d=rounds(t).map(r=>r.date).filter(Boolean).sort()[0]||t.start;return !!d&&todayStr()>=d||golfStarted(t)}
 function roleNote(r,l){const who=r==='golfpro'&&!roleList(r).length?roleList('logistics'):roleList(r);return `<div class="card"><h3>${l} settings</h3><p class="small muted" style="margin:0">${who.length?'Only '+who.map(p=>esc(short(p))).join(' and ')+' can change these.':'No one holds this role yet. The admin can assign it.'}${TEST?' In Test mode, use Be anyone to switch to them.':''}</p></div>`}
@@ -1813,7 +1815,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 - Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Each trip has a currency (Trip manager › Details › Trip currency). To add an expense in another currency, pick the currency next to the amount: today's rate is filled in (change it to match your bank) and it's converted to the trip currency. Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
 19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here) and How do I...? (this help desk).
-SETTINGS: buttons for each role you hold: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money.
+SETTINGS: buttons for each role: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money. Everyone can look at every role's settings; if you don't hold the role they're read only, with a note saying who can change them.
 - Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending, and charging Claude spending to the trip: from a set number of months before the trip until the books are locked, split equally or by who used it; overlapping trips share the days they have in common; the A$ to US$ rate updates itself weekly, then daily from a week before the trip), Import, Clear test data.
 - Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.
 - Golf pro: Trip format (scoring, rounds that count, cut, tie-breaks, pace of play), Round formats (individual, 2BBB, Ambrose and so on), Comps & kitty (turn them on or off, entry fees), Not playing (golfers missing rounds).
@@ -2909,12 +2911,24 @@ VIEWS.settings=()=>{
   h+='<!--S:money-->'+(isFinance()?fcSettings(t):roleNote('finance','💼 Money'));
   h+='<!--S:admintab-->'+adminSec();
   h+='<!--S:golf-->';if(A)h+=`<!--G:danger--><div class="sec-title">Danger zone</div><button class="btn red block" data-act="delTrip">Delete this trip</button>`;
+  if(PEEK_BUILD)return h;
   const parts=h.split(/<!--S:(\w+)-->/);const head=parts[0];const sec={};for(let k=1;k<parts.length;k+=2)sec[parts[k]]=(sec[parts[k]]||'')+parts[k+1];
+  // Roles you don't hold: show their settings read only
+  {const miss=Object.keys(SET_ROLES).filter(k=>!holdsSet(k));if(miss.length){let ph='';PEEK=true;PEEK_BUILD=true;try{ph=VIEWS.settings()}catch(e){ph=''}finally{PEEK=false;PEEK_BUILD=false}
+    const pp=ph.split(/<!--S:(\w+)-->/);const ps={};for(let k=1;k<pp.length;k+=2)ps[pp[k]]=(ps[pp[k]]||'')+pp[k+1];
+    miss.forEach(k=>{if((ps[k]||'').trim())sec[k]=roBanner(k)+readOnlyHtml(ps[k])})}}
   const TABS=[['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
   const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>myRoles().includes({admintab:'admin',golf:'logistics',betting:'bookie',money:'finance'}[k]||k))||TABS[0])[0];
   return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['players','👥 Players'],['rounds','⛳ Rounds'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
 };
+/* Settings tabs and the role that changes them. Everyone else sees them read only. */
+const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',money:'finance'};
+function holdsSet(k){return k==='golf'?isGTM():k==='golfpro'?isGolfPro():k==='committee'?isCommittee():k==='calcutta'?can('calcutta'):k==='betting'?can('bookie'):k==='poker'?pkMgr():k==='money'?isFinance():true}
+function roBanner(k){const r=SET_ROLES[k];const who=(r==='golfpro'&&!roleList(r).length?roleList('logistics'):roleList(r)).filter(p=>S.players[p]);const nm=(ROLES[r]&&ROLES[r].name)||'role holder';
+  return `<div class="banner" style="margin-bottom:10px">👀 <b>Read only.</b> ${who.length?'Only '+who.map(p=>esc(short(p))).join(' and ')+` (${esc(nm.toLowerCase())}) can change these.`:`Only the ${esc(nm.toLowerCase())} can change these. No one holds the role yet, so ask an admin.`}</div>`}
+/* Lock a copy of a settings section: nothing can be typed, ticked, tapped or saved. Section buttons added afterwards still work. */
+function readOnlyHtml(h){return String(h).replace(/<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/g,'').replace(/<(input|select|textarea|button)\b/g,'<$1 disabled data-ro').replace(/\sdata-form="/g,' data-roform="').replace(/\sdata-act="/g,' data-roact="').replace(/\sdata-change="/g,' data-rochange="').replace(/\sdata-act-change="/g,' data-roactchange="').replace(/\son(change|input|click|submit)="[^"]*"/g,'').replace(/\shref="#"/g,'').replace(/<form\b/g,'<form onsubmit="return false"')}
 /* Golf pro settings, one part at a time. */
 function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & kitty'],['np','🚑 Not playing']],'gpView')}
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
