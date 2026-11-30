@@ -444,6 +444,19 @@ async function page(live, noSession) {
     return locked(gp) && /Comp entry fees/.test(gp) && /Only Ben Bell \(golf pro\) can change these/.test(gp) && /data-act="subView"/.test(gp) && locked(mo) && /Expenses deadline/.test(mo) && !/Read only\./.test(own) && /data-form="compFees"/.test(own); }), "golfers can see other roles' settings, read only, with who can change them (the role holder still edits as normal)");
   if (process.env.SHOT13) { await pg.evaluate(() => { window.__ro = { was: IS_OWNER, cfg: S.config.main }; IS_OWNER = false; S.config.main = { ...S.config.main, roles: { admin: ['pb'], golfpro: ['pb'] } }; UI.me = 'pc'; UI.tab = 'settings'; UI.setTab = 'golfpro'; UI.gpView = 'comps'; render(); }); await pg.waitForTimeout(600); await pg.evaluate(() => { closeModal(); render(); window.scrollTo(0, 300); }); await pg.waitForTimeout(400); await pg.screenshot({ path: process.env.SHOT13 }); await pg.evaluate(() => { IS_OWNER = window.__ro.was; S.config.main = window.__ro.cfg; UI.me = 'pa'; UI.tab = 'me'; UI.gpView = null; render(); }); }
 
+  // Claude spending alerts, and no season split on profiles
+  ok(await pg.evaluate(() => !/Feb\/Mar trips|August trips/.test(profileBody('pa'))), 'player profiles no longer split averages into Feb/Mar and August trips');
+  await pg.evaluate(() => spendLoad(true));
+  await pg.waitForFunction(() => SPEND && SPEND.spent);
+  ok(await pg.evaluate(() => /Alert me every \(US\$\)/.test(spendCard()) && /name="step"[^>]*value="5"/.test(spendCard())), 'the spending card has an alert every US$5 to start, which the owner can change');
+  await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="step" value="1">'; return FORMS.spendAlert(new FormData(f), f); });
+  await pg.waitForFunction(() => window.__alertStep === 1 && SPEND.alert_step === 1);
+  await pg.evaluate(() => { shownOnce.clear(); alertQ.length = 0; return spendWatch(); });
+  await pg.waitForFunction(() => /Claude spending has passed US\$3\.00 this month/.test(document.getElementById('alert').innerHTML) || alertQ.some(a => /passed US\$3\.00/.test(a.msg)), null, { timeout: 8000 });
+  ok(true, 'with US$1 steps and US$3.42 spent, owners get a pop-up: "passed US$3.00 this month"');
+  ok(await pg.evaluate(async () => { const n = alertQ.length; await spendWatch(); return alertQ.length === n; }), 'it is only shown once per step');
+  await pg.evaluate(() => { window.__alertStep = 5; return spendLoad(true); });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -13,7 +13,7 @@
 // it, and only in the kinds each person has chosen. Test mode never pushes.
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
-import { claim, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
+import { claim, ownerUids, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
 
 const APP = "https://wheatleys-space.github.io/Clubhouse/";
 // What people get unless they change it in the app.
@@ -79,6 +79,27 @@ Deno.serve(async (req) => {
     const text = String(m.text || "").trim() || (m.img ? "📷 Photo" : "");
     if (!text) return reply(200, { sent: 0 });
     const sent = await sendTo(admin, to, { title, body: text, url: APP, tag: `${coll}:${id}` });
+    return reply(200, { sent });
+  }
+
+  // ------------------------------- Claude spending passed another step
+  // Sent by the database when a call's cost is recorded. Re-checked here, and sent once per step a month.
+  if (body.kind === "spend") {
+    const num = async (k: string) => { const { data } = await admin.from("app_settings").select("value").eq("key", k).maybeSingle(); const v = Number(data?.value); return data && Number.isFinite(v) ? v : null; };
+    const step = (await num("claude_alert_step_usd")) ?? 5;
+    if (!(step > 0)) return reply(200, { sent: 0 });
+    const start = new Date(); start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0);
+    const { data: rows } = await admin.from("claude_calls").select("cost_usd,reserved_usd").gte("at", start.toISOString());
+    // deno-lint-ignore no-explicit-any
+    const total = (rows || []).reduce((a: number, r: any) => a + Number(r.cost_usd ?? r.reserved_usd ?? 0), 0);
+    const level = Math.floor(total / step);
+    if (level < 1) return reply(200, { sent: 0 });
+    const month = start.toISOString().slice(0, 7);
+    if (!(await claim(admin, `spend:${month}:${step}:${level}`))) return reply(200, { sent: 0, already: true });
+    const cap = await num("claude_cap_usd");
+    const passed = (level * step).toFixed(2).replace(/\.00$/, "");
+    const text = `💳 Claude spending has passed US$${passed} this month: US$${total.toFixed(2)}${cap ? ` of the US$${cap} cap` : ""}. Details in Settings › Admin › Chat.`;
+    const sent = await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: text, url: APP, tag: `spend:${month}` });
     return reply(200, { sent });
   }
 
