@@ -1474,7 +1474,11 @@ function compInputRow(t,rd,pid,i){let h='';
     const naFw=k==='ld'&&c.fw[i]===0;
     h+=`<div class="comprow"><span class="lbl">${lab}</span>${naFw?'<span class="muted small">n/a (fairway missed)</span>':`<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="${ph}" value="${typeof v==='number'?v:''}" data-change="compVal" data-k="${k}" data-p="${pid}" data-r="${rd.id}"><span class="small muted">${u}</span><button class="btn sm ${v==='miss'||v==='na'?'':'sec'}" data-act="compMiss" data-k="${k}" data-p="${pid}" data-r="${rd.id}">${missLbl}</button>`}</div>`});
   return h}
-function saveComp(rid,pid,k,val){const t=curTrip();const rd=roundOf(t,rid);const c=ensureCard(t,rd.id,pid);put('scores',cid(t.id,rd.id,pid),{...c,[k]:val,ts:Date.now()},600)}
+/* Scores open on the day of the round (Test mode is always open, for trying things out). */
+const scoreClosed=rd=>!TEST&&!!(rd&&rd.date)&&todayStr()<rd.date;
+function scoreLockMsg(rd){return 'Scoring opens on '+fmtDate(rd.date)+', the day of the round'}
+function scoreGuard(rd){if(scoreClosed(rd)){toast(scoreLockMsg(rd));return true}return false}
+function saveComp(rid,pid,k,val){if(scoreGuard(roundOf(curTrip(),rid)))return;const t=curTrip();const rd=roundOf(t,rid);const c=ensureCard(t,rd.id,pid);put('scores',cid(t.id,rd.id,pid),{...c,[k]:val,ts:Date.now()},600)}
 function pokerCfg(t){const a=(t.poker&&t.poker.amounts||[20,35,50]).map(Number).filter(x=>x>0);return {amounts:a.length?a:[20,35,50]}}
 function pokerSessions(t){return Object.entries(S.poker).map(([id,x])=>({...x,id})).filter(x=>x.type==='session'&&x.tripId===t.id).sort((a,b)=>(a.ts||0)-(b.ts||0))}
 function pokerBuys(ss){return Object.entries(S.poker).map(([id,x])=>({...x,id})).filter(x=>x.type==='buy'&&x.sessionId===ss.id).sort((a,b)=>(a.ts||0)-(b.ts||0))}
@@ -1806,6 +1810,7 @@ Bottom tabs: Me, Golf, Hall, Betting, Money, 19th Hole, Settings, More. The trip
 ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
 GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
 - Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n): who you're scoring for. It's set automatically to your group in the draw for that round (or just you if no groups are drawn); only the trip manager or an admin can change it, for example to score for another group. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
+- Scores can only be entered from the day of the round (Test mode is always open).
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
 - Groups: My picks (who you'd like to play with) and The draw. Handicaps: trip handicaps, GA updates and requests to the handicap committee. Social: log social rounds (for handicaps and the betting form guide); scan a scorecard with the camera.
 HALL: Aces (hole-in-one honour roll), Fame (Champions, Longest drive, Nearest the pin, Best round net or gross), Shame (Wooden spoons, Worst round net or gross), Pain (betting losses), plus records.
@@ -2368,6 +2373,7 @@ function scoreInner(t){
   h+=`<div class="seg2"><button class="${gps?'':'on'}" data-act="holeMode" data-v="card">📝 Scorecard</button><button class="${gps?'on':''}" data-act="holeMode" data-v="gps">📍 GPS</button></div>`;
   if(gps){h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';return h}
   if(window.gpsStop)gpsStop(); // not on the GPS tab: stop using location
+  if(scoreClosed(rd))return h+`<div class="card empty"><div class="big">🔒</div><h3>${esc(scoreLockMsg(rd))}</h3><p class="muted">Come back on the day to enter scores. Until then, have a look at the GPS for the course, or the draw under Groups.</p></div>`;
   h+=`<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${UI.hole}</div>Par ${rd.par[i]} · Index ${rd.si[i]}</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>`;
   h+=`<div class="card flush">`;
   scoreList(t,rd,UI.group).forEach(pid=>{
@@ -3415,15 +3421,15 @@ const ACT={
   statsView:()=>{UI.scoreView=UI.scoreView==='stats'?'hole':'stats';saveNav();render()},
   hole:(el)=>{const rd=roundOf(curTrip(),UI.roundId);const rg=holeRange(rd);let j=rg.indexOf(UI.hole-1);if(j<0)j=0;j=(j+Number(el.dataset.v)+rg.length)%rg.length;UI.hole=rg[j]+1;render()},
   goHole:(el)=>{UI.hole=Number(el.dataset.v);UI.scoreView='hole';render()},
-  gross:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const g=[...c.gross];const at=[...c.at];
+  gross:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const g=[...c.gross];const at=[...c.at];
     const d=Number(el.dataset.v);if(g[i]==null||g[i]===0){g[i]=d>0?rd.par[i]:Math.max(1,rd.par[i]-1)}else{g[i]=g[i]+d;if(g[i]<1)g[i]=null}
     if(g[i]!=null&&g[i]>15)g[i]=15;at[i]=Date.now();
     put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,gross:g,at,ts:Date.now()},900);syncAmbrose(t,rd,pid,i,g[i])},
-  stat:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const k=el.dataset.k;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...c[k]];const at=[...c.at];
+  stat:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const k=el.dataset.k;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...c[k]];const at=[...c.at];
     const d=Number(el.dataset.v);let v=num(a[i]);if(k==='putts'){v=v==null?(d>0?2:0):v+d;if(v<0)v=null;if(v!=null&&v>9)v=9}else{v=Math.max(0,Math.min(9,(v||0)+d))}
     a[i]=v;at[i]=at[i]||Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,[k]:a,at,ts:Date.now()},900)},
-  fw:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...(c.fw||blank(null))];const at=[...c.at];a[i]=a[i]==null?1:a[i]===1?0:null;at[i]=at[i]||Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,fw:a,at,ts:Date.now()},900)},
-  pickup:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const g=[...c.gross];const at=[...c.at];const i=UI.hole-1;g[i]=g[i]===0?null:0;at[i]=Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,gross:g,at,ts:Date.now()},900);syncAmbrose(t,rd,pid,i,g[i])},
+  fw:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...(c.fw||blank(null))];const at=[...c.at];a[i]=a[i]==null?1:a[i]===1?0:null;at[i]=at[i]||Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,fw:a,at,ts:Date.now()},900)},
+  pickup:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const g=[...c.gross];const at=[...c.at];const i=UI.hole-1;g[i]=g[i]===0?null:0;at[i]=Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,gross:g,at,ts:Date.now()},900);syncAmbrose(t,rd,pid,i,g[i])},
   enterTotals:()=>modalTotals(),
   resyncPH:(el)=>{const t=curTrip();const rd=roundOf(t,el.dataset.r);const id=cid(t.id,rd.id,el.dataset.p);const c=S.scores[id];if(!c)return;const {ph,ch}=playingHcp(el.dataset.p,t,rd);put('scores',id,{...c,ph,ch});toast('PH reset to '+ph);closeModal()},
   editPH:(el)=>modalPH(el.dataset.p,el.dataset.r),
@@ -3524,7 +3530,7 @@ const ACT={
   tripHide:()=>{lsSet('clubhouse-hidetrip',true);render()},tripShow:()=>{lsSet('clubhouse-hidetrip',false);render()},
   rolesHide:()=>{lsSet('clubhouse-hideroles',true);render()},rolesShow:()=>{lsSet('clubhouse-hideroles',false);render()},
   betBanHide:()=>{lsSet('clubhouse-hidebets',true);render()},betBanShow:()=>{lsSet('clubhouse-hidebets',false);render()},
-  clearHole:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);const pid=el.dataset.p;const i=UI.hole-1;askYes(`Clear everything on hole ${i+1} for ${short(pid)}?`,()=>{
+  clearHole:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const i=UI.hole-1;askYes(`Clear everything on hole ${i+1} for ${short(pid)}?`,()=>{
     const c=ensureCard(t,rd.id,pid);const set=(a,v)=>{const x=[...(a||blank(v))];x[i]=v;return x};const patch={gross:set(c.gross,null),putts:set(c.putts,null),bunkers:set(c.bunkers,0),lost:set(c.lost,0),fw:set(c.fw,null),at:set(c.at,0)};
     if(compHole(t,rd,'ntp')===i)patch.ntp=null;if(compHole(t,rd,'ld')===i)patch.ld=null;put('scores',cid(t.id,rd.id,pid),{...c,...patch,ts:Date.now()});syncAmbrose(t,rd,pid,i,null);toast('Hole '+(i+1)+' cleared')},'Clear hole')},
   aceAdd:()=>modalAceAdd(),

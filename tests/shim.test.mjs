@@ -457,6 +457,14 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const n = alertQ.length; await spendWatch(); return alertQ.length === n; }), 'it is only shown once per step');
   await pg.evaluate(() => { window.__alertStep = 5; return spendLoad(true); });
 
+  // Scores can't be entered before the day of the round
+  ok(await pg.evaluate(() => { const real = S.trips.tc; const tmr = addDays(todayStr(), 1); S.trips.tc = { ...real, rounds: real.rounds.map(r => ({ ...r, date: tmr })) };
+    const t = curTrip(); UI.roundId = 'rc'; UI.scoreView = 'hole'; UI.holeMode = 'card'; UI.hole = 10; const before = JSON.stringify(S.scores[cid('tc', 'rc', 'pa')] || null);
+    ACT.gross({ dataset: { p: 'pa', v: '1' } }); ACT.stat({ dataset: { p: 'pa', k: 'putts', v: '1' } }); ACT.fw({ dataset: { p: 'pa' } }); ACT.pickup({ dataset: { p: 'pa' } }); saveComp('rc', 'pa', 'ld', 300);
+    const after = JSON.stringify(S.scores[cid('tc', 'rc', 'pa')] || null); const h = scoreInner(t); S.trips.tc = real; UI.hole = 1;
+    return before === after && /Scoring opens on [^<]*, the day of the round/.test(h) && !/data-act="gross"/.test(h); }), "scores, putts, fairways, pick-ups and comp distances can't be entered before the day of the round");
+  ok(await pg.evaluate(() => !scoreClosed({ date: todayStr() }) && !scoreClosed({ date: addDays(todayStr(), -1) }) && scoreClosed({ date: addDays(todayStr(), 1) }) && !scoreClosed({})), 'they open on the day (and stay open after); rounds with no date are open');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
