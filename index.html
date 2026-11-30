@@ -2613,7 +2613,7 @@ VIEWS.handicaps=()=>{
   h+=`<p class="tiny muted" style="margin:0 4px 10px">Tap a player for their handicap history and form. ${rs.map((r,i)=>'R'+(i+1)+' '+esc(r.name)).join(' · ')}.${com?' Committee: tap <b>edit</b> to add or cut shots or set a manual handicap.':''} Trip handicap uses the WHS method on rounds before this trip. Combined blends trip and GA by trip rounds played (under 10), then uses trip only. PH is locked on a card once scoring starts.</p>`;
   const log=(t.adjLog||[]).slice().reverse();
   if(log.length)h+=`<div class="sec-title">Adjustment log</div><div class="card flush list">`+log.slice(0,30).map(a=>`<div class="item"><div class="grow"><b>${esc(pname(a.pid))}</b> ${logText(a)}<div class="tiny muted">${esc(a.reason||'')}${a.by?' · '+esc(short(a.by)):''} · ${new Date(a.ts).toLocaleDateString('en-AU',{day:'numeric',month:'short'})}</div></div></div>`).join('')+`</div>`;
-  const done=reqs.filter(r=>r.status!=='pending');
+  const done=reqs.filter(r=>(r.status==='approved'||r.status==='declined')&&!/\(replaced\)$/.test(r.reason||''));
   if(done.length)h+=`<div class="sec-title">Past requests</div><div class="card flush list">`+done.slice(0,20).map(r=>`<div class="item"><div class="grow">${esc(pname(r.pid))}: ${reqText(r)}<div class="tiny muted">${esc(r.reason||'')}</div></div><span class="badge ${r.status==='approved'?'live':'warn'}">${r.status==='approved'?'Approved':'Declined'}</span></div>`).join('')+`</div>`;
   h+=`<div class="sec-title">Historic rounds</div><div class="card small muted" style="padding:10px 14px">Back-fill rounds from past trips so the trip handicap and history have data. Rounds scored in this app count automatically. Whole past trips can also be added with round totals (Score › Card view).</div>`;
   if(com)h+=`<button class="btn sec block" data-act="addHround">＋ Add historic round</button>`;
@@ -3729,7 +3729,10 @@ const FORMS={
     const tt=curTrip();if(f.dataset.id&&hcpIncrease(prev,hc)&&!gaCounts(id,tt)&&tt){const was=num(prev.ga)??num(prev.other),now=hc.ga??hc.other;if(was!=null&&now!=null)put('hcpconf',tt.id+'_'+id,{tripId:tt.id,pid:id,ts:Date.now(),from:{ga:prev.ga??null,other:prev.other??null},to:{ga:hc.ga,other:hc.other},was,now,big:Math.abs(now-was)>=HCP_BIG,info:true,reviewed:false})}
     if(f.dataset.id&&hcpIncrease(prev,hc)&&gaCounts(id,tt)&&!(can('committee')&&id!==UI.me)){
       put('players',id,{...base,gaId:hc.gaId||prev.gaId||'',otherSource:hc.otherSource||prev.otherSource||''});const old={ga:prev.ga??null,gaId:hc.gaId||prev.gaId||'',other:prev.other??null,otherSource:hc.otherSource||prev.otherSource||''};
-      Object.entries(S.requests).filter(([,r])=>r.kind==='ga'&&r.pid===id&&r.status==='pending').forEach(([rid,r])=>put('requests',rid,{...r,status:'declined',reason:(r.reason||'')+' (replaced)'}));
+      const waiting=Object.entries(S.requests).filter(([,r])=>r.kind==='ga'&&r.pid===id&&r.status==='pending');
+      const same=waiting.find(([,r])=>r.to&&num(r.to.ga)===num(hc.ga)&&num(r.to.other)===num(hc.other));
+      if(same){closeModal();return toast('That increase is already with the committee')}
+      waiting.forEach(([rid,r])=>put('requests',rid,{...r,status:'replaced',replacedTs:Date.now()}));
       put('requests',newId(),{kind:'ga',pid:id,requestedBy:UI.me||null,from:old,to:hc,reason:'Handicap increase entered on player profile',status:'pending',votes:{},tripId:(curTrip()||{}).id||null,ts:Date.now()});
       closeModal();toast(hc.gaId&&hc.gaId!==(prev.gaId||'')?'Golf ID saved. Handicap increase sent to the committee for review':'Handicap increase sent to the committee for review');return}
     put('players',id,{...base,...hc});

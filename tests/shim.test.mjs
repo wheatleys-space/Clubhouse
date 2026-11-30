@@ -497,6 +497,12 @@ async function page(live, noSession) {
     const x = hiFor('pa', t); const ph = playingHcp('pa', t, rd); const ch = courseHcp(x.hi, rd); winnerCut = keep; S.players.pa = pl;
     return base === 13.9 && x.hi === 11.9 && x.base === base && x.cut === 2 && ph.ch === ch && ph.ph === Math.round(ch * (num(t.allowance) ?? 93) / 100) + (num(t.adj && t.adj.pa && t.adj.pa.strokes) || 0); }), "the winner's cut comes off the trip index (13.9 becomes 11.9), and isn't taken off again from the playing handicap");
 
+  // Handicap requests: one that was replaced isn't listed as a past (declined) request
+  await pg.evaluate(() => { const f = window.__fake, now = Date.now(); f.insert('requests', 'rq1', { kind: 'ga', pid: 'pb', tripId: 'tc', from: { ga: 5.4 }, to: { ga: 6.3 }, reason: 'Handicap increase entered on player profile (replaced)', status: 'declined', votes: {}, ts: now - 1000 }); f.insert('requests', 'rq2', { kind: 'ga', pid: 'pb', tripId: 'tc', from: { ga: 5.4 }, to: { ga: 6.3 }, reason: 'Handicap increase entered on player profile', status: 'pending', votes: {}, ts: now }); f.insert('requests', 'rq3', { kind: 'ga', pid: 'pb', tripId: 'tc', from: { ga: 4 }, to: { ga: 5 }, reason: 'x', status: 'replaced', votes: {}, ts: now - 2000 }); });
+  await pg.waitForFunction(() => S.requests.rq1 && S.requests.rq2 && S.requests.rq3);
+  ok(await pg.evaluate(() => { UI.golfView = 'hcp'; const h = VIEWS.score ? VIEWS.score() : ''; const past = (h.split('Past requests')[1] || ''); return /Ben Bell/.test(h) && !/Ben Bell/.test(past); }), "a request replaced by a newer one isn't shown as declined under Past requests");
+  await pg.evaluate(() => { ['rq1', 'rq2', 'rq3'].forEach(id => del('requests', id)); UI.golfView = 'scores'; });
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
