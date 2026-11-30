@@ -3000,8 +3000,8 @@ function meCommentary(pid,cw){const fs=[];
   if(fs.length>=3){const avg=fs.reduce((a,x)=>a+(x.pos-1)/Math.max(1,x.n-1),0)/fs.length;L.push(avg<=0.33?'Usually found in the top third.':avg>=0.67?'Usually found propping up the bottom third.':'Usually somewhere in the middle of the pack.')}
   return L.join(' ')}
 VIEWS.records=()=>{
-  const ts=tripsSorted();const done=ts.filter(t=>tripComplete(t)&&rounds(t).length);const se=UI.season||'all';
-  const inSeason=d=>se==='all'||seasonOfMonth(String(d).slice(5,7))===se;
+  const ts=tripsSorted();const done=ts.filter(t=>tripComplete(t)&&rounds(t).length);const se='all';
+  const inSeason=()=>true;
   const stats={};const st=pid=>stats[pid]||(stats[pid]={rounds:0,pts:0,best:0,bestAt:'',wins:0,spoons:0});
   ts.filter(t=>inSeason(t.start||'')).forEach(t=>rounds(t).forEach(rd=>tripPlayers(t).forEach(pid=>{const c=calcCard(t,rd.id,pid);if(c.holes<18)return;const s=st(pid);s.rounds++;s.pts+=c.pts;if(c.pts>s.best){s.best=c.pts;s.bestAt=(rd.courseName||rd.name)+' · '+monYr(rd.date||t.start)}})));
   done.filter(t=>inSeason(t.start||'')).forEach(t=>{const w=leaderboard(t,rounds(t).map(r=>r.id))[0];if(w&&w.holes)st(w.pid).wins++;const l=lastPlace(t);if(l)st(l.pid).spoons++});
@@ -3010,7 +3010,7 @@ VIEWS.records=()=>{
   const cmp={wins:(a,b)=>b.wins-a.wins||a.spoons-b.spoons||avg(b)-avg(a),best:(a,b)=>b.best-a.best||avg(b)-avg(a),avg:(a,b)=>avg(b)-avg(a)||b.rounds-a.rounds,rounds:(a,b)=>b.rounds-a.rounds||avg(b)-avg(a),spoons:(a,b)=>b.spoons-a.spoons||a.wins-b.wins}[so];
   const ct=curTrip();const cur=ct?new Set(tripPlayers(ct)):null;const who=cur&&UI.recWho!=='all'?'cur':'all';
   const sr=Object.entries(stats).filter(([pid])=>who==='all'||cur.has(pid)).sort((a,b)=>cmp(a[1],b[1]));
-  let h=back()+`<h2 style="margin-bottom:10px">Golfer records</h2>${cur?`<div class="chips"><button class="chip ${who==='cur'?'on':''}" data-act="recWho" data-v="cur">Current golfers</button><button class="chip ${who==='all'?'on':''}" data-act="recWho" data-v="all">All golfers</button></div><p class="tiny muted" style="margin:-6px 4px 8px">${who==='cur'?'Players on '+esc(ct.name||'the current trip')+'.':'Everyone who has ever played.'}</p>`:''}<div class="chips">${['all','febmar','aug','other'].map(k=>`<button class="chip ${se===k?'on':''}" data-act="season" data-v="${k}">${SEASONS[k]}</button>`).join('')}</div>
+  let h=back()+`<h2 style="margin-bottom:10px">Golfer records</h2>${cur?`<div class="chips"><button class="chip ${who==='cur'?'on':''}" data-act="recWho" data-v="cur">Current golfers</button><button class="chip ${who==='all'?'on':''}" data-act="recWho" data-v="all">All golfers</button></div><p class="tiny muted" style="margin:-6px 4px 8px">${who==='cur'?'Players on '+esc(ct.name||'the current trip')+'.':'Everyone who has ever played.'}</p>`:''}
   <div class="chips"><span class="tiny muted" style="align-self:center">Sort:</span>${[['wins','Wins'],['best','Best round'],['avg','Average'],['rounds','Rounds'],['spoons','Spoons']].map(([k,l])=>`<button class="chip ${so===k?'on':''}" data-act="recSort" data-v="${k}">${l}</button>`).join('')}</div>`;
   if(!sr.length)return h+`<div class="card muted small">No records yet.</div>`;
   h+=`<div class="card flush" style="overflow-x:auto"><table><thead><tr><th>Player</th><th>Best round</th><th class="num">Avg</th><th class="num">Rds</th></tr></thead><tbody>`+
