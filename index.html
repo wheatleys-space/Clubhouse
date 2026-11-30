@@ -3092,9 +3092,9 @@ VIEWS.records=()=>{
   const avg=s=>s.rounds?s.pts/s.rounds:0;const so=UI.recSort||'wins';
   const cmp={wins:(a,b)=>b.wins-a.wins||a.spoons-b.spoons||avg(b)-avg(a),best:(a,b)=>b.best-a.best||avg(b)-avg(a),avg:(a,b)=>avg(b)-avg(a)||b.rounds-a.rounds,rounds:(a,b)=>b.rounds-a.rounds||avg(b)-avg(a),spoons:(a,b)=>b.spoons-a.spoons||a.wins-b.wins}[so];
   const ct=curTrip();const cur=ct?new Set(tripPlayers(ct)):null;const who=cur&&UI.recWho!=='all'?'cur':'all';
-  const sr=Object.entries(stats).filter(([pid])=>who==='all'||cur.has(pid)).sort((a,b)=>cmp(a[1],b[1]));
+  const sr=Object.entries(stats).filter(([pid])=>who==='all'||cur.has(pid)).sort((a,b)=>pname(a[0]).localeCompare(pname(b[0])));
   let h=back()+`<h2 style="margin-bottom:10px">Golfer records</h2>${cur?`<div class="chips"><button class="chip ${who==='cur'?'on':''}" data-act="recWho" data-v="cur">Current golfers</button><button class="chip ${who==='all'?'on':''}" data-act="recWho" data-v="all">All golfers</button></div><p class="tiny muted" style="margin:-6px 4px 8px">${who==='cur'?'Players on '+esc(ct.name||'the current trip')+'.':'Everyone who has ever played.'}</p>`:''}
-  <div class="chips"><span class="tiny muted" style="align-self:center">Sort:</span>${[['wins','Wins'],['best','Best round'],['avg','Average'],['rounds','Rounds'],['spoons','Spoons']].map(([k,l])=>`<button class="chip ${so===k?'on':''}" data-act="recSort" data-v="${k}">${l}</button>`).join('')}</div>`;
+`;
   if(!sr.length)return h+`<div class="card muted small">No records yet.</div>`;
   h+=`<div class="card flush" style="overflow-x:auto"><table><thead><tr><th>Player</th><th>Best round</th><th class="num">Avg</th><th class="num">Rds</th></tr></thead><tbody>`+
     sr.map(([pid,s])=>`<tr class="${pid===UI.me?'me':''}" data-act="profile" data-p="${pid}" style="cursor:pointer"><td><div class="name">${esc(short(pid))}</div><div class="tiny muted">${s.wins?'🏆 '+s.wins:''}${s.wins&&s.spoons?' · ':''}${s.spoons?'🥄 '+s.spoons:''}</div></td><td>${s.rounds?`<b style="font-size:16px">${s.best}</b> <span class="tiny muted">pts</span><div class="tiny muted">${esc(s.bestAt)}</div>`:'<span class="muted">–</span>'}</td><td class="num">${s.rounds?r1(avg(s)):'–'}</td><td class="num">${s.rounds||'–'}</td></tr>`).join('')+`</tbody></table></div>
