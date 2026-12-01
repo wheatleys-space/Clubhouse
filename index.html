@@ -1224,6 +1224,24 @@ function pendingForMe(t){if(!t)return 0;let n=0;
 
 /* ---------- Charts (inline SVG) ---------- */
 const C1='#1a8a4e',C2='#3a6fc4';
+/* Column chart: one column per round in date order (evenly spaced, so rounds a day apart don't overlap),
+   from a zero baseline, rounded tops, a 2px gap between columns, year labels under the first round of each year,
+   an optional dashed reference line, and tap-for-details on each column. */
+function colChart(pts,opt={}){
+  if(!pts.length)return '<div class="muted small">Not enough rounds yet.</div>';
+  const W=340,H=180,L=30,R=8,T=12,B=24;const ps=pts.slice().sort((a,b)=>a.x-b.x);const n=ps.length;
+  const top=Math.max(...ps.map(p=>p.y),opt.ref||0);const y1=Math.max(10,Math.ceil((top+2)/10)*10);const sy=y=>T+(y1-y)/y1*(H-T-B);
+  const slot=(W-L-R)/n,bw=Math.max(2,Math.min(22,slot-2)),gap=slot-bw;let g='';
+  for(let y=0;y<=y1;y+=10)g+=`<line x1="${L}" x2="${W-R}" y1="${sy(y)}" y2="${sy(y)}" stroke="#e8e3d4" stroke-width="1"/><text x="${L-6}" y="${sy(y)+4}" text-anchor="end" font-size="10" fill="#6b726c">${y}</text>`;
+  let lastY=null,lastLX=-99;ps.forEach((p,i)=>{const yr=new Date(p.x).getFullYear();if(yr!==lastY){const x=L+i*slot;if(i>0)g+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#eee9da"/>`;if(x-lastLX>=28){g+=`<text x="${x+2}" y="${H-6}" font-size="10" fill="#6b726c">${yr}</text>`;lastLX=x}lastY=yr}});
+  ps.forEach((p,i)=>{const x=L+i*slot+gap/2,yt=sy(Math.max(0,p.y)),h=Math.max(0,sy(0)-yt),r=Math.min(4,bw/2,h);
+    // rounded top, square base on the baseline
+    const d=h<=0?'':`M${x},${sy(0)} L${x},${yt+r} Q${x},${yt} ${x+r},${yt} L${x+bw-r},${yt} Q${x+bw},${yt} ${x+bw},${yt+r} L${x+bw},${sy(0)} Z`;
+    if(d)g+=`<path d="${d}" fill="${opt.color||'#2f6b4f'}"/>`;
+    g+=`<rect x="${L+i*slot}" y="${T}" width="${slot}" height="${H-T-B}" fill="transparent" data-act="tip" data-tip="${esc(p.tip)}" style="cursor:pointer"/>`});
+  if(opt.ref!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${sy(opt.ref)}" y2="${sy(opt.ref)}" stroke="#6b726c" stroke-dasharray="4 4" stroke-width="1"/><text x="${W-R}" y="${sy(opt.ref)-4}" text-anchor="end" font-size="10" fill="#6b726c">${esc(opt.refLabel||'')}</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${sy(0)}" y2="${sy(0)}" stroke="#b9b3a3" stroke-width="1"/>`;
+  return `<div class="chartwrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label||'Chart')}">${g}</svg><div class="readout muted">Tap a column for details</div></div>`}
 function lineChart(series,opt={}){
   const W=340,H=180,L=34,R=10,T=12,B=24;
   const all=series.flatMap(s=>s.pts);if(!all.length)return '<div class="muted small">Not enough rounds yet.</div>';
@@ -2784,7 +2802,7 @@ function profileBody(pid){
   h+=`<div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
     lineChart([{name:'Trip index',color:C1,line:true,pts:ser.map(s=>({x:new Date(s.date+'T00:00').getTime(),y:s.v,tip:fmtDateY(s.date)+': index '+fHI(s.v)}))},
       {name:'Round differential',color:C2,line:false,pts:recs.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.d,tip:fmtDateY(r.date)+' · '+r.src+': differential '+r.d}))}],{label:'Handicap history'})+`</div>`;
-  if(withPts.length)h+=`<div class="card"><h3>Stableford points</h3>`+lineChart([{name:'Points',color:C1,line:true,pts:withPts.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.pts,tip:fmtDateY(r.date)+' · '+r.src+': '+r.pts+' pts'}))}],{ref:36,refLabel:'36 = playing to handicap',label:'Stableford points per round'})+`</div>`;
+  if(withPts.length)h+=`<div class="card"><h3>Stableford points</h3>`+colChart(withPts.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.pts,tip:fmtDateY(r.date)+' · '+r.src+': '+r.pts+' pts'})),{color:C1,ref:36,refLabel:'36 = playing to handicap',label:'Stableford points per round'})+`</div>`;
   h+=`<div class="card flush"><table><thead><tr><th>Split</th><th class="num">Avg pts (rds)</th></tr></thead><tbody><tr><td>Career</td><td class="num">${avg??'–'} ${withPts.length?'('+withPts.length+')':''}</td></tr><tr><td>Best round</td><td class="num">${withPts.length?Math.max(...withPts.map(r=>r.pts)):'–'}</td></tr></tbody></table></div>`;
   h+=analysisExtras(pid,t);
   const adj=[];Object.values(S.trips).forEach(tt=>(tt.adjLog||[]).forEach(a=>{if(a.pid===pid)adj.push({...a,trip:tt.name})}));
