@@ -589,6 +589,11 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const t = curTrip(); const ok1 = tripPlayers(t).every(p => { const b = betSplit(t, p); return Math.abs(b.own + b.bank - b.bets) < 0.001 && Math.abs(b.pOwn + b.pBank - b.pBets) < 0.001; }); const h = meTripCard(t, 'pa', ''); return ok1 && /🎲<\/span><div class="grow small">Bets</.test(h) && /🏦<\/span><div class="grow small">Bookie gain\/\(loss\)</.test(h); }), 'Me › Money splits Bets (your own bets) from Bookie gain/(loss) (your Clubhouse Bank share), adding up to the same total');
 
+  ok(await pg.evaluate(() => { const keep = roundRecords; roundRecords = () => [30, 34, 26, 38, 32].map((pts, i) => ({ date: '2026-0' + (i + 1) + '-01', pts, d: 10, src: 'X' })); const h = profileBody('pa'); roundRecords = keep; const sd = Math.sqrt([30, 34, 26, 38, 32].map(v => (v - 32) ** 2).reduce((a, b) => a + b) / 4); return new RegExp('<b>' + Math.round(100 / sd) + '%</b><span>Consistency</span>').test(h) && !/<span>Titles<\/span>/.test(h) && /Higher means steadier/.test(h); }), 'Analysis shows Consistency (100 ÷ standard deviation of Stableford points, as a %) in place of Titles');
+  ok(await pg.evaluate(() => { window.__fake.insert('honours', 'hz1', { year: 2010, month: 3, venue: 'A', champion: 'Ann Able' }); return true; }), 'setup');
+  await pg.waitForFunction(() => S.honours.hz1);
+  ok(await pg.evaluate(() => { const h = profileBody('pa'); del('honours', 'hz1'); return /Trip WHS [^<]*· <span title="1 title"[^>]*>🏆<\/span>/.test(h); }), 'titles show as 🏆 after Trip WHS');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

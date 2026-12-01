@@ -2798,8 +2798,12 @@ function profileBody(pid){
   const withPts=recs.filter(r=>r.pts!=null);const fm=formOf(pid);const avg=withPts.length?r1(sum(withPts.map(r=>r.pts))/withPts.length):null;
   const wins=tripsSorted().filter(tt=>tripComplete(tt)&&rounds(tt).length&&leaderboard(tt,rounds(tt).map(r=>r.id))[0]?.pid===pid).length+Object.values(S.honours).filter(hh=>pidByName(hh.champion)===pid).length;
   const trend=fm!=null&&avg!=null?r1(fm-avg):null;
-  let h=`<h2>${esc(pname(pid))}</h2><p class="small muted" style="margin-top:2px">${t?'Playing off '+fHI(x.hi)+' ('+esc(x.note)+')':''} · ${hcpLine(P(pid))} · Trip WHS ${fHI(x.whs)}</p>`;
-  h+=`<div class="stat"><div><b>${fm??'–'}</b><span>Form (last 5)</span></div><div><b>${trend==null?'–':(trend>0?'+':'')+trend}</b><span>vs career</span></div><div><b>${wins}</b><span>Titles</span></div></div>`;
+  const trophies=wins?(wins<=6?'🏆'.repeat(wins):'🏆×'+wins):'';
+  // Consistency: 100 ÷ the standard deviation of their Stableford points per round (needs 3 rounds)
+  const ptsL=withPts.map(r=>r.pts);const mean=ptsL.length?sum(ptsL)/ptsL.length:0;const sd=ptsL.length>=3?Math.sqrt(sum(ptsL.map(v=>(v-mean)**2))/(ptsL.length-1)):null;const cons=sd==null?null:sd===0?100:Math.min(100,Math.round(100/sd));
+  let h=`<h2>${esc(pname(pid))}</h2><p class="small muted" style="margin-top:2px">${t?'Playing off '+fHI(x.hi)+' ('+esc(x.note)+')':''} · ${hcpLine(P(pid))} · Trip WHS ${fHI(x.whs)}${trophies?` · <span title="${wins} title${wins===1?'':'s'}" style="letter-spacing:1px">${trophies}</span>`:''}</p>`;
+  h+=`<div class="stat"><div><b>${fm??'–'}</b><span>Form (last 5)</span></div><div><b>${trend==null?'–':(trend>0?'+':'')+trend}</b><span>vs career</span></div><div title="${sd==null?'Needs 3 rounds with points':'Standard deviation '+r1(sd)+' points over '+ptsL.length+' rounds'}"><b>${cons==null?'–':cons+'%'}</b><span>Consistency</span></div></div>`;
+  h+=`<p class="tiny muted" style="margin:-4px 4px 10px">Consistency is 100 ÷ the spread (standard deviation) of their Stableford points${sd!=null?`, ${r1(sd)} points over ${ptsL.length} rounds`:''}. Higher means steadier.</p>`;
   h+=profileRoastCard(pid);
   h+=`<div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
     lineChart([{name:'Trip index',color:C1,line:true,pts:ser.map(s=>({x:new Date(s.date+'T00:00').getTime(),y:s.v,tip:fmtDateY(s.date)+': index '+fHI(s.v)}))},
