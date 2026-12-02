@@ -70,6 +70,13 @@ body.chat #composer{display:block}
 .msg .bub{background:var(--paper);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:9px 13px;max-width:86%;font-size:19px;line-height:1.42;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
 .msg.mine .bub{background:var(--green);color:#fff;border-color:var(--green);border-radius:16px 16px 4px 16px}
 .msg .meta .tiny{font-size:13px}
+body.chat #view .small{font-size:17px;line-height:1.45}
+body.chat #view .tiny{font-size:14.5px}
+body.chat #view .seg2 button{font-size:15.5px}
+body.chat #view .card p,body.chat #view .card h3{font-size:18px}
+body.chat #view .banner{font-size:17px}
+body.chat #view .sec-title{font-size:14px}
+body.chat #view .btn.sm{font-size:15px}
 .msg .meta{display:flex;gap:4px;align-items:center;margin:3px 6px 0;flex-wrap:wrap}
 .react{border:1px solid var(--line);background:#fff;border-radius:99px;padding:2px 8px;font-size:15px;cursor:pointer}
 .react.on{background:#fbf3dc;border-color:#ecd9a5}
@@ -1835,7 +1842,7 @@ VIEWS.chat=()=>{const room=['help','ideas'].includes(UI.room)?UI.room:'club';con
    Anyone suggests and +1s. The owners are notified, and mark each one Done, Won't do or Can't do (with a note);
    the person who suggested it is told. "Copy for Claude" gives a reference (#abc123) to paste when asking for the change;
    once it's made, the reference goes in suggestions-done.txt and the app ticks it off by itself. */
-const IDEA_ST={done:['✅','Done'],wont:['🚫',"Won't do"],cant:['⛔',"Can't do"]};
+const IDEA_ST={done:['✅','Done'],cant:['😔',"Sorry, we're unable to make the change"],wont:['😔',"Sorry, we're unable to make the change"]};
 const ideaRef=id=>String(id).slice(0,6);
 const ideasAll=()=>Object.entries(S.suggestions||{}).map(([id,x])=>({...x,id})).filter(x=>x.text);
 const ideasOpen=()=>ideasAll().filter(x=>!x.status||x.status==='open');
@@ -1848,14 +1855,14 @@ function ideasView(){const all=ideasAll();const votes=x=>Object.keys(x.votes||{}
       <div class="tiny muted" style="margin-top:4px">${x.pid&&S.players[x.pid]?esc(short(x.pid)):'Someone'} · ${esc(fmtDate(ymdOf(new Date(x.ts))))}${IS_OWNER?` · <span title="Reference for Claude">#${esc(ideaRef(x.id))}</span>`:''}</div>
       ${st?`<div class="small" style="margin-top:6px"><b>${st[0]} ${st[1]}</b>${x.reply?': '+esc(x.reply):''}${x.decidedBy==='claude'?' <span class="tiny muted">(made by Claude)</span>':''}</div>`:''}
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${!st?`<button class="react ${mine?'on':''}" data-act="ideaVote" data-v="${x.id}">👍 ${v||''}</button>`:v?`<span class="tiny muted">👍 ${v}</span>`:''}
-        ${IS_OWNER&&!st?`<button class="btn sm" data-act="ideaSet" data-v="${x.id}" data-s="done">✅ Done</button><button class="btn sm sec" data-act="ideaSet" data-v="${x.id}" data-s="wont">🚫 Won't do</button><button class="btn sm sec" data-act="ideaSet" data-v="${x.id}" data-s="cant">⛔ Can't do</button><button class="btn sm ghost" data-act="ideaCopy" data-v="${x.id}">📋 Copy for Claude</button>`:''}
+        ${IS_OWNER&&!st?`<button class="btn sm" data-act="ideaSet" data-v="${x.id}" data-s="done">✅ Done</button><button class="btn sm sec" data-act="ideaSet" data-v="${x.id}" data-s="cant">😔 Sorry, unable</button><button class="btn sm ghost" data-act="ideaCopy" data-v="${x.id}">📋 Copy for Claude</button>`:''}
         ${IS_OWNER&&st?`<button class="btn sm ghost" data-act="ideaSet" data-v="${x.id}" data-s="open">↩️ Reopen</button>`:''}
         ${(!st&&x.pid===UI.me)||isAdmin()?`<button class="react add" data-act="ideaDel" data-v="${x.id}" aria-label="Delete">✕</button>`:''}</div></div>`};
-  let h=`<div class="card small" style="padding:10px 14px;background:#eef3f8">💡 <b>Got an idea for the Clubhouse?</b> Type it below. ${IS_OWNER?'You get a notification for each one. Mark it Done, Won\'t do or Can\'t do and they\'re told. Asking Claude? Use Copy for Claude and it gets ticked off once it\'s made.':'The owner gets a notification, and you\'ll hear back when it\'s done (or not). Give others\' ideas a 👍.'}</div>`;
+  let h=`<div class="card small" style="padding:10px 14px;background:#eef3f8">💡 <b>Got an idea for the Clubhouse?</b> Type it below. ${IS_OWNER?'You get a notification for each one. Mark it Done or Sorry, we\'re unable to make the change, and they\'re told. Asking Claude? Use Copy for Claude and it gets ticked off once it\'s made.':'The owner gets a notification, and you\'ll hear back when it\'s done (or not). Give others\' ideas a 👍.'}</div>`;
   if(!all.length)h+=`<div class="card empty"><div class="big">💡</div><p class="muted">No suggestions yet. Be the first.</p></div>`;
   if(open.length)h+=`<div class="sec-title">Open (${open.length})</div>`+open.map(card).join('');
   if(done.length)h+=`<div class="sec-title">✅ Done (${done.length})</div>`+done.map(card).join('');
-  if(no.length)h+=`<div class="sec-title">Not happening (${no.length})</div>`+no.map(card).join('');
+  if(no.length)h+=`<div class="sec-title">😔 Unable to make (${no.length})</div>`+no.map(card).join('');
   if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you suggest something.</div>`;
   return h}
 function ideaNotify(x,status,note){if(!x||!x.pid)return;const st=IDEA_ST[status];if(!st)return;const short_=String(x.text).slice(0,60)+(String(x.text).length>60?'…':'');
@@ -1918,7 +1925,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Kitty, Leaders.
 - Comps: nearest the pin and longest drive for each round, and the Hole in one kitty (every par 3 puts money in; an ace takes the lot).
 - Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Each trip has a currency (Trip manager › Details › Trip currency). To add an expense in another currency, pick the currency next to the amount: today's rate is filled in (change it to match your bank) and it's converted to the trip currency. Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
-19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here), How do I...? (this help desk) and 💡 Suggestions (type an idea for the app in the box at the bottom; others can 👍 it; the owner marks it Done, Won't do or Can't do and you're told).
+19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here), How do I...? (this help desk) and 💡 Suggestions (type an idea for the app in the box at the bottom; others can 👍 it; the owner marks it Done or Sorry, we're unable to make the change, and you're told).
 SETTINGS: buttons for each role: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money. Everyone can look at every role's settings; if you don't hold the role they're read only, with a note saying who can change them.
 - Admin: Players (edit a player, Retire from Tour), Courses (＋ Add, look up a course or scan its scorecard), Roles & members (assign roles, approve people asking to join), Chat (Claude spending, the monthly cap, an alert every US$5 or whatever amount the owner sets, and charging Claude spending to the trip: from a set number of months before the trip until the books are locked, split equally or by who used it; overlapping trips share the days they have in common; the A$ to US$ rate updates itself weekly, then daily from a week before the trip), Import, Clear test data.
 - Trip manager: Details (name, venue, dates, weather town), Players (Confirmed, TBC, Awaiting review, ＋ Add golfer), Rounds (＋ Add round, tee times; tap a round to change its course or tees), Delete trip.

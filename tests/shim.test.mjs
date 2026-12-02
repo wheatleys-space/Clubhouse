@@ -484,12 +484,12 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => personalTodos(curTrip(), UI.me).some(x => /1 suggestion to look at/.test(x[1]) && x[2] === 'goIdeas')), 'the owner gets a to-do: "1 suggestion to look at"');
   await pg.evaluate((id) => ACT.ideaVote({ dataset: { v: id } }), sid);
   await pg.waitForFunction((id) => (S.suggestions[id].votes || {}).pa, sid);
-  ok(await pg.evaluate(() => /👍 1/.test(ideasView()) && /📋 Copy for Claude/.test(ideasView()) && /✅ Done/.test(ideasView()) && /🚫 Won't do/.test(ideasView()) && /⛔ Can't do/.test(ideasView())), 'people can 👍 it, and the owner can mark it Done, Won\'t do or Can\'t do, or copy it for Claude');
-  await pg.evaluate((id) => { ACT.ideaSet({ dataset: { v: id, s: 'wont' } }); const f = document.querySelector('#sheet form[data-form=ideaDecide]'); f.note.value = 'Not this year'; window.__pushCalls = []; FORMS.ideaDecide(new FormData(f), f); }, sid);
-  await pg.waitForFunction((id) => S.suggestions[id].status === 'wont', sid);
+  ok(await pg.evaluate(() => /👍 1/.test(ideasView()) && /📋 Copy for Claude/.test(ideasView()) && /✅ Done/.test(ideasView()) && /😔 Sorry, unable/.test(ideasView()) && !/Won't do|Can't do/.test(ideasView())), 'people can 👍 it, and the owner can mark it Done or Sorry, unable, or copy it for Claude');
+  await pg.evaluate((id) => { ACT.ideaSet({ dataset: { v: id, s: 'cant' } }); const f = document.querySelector('#sheet form[data-form=ideaDecide]'); f.note.value = 'Not this year'; window.__pushCalls = []; FORMS.ideaDecide(new FormData(f), f); }, sid);
+  await pg.waitForFunction((id) => S.suggestions[id].status === 'cant', sid);
   if (process.env.SHOT15) { await pg.evaluate(() => { window.__fake.insert('suggestions', 'zz1', { pid: 'pb', text: 'Can we have a nearest the pin on every par 3?', ts: Date.now() - 86400000, status: 'open', votes: { pa: true, pc: true } }); window.__fake.insert('suggestions', 'zz2', { pid: 'pc', text: 'Dark mode please', ts: Date.now() - 2 * 86400000, status: 'done', reply: "It's in More", decidedBy: 'pa', decidedTs: Date.now() }); }); await pg.waitForTimeout(500); await pg.evaluate(() => { closeModal(); UI.tab = 'chat'; UI.room = 'ideas'; render(); window.scrollTo(0, 0); }); await pg.waitForTimeout(500); await pg.screenshot({ path: process.env.SHOT15 }); await pg.evaluate(() => { del('suggestions', 'zz1'); del('suggestions', 'zz2'); }); }
-  ok(await pg.evaluate(() => /Not happening \(1\)[\s\S]*🚫 Won't do<\/b>: Not this year/.test(ideasView())), 'marked Won\'t do with a note, it moves to Not happening');
-  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => /Your suggestion "Add a putting contest": 🚫 Won't do. Not this year/.test(e.text) && e.only.join() === 'pa')), null, { timeout: 6000 });
+  ok(await pg.evaluate(() => /Unable to make \(1\)[\s\S]*😔 Sorry, we're unable to make the change<\/b>: Not this year/.test(ideasView())), 'marked Sorry, unable with a note, it moves to Unable to make');
+  await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'alerts' && c.events.some(e => /Your suggestion "Add a putting contest": 😔 Sorry, we're unable to make the change. Not this year/.test(e.text) && e.only.join() === 'pa')), null, { timeout: 6000 });
   ok(true, 'the person who suggested it is told');
   // Claude ticks it off through suggestions-done.txt
   await pg.evaluate((id) => ACT.ideaSet({ dataset: { v: id, s: 'open' } }), sid);
