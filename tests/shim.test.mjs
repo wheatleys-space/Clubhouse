@@ -622,6 +622,8 @@ async function page(live, noSession) {
     const hv = UI.hcpView; UI.hcpView = 'hist'; const hc = VIEWS.handicaps ? VIEWS.handicaps() : ''; UI.hcpView = hv; const av = UI.anView; UI.anView = 'rounds'; const fg = profileBody('pc'); UI.anView = av; delete S.hrounds.lk1; delete S.hrounds.lk2;
     return (!hc || (/Orphan Park/.test(hc) && !/Linked Links/.test(hc) && /linked to a trip/.test(hc))) && new RegExp('Linked Links</b> <span class="tiny muted"> · ' + t.name.replace(/[()]/g, '.')).test(fg) && /Orphan Park[\s\S]{0,120}not linked/.test(fg); }), 'linked historic rounds show their trip in Form Guide › Rounds; Handicaps › Historic rounds only lists the unlinked ones');
 
+  ok(await pg.evaluate(() => { const ts = new Date('2026-12-03T05:12:00Z').getTime(); return stamp(ts) === '3 Dec, 4:12pm' && /2025/.test(stamp(new Date('2025-03-01T01:00:00Z').getTime())) && stamp(null) === ''; }), 'decisions and transactions are stamped with the date and time (Sydney time)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
