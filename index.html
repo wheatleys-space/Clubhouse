@@ -1889,7 +1889,7 @@ Only use the guide below. If the guide doesn't cover it, say you're not sure, su
 const APP_GUIDE=`THE CLUBHOUSE: HOW IT WORKS
 Bottom tabs: Me, Golf, Hall, Betting, Money, 19th Hole, Settings, More. The trip picker and "Who are you?" are at the top.
 ME: your to-do list, your next round, leaderboard top 3, your money position, your bets and Calcutta, weather, coming up, and "My weekend in stats" once golf starts. Tap a to-do to go straight to it.
-GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Analysis, Records, Social, Golf IDs.
+GOLF: buttons along the top: Handicaps, Groups, Scores, Leaderboard, Form Guide (each golfer's form, rounds, handicap and results), Records, Social, Golf IDs.
 - Scores: pick the round, then the row of buttons under it: ⛳ Hole (one hole at a time with ‹ › arrows), 📋 Card (the whole card), 📊 Stats, and 👥 Group (n): who you're scoring for. It's set automatically to your group in the draw for that round (or just you if no groups are drawn); only the trip manager or an admin can change it, for example to score for another group. Enter gross strokes; also putts, fairway hit (tap to cycle hit/missed/blank), bunkers and lost balls. 📍 GPS gives distances to the green and hazards; on the longest drive hole tap Hit shot on the tee then At my ball and the drive is saved. The 📊 Stats button shows round stats for everyone: highlights, a scoring table (swipe across) and hole by hole.
 - Scores can only be entered from the day of the round (Test mode is always open).
 - Nearest the pin is entered in feet and only counts if you hit the green; longest drive in metres and only if you hit the fairway.
@@ -2338,7 +2338,7 @@ document.addEventListener('click',e=>{const gb=e.target.closest&&e.target.closes
 VIEWS.score=()=>{
   const t=curTrip();if(!t)return noTrip();
   const gv=['groups','hcp','leaderboard','analysis','records','social','gaids'].includes(UI.golfView)?UI.golfView:'scores';const gc=(k,l,x)=>`<button class="chip ${gv===k?'on':''}" data-act="golfView" data-v="${k}">${l}${x||''}</button>`;
-  const gtab=`<div class="golfnav g4">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Analysis')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}</div>`;
+  const gtab=`<div class="golfnav g4">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}</div>`;
   if(UI.golfView==='groups')return gtab+VIEWS.groups();
   if(UI.golfView==='hcp')return gtab+VIEWS.handicaps();
   if(UI.golfView==='leaderboard')return gtab+VIEWS.leaderboard();
@@ -2690,7 +2690,7 @@ VIEWS.profile=()=>{const pid=UI.profile;if(!S.players[pid])return back();return 
 VIEWS.analysis=()=>{
   const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
   const pid=S.players[UI.anPid]?UI.anPid:(S.players[UI.me]?UI.me:ids[0]);
-  let h=back()+`<h2 style="margin-bottom:8px">Golfer analysis</h2><label class="f"><span>Golfer</span><select data-act-change="anPick">${ids.map(id=>`<option value="${id}" ${id===pid?'selected':''}>${esc(pname(id))}</option>`).join('')}</select></label>`;
+  let h=back()+`<h2 style="margin-bottom:8px">Form Guide</h2><label class="f"><span>Golfer</span><select data-act-change="anPick">${ids.map(id=>`<option value="${id}" ${id===pid?'selected':''}>${esc(pname(id))}</option>`).join('')}</select></label>`;
   return pid?h+profileBody(pid):h+`<div class="card muted">No players yet.</div>`;
 };
 
@@ -2804,7 +2804,7 @@ function profileBody(pid){
   let h=`<h2>${esc(pname(pid))}</h2><p class="small muted" style="margin-top:2px">${t?'Playing off '+fHI(x.hi)+' ('+esc(x.note)+')':''} · ${hcpLine(P(pid))} · Trip WHS ${fHI(x.whs)}${trophies?` · <span title="${wins} title${wins===1?'':'s'}" style="letter-spacing:1px">${trophies}</span>`:''}</p>`;
   h+=`<div class="stat"><div><b>${fm??'–'}</b><span>Form (last 5)</span></div><div><b>${trend==null?'–':(trend>0?'+':'')+trend}</b><span>vs career</span></div><div title="${cons==null?'Needs 5 rounds with points':nIn+' of '+ptsL.length+' rounds within 4 points of their average'}"><b>${cons==null?'–':cons+'%'}</b><span>Consistency</span></div></div>`;
   h+=`<p class="tiny muted" style="margin:-4px 4px 10px">Consistency: ${cons==null?`the share of rounds within 4 points of their average, once they have 5 rounds with points (${ptsL.length} so far)`:`<b>${nIn} of ${ptsL.length}</b> rounds within 4 points of their ${r1(mean)} average`}. Higher means steadier.</p>`;
-  h+='<!--G:roast-->'+profileRoastCard(pid);
+  h+=profileRoastCard(pid);
   h+=`<!--G:hcp--><div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
     lineChart([{name:'Trip index',color:C1,line:true,pts:ser.map(s=>({x:new Date(s.date+'T00:00').getTime(),y:s.v,tip:fmtDateY(s.date)+': index '+fHI(s.v)}))},
       {name:'Round differential',color:C2,line:false,pts:recs.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.d,tip:fmtDateY(r.date)+' · '+r.src+': differential '+r.d}))}],{label:'Handicap history'})+`</div>`;
@@ -2820,7 +2820,7 @@ function profileBody(pid){
   h+=`<!--G:rounds--><div class="sec-title">Rounds (${recs.length})</div>`+(recs.length?`<p class="tiny muted" style="margin:0 4px 8px;display:flex;gap:12px;flex-wrap:wrap"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--fairway,#2f8f4e)"></span> Counts (best ${kUse})</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red,#c2412d)"></span> Not counted</span><span>No dot: not in the last ${pool.length||20}</span></p><div class="card flush list">`+recs.map(r=>`<div class="item" style="gap:10px">${dot(r)}<div class="grow" style="min-width:0"><b>${esc(cleanCourse(r.src)||'Round')}</b>${r.trip?` <span class="tiny muted">· ${esc(r.trip)}</span>`:r.kind==='hist'?' <span class="tiny muted">· historic</span>':''}<div class="tiny muted">${r.date?esc(fmtDateY(r.date)):'No date'}${r.ags!=null?' · AGS '+r.ags:''}${r.pts!=null?' · '+r.pts+' pts':''}${r.cr!=null?' · CR '+r1(r.cr)+' / '+r.sl:''}</div></div><div class="amt">${r.d}</div></div>`).join('')+`</div><p class="tiny muted" style="margin:6px 4px 10px">Every completed 18-hole round on record, newest first: trip rounds and historic rounds. The number on the right is the round's differential.</p>`:'<div class="card muted small">No completed rounds yet.</div>');
   h+=`<!--G:hcp--><button class="btn sec block" data-act="newRequest" data-p="${pid}" style="margin-top:12px">Request a handicap change</button>`;
   if(isCommittee()&&t&&tripPlayers(t).includes(pid))h+=`<!--G:hcp--><button class="btn block" data-act="adjust" data-p="${pid}" style="margin-top:8px">Committee: adjust handicap</button>`;
-  return subBtns(h,[['pts','⛳ Points'],['rounds','📋 Rounds'],['hcp','📐 Handicap'],['results','🏆 Results'],['holes','🕳️ Holes'],['money','💰 Money'],['roast','🎤 Roast']],'anView');
+  return subBtns(h,[['pts','⛳ Points'],['rounds','📋 Rounds'],['hcp','📐 Handicap'],['results','🏆 Results'],['holes','🕳️ Holes'],['money','💰 Money']],'anView');
 }
 
 function analysisExtras(pid,t){
@@ -4327,7 +4327,7 @@ async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;
   const {error}=await window.ClubhouseSupabase.rpc('push_subscribe',{p_sub:sub.toJSON()});if(error)throw error;
   PUSH.on=true;lsFlag(PUSH_OFF,false);if(!PREFS.push)prefsSave({push:{...PUSH_DEFAULTS}})}
 function modalPush(){lsFlag(PUSH_ASKED,true);openModal(mHead('🔔 Phone notifications')+pushCard().replace('<h3>Phone notifications</h3>','')+`<button class="btn ghost block" style="margin-top:8px" data-act="pushLater">Not now</button>`)}
-ACT.subView=(el)=>{UI[el.dataset.k]=el.dataset.v;saveNav();window.scrollTo(0,0);render()};
+ACT.subView=(el)=>{UI[el.dataset.k]=el.dataset.v;saveNav();render()};
 ACT.keepTest=()=>{const t=curTrip();if(!t||!isAdmin())return;saveTrip(t,{testCleared:Date.now()});toast('Kept. No more reminders for '+t.name)};
 ACT.retire=(el)=>{const id=el.dataset.v;if(!id||!S.players[id])return;if(!(isAdmin()||id===UI.me))return toast('Only an admin or the golfer can do this');const me=id===UI.me;const r=isRetired(id);
   const nm=short(id);const go=()=>{const p={...S.players[id]};if(r)delete p.retired;else p.retired=Date.now();put('players',id,p);closeModal();

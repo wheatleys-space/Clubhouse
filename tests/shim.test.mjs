@@ -600,6 +600,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const keep = roundRecords; const fake = Array.from({ length: 25 }, (_, i) => ({ date: '2025-' + String(12 - Math.floor(i / 2)).padStart(2, '0') + '-' + String(20 - (i % 2)).padStart(2, '0'), d: 10 + (i * 7) % 13, src: 'C' + i, pts: 30, ags: 90, cr: 72, sl: 113, kind: 'hist' })); roundRecords = () => fake; UI.anView = 'rounds'; const h = profileBody('pa'); roundRecords = keep; UI.anView = null;
     const g = (h.match(/title="Counts in the handicap"/g) || []).length, r = (h.match(/title="In the last 20 but not counted"/g) || []).length; return g === 8 && r === 12; }), 'Rounds: of 25 rounds, the last 20 get a dot: the best 8 green, the other 12 red, the oldest 5 none');
 
+  ok(await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'analysis'; UI.anPid = 'pa'; render(); const h = document.querySelector('main').innerHTML; const ok1 = /data-v="analysis"[^>]*>Form Guide</.test(h) && /<h2[^>]*>Form Guide<\/h2>/.test(h) && !/data-v="roast"/.test(h); const noJump = !/scrollTo/.test(ACT.subView.toString()); UI.anView = null; UI.tab = 'me'; render(); return ok1 && noJump; }), 'Analysis is now Form Guide, the roast sits above its buttons, and tapping a button doesn\'t jump to the top');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
