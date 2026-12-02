@@ -484,7 +484,7 @@ function testFill(rid,mode,aces){const t=curTrip();const rd=roundOf(t,rid);if(!r
       if(par>3)fw[i]=R2()<0.62-0.25*sk?1:0;
       lo[i]=R2()<0.03+0.08*sk?1:0;bu[i]=R2()<0.12+0.08*sk?(R2()<0.15?2:1):0;
       let pt=v===1?0:(()=>{const r=R2();return r<0.18?1:r<0.8?2:r<0.97?3:4})();pt=Math.min(pt,Math.max(0,v-1-bu[i]-lo[i]));if(v>1&&pt<1)pt=1;pu[i]=pt});
-    const cx={};[['ntp',()=>Math.random()<.6?Math.round((2+Math.random()*40)*10)/10:'miss'],['ld',()=>Math.random()<.6?Math.round(200+Math.random()*90):'miss']].forEach(([kk,f])=>{const h=feat(t,kk)?compHole(t,rd,kk):null;if(h!=null&&g[h]!=null&&c[kk]==null)cx[kk]=f()});
+    const cx={};[['ntp',()=>Math.round((2+Math.random()*40)*10)/10],['ld',()=>Math.random()<.6?Math.round(200+Math.random()*90):'miss']].forEach(([kk,f])=>{const h=feat(t,kk)?compHole(t,rd,kk):null;if(h!=null&&g[h]!=null&&c[kk]==null)cx[kk]=f()});
     if(AMB&&!teamG[tk])teamG[tk]=g.slice();
     put('scores',k,{...c,...cx,scorer:c.scorer||p,gross:g,at,fw,putts:pu,bunkers:bu,lost:lo,ts:Date.now()});n++});
   toast(`Filled scores for ${n} golfers`)}
@@ -1460,11 +1460,18 @@ function modalFeat(g){const t=curTrip();const G=FEAT_GROUPS[g];if(!t||!G||!canFe
 function compCfg(t){const c=t.comps||{};return {ntpFee:c.ntpFee!=null?+c.ntpFee:5,ldFee:c.ldFee!=null?+c.ldFee:5,aceFee:c.aceFee!=null&&c.aceVer===2?+c.aceFee:2.5}}
 function compHole(t,rd,kind){const k=kind==='ntp'?'ntpHole':'ldHole';if(rd[k]!=null&&rd[k]!=='')return +rd[k];if(rd[k]==='')return null;
   const want=kind==='ntp'?3:5;const i=(rd.par||[]).findIndex(p=>p===want);return i>=0&&!rd.parUnknown?i:null}
+/* Nearest the pin, worked out from the card: shots to reach the green = score minus putts.
+   Hole in one: 0 ft. Picked up: missed the green. On in 1: they hit the green, so a distance is needed.
+   On in 2 or more: missed the green. No putts yet: can't tell. */
+function ntpAuto(t,rd,pid,i){const s=S.scores[cid(t.id,rd.id,pid)]||{};const g=(s.gross||[])[i];if(g==null)return null;
+  if(g===0)return {v:'miss',why:'picked up'};if(g===1)return {v:0,why:'hole in one'};const pt=(s.putts||[])[i];if(pt==null)return null;
+  const on=g-pt;return on<=1?{v:'on',why:'on the green off the tee'}:{v:'miss',why:'on in '+on}}
+function ntpValue(t,rd,pid,i,v){const a=ntpAuto(t,rd,pid,i);if(!a)return v;if(a.v==='on')return typeof v==='number'?v:null;return a.v}
 function compEntry(t,rd,pid,kind){const c=S.scores[cid(t.id,rd.id,pid)];if(!c)return undefined;const v=c[kind];return v}
 function compBoard(t,rd,kind){if(!feat(t,kind))return null;const hole=compHole(t,rd,kind);if(hole==null)return null;const fee=compCfg(t)[kind+'Fee'];
   const entrants=tripPlayers(t).filter(p=>!notPlayed(t,rd.id,p)&&calcCard(t,rd.id,p).holes>0);
   const rows=entrants.map(p=>{const cc=calcCard(t,rd.id,p);const played=cc.gross[hole]!=null;let v=compEntry(t,rd,p,kind);
-    if(kind==='ld'&&cc.fw[hole]===0)v='na';return {pid:p,played,v,ok:typeof v==='number'&&v>=0}});
+    if(kind==='ld'&&cc.fw[hole]===0)v='na';if(kind==='ntp')v=ntpValue(t,rd,p,hole,v);return {pid:p,played,v,ok:typeof v==='number'&&v>=0}});
   const ok=rows.filter(r=>r.ok).sort((a,b)=>kind==='ntp'?a.v-b.v:b.v-a.v);
   const best=ok.length?ok[0].v:null;const winners=best==null?[]:ok.filter(r=>r.v===best).map(r=>r.pid);
   const done=roundComplete(t,rd.id);const pot=fee*entrants.length;
@@ -1539,12 +1546,15 @@ VIEWS.comps=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick a 
   h+=`<p class="tiny muted" style="margin:0 4px">Everyone who plays the round is in. Distances are entered on the scorecard for that hole, or tap a name here to fix one. Winner takes the pot; ties split it. Settles when the round is complete.</p>`;
   return h};
 function modalCompEdit(kind,rid,pid){const t=curTrip();const rd=roundOf(t,rid);const v=compEntry(t,rd,pid,kind);const isN=kind==='ntp';
+  const A=isN?ntpAuto(t,rd,pid,compHole(t,rd,'ntp')):null;
+  if(A&&A.v!=='on')return openModal(mHead('🎯 Nearest the pin · '+short(pid))+`<p class="small" style="margin-top:0">${A.v===0?'<b>0 ft</b>: a hole in one! 🎉':'<b>Missed the green</b> ('+esc(A.why)+').'}</p><p class="tiny muted">Worked out from the score and putts on the card. If that's wrong, fix the score or putts on the card.</p>`);
   openModal(mHead((isN?'🎯 Nearest the pin':'🚀 Longest drive')+' · '+short(pid))+`<form data-form="compEdit" data-k="${kind}" data-r="${rid}" data-p="${pid}"><label class="f"><span>${isN?'Feet from the pin':'Drive in metres'}</span><input type="number" name="v" min="0" step="0.5" inputmode="decimal" value="${typeof v==='number'?v:''}"></label>
-  <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="miss" ${v==='miss'||v==='na'?'checked':''} style="width:auto"> <span style="margin:0">${isN?'Missed the green':'Missed the fairway'}</span></label><button class="btn block" type="submit">Save</button></form>`)}
+  <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="miss" ${v==='miss'||v==='na'?'checked':''} style="width:auto"> <span style="margin:0">${isN?'Missed the green':'Missed the fairway'}</span></label>${A?'<p class="tiny muted" style="margin-top:-4px">The card says they were on the green off the tee, so a miss won\'t count. Leave it blank for no distance.</p>':''}<button class="btn block" type="submit">Save</button></form>`)}
 function compInputRow(t,rd,pid,i){let h='';
   [['ntp','🎯 Nearest the pin','ft','Feet','Missed green'],['ld','🚀 Longest drive','m','Metres','Fairway missed']].forEach(([k,lab,u,ph,missLbl])=>{if(!feat(t,k)||compHole(t,rd,k)!==i)return;const c=calcCard(t,rd.id,pid);let v=compEntry(t,rd,pid,k);
-    const naFw=k==='ld'&&c.fw[i]===0;
-    h+=`<div class="comprow"><span class="lbl">${lab}</span>${naFw?'<span class="muted small">Missed fairway</span>':`<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="${ph}" value="${typeof v==='number'?v:''}" data-change="compVal" data-k="${k}" data-p="${pid}" data-r="${rd.id}"><span class="small muted">${u}</span><button class="btn sm ${v==='miss'||v==='na'?'':'sec'}" data-act="compMiss" data-k="${k}" data-p="${pid}" data-r="${rd.id}">${missLbl}</button>`}</div>`});
+    const naFw=k==='ld'&&c.fw[i]===0;const A=k==='ntp'?ntpAuto(t,rd,pid,i):null;
+    if(A&&A.v!=='on'){h+=`<div class="comprow"><span class="lbl">${lab}</span><span class="small ${A.v===0?'':'muted'}">${A.v===0?'<b>0 ft</b> · hole in one! 🎉':'Missed green ('+esc(A.why)+')'}</span></div>`;return}
+    h+=`<div class="comprow"><span class="lbl">${lab}</span>${naFw?'<span class="muted small">Missed fairway</span>':A?`<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="${ph}" value="${typeof v==='number'?v:''}" data-change="compVal" data-k="${k}" data-p="${pid}" data-r="${rd.id}"><span class="small muted">${u}</span><span class="tiny" style="color:var(--gold,#b8860b);flex-basis:100%">On the green off the tee: enter the distance${typeof v==='number'?'':' (or it goes down as no distance)'}</span>`:`<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="${ph}" value="${typeof v==='number'?v:''}" data-change="compVal" data-k="${k}" data-p="${pid}" data-r="${rd.id}"><span class="small muted">${u}</span><button class="btn sm ${v==='miss'||v==='na'?'':'sec'}" data-act="compMiss" data-k="${k}" data-p="${pid}" data-r="${rd.id}">${missLbl}</button>`}</div>`});
   return h}
 /* Scores open on the day of the round (Test mode is always open, for trying things out). */
 const scoreClosed=rd=>!TEST&&!!(rd&&rd.date)&&todayStr()<rd.date;
