@@ -597,6 +597,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const keep = roundRecords; roundRecords = () => [{ date: '2026-08-03', d: 10.4, src: 'Horizons', trip: 'Port Stephens Aug 2026', pts: 38, gross: 84, ags: 84, cr: 71.7, sl: 134, kind: 'trip' }, { date: '2016-03-18', d: 26.4, src: 'Launceston Golf Club (White)', pts: 24, gross: 99, ags: 99, cr: 71, sl: 120, kind: 'hist' }]; UI.anView = 'rounds'; const h = profileBody('pa'); UI.anView = null; const d = profileBody('pa'); roundRecords = keep;
     return /data-k="anView" data-v="rounds"/.test(h) && /data-k="anView" data-v="hcp"/.test(h) && /Rounds \(2\)[\s\S]*<b>Horizons<\/b>[\s\S]*Port Stephens Aug 2026[\s\S]*3 Aug 2026 · AGS 84 · 38 pts · CR 71.7 \/ 134[\s\S]*10.4[\s\S]*Launceston Golf Club \(White\)[\s\S]*historic/.test(h) && !/Rounds \(2\)/.test(d) && /Stableford points/.test(d); }), 'Golfer analysis is split into buttons, and Rounds lists every round in the Historic rounds format');
 
+  ok(await pg.evaluate(() => { const keep = roundRecords; const fake = Array.from({ length: 25 }, (_, i) => ({ date: '2025-' + String(12 - Math.floor(i / 2)).padStart(2, '0') + '-' + String(20 - (i % 2)).padStart(2, '0'), d: 10 + (i * 7) % 13, src: 'C' + i, pts: 30, ags: 90, cr: 72, sl: 113, kind: 'hist' })); roundRecords = () => fake; UI.anView = 'rounds'; const h = profileBody('pa'); roundRecords = keep; UI.anView = null;
+    const g = (h.match(/title="Counts in the handicap"/g) || []).length, r = (h.match(/title="In the last 20 but not counted"/g) || []).length; return g === 8 && r === 12; }), 'Rounds: of 25 rounds, the last 20 get a dot: the best 8 green, the other 12 red, the oldest 5 none');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
