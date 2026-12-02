@@ -626,8 +626,12 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const t = { id: 'tx', rounds: [] }; const rd = { id: 'rx' }; const set = (g, pt) => { S.scores[cid('tx', 'rx', 'pa')] = { gross: [g], putts: [pt] }; return ntpAuto(t, rd, 'pa', 0); };
     const r = [set(3, 2), set(2, 1), set(1, null), set(0, null), set(4, 2), set(3, 1), set(3, null)]; delete S.scores[cid('tx', 'rx', 'pa')];
-    return r[0].v === 'on' && r[1].v === 'on' && r[2].v === 0 && r[3].v === 'miss' && r[4].v === 'miss' && r[5].v === 'miss' && r[5].why === 'on in 2' && r[6] === null; }), 'nearest the pin is worked out from the card: 3 with 2 putts or 2 with 1 putt = on the green, ace = 0 ft, pick-up or on in 2+ = missed green');
+    return r[0].v === 'on' && r[1].v === 'on' && r[2].v === 0 && r[3].v === 'miss' && r[4].v === 'miss' && r[5].v === 'miss' && r[5].why === 'on in 2' && r[6].v === 'miss' && r[6].noPutts; }), 'nearest the pin is worked out from the card: only green in regulation (3 with 2 putts, 2 with 1 putt) can have a distance; ace = 0 ft; pick-up, on in 2+ or no putts = missed green');
   ok(await pg.evaluate(() => { const t = { id: 'tx', rounds: [] }; const rd = { id: 'rx' }; S.scores[cid('tx', 'rx', 'pa')] = { gross: [3], putts: [2] }; const a = ntpValue(t, rd, 'pa', 0, 'miss'), b = ntpValue(t, rd, 'pa', 0, 12.5); S.scores[cid('tx', 'rx', 'pa')] = { gross: [3], putts: [1] }; const c = ntpValue(t, rd, 'pa', 0, 12.5); delete S.scores[cid('tx', 'rx', 'pa')]; return a === null && b === 12.5 && c === 'miss'; }), 'on the green with no distance counts as no distance; a distance on a hole the card says missed the green does not count');
+
+  ok(await pg.evaluate(() => { const t = curTrip(), rd = rounds(t)[0]; const h = compHole(t, rd, 'ld'); if (h == null || !feat(t, 'ld')) return true; const pid = tripPlayers(t)[0]; const k = cid(t.id, rd.id, pid); const c = S.scores[k];
+    const set = f => { const fw = Array(18).fill(null); fw[h] = f; S.scores[k] = { pid, gross: Array(18).fill(4), putts: Array(18).fill(2), fw, ld: 250 }; const b = compBoard(t, rd, 'ld'); return (b.rows.find(r => r.pid === pid) || {}).v; };
+    const hit = set(1), miss = set(0), none = set(null); if (c) S.scores[k] = c; else delete S.scores[k]; return hit === 250 && miss === 'na' && none === 'nofw'; }), 'longest drive only counts when the fairway was hit; missed = Missed fairway, not recorded = Fairway not recorded');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
