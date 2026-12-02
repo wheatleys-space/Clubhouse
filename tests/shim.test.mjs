@@ -602,7 +602,7 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'analysis'; UI.anPid = 'pa'; render(); const h = document.querySelector('main').innerHTML; const ok1 = /data-v="analysis"[^>]*>Form Guide</.test(h) && /<h2[^>]*>Form Guide<\/h2>/.test(h) && !/data-v="roast"/.test(h); const noJump = !/scrollTo/.test(ACT.subView.toString()); UI.anView = null; UI.tab = 'me'; render(); return ok1 && noJump; }), 'Analysis is now Form Guide, the roast sits above its buttons, and tapping a button doesn\'t jump to the top');
 
-  ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'betting'; const h = VIEWS.settings(); UI.setTab = st; return /<input type="range" name="margin" min="0" max="25" step="1"/.test(h) && /Bookie margin: <b class="mgv"/.test(h); }), 'the bookie margin is a slider from 0% to 25%');
+  ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'betting'; const h = VIEWS.settings(); UI.setTab = st; return /<input[^>]*type="range" name="margin" min="0" max="25" step="1"/.test(h) && /Bookie margin: <b class="mgv"/.test(h); }), 'the bookie margin is a slider from 0% to 25%');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
