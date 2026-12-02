@@ -633,6 +633,18 @@ async function page(live, noSession) {
     const set = f => { const fw = Array(18).fill(null); fw[h] = f; S.scores[k] = { pid, gross: Array(18).fill(4), putts: Array(18).fill(2), fw, ld: 250 }; const b = compBoard(t, rd, 'ld'); return (b.rows.find(r => r.pid === pid) || {}).v; };
     const hit = set(1), miss = set(0), none = set(null); if (c) S.scores[k] = c; else delete S.scores[k]; return hit === 250 && miss === 'na' && none === 'nofw'; }), 'longest drive only counts when the fairway was hit; missed = Missed fairway, not recorded = Fairway not recorded');
 
+  ok(await pg.evaluate(() => { const t = { id: 'tx', rounds: [] }; const rd = { id: 'rx', par: [3] }; const set = (g, pt) => { S.scores[cid('tx', 'rx', 'pa')] = { gross: [g], putts: [pt] }; return ntpAuto(t, rd, 'pa', 0).v; };
+    const r = [set(4, 3), set(5, 4), set(6, 5), set(5, 3), set(4, 2)]; delete S.scores[cid('tx', 'rx', 'pa')]; return r[0] === 'on' && r[1] === 'on' && r[2] === 'on' && r[3] === 'miss' && r[4] === 'miss'; }), 'any green in regulation counts for nearest the pin: 4 with 3 putts, 5 with 4 putts (and 5 with 3 putts is a miss)');
+  ok(await pg.evaluate(() => { const t = curTrip(), rd = rounds(t)[0]; const g = tripPlayers(t).slice(0, 3); const save = g.map(p => [p, S.scores[cid(t.id, rd.id, p)]]); const rg = holeRange(rd);
+    const fill = n => g.forEach(p => { const gross = Array(18).fill(null); rg.slice(0, n).forEach(i => { gross[i] = 4; }); S.scores[cid(t.id, rd.id, p)] = { pid: p, gross, putts: Array(18).fill(null), at: Array(18).fill(0) }; });
+    const oldG = UI.group, oldK = UI.groupKey, oldH = UI.hole, oldR = UI.roundId; UI.roundId = rd.id; UI.group = g.slice(); UI.groupKey = grpKey(t, rd.id); LOCAL_SCORE_TS = 0; HF.key = null; HF.at = 0;
+    fill(4); scoreInner(t); const open5 = UI.hole === rg[4] + 1;           // opening the card after Ian scored 4 holes shows the 5th
+    fill(5); scoreInner(t); const follow = UI.hole === rg[5] + 1;           // Ian finishes the 5th: everyone moves on to the 6th
+    UI.hole = rg[1] + 1; fill(6); scoreInner(t); const stay = UI.hole === rg[1] + 1;   // someone looking back at the 2nd isn't moved
+    UI.hole = rg[6] + 1; scoreInner(t); LOCAL_SCORE_TS = Date.now(); fill(7); scoreInner(t); const scorer = UI.hole === rg[6] + 1;   // the scorer moves on themselves
+    save.forEach(([p, c]) => { if (c) S.scores[cid(t.id, rd.id, p)] = c; else delete S.scores[cid(t.id, rd.id, p)]; }); UI.group = oldG; UI.groupKey = oldK; UI.hole = oldH; UI.roundId = oldR; LOCAL_SCORE_TS = 0; HF.key = null;
+    return open5 && follow && stay && scorer; }), "Hole view follows the group: opening it after someone scored holes 1-4 shows the 5th, it moves on as they score, and looking back isn't interrupted");
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

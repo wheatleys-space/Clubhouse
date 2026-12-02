@@ -376,7 +376,8 @@ function saveUI(){lsSet(LS_UI,{nameMode:UI.nameMode,tripId:UI.tripId,roundId:UI.
 
 /* ---------- data layer ---------- */
 const timers={},chains={},dirty=new Set();
-function put(col,id,data,debounce=0){
+let LOCAL_SCORE_TS=0;
+function put(col,id,data,debounce=0){if(col==='scores')LOCAL_SCORE_TS=Date.now();
   S[col]={...S[col],[id]:data};schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live'){toast('Still connecting, try again in a moment');return Promise.resolve()}
@@ -2492,12 +2493,23 @@ function roundStats(t,rd){const R=holeRange(rd);const stroke=isStroke(t);
     if(hs.length>1)h+=`<p class="small" style="margin:0 4px 8px">Toughest: <b>the ${ord(hard.i+1)}</b> (${fPar(Math.round((hard.avg-hard.par)*10)/10)} on average) · Easiest: <b>the ${ord(easy.i+1)}</b> (${fPar(Math.round((easy.avg-easy.par)*10)/10)})</p>`;
     h+=`<div class="card flush"><table><thead><tr><th>Hole</th><th class="num">Par</th><th class="num">Index</th><th class="num">Avg</th><th class="num">vs par</th><th class="num">🐦</th><th class="num">Dbl+</th></tr></thead><tbody>${hs.map(x=>{const d=Math.round((x.avg-x.par)*10)/10;return `<tr><td>${x.i+1}</td><td class="num">${x.par}</td><td class="num small">${x.si}</td><td class="num">${x.avg.toFixed(1)}</td><td class="num ${d>0?'neg-amt':d<0?'pos-amt':''}">${d===0?'E':fPar(d)}</td><td class="num small">${dash(x.bir)}</td><td class="num small">${dash(x.blow)}</td></tr>`}).join('')}</tbody></table></div>`}
   return h}
+/* Hole view follows the group: when someone else in the group enters scores and the hole you were on
+   is finished for everyone, you move on to the next hole too. Opening the scorecard goes straight to the group's next hole.
+   Looking back at an earlier hole isn't interrupted, and the person scoring moves on themselves (so they can still fix a score). */
+function groupNextHole(t,rd){const rg=holeRange(rd);const g=(UI.group||[]).length?UI.group:[];if(!g.length)return null;const k=rg.find(i=>g.some(p=>calcCard(t,rd.id,p).gross[i]==null));return k==null?null:k}
+function holeFollow(t,rd){if(!rd)return;const key=t.id+'|'+rd.id+'|'+(UI.group||[]).join(',');const nx=groupNextHole(t,rd);const prev=HF.key===key?HF.nx:undefined;
+  const fresh=HF.key!==key||Date.now()-HF.at>60000;
+  if(fresh){if(nx!=null&&Date.now()-LOCAL_SCORE_TS>8000)UI.hole=nx+1}
+  else if(prev!=null&&nx!=null&&nx!==prev&&UI.hole-1===prev&&Date.now()-LOCAL_SCORE_TS>8000){UI.hole=nx+1;if(typeof toast==='function')toast('⛳ On to the '+ord(nx+1))}
+  HF.key=key;HF.nx=nx;HF.at=Date.now()}
+const HF={key:null,nx:null,at:0};
 function scoreInner(t){
   const rs=rounds(t);if(!rs.length)return VIEWS.board();
   if(!roundOf(t,UI.roundId)){const lr=liveRound(t)||rs.find(r=>!roundComplete(t,r.id))||rs[0];UI.roundId=lr.id}
   const rd=roundOf(t,UI.roundId);if(rd&&!holeRange(rd).includes(UI.hole-1))UI.hole=holeRange(rd)[0]+1;
   if(UI.groupKey!==grpKey(t,rd.id))autoGroup(t,rd.id);
   UI.group=UI.group.filter(p=>tripPlayers(t).includes(p));
+  holeFollow(t,rd);
   if(!UI.group.length&&UI.me&&tripPlayers(t).includes(UI.me))autoGroup(t,rd.id);
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="pickRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':''}</button>`).join('')}</div>`;
   {const sv=['card','stats'].includes(UI.scoreView)?UI.scoreView:'hole';const vc=(k,l)=>`<button class="chip ${sv===k?'on':''}" data-act="scoreViewSet" data-v="${k}">${l}</button>`;
