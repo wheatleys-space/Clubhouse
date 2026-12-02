@@ -604,6 +604,8 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'betting'; const h = VIEWS.settings(); UI.setTab = st; return /<input[^>]*type="range" name="margin" min="0" max="25" step="1"/.test(h) && /Bookie margin: <b class="mgv"/.test(h); }), 'the bookie margin is a slider from 0% to 25%');
 
+  ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = k => h.indexOf(k); return i('Betting rules') > -1 && i('My stakes') > -1 && i('Odds update live from scores, handicaps') > -1 && i('1. PICK A COURSE') > i('Betting rules') && i('1. PICK A COURSE') > i('My stakes') && i('1. PICK A COURSE') > i('Odds update live from scores, handicaps') && i('2. PICK A POSITION') < i('<table'); }), 'Bets: rules, totals, notices and the Clubhouse Bank sit above Pick a course');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
