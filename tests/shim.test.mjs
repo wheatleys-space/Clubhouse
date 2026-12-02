@@ -606,6 +606,8 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = k => h.indexOf(k); return i('Betting rules') > -1 && i('My stakes') > -1 && i('Odds update live from scores, handicaps') > -1 && i('1. PICK A COURSE') > i('Betting rules') && i('1. PICK A COURSE') > i('My stakes') && i('1. PICK A COURSE') > i('Odds update live from scores, handicaps') && i('2. PICK A POSITION') < i('<table'); }), 'Bets: rules, totals, notices and the Clubhouse Bank sit above Pick a course');
 
+  ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = h.indexOf('Click on a golfer to open Form Guide'); return i > -1 && i < h.indexOf('<th>Player</th>') && /data-act="profile"/.test(h); }), 'Bets: a note before the odds table says clicking a golfer opens their Form Guide');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

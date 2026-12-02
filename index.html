@@ -2574,6 +2574,7 @@ VIEWS.bets=()=>{
   if(settled)h+=isTop3(m)?`<div class="banner">Market settled. Top 3: <b>${marketTop3(t,m).map(p=>esc(pname(p))).join(', ')}</b></div>`:`<div class="banner">Market settled. Winner: <b>${esc(pname(marketWinner(t,m)))}</b></div>`;
   const liab={};all.filter(b=>b.market===m).forEach(b=>liab[b.selection]=(liab[b.selection]||0)+b.stake*b.odds);
   const mktStakes=sum(all.filter(b=>b.market===m).map(b=>b.stake));
+  h+=`<p class="tiny muted" style="margin:0 4px 6px">Click on a golfer to open Form Guide</p>`;
   h+=`<div class="card flush"><table><thead><tr><th>Player</th><th class="num">Score</th><th class="num">Chance</th><th class="num">${EW?'Win / Top 3':'Odds'}</th></tr></thead><tbody>`;
   Object.entries(odds).sort((a,b)=>b[1].p-a[1].p).forEach(([pid,o])=>{const played=sum(marketRids(t,m).map(id=>nH(roundOf(t,id))))-o.rem;const tp=2*played-o.cur;const fm=formOf(pid);
     h+=`<tr class="${pid===UI.me?'me':''}"><td><div class="name">${pLink(pid,esc(pname(pid)))}</div><div class="tiny muted">${o.rem?o.rem+' holes left':'Finished'}${fm!=null?' · Form '+fm:''}${liab[pid]?' · book pays '+money(liab[pid]):''}</div></td><td class="num ${played?parCls(tp):''}">${played?fPar(tp):'–'}</td><td class="num small">${settled?'':Math.round(o.p*100)+'%'}</td>
