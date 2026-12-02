@@ -594,6 +594,9 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => S.honours.hz1);
   ok(await pg.evaluate(() => { const h = profileBody('pa'); del('honours', 'hz1'); return /Trip WHS [^<]*· <span title="1 title"[^>]*>🏆<\/span>/.test(h); }), 'titles show as 🏆 after Trip WHS');
 
+  ok(await pg.evaluate(() => { const keep = roundRecords; roundRecords = () => [{ date: '2026-08-03', d: 10.4, src: 'Horizons', trip: 'Port Stephens Aug 2026', pts: 38, gross: 84, ags: 84, cr: 71.7, sl: 134, kind: 'trip' }, { date: '2016-03-18', d: 26.4, src: 'Launceston Golf Club (White)', pts: 24, gross: 99, ags: 99, cr: 71, sl: 120, kind: 'hist' }]; UI.anView = 'rounds'; const h = profileBody('pa'); UI.anView = null; const d = profileBody('pa'); roundRecords = keep;
+    return /data-k="anView" data-v="rounds"/.test(h) && /data-k="anView" data-v="hcp"/.test(h) && /Rounds \(2\)[\s\S]*<b>Horizons<\/b>[\s\S]*Port Stephens Aug 2026[\s\S]*3 Aug 2026 · AGS 84 · 38 pts · CR 71.7 \/ 134[\s\S]*10.4[\s\S]*Launceston Golf Club \(White\)[\s\S]*historic/.test(h) && !/Rounds \(2\)/.test(d) && /Stableford points/.test(d); }), 'Golfer analysis is split into buttons, and Rounds lists every round in the Historic rounds format');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

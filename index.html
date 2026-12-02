@@ -359,7 +359,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -682,7 +682,7 @@ function roundRecords(pid){
   const out=[];
   Object.values(S.hrounds).forEach(h=>{
     if(h.pid!==pid)return;const ags=num(h.ags),cr=num(h.rating),sl=num(h.slope)||113;if(ags==null||cr==null)return;
-    out.push({date:h.date||'',d:r1(113/sl*(ags-cr)),src:h.course||'Historic round',pts:num(h.pts),gross:num(h.gross)??ags,kind:'hist'});
+    out.push({date:h.date||'',d:r1(113/sl*(ags-cr)),src:h.course||'Historic round',pts:num(h.pts),gross:num(h.gross)??ags,ags,cr,sl,kind:'hist'});
   });
   Object.entries(S.trips).forEach(([tid,t])=>{
     rounds(t).forEach(rd=>{
@@ -694,7 +694,7 @@ function roundRecords(pid){
         ags=sum(c.gross.map((g,i)=>{const cap=rd.par[i]+2+strokesOn(ch,rd.si[i]);return g===0?cap:Math.min(g,cap)}));
         const ph=num(c.ph)??0;pts=sum(c.gross.map((g,i)=>holePts(g,rd.par[i],strokesOn(ph,rd.si[i]))));
       }
-      out.push({date:rd.date||t.start||'',d:r1(113/(num(rd.slope)||113)*(ags-cr)),src:rd.courseName||rd.name,trip:t.name||'Trip',tripId:tid,pts,gross:ags,kind:'trip'});
+      out.push({date:rd.date||t.start||'',d:r1(113/(num(rd.slope)||113)*(ags-cr)),src:rd.courseName||rd.name,trip:t.name||'Trip',tripId:tid,pts,gross:ags,ags,cr,sl:num(rd.slope)||113,kind:'trip'});
     });
   });
   return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -2804,19 +2804,19 @@ function profileBody(pid){
   let h=`<h2>${esc(pname(pid))}</h2><p class="small muted" style="margin-top:2px">${t?'Playing off '+fHI(x.hi)+' ('+esc(x.note)+')':''} · ${hcpLine(P(pid))} · Trip WHS ${fHI(x.whs)}${trophies?` · <span title="${wins} title${wins===1?'':'s'}" style="letter-spacing:1px">${trophies}</span>`:''}</p>`;
   h+=`<div class="stat"><div><b>${fm??'–'}</b><span>Form (last 5)</span></div><div><b>${trend==null?'–':(trend>0?'+':'')+trend}</b><span>vs career</span></div><div title="${cons==null?'Needs 5 rounds with points':nIn+' of '+ptsL.length+' rounds within 4 points of their average'}"><b>${cons==null?'–':cons+'%'}</b><span>Consistency</span></div></div>`;
   h+=`<p class="tiny muted" style="margin:-4px 4px 10px">Consistency: ${cons==null?`the share of rounds within 4 points of their average, once they have 5 rounds with points (${ptsL.length} so far)`:`<b>${nIn} of ${ptsL.length}</b> rounds within 4 points of their ${r1(mean)} average`}. Higher means steadier.</p>`;
-  h+=profileRoastCard(pid);
-  h+=`<div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
+  h+='<!--G:roast-->'+profileRoastCard(pid);
+  h+=`<!--G:hcp--><div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
     lineChart([{name:'Trip index',color:C1,line:true,pts:ser.map(s=>({x:new Date(s.date+'T00:00').getTime(),y:s.v,tip:fmtDateY(s.date)+': index '+fHI(s.v)}))},
       {name:'Round differential',color:C2,line:false,pts:recs.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.d,tip:fmtDateY(r.date)+' · '+r.src+': differential '+r.d}))}],{label:'Handicap history'})+`</div>`;
-  if(withPts.length)h+=`<div class="card"><h3>Stableford points</h3>`+colChart(withPts.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.pts,tip:fmtDateY(r.date)+' · '+r.src+': '+r.pts+' pts'})),{color:C1,ref:36,refLabel:'36 = playing to handicap',label:'Stableford points per round',fromLowest:true})+`</div>`;
+  h+='<!--G:pts-->';if(withPts.length)h+=`<div class="card"><h3>Stableford points</h3>`+colChart(withPts.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.pts,tip:fmtDateY(r.date)+' · '+r.src+': '+r.pts+' pts'})),{color:C1,ref:36,refLabel:'36 = playing to handicap',label:'Stableford points per round',fromLowest:true})+`</div>`;
   h+=`<div class="card flush"><table><thead><tr><th>Split</th><th class="num">Avg pts (rds)</th></tr></thead><tbody><tr><td>Career</td><td class="num">${avg??'–'} ${withPts.length?'('+withPts.length+')':''}</td></tr><tr><td>Best round</td><td class="num">${withPts.length?Math.max(...withPts.map(r=>r.pts)):'–'}</td></tr></tbody></table></div>`;
-  h+=analysisExtras(pid,t);
+  h+=analysisExtras(pid,t).replace('<div class="sec-title">Handicaps','<!--G:hcp--><div class="sec-title">Handicaps').replace('<div class="sec-title">Trip results','<!--G:results--><div class="sec-title">Trip results').replace('<div class="sec-title">Hole-by-hole','<!--G:holes--><div class="sec-title">Hole-by-hole').replace('<div class="sec-title">Calcutta','<!--G:money--><div class="sec-title">Calcutta');
   const adj=[];Object.values(S.trips).forEach(tt=>(tt.adjLog||[]).forEach(a=>{if(a.pid===pid)adj.push({...a,trip:tt.name})}));
-  if(adj.length)h+=`<div class="sec-title">Committee adjustments</div><div class="card flush list">`+adj.sort((a,b)=>b.ts-a.ts).map(a=>`<div class="item"><div class="grow">${logText(a)} · ${esc(a.trip||'')}<div class="tiny muted">${esc(a.reason||'')}</div></div></div>`).join('')+`</div>`;
-  h+=`<div class="sec-title">Rounds</div>`+(recs.length?`<div class="card flush"><table><thead><tr><th>Date</th><th>Course</th><th class="num">Pts</th><th class="num">Diff</th></tr></thead><tbody>`+recs.slice(0,40).map(r=>`<tr><td class="small">${monYr(r.date)}</td><td class="small">${esc(r.src)}</td><td class="num">${r.pts??'–'}</td><td class="num">${r.d}</td></tr>`).join('')+`</tbody></table></div>`:'<div class="card muted small">No completed rounds yet.</div>');
-  h+=`<button class="btn sec block" data-act="newRequest" data-p="${pid}" style="margin-top:12px">Request a handicap change</button>`;
-  if(isCommittee()&&t&&tripPlayers(t).includes(pid))h+=`<button class="btn block" data-act="adjust" data-p="${pid}" style="margin-top:8px">Committee: adjust handicap</button>`;
-  return h;
+  if(adj.length)h+=`<!--G:hcp--><div class="sec-title">Committee adjustments</div><div class="card flush list">`+adj.sort((a,b)=>b.ts-a.ts).map(a=>`<div class="item"><div class="grow">${logText(a)} · ${esc(a.trip||'')}<div class="tiny muted">${esc(a.reason||'')}</div></div></div>`).join('')+`</div>`;
+  h+=`<!--G:rounds--><div class="sec-title">Rounds (${recs.length})</div>`+(recs.length?`<div class="card flush list">`+recs.map(r=>`<div class="item"><div class="grow" style="min-width:0"><b>${esc(cleanCourse(r.src)||'Round')}</b>${r.trip?` <span class="tiny muted">· ${esc(r.trip)}</span>`:r.kind==='hist'?' <span class="tiny muted">· historic</span>':''}<div class="tiny muted">${r.date?esc(fmtDateY(r.date)):'No date'}${r.ags!=null?' · AGS '+r.ags:''}${r.pts!=null?' · '+r.pts+' pts':''}${r.cr!=null?' · CR '+r1(r.cr)+' / '+r.sl:''}</div></div><div class="amt">${r.d}</div></div>`).join('')+`</div><p class="tiny muted" style="margin:6px 4px 10px">Every completed 18-hole round on record, newest first: trip rounds and historic rounds. The number on the right is the round's differential.</p>`:'<div class="card muted small">No completed rounds yet.</div>');
+  h+=`<!--G:hcp--><button class="btn sec block" data-act="newRequest" data-p="${pid}" style="margin-top:12px">Request a handicap change</button>`;
+  if(isCommittee()&&t&&tripPlayers(t).includes(pid))h+=`<!--G:hcp--><button class="btn block" data-act="adjust" data-p="${pid}" style="margin-top:8px">Committee: adjust handicap</button>`;
+  return subBtns(h,[['pts','⛳ Points'],['rounds','📋 Rounds'],['hcp','📐 Handicap'],['results','🏆 Results'],['holes','🕳️ Holes'],['money','💰 Money'],['roast','🎤 Roast']],'anView');
 }
 
 function analysisExtras(pid,t){
