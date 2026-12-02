@@ -18,6 +18,7 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { ownerUids, sendTo } from "../_shared/push.ts";
+import { compAdminEmails, sendEmail } from "../_shared/email.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
@@ -84,6 +85,13 @@ Deno.serve(async (req) => {
     try {
       await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: `${name} wants to join. Approve them in Settings › Admin › Roles & members.`, url: "https://wheatleys-space.github.io/Clubhouse/", tag: `join:${email}` });
     } catch (e) { console.error("join push", e); }
+    // And email the comp admin (the main comp's admin email, or its admins' own emails).
+    try {
+      const to = await compAdminEmails(admin, "");
+      const note = String(body.note || "").trim().slice(0, 200);
+      await sendEmail(to, `${name} wants to join The Clubhouse`,
+        `${name} (${email}) has asked to join The Clubhouse.${note ? `\n\nTheir note: ${note}` : ""}\n\nApprove or decline them in the app: Settings › Admin › Roles & members.\nhttps://wheatleys-space.github.io/Clubhouse/\n\nThe Clubhouse`);
+    } catch (e) { console.error("join email", e); }
     return reply(200, { allowed: false, request: "pending" });
   }
 

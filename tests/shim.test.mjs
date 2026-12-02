@@ -645,6 +645,10 @@ async function page(live, noSession) {
     save.forEach(([p, c]) => { if (c) S.scores[cid(t.id, rd.id, p)] = c; else delete S.scores[cid(t.id, rd.id, p)]; }); UI.group = oldG; UI.groupKey = oldK; UI.hole = oldH; UI.roundId = oldR; LOCAL_SCORE_TS = 0; HF.key = null;
     return open5 && follow && stay && scorer; }), "Hole view follows the group: opening it after someone scored holes 1-4 shows the 5th, it moves on as they score, and looking back isn't interrupted");
 
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; const v = UI.adminView; UI.adminView = 'email'; const h = adminSec(); const f = document.createElement('form'); f.innerHTML = '<input name="use" value="custom"><input name="email" value="ManlyMasters.Clubhouse@gmail.com">'; FORMS.adminEmail(new FormData(f)); const saved = cfg(); UI.adminView = v;
+    const ok = /Comp admin email/.test(h) && /The admins' own emails/.test(h) && /A different email/.test(h) && /Comp logo/.test(h) && saved.adminEmailUse === 'custom' && saved.adminEmail === 'manlymasters.clubhouse@gmail.com'; S.config.main = old; return ok; }), 'Settings › Admin › Email & logo: comp emails go to the admins by default, or to a different email (saved in lower case)');
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; S.config.main = { ...old, logo: 'data:image/png;base64,iVBORw0KGgo=' }; renderChrome(); const withLogo = /<img src="data:image\/png/.test(document.getElementById('sub').innerHTML) && !/🏆/.test(document.getElementById('sub').innerHTML); S.config.main = { ...old, logo: 'javascript:alert(1)' }; const bad = compLogo() === ''; S.config.main = old; renderChrome(); return withLogo && bad && /🏆/.test(document.getElementById('sub').innerHTML); }), 'a comp logo replaces the trophy in the banner (only real images are used)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -14,6 +14,7 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { claim, ownerUids, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
+import { ownerEmail, sendEmail } from "../_shared/email.ts";
 
 const APP = "https://wheatleys-space.github.io/Clubhouse/";
 // What people get unless they change it in the app.
@@ -100,6 +101,7 @@ Deno.serve(async (req) => {
     const passed = (level * step).toFixed(2).replace(/\.00$/, "");
     const text = `💳 Claude spending has passed US$${passed} this month: US$${total.toFixed(2)}${cap ? ` of the US$${cap} cap` : ""}. Details in Settings › Admin › Chat.`;
     const sent = await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: text, url: APP, tag: `spend:${month}` });
+    await sendEmail(ownerEmail(), `Claude spending passed US$${passed} this month`, `${text}\n\n${APP}`);
     return reply(200, { sent });
   }
 
@@ -152,6 +154,7 @@ Deno.serve(async (req) => {
     const { data: p } = await admin.from("docs").select("data").eq("collection", prefix + "players").eq("id", String(x.pid || "")).maybeSingle();
     const who = p?.data?.nick || p?.data?.name || "Someone";
     const sent = await sendTo(admin, await ownerUids(admin), { title: "💡 New suggestion", body: `${who}: ${String(x.text).slice(0, 250)}`, url: APP, tag: `sg:${id}` });
+    await sendEmail(ownerEmail(), `💡 New Clubhouse suggestion from ${who}`, `${who} suggested:\n\n${String(x.text).slice(0, 600)}\n\nReference: #${id.slice(0, 6)}. Mark it Done or Sorry, unable in the 19th Hole › Suggestions.\n${APP}`);
     return reply(200, { sent });
   }
 
