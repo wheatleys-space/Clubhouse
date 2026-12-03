@@ -49,10 +49,13 @@ header h1 .flag{display:inline-block;width:78px;height:78px;flex:none;border-rad
 .complogo{display:none}
 body.haslogo .complogo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:none;width:78px;overflow:visible}
 body.haslogo .complogo img{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
-body.haslogo header{padding-top:0}
-body.haslogo header .row1{gap:10px;align-items:flex-start;margin:0 -14px}
-body.haslogo .complogo img{border-top-left-radius:0!important;border-top-right-radius:0!important;border-bottom-left-radius:0!important}
-body.haslogo header h1 .flag{border-radius:0 0 0 14px}
+body.haslogo header{padding-top:5px;padding-bottom:8px}
+body.haslogo header .row1{gap:10px;align-items:flex-start;margin:0 -9px}
+/* Bottom row: your position and score on the left, betting balance and the kitty on the right */
+.row2{display:none}
+body.haslogo .row2:not(:empty){display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px -9px 0}
+.row2 .r2l,.row2 .r2r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;min-width:0}
+.row2 .r2r{justify-content:flex-end}
 body.haslogo .logocol{order:2}
 body.haslogo .logocol #mename{display:none}
 body.haslogo header .sub{order:1;align-self:center;margin-top:0;justify-content:center;text-align:center}
@@ -293,6 +296,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
     <div class="logocol"><h1><img class="flag" src="logo.png" alt="The Clubhouse"></h1><div id="mename"></div></div>
     <div class="sub" id="sub"></div>
   </div>
+  <div class="row2" id="hdrow2"></div>
 </div></header>
 <div id="ctxbar"><div class="wrap"><select class="tripsel" id="tripsel" aria-label="Choose trip"></select><span id="mepill" style="flex:none"></span></div></div>
 <main><div class="wrap" id="view"></div></main>
@@ -1359,13 +1363,16 @@ function renderChrome(){
   const meName=UI.me&&S.players[UI.me]?short(UI.me):'Who are you?';
   const status=t?(t.status==='complete'?'<span class="badge done">Final</span>':liveRound(t)?'<span class="badge live">Live</span>':''):'';
   const hasLogo=!!compLogo();document.body.classList.toggle('haslogo',hasLogo);
-  {const fl=document.querySelector('header .flag');const want=hasLogo?'logo-flush.png':'logo.png';if(fl&&fl.getAttribute('src')!==want)fl.setAttribute('src',want)}
   {const cl=$('#complogo');const ch=hasLogo?`<span data-act="compsOpen" style="display:flex;cursor:pointer">${logoHtml(78)}</span>`:'';if(cl.dataset.h!==ch){cl.innerHTML=ch;cl.dataset.h=ch}}
   $('#sub').innerHTML=`<span class="compttl" style="display:block;align-self:stretch;width:100%;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.95">${hasLogo?esc(compName(COMP)):'🏆 '+esc(compName(COMP))}</span>`;
   try{const x=nextEvent();const ph=myNextPH();if(x)$('#sub').insertAdjacentHTML('beforeend',`<span id="nextev" data-act="goMore" data-v="calendar"><span class="nx-l">Next</span> <span class="nx-t">${esc(x.title)}${x.time?' · '+esc(fmtTime(x.time)):''}${ph!=null?' · PH '+ph:''}</span></span>`)}catch(e){}
   {const mb=meBanner(t);$('#sub').insertAdjacentHTML('beforeend',mb)}
   {let kit='';try{const K=t&&kittyLedger()[t.id];if(K&&!K.off)kit=`<span class="pill" data-act="tab" data-v="betting" data-bv="kitty" title="Hole-in-one kitty" style="background:rgba(0,0,0,.28);padding:3px 9px;white-space:nowrap">Hole-in-One 💰 <b>${moneyShort(K.kitty)}</b></span>`}catch(e){}
-   if(kit||status)$('#sub').insertAdjacentHTML('beforeend',`<span class="subrow" style="flex-basis:100%;display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px">${status}${kit}</span>`)}
+   if(hasLogo){const mb=$('#sub .mebanner');const L=[],R=[];
+     if(mb){[...mb.children].forEach(ch=>(ch.matches('[data-v=betting]')?R:L).push(ch.outerHTML));mb.remove()}
+     if(status)L.push(status);if(kit)R.push(kit);
+     const h2=L.length||R.length?`<div class="r2l">${L.join('')}</div><div class="r2r">${R.join('')}</div>`:'';const r2=$('#hdrow2');if(r2.innerHTML!==h2)r2.innerHTML=h2}
+   else{$('#hdrow2').innerHTML='';if(kit||status)$('#sub').insertAdjacentHTML('beforeend',`<span class="subrow" style="flex-basis:100%;display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px">${status}${kit}</span>`)}}
   {const on=UI.me&&S.players[UI.me];let ws='';if(on){const c=careerWS(UI.me);ws=(c.wins?' <span class="ws">'+'🏆'.repeat(c.wins)+'</span>':'')+(c.spoons?' <span class="ws">'+'🥄'.repeat(c.spoons)+'</span>':'')}
   $('#mename').innerHTML=on?esc(short(UI.me))+ws:'';MEWS=on?ws:''}
   $('#mepill').innerHTML=`<button class="pill ${UI.me?'':'gold'}" data-act="pickMe">👤 ${esc(meName)}${document.body.classList.contains('haslogo')?MEWS:''}</button>`;
