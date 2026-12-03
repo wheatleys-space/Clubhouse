@@ -150,6 +150,7 @@ nav.bottom button.on .ic{transform:scale(1.08)}
 .baltab tr.me .stk0,.baltab tr.me .stk1{background:#fbf3dc}
 .chips{display:flex;flex-wrap:wrap;gap:6px;overflow-x:visible;padding-bottom:4px;margin:0 0 12px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.chips .chip{flex:0 0 auto}
 .chips::-webkit-scrollbar{display:none}
+.admgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}.admgrid .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px;border-radius:12px;font-size:12.5px;line-height:1.15;white-space:normal;text-align:center;min-width:0}.admgrid .chip .ic{font-size:18px}
 .chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .chips.tight{gap:5px}.chips.tight .chip{padding:6px 9px;font-size:13.5px}
 .chips.hof{gap:4px}.chips.hof .chip{flex:1 1 auto;padding:6px 4px;font-size:13px}
@@ -3069,10 +3070,13 @@ function clearSec(){const t=curTrip();if(!t)return '<div class="card muted">Pick
   <button class="btn red block" type="submit" style="margin-top:10px">Clear the ticked data</button></form>
   ${t.testCleared?`<p class="tiny muted" style="margin:8px 0 0">Last cleared ${esc(fmtDate(new Date(t.testCleared).toISOString().slice(0,10)))}.</p>`:''}</div>
   <p class="tiny muted" style="margin:0 4px">Can't be undone, though the weekly backup keeps a copy. To try things out without touching the real trip, use Test mode (More › 🧪 Switch to Test mode).</p>${!t.testCleared?`<button class="btn ghost block" data-act="keepTest">Keep it all (no reminder)</button>`:''}`}
-function adminSec(){const v=['courses','roles','chat','email'].includes(UI.adminView)||(['import','clear'].includes(UI.adminView)&&isAdmin())?UI.adminView:'players';return `<div class="chips" style="margin-bottom:12px"><button class="chip ${v==='players'?'on':''}" data-act="adminView" data-v="players">👥 Players</button><button class="chip ${v==='courses'?'on':''}" data-act="adminView" data-v="courses">🗺️ Courses</button><button class="chip ${v==='roles'?'on':''}" data-act="adminView" data-v="roles">🎖️ Roles &amp; members</button><button class="chip ${v==='chat'?'on':''}" data-act="adminView" data-v="chat">💬 Chat</button><button class="chip ${v==='email'?'on':''}" data-act="adminView" data-v="email">📧 Email &amp; logo</button>${isAdmin()?`<button class="chip ${v==='import'?'on':''}" data-act="adminView" data-v="import">📥 Import</button><button class="chip ${v==='clear'?'on':''}" data-act="adminView" data-v="clear">🧹 Clear test data</button>`:''}</div>`+(v==='clear'&&isAdmin()?clearSec():v==='import'?importSec():v==='courses'?VIEWS.courses():v==='roles'?VIEWS.roles():v==='chat'?chatAdminSec():v==='email'?emailLogoSec():VIEWS.players())}
+function adminSec(){const v=['courses','roles','chat','email'].includes(UI.adminView)||(['import','clear'].includes(UI.adminView)&&isAdmin())?UI.adminView:'players';
+  const items=[['players','👥','Players'],['courses','🗺️','Courses'],['roles','🎖️','Roles'],['chat','💬','Chat'],['email','📧','Email & logo'],...(isAdmin()?[['import','📥','Import'],['clear','🧹','Clear test']]:[])];
+  return `<div class="admgrid">${items.map(([k,ic,l])=>`<button class="chip ${v===k?'on':''}" data-act="adminView" data-v="${k}"><span class="ic">${ic}</span><span>${esc(l)}</span></button>`).join('')}</div>`+(v==='clear'&&isAdmin()?clearSec():v==='import'?importSec():v==='courses'?VIEWS.courses():v==='roles'?VIEWS.roles():v==='chat'?chatAdminSec():v==='email'?emailLogoSec():VIEWS.players())}
 /* Comp admin email (people asking to join go here) and the comp's logo for the banner. */
 function compLogo(){const l=cfg().logo;return typeof l==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(l)?l:''}
-function logoHtml(size){const l=compLogo();return l?`<img src="${l}" alt="" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:${Math.round(size/5)}px;vertical-align:middle;flex:none">`:''}
+function logoShape(){return cfg().logoShape==='circle'?'circle':'square'}
+function logoHtml(size){const l=compLogo();const c=logoShape()==='circle';return l?`<img src="${l}" alt="" style="width:${size}px;height:${size}px;object-fit:${c?'cover':'contain'};border-radius:${c?'50%':Math.round(size/5)+'px'};vertical-align:middle;flex:none">`:''}
 function emailLogoSec(){const c=cfg();const A=isAdmin();const custom=c.adminEmailUse==='custom';const dis=A?'':'disabled';
   const admins=(c.roles&&c.roles.admin||[]).filter(p=>S.players[p]);
   let h=`<form data-form="adminEmail"><div class="card"><h3>📧 Comp admin email</h3><p class="small muted" style="margin:2px 0 10px">Where emails about ${esc(compName(COMP))} go, such as someone asking to join. Other Clubhouse emails (suggestions, Claude spending, GitHub) go to the app owner's account.</p>
@@ -3081,13 +3085,17 @@ function emailLogoSec(){const c=cfg();const A=isAdmin();const custom=c.adminEmai
     <label class="f" style="margin-top:6px"><span>Comp admin email</span><input type="email" name="email" value="${esc(c.adminEmail||'')}" placeholder="e.g. manlymasters.clubhouse@gmail.com" autocomplete="off" ${dis}></label>
     ${A?'<button class="btn block" type="submit">Save</button>':'<p class="tiny muted">Only an admin can change this.</p>'}</div></form>`;
   const l=compLogo();
-  h+=`<div class="card"><h3>🏆 Comp logo</h3><p class="small muted" style="margin:2px 0 10px">Shows next to ${esc(compName(COMP))} in the banner at the top, instead of the trophy. A square image works best; it's shrunk to fit.</p>
+  h+=`<div class="card"><h3>🏆 Comp logo</h3><p class="small muted" style="margin:2px 0 10px">Shows next to ${esc(compName(COMP))} in the banner at the top, instead of the trophy. It's shrunk to fit, so the banner stays the same size.</p>
     <div class="row" style="gap:12px;align-items:center;margin-bottom:10px">${l?logoHtml(64):'<span style="font-size:44px">🏆</span>'}<div class="tiny muted">${l?'Current logo':'No logo yet, so the trophy shows'}</div></div>
-    ${A?`<label class="btn sec block" style="cursor:pointer">📷 ${l?'Change':'Upload'} logo<input type="file" accept="image/png,image/jpeg,image/webp" data-logo="1" style="display:none"></label>${l?'<button class="btn ghost block" data-act="logoClear" style="margin-top:6px">Remove logo (back to the trophy)</button>':''}`:'<p class="tiny muted">Only an admin can change this.</p>'}</div>`;
+    ${A&&l?`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin-bottom:4px">Shape</div><div class="chips" style="margin-bottom:10px">${[['circle','◯ Circle'],['square','▢ Square']].map(([k,t])=>`<button class="chip ${logoShape()===k?'on':''}" data-act="logoShape" data-v="${k}">${t}</button>`).join('')}</div>`:''}
+    ${A?`<button class="btn sec block" data-act="logoPick">📷 ${l?'Change':'Upload'} logo</button>${l?'<button class="btn ghost block" data-act="logoClear" style="margin-top:6px">Remove logo (back to the trophy)</button>':''}`:'<p class="tiny muted">Only an admin can change this.</p>'}</div>`;
   return h}
-/* Shrink a logo to fit 192px and keep it as a small image in the comp's settings. */
-async function logoData(file){const bmp=await createImageBitmap(file);const k=Math.min(1,192/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
-  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);let u=c.toDataURL('image/png');if(u.length>120000)u=c.toDataURL('image/jpeg',0.85);return u}
+/* Shrink a logo to fit 256px and keep it as a small image in the comp's settings. */
+async function logoData(file){const url=URL.createObjectURL(file);const bmp=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url}).finally(()=>URL.revokeObjectURL(url));const k=Math.min(1,256/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  const g=c.getContext('2d');g.drawImage(bmp,0,0,c.width,c.height);let u=c.toDataURL('image/png');
+  if(u.length>200000){const w=c.toDataURL('image/webp',0.9);if(w.startsWith('data:image/webp'))u=w}
+  if(u.length>200000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);u=c.toDataURL('image/jpeg',0.88)}
+  return u}
 VIEWS.settings=()=>{
   const t=curTrip();if(!t)return `<h2 style="margin-bottom:10px">Settings</h2>`+noTrip()+`<div class="sec-title">Admin</div>`+adminSec();
   const c=calcuttaCfg(t),bc=betCfg(t);const all=Object.entries(S.players).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
@@ -3965,7 +3973,6 @@ document.addEventListener('input',e=>{if(e.target&&e.target.form&&e.target.name)
 document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1';
   if(e.target.id==='tripsel'){UI.tripId=e.target.value;UI.roundId=null;UI.boardRound='all';saveUI();render()}
   if(e.target.dataset.actChange==='saleGolfer')saleOwnerNote();
-  if(e.target.dataset.logo&&e.target.files&&e.target.files[0]){if(!isAdmin())return toast('Only an admin can change this');logoData(e.target.files[0]).then(u=>{saveCfg({logo:u});toast('Logo saved')}).catch(()=>toast("Couldn't read that image. Try a PNG or JPG"))}
   if(e.target.dataset.ace&&e.target.files&&e.target.files[0]){const id=e.target.dataset.ace;const f=e.target.files[0];toast('Uploading photo…');aceUpload(f).then(img=>{put('aces',id,{...(S.aces[id]||{}),img,ts:Date.now()});toast('Photo added')}).catch(err=>toast(String(err.message||err)))}
   if(e.target.dataset.change==='impFile'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value='';if(!isAdmin())return;toast('Reading '+f.name+'…');
     f.arrayBuffer().then(readXlsx).then(book=>{const plan=impPlan(book);window._impPlan=plan;const np=Object.values(plan.newP);const sc=plan.trips.reduce((a,t)=>a+t.scores.length,0);
@@ -4520,6 +4527,11 @@ ACT.retire=(el)=>{const id=el.dataset.v;if(!id||!S.players[id])return;if(!(isAdm
 ACT.addShot=(el)=>modalShot(el.dataset.v);
 ACT.editShot=(el)=>{const x=S.shots[el.dataset.v];if(!x)return;if(!(isAdmin()||x.addedBy===UI.me))return toast('Only the person who added it or an admin can change it');modalShot(x.kind,el.dataset.v)};
 ACT.delShot=(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this shot?','delShot',el.dataset.v);del('shots',el.dataset.v);closeModal()};
+ACT.logoShape=(el)=>{if(!isAdmin())return toast('Only an admin can change this');saveCfg({logoShape:el.dataset.v==='circle'?'circle':'square'})};
+ACT.logoPick=()=>{if(!isAdmin())return toast('Only an admin can change this');let i=document.getElementById('logoFile');
+  if(!i){i=document.createElement('input');i.type='file';i.id='logoFile';i.accept='image/*';i.style.display='none';document.body.appendChild(i);
+    i.addEventListener('change',async()=>{const f=i.files&&i.files[0];if(!f)return;try{const u=await logoData(f);i.value='';await saveCfg({logo:u});toast('Logo saved')}catch(e){i.value='';toast("Couldn't read that image. Try a PNG or JPG")}})}
+  i.click()};
 ACT.logoClear=()=>{if(!isAdmin())return;askYes('Remove the logo and go back to the trophy?',()=>{saveCfg({logo:null});toast('Logo removed')},'Remove')};
 ACT.pushLater=()=>{closeModal();toast('No worries. It stays on your to-do list.')};
 /* Once per phone, after sign-in, ask. */

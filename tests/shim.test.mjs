@@ -665,6 +665,20 @@ async function page(live, noSession) {
     return menu && hidden && ppl.includes('Sunday Social') && ppl.includes('as Melly') && ppl.includes('Not linked to a group yet') && ppl.includes('2 people can sign in')
       && sp.includes('US$1.85') && sp.includes('November 2026') && sp.includes('December 2026') && sp.includes('US$0.35') && sp.includes('Not sure'); }), 'Owners area: shows to owners only, with people and their groups, and spending by group and month');
 
+  {
+    // Uploading a logo survives the page redrawing while the photo picker is open; circle or square
+    const old = await pg.evaluate(() => { const o = { ...cfg() }; UI.tab = 'settings'; UI.setTab = 'admintab'; UI.adminView = 'email'; closeModal(); render(); return o; });
+    const fc = pg.waitForEvent('filechooser');
+    await pg.click('[data-act=logoPick]');
+    const chooser = await fc;
+    await pg.evaluate(() => render());
+    await chooser.setFiles(path.join(root, 'icon-512.png'));
+    await pg.waitForFunction(() => !!compLogo(), null, { timeout: 5000 }).catch(() => {});
+    const r = await pg.evaluate(() => { const l = compLogo(); const sq = logoHtml(34); S.config.main = { ...cfg(), logoShape: 'circle' }; const ci = logoHtml(34); const grid = adminSec().includes('class="admgrid"'); return { l: !!l, small: l.length < 200000, sq: /object-fit:contain/.test(sq), ci: /border-radius:50%/.test(ci) && /width:34px;height:34px/.test(ci), grid }; });
+    await pg.evaluate((o) => { S.config.main = o; UI.adminView = null; UI.tab = 'board'; render(); }, old);
+    ok(r.l && r.small && r.sq && r.ci && r.grid, 'logo upload works even if the page redraws, shows as a circle or square at the same size, and Admin has a tidy menu');
+  }
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
