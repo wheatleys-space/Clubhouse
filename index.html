@@ -4205,16 +4205,20 @@ if(TEST){document.body.classList.add('test');const w=document.querySelector('hea
    The owner approves or declines here; the database checks it's really the owner. */
 var ACCESS=null,accessAt=0,accessBusy=false;
 function accessOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
+/* Join requests: the owner, plus the main comp's admins (they can let people in once step 18 has run). */
+let ACCESS_DENIED=false;
+function joinOn(){return MODE==='live'&&!!window.ClubhouseSupabase&&(IS_OWNER||(BASE===''&&!ACCESS_DENIED&&!!UI.me&&roleList('admin').includes(UI.me)))}
 async function accessLoad(force){
-  if(!accessOn()||accessBusy||(!force&&Date.now()-accessAt<60000))return;accessBusy=true;accessAt=Date.now();
+  if(!joinOn()||accessBusy||(!force&&Date.now()-accessAt<60000))return;accessBusy=true;accessAt=Date.now();
   try{const {data,error}=await window.ClubhouseSupabase.rpc('access_overview');
+    if(error&&!IS_OWNER&&(error.code==='42501'||/owner/i.test(error.message||''))){ACCESS_DENIED=true;schedule()}
     if(!error&&data){ACCESS=data;(data.pending||[]).forEach(p=>alertQ.push({em:'🚪',msg:`${p.name} wants to join the Clubhouse. Approve them in Settings › Admin › Roles & members.`,rd:{name:'Access'},key:'acc_'+p.email+'_'+p.at}));pumpAlerts();schedule()}}
   catch(e){}finally{accessBusy=false}}
 setInterval(()=>{if(!document.hidden)accessLoad()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)accessLoad()});
-function accessActions(){if(!accessOn())return [];accessLoad();const p=(ACCESS&&ACCESS.pending)||[];
+function accessActions(){if(!joinOn())return [];accessLoad();const p=(ACCESS&&ACCESS.pending)||[];
   return p.length?[{role:'admin',em:'🚪',text:p.length===1?`${p[0].name} wants to join`:`${p.length} people want to join`,sub:'Approve or decline in Roles & members',go:'roles'}]:[]}
-function accessCard(){if(!accessOn())return '';accessLoad();
+function accessCard(){if(!joinOn())return '';accessLoad();
   if(!ACCESS)return `<div class="sec-title">Who can sign in</div><div class="card small muted">Loading…</div>`;
   const pend=ACCESS.pending||[],ok=ACCESS.approved||[];let h='';
   if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;

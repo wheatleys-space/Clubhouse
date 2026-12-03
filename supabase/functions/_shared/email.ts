@@ -37,16 +37,26 @@ export async function sendEmail(to: string | string[], subject: string, text: st
   }
 }
 
-// Where a comp's admin emails go: the email set in its settings, or else its admins' own login emails.
-export async function compAdminEmails(admin: Admin, prefix: string): Promise<string[]> {
+async function compConfig(admin: Admin, prefix: string) {
   const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
-  const c = row?.data || {};
-  const custom = String(c.adminEmail || "").trim().toLowerCase();
-  if (c.adminEmailUse === "custom" && EMAIL.test(custom)) return [custom];
+  return row?.data || {};
+}
+
+// The logins of a comp's admins (the players holding the Admin role who have linked a login).
+export async function compAdminUids(admin: Admin, prefix: string): Promise<string[]> {
+  const c = await compConfig(admin, prefix);
   const pids: string[] = Array.isArray(c.roles?.admin) ? c.roles.admin.map(String) : [];
   if (!pids.length) return [];
   const { data: mem } = await admin.from("docs").select("id,data").eq("collection", prefix + "members");
-  const uids = (mem || []).filter((m: { data?: { playerId?: string } }) => pids.includes(String(m.data?.playerId || ""))).map((m: { id: string }) => m.id);
+  return (mem || []).filter((m: { data?: { playerId?: string } }) => pids.includes(String(m.data?.playerId || ""))).map((m: { id: string }) => m.id);
+}
+
+// Where a comp's admin emails go: the email set in its settings, or else its admins' own login emails.
+export async function compAdminEmails(admin: Admin, prefix: string): Promise<string[]> {
+  const c = await compConfig(admin, prefix);
+  const custom = String(c.adminEmail || "").trim().toLowerCase();
+  if (c.adminEmailUse === "custom" && EMAIL.test(custom)) return [custom];
+  const uids = await compAdminUids(admin, prefix);
   const out: string[] = [];
   for (const u of uids) {
     try {

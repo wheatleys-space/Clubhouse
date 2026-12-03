@@ -18,7 +18,7 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { ownerUids, sendTo } from "../_shared/push.ts";
-import { compAdminEmails, sendEmail } from "../_shared/email.ts";
+import { compAdminEmails, compAdminUids, sendEmail } from "../_shared/email.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
@@ -42,7 +42,8 @@ Deno.serve(async (req) => {
     const me = who?.user?.email?.toLowerCase();
     if (!me) return reply(401, { code: "signin" });
     const { data: owner } = await admin.from("allowed_users").select("email").eq("email", me).eq("is_owner", true).maybeSingle();
-    if (!owner) return reply(403, { code: "forbidden" });
+    // The main comp's admins can let people in too (step 18), so they can send the welcome email.
+    if (!owner && !(await compAdminUids(admin, "")).includes(String(who?.user?.id || ""))) return reply(403, { code: "forbidden" });
     const { data: ok } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
     if (!ok) return reply(404, { code: "not_approved" });
     const { error: wErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP });
@@ -81,9 +82,10 @@ Deno.serve(async (req) => {
       status: "pending", created_at: new Date().toISOString(), decided_at: null,
     });
     if (iErr) { console.error(iErr); return reply(500, { code: "unavailable" }); }
-    // Let the owner know straight away (if they've turned notifications on).
+    // Let the comp admins know straight away (if they've turned notifications on); the owner if there are none.
     try {
-      await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: `${name} wants to join. Approve them in Settings › Admin › Roles & members.`, url: "https://wheatleys-space.github.io/Clubhouse/", tag: `join:${email}` });
+      const admins = await compAdminUids(admin, "");
+      await sendTo(admin, admins.length ? admins : await ownerUids(admin), { title: "The Clubhouse", body: `${name} wants to join. Approve them in Settings › Admin › Roles & members.`, url: "https://wheatleys-space.github.io/Clubhouse/", tag: `join:${email}` });
     } catch (e) { console.error("join push", e); }
     // And email the comp admin (the main comp's admin email, or its admins' own emails).
     try {

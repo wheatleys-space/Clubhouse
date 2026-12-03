@@ -649,6 +649,8 @@ async function page(live, noSession) {
     const ok = /Comp admin email/.test(h) && /The admins' own emails/.test(h) && /A different email/.test(h) && /Comp logo/.test(h) && saved.adminEmailUse === 'custom' && saved.adminEmail === 'manlymasters.clubhouse@gmail.com'; S.config.main = old; return ok; }), 'Settings › Admin › Email & logo: comp emails go to the admins by default, or to a different email (saved in lower case)');
   ok(await pg.evaluate(() => { const old = { ...cfg() }; S.config.main = { ...old, logo: 'data:image/png;base64,iVBORw0KGgo=' }; renderChrome(); const withLogo = /<img src="data:image\/png/.test(document.getElementById('sub').innerHTML) && !/🏆/.test(document.getElementById('sub').innerHTML); S.config.main = { ...old, logo: 'javascript:alert(1)' }; const bad = compLogo() === ''; S.config.main = old; renderChrome(); return withLogo && bad && /🏆/.test(document.getElementById('sub').innerHTML); }), 'a comp logo replaces the trophy in the banner (only real images are used)');
 
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; const me = UI.me; const io = IS_OWNER; IS_OWNER = false; UI.me = 'pb'; S.config.main = { ...old, roles: { ...(old.roles || {}), admin: ['pb'] } }; const a = joinOn(); ACCESS_DENIED = true; const b = joinOn(); ACCESS_DENIED = false; S.config.main = { ...old, roles: { ...(old.roles || {}), admin: ['pc'] } }; const c = joinOn(); S.config.main = old; UI.me = me; IS_OWNER = io; return a && !b && !c; }), 'join requests show for the comp admin (and not for other golfers)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
