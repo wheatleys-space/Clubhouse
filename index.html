@@ -1876,13 +1876,14 @@ async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.Clubhouse
     await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,audUsd:rate,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
   catch(e){}finally{chargeBusy=false}}
 setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)chargeSync(curTrip())}catch(e){}},60000);
-function chatAdminSec(){const A=isAdmin();return `<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div>${spendCard()}${A?chargeCard():''}
+function chatAdminSec(){const A=isAdmin();return subBtns(`<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div><!--G:roast-->
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
   ${A?`<label class="row small"><input type="checkbox" data-act="roastGroupToggle" ${cfg().roastOff?'':'checked'} style="width:20px;height:20px"> Roast bot allowed for the group</label><p class="tiny muted" style="margin:6px 0 0">Switching it off stops all automatic roasts and reports for everyone.</p>`:`<p class="small" style="margin:0">${cfg().roastOff?'⛔ Switched off for the group.':'✅ On for the group.'} Only admin can change this.</p>`}</div>
+<!--G:brains-->
   ${funModelCard(A)}
-  ${chatMemoryCard(A)}
+  ${chatMemoryCard(A)}<!--G:spend-->${spendCard()}${A?chargeCard():''}<!--G:data-->
   ${A?'<div class="card"><h3>📦 Export all data</h3><p class="small muted">Downloads everything in this comp (players, trips, scores, bets, money, chat and settings) as one JSON file. Use it for backups or moving to the web app.</p><button class="btn sec block" data-act="exportAll">Download JSON</button></div>':''}
-  ${A?'<div class="card"><h3>🗑️ Messages</h3><p class="small muted" style="margin:0">As admin you can delete any message: tap the ✕ next to it in the chat.</p></div>':''}`}
+  ${A?'<div class="card"><h3>🗑️ Messages</h3><p class="small muted" style="margin:0">As admin you can delete any message: tap the ✕ next to it in the chat.</p></div>':''}`,[['roast','🎤 Roast bot'],['brains','🧠 Brains'],['spend','💳 Spending'],['data','🗂️ Data']],'chatAdmView')}
 /* Which Claude the roast bot uses (roasts, reports, the help bot, Hall of Fame lines, weather roasts).
    Scorecard scanning and course lookups always use the top model. The server reads this setting. */
 const FUN_MODELS=[['claude-opus-5-5','🏆','The Tour Pro','Opus 5.5','Sharpest wit in the clubhouse. Charges like a tour caddie.','$$$'],
