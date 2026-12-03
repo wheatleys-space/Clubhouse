@@ -1,0 +1,37 @@
+# Runs one of the numbered database steps (supabase/stepNN-*.sql) against the live Supabase
+# project, so the owner doesn't have to paste SQL into the Supabase editor on a phone.
+# Start it from Actions > Run database step > Run workflow. Every step is safe to run again.
+# "check" only tests the connection (it changes nothing).
+name: Run database step
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "Step file in supabase/, e.g. step20-spend-alerts-by-trip.sql (or: check)"
+        required: true
+        default: check
+permissions:
+  contents: read
+concurrency: db-step
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the step
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STEP: ${{ inputs.step }}
+        run: |
+          if [ "$STEP" = "check" ]; then
+            printf '%s' '{"query":"select now() as connected"}' > body.json
+          elif printf '%s' "$STEP" | grep -Eq '^step[0-9a-z-]{1,60}\.sql$' && [ -f "supabase/$STEP" ]; then
+            jq -Rs '{query: .}' "supabase/$STEP" > body.json
+          else
+            echo "No step called '$STEP' in supabase/"; exit 1
+          fi
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/lbllimydqbxkssyzdfko/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @body.json)
+          echo "HTTP $code"; head -c 1500 out.json; echo
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ] && echo "Success: $STEP"
