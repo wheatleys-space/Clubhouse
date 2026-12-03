@@ -8,7 +8,23 @@ const PRICES: Record<string, { in: number; out: number }> = {
   "claude-haiku-5-5": { in: 0.1, out: 0.5 },
 };
 const MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-opus-5-5";
-const PRICE = PRICES[MODEL] || PRICES["claude-opus-5-5"];
+export const PRICE_OF = (m: string) => PRICES[m] || PRICES["claude-opus-5-5"];
+
+// The model a comp picked for roasts, reports and the help bot (Settings > Admin > Chat).
+// Photo scanning and course lookups always use the main model.
+// deno-lint-ignore no-explicit-any
+export async function funModel(admin: any, comp: string | null): Promise<string | null> {
+  if (comp == null) return null;
+  try {
+    const { data } = await admin.from("docs").select("data").eq("collection", comp + "config").eq("id", "main").maybeSingle();
+    const m = String(data?.data?.funModel || "");
+    return PRICES[m] ? m : null;
+  } catch { return null; }
+}
+// Haiku has no server-side fallback for refusals, so it's sent without one.
+export function fallbackFor(model: string) {
+  return model === "claude-haiku-5-5" ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
+}
 const CAP = Number(Deno.env.get("CLAUDE_MONTHLY_CAP_USD") || "5");
 
 const SYSTEM = [
@@ -41,6 +57,7 @@ export async function markComp(admin: any, id: number, comp: string | null, trip
 // deno-lint-ignore no-explicit-any
 export async function runClaude(admin: any, caller: string, prompt: string, maxTokens = 2000, comp: string | null = null, trip: string | null = null):
   Promise<{ ok: true; text: string } | { ok: false; reason: string }> {
+  const model = (await funModel(admin, compOf(comp))) || MODEL, PRICE = PRICE_OF(model);
   const reserve = ((Math.ceil(prompt.length / 3) + 200) * PRICE.in + maxTokens * PRICE.out) / 1_000_000;
   const { data: gate, error } = await admin.rpc("claude_begin", {
     p_email: caller, p_reserve: reserve, p_cap: CAP, p_per_hour: 30, p_per_day: 100,
@@ -54,12 +71,11 @@ export async function runClaude(admin: any, caller: string, prompt: string, maxT
   try {
     const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
     const msg = await client.beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: maxTokens,
       system: SYSTEM,
       output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      ...fallbackFor(model),
       messages: [{ role: "user", content: prompt }],
     } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     const inTok = (msg.usage.input_tokens || 0) + (msg.usage.cache_creation_input_tokens || 0) + (msg.usage.cache_read_input_tokens || 0);

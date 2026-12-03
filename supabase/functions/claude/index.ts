@@ -18,7 +18,7 @@
 // SUPABASE_URL and the server key are provided automatically.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { compOf, markComp, tripOf } from "../_shared/claude.ts";
+import { compOf, fallbackFor, funModel, markComp, PRICE_OF, tripOf } from "../_shared/claude.ts";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 
 // US dollars per million tokens. Update if you change CLAUDE_MODEL.
@@ -29,7 +29,6 @@ const PRICES: Record<string, { in: number; out: number }> = {
 };
 
 const MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-opus-5-5";
-const PRICE = PRICES[MODEL] || PRICES["claude-opus-5-5"];
 const CAP = Number(Deno.env.get("CLAUDE_MONTHLY_CAP_USD") || "5");
 const PER_HOUR = Number(Deno.env.get("CLAUDE_PER_HOUR") || "60");
 const PER_DAY = Number(Deno.env.get("CLAUDE_PER_DAY") || "300");
@@ -74,6 +73,9 @@ Deno.serve(async (req) => {
   if (images.some((i) => i.data.length * 0.75 > MAX_IMAGE_BYTES)) return reply(413, { code: "image_too_big", message: "That photo is too big" });
 
   // 3. Reserve the worst-case cost and check the limits.
+  // Photos (scorecard scanning) always use the main model; everything else uses the comp's pick.
+  const model = (!images.length && (await funModel(admin, compOf(body.comp)))) || MODEL;
+  const PRICE = PRICE_OF(model);
   const inEstimate = Math.ceil(prompt.length / 3) + 200 + images.length * IMAGE_TOKENS;
   const reserve = (inEstimate * PRICE.in + MAX_OUTPUT_TOKENS * PRICE.out) / 1_000_000;
   const { data: gate, error: gateErr } = await admin.rpc("claude_begin", {
@@ -102,13 +104,12 @@ Deno.serve(async (req) => {
   let msg: Anthropic.Beta.BetaMessage;
   try {
     msg = await client.beta.messages.create({
-      model: MODEL,
+      model,
       max_tokens: MAX_OUTPUT_TOKENS,
       system: SYSTEM,
       output_config: { effort: images.length ? "medium" : "low" },
-      // If Claude declines on safety grounds, retry on a fallback model in the same call.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // If Claude declines on safety grounds, retry on a fallback model in the same call (not on Haiku).
+      ...fallbackFor(model),
       messages: [{ role: "user", content }],
     } as Anthropic.Beta.MessageCreateParamsNonStreaming);
   } catch (e) {

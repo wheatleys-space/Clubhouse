@@ -1879,8 +1879,19 @@ setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)chargeSync(curTr
 function chatAdminSec(){const A=isAdmin();return `<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div>${spendCard()}${A?chargeCard():''}
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
   ${A?`<label class="row small"><input type="checkbox" data-act="roastGroupToggle" ${cfg().roastOff?'':'checked'} style="width:20px;height:20px"> Roast bot allowed for the group</label><p class="tiny muted" style="margin:6px 0 0">Switching it off stops all automatic roasts and reports for everyone.</p>`:`<p class="small" style="margin:0">${cfg().roastOff?'⛔ Switched off for the group.':'✅ On for the group.'} Only admin can change this.</p>`}</div>
+  ${funModelCard(A)}
   ${A?'<div class="card"><h3>📦 Export all data</h3><p class="small muted">Downloads everything in this comp (players, trips, scores, bets, money, chat and settings) as one JSON file. Use it for backups or moving to the web app.</p><button class="btn sec block" data-act="exportAll">Download JSON</button></div>':''}
   ${A?'<div class="card"><h3>🗑️ Messages</h3><p class="small muted" style="margin:0">As admin you can delete any message: tap the ✕ next to it in the chat.</p></div>':''}`}
+/* Which Claude the roast bot uses (roasts, reports, the help bot, Hall of Fame lines, weather roasts).
+   Scorecard scanning and course lookups always use the top model. The server reads this setting. */
+const FUN_MODELS=[['claude-opus-5-5','🏆','The Tour Pro','Opus 5.5','Sharpest wit in the clubhouse. Charges like a tour caddie.','$$$'],
+  ['claude-sonnet-5-5','🏌️','The Club Champion','Sonnet 5.5','Nearly as sharp, half the green fees. Still owns a fancy putter.','$$'],
+  ['claude-haiku-5-5','🌭','The Sausage Sizzle Hacker','Haiku 5.5','Cheap as a snag at the 9th. About 40 times cheaper, but may shank the odd punchline.','¢']];
+function funModel(){const m=cfg().funModel;return FUN_MODELS.some(x=>x[0]===m)?m:'claude-opus-5-5'}
+function funModelCard(A){const cur=funModel();
+  return `<div class="card"><h3>🧠 Who's on the mic?</h3><p class="small muted" style="margin:2px 0 10px">Pick which Claude writes the roasts, round reports, help bot answers and weather roasts. Scorecard scanning always gets the Tour Pro, because nobody wants a hacker adding up your card.</p>
+    <div class="list" style="margin:0 -14px">${FUN_MODELS.map(([id,ic,nm,real,d,cost])=>`<div class="item ${A?'click':''}" ${A?`data-act="funModel" data-v="${id}"`:''} style="${id===cur?'background:#eef6ef':''}"><span style="font-size:26px;flex:none">${ic}</span><div class="grow"><div class="name">${esc(nm)} <span class="tiny muted">${esc(real)} · ${cost}</span></div><div class="tiny muted">${esc(d)}</div></div>${id===cur?'<span class="badge done">On the tee</span>':''}</div>`).join('')}</div>
+    ${A?'':'<p class="tiny muted" style="margin:8px 0 0">Only an admin can change this.</p>'}</div>`}
 function roastTarget(v){const t=curTrip();
   if(v==='lb')return {what:'Roast the current leaderboard.',facts:t?lbFacts(t,rounds(t).map(r=>r.id),'Trip'):'No scores yet.'};
   if(v==='book'){const bs=t?betsFor(t):[];return {what:'Roast the betting book: who is backing whom.',facts:bs.slice(0,15).map(b=>`${nk(b.bettorId)} $${b.stake} on ${nk(b.selection)} @ $${Number(b.odds).toFixed(2)}`).join('; ')||'No bets yet.'}}
@@ -4412,6 +4423,7 @@ async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSup
   catch(e){toast(/owner_set|schema cache|PGRST202/i.test(((e&&e.message)||'')+((e&&e.code)||''))?'Run step 21 in Supabase first':'That didn\'t work: '+((e&&e.message)||'please try again'))}}
 FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
   askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
+ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
 ACT.ownSet=(el)=>{const em=el.dataset.v,on=el.dataset.x==='1';askYes(on?`Make ${em} an owner? They'll be able to see and change everything, including this area.`:`Stop ${em} being an owner? They can still sign in, just without the owner areas.`,()=>ownerSetRpc(em,on),on?'Make owner':'Remove as owner')};
 ACT.ownRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em} from the app? They won't be able to sign in until they're added again.`,async()=>{try{const {error}=await window.ClubhouseSupabase.rpc('access_remove',{p_email:em});if(error)throw error;toast('Removed');await ownersLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}},'Remove')};
 FORMS.ownBalance=async(fd)=>{const raw=String(fd.get('bal')||'').trim();const v=Number(raw);if(!raw||!Number.isFinite(v)||v<0||v>10000)return toast('Enter the balance in US dollars, e.g. 25.00');

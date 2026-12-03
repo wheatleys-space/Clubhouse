@@ -697,6 +697,11 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const io = IS_OWNER; IS_OWNER = false; const more = VIEWS.more(); const h = VIEWS.owners(); IS_OWNER = io; return !more.includes('data-v="owners"') && h.includes("Wrong way, the tee's back that way") && !h.includes('data-form="ownAdd"'); }), "non-owners don't see Owners in More, and get turned back if they land there");
 
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; const h0 = funModelCard(true); const def = funModel() === 'claude-opus-5-5';
+    ACT.funModel({ dataset: { v: 'claude-haiku-5-5' } }); const h1 = funModelCard(true); const now = cfg().funModel === 'claude-haiku-5-5';
+    S.config.main = { ...cfg(), funModel: 'gpt-4' }; const bad = funModel() === 'claude-opus-5-5'; S.config.main = old;
+    return def && now && bad && /Tour Pro[\s\S]*On the tee/.test(h0) && /Sausage Sizzle Hacker[\s\S]*On the tee/.test(h1) && chatAdminSec().includes("Who's on the mic?"); }), 'Admin › Chat: pick which Claude does the roasts (Tour Pro by default)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
