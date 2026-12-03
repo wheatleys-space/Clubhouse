@@ -455,7 +455,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => !/Feb\/Mar trips|August trips/.test(profileBody('pa'))), 'player profiles no longer split averages into Feb/Mar and August trips');
   await pg.evaluate(() => spendLoad(true));
   await pg.waitForFunction(() => SPEND && SPEND.spent);
-  ok(await pg.evaluate(() => /Alert me every \(US\$\)/.test(spendCard()) && /name="step"[^>]*value="5"/.test(spendCard())), 'the spending card has an alert every US$5 to start, which the owner can change');
+  ok(await pg.evaluate(() => /More › Owners › Settings/.test(spendCard()) && /data-v="owners"/.test(spendCard())), 'the spending card points to More › Owners for the alerts and balance');
   await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="step" value="1">'; return FORMS.spendAlert(new FormData(f), f); });
   await pg.waitForFunction(() => window.__alertStep === 1 && SPEND.alert_step === 1);
   await pg.evaluate(() => { shownOnce.clear(); alertQ.length = 0; return spendWatch(); });
@@ -678,6 +678,15 @@ async function page(live, noSession) {
     await pg.evaluate((o) => { S.config.main = o; UI.adminView = null; UI.tab = 'board'; render(); }, old);
     ok(r.l && r.small && r.sq && r.ci && r.grid, 'logo upload works even if the page redraws, shows as a circle or square at the same size, and Admin has a tidy menu');
   }
+
+  ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, os = OWNS;
+    IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now();
+    OWN = { people: [], spend: [{ month: '2026-12', group: '', cost: 2, calls: 4 }] };
+    OWNS = { month_step: 5, trip_step: 5, low: 5, balance: 20, balance_at: '2026-12-01T00:00:00Z', balance_est: 3.5, trips: [{ comp: '', trip: 'tc', name: 'Canberra Mar 2027', cost: 2, calls: 4 }] };
+    UI.ownView = 'settings'; const st = VIEWS.owners(); UI.ownView = 'spend'; const sp = VIEWS.owners();
+    OWNS = null; OWNS_ERR = 'step'; UI.ownView = 'settings'; const need = VIEWS.owners();
+    IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; OWNS = os; OWNS_ERR = ''; UI.ownView = null;
+    return st.includes('US$3.50') && st.includes('less US$16.50') && st.includes('data-form="ownAlerts"') && st.includes('alert the comp admin') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');

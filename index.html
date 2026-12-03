@@ -1355,7 +1355,7 @@ function renderNext(){const el=$('#nextev');if(!el)return;const x=nextEvent();if
   const rel=days<=0?'Today':days===1?'Tomorrow':days<14?'In '+days+' days':days<60?'In '+Math.round(days/7)+' weeks':'In '+Math.round(days/30.4)+' months';
   el.innerHTML=`<span class="nx-l">Next</span><span class="nx-t">${esc(x.title)} · ${fmtDate(x.date)}${x.time?', '+esc(fmtTime(x.time)):''}</span><span class="nx-w">${rel}</span>`}
 function renderChrome(){
-  const ts=tripsSorted();const t=curTrip();
+  const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
    const want=t?t.id:'';if(document.activeElement!==sel){if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html}if(sel.value!==want&&[...sel.options].some(o=>o.value===want))sel.value=want}}
@@ -1655,7 +1655,7 @@ function aceRoll(){const all=kittyLedger();const out=[];
 /* Course lookup (web app): the `course` Edge Function has Claude search the web for the scorecard.
    Returns {name, tees:[{tee, gender, holes, par[], si[], rating, slope}], sources[]}. */
 function courseLookupOn(){return MODE==='live'&&!!window.ClubhouseSupabase}
-async function courseLookup(name,tee,fresh){const {data,error}=await window.ClubhouseSupabase.functions.invoke('course',{body:{name,tee:tee||'',fresh:!!fresh,comp:BASE}});
+async function courseLookup(name,tee,fresh){const {data,error}=await window.ClubhouseSupabase.functions.invoke('course',{body:{name,tee:tee||'',fresh:!!fresh,comp:BASE,trip:window.CLUBHOUSE_TRIP_ID||''}});
   if(error){const res=error.context;let d=null;try{d=await res.clone().json()}catch(e){try{d=JSON.parse(await res.text())}catch(e2){}}
     if(d&&d.message)throw d;const st=res&&res.status;
     throw {code:'unavailable',message:st===404?'Couldn\'t find a reliable scorecard for that course. Try the full club name and town, or scan the card.':st===546||st===504?'That took too long to find. Try again with the full club name and town, or scan the scorecard.':'Couldn\'t look that up just now. Try again in a minute, or scan the card.'}}return data}
@@ -4336,8 +4336,7 @@ function spendCard(){if(!accessOn())return '';spendLoad();
   const ms=(SPEND.months||[]).filter(m=>m.month!==SPEND.month);
   if(ms.length)h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 4px">Earlier months</div>`+ms.map(m=>`<div class="spread small" style="padding:3px 0"><span>${esc(new Date(m.month+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long',year:'numeric'}))}</span><span class="muted">${m.calls} · ${usd(m.cost)}</span></div>`).join('');
   h+=`<form data-form="spendCap" class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-end"><label class="f" style="flex:1;min-width:140px;margin:0"><span>Monthly cap (US$)</span><input type="number" name="cap" min="0" max="200" step="1" value="${cap}" inputmode="decimal"></label><button class="btn sec" type="submit">Save cap</button></form>
-    <form data-form="spendAlert" class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:flex-end"><label class="f" style="flex:1;min-width:140px;margin:0"><span>Alert me every (US$)</span><input type="number" name="step" min="0" max="200" step="1" value="${SPEND.alert_step!=null?Number(SPEND.alert_step):5}" inputmode="decimal"></label><button class="btn sec" type="submit">Save alert</button></form>
-    <p class="tiny muted" style="margin:6px 0 0">Owners get a notification (and a pop-up if the app is open) each time this month's spending passes another ${usd(SPEND.alert_step!=null?Number(SPEND.alert_step):5)}. 0 turns it off.</p>
+    <p class="tiny muted" style="margin:6px 0 0">Spending alerts and the Claude balance are in <a href="#" data-act="goMore" data-v="owners">More › Owners › Settings</a>.</p>
     <p class="tiny muted" style="margin:8px 0 0">These are the Clubhouse's own figures. Anthropic's bill is the official one: <a href="https://platform.claude.com" target="_blank" rel="noopener">check it in the Claude Console</a>. Keep the cap at or below the credit you've loaded.</p></div>`;
   return h}
 FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose an amount between 0 and 200');
@@ -4345,15 +4344,17 @@ FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(
 /* Owners: a pop-up when this month's Claude spending passes another step, checked every 10 minutes while the app is open. */
 async function spendWatch(){if(!accessOn())return;await spendLoad(true);if(!SPEND)return;const step=SPEND.alert_step!=null?Number(SPEND.alert_step):5;if(!(step>0))return;
   const lvl=Math.floor((Number(SPEND.spent)||0)/step);const key='clubhouse-spend-'+SPEND.month+'-'+step;const seen=Number(lsGet(key,0))||0;
-  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in Settings › Admin › Chat.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
+  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in More › Owners.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
 /* ---------- Owners area (More › Owners, app owners only) ----------
    Who has joined the app, which groups (comps) each person is linked to, and Claude spending by group.
    Needs step 19 in Supabase. */
-var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='';
+var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='',OWNS=null,OWNS_ERR='';
 function ownersOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
 async function ownersLoad(force){if(!ownersOn()||ownBusy||(!force&&Date.now()-ownAt<60000))return;ownBusy=true;ownAt=Date.now();
   try{const {data,error}=await window.ClubhouseSupabase.rpc('owner_overview');
     if(error){OWN_ERR=/owner_overview|does not exist|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))?'step':(error.message||'error')}else{OWN=data;OWN_ERR=''}
+    const r2=await window.ClubhouseSupabase.rpc('owner_spend');
+    if(r2.error){OWNS_ERR=/owner_spend|does not exist|schema cache|PGRST202/i.test((r2.error.message||'')+(r2.error.code||''))?'step':(r2.error.message||'error')}else{OWNS=r2.data;OWNS_ERR=''}
     schedule()}catch(e){}finally{ownBusy=false}}
 function grpName(pre){if(pre==null)return 'Not sure';if(pre==='bot')return '🌤️ Weather roasts';if(pre==='')return compName('main');const m=/^c_([a-z0-9]+)_$/.exec(pre);if(!m)return pre;return compsAll()[m[1]]?compName(m[1]):'Deleted comp'}
 function grpNote(pre){return pre==null?'Older uses by someone in more than one group, from before the app recorded the group':pre==='bot'?'From before the app recorded the group':''}
@@ -4381,8 +4382,34 @@ function ownerSpendHtml(){const sp=OWN.spend||[];
   const months=[...new Set(sp.map(x=>x.month))].sort().reverse();
   h+=`<div class="sec-title">By month</div>`+months.map(m=>{const g=sumBy(sp.filter(x=>x.month===m));const t=g.reduce((a,x)=>a+x.cost,0);
     return `<div class="card"><div class="spread"><b>${esc(monName(m))}</b><b>${usd(t)}</b></div><div style="margin-top:6px">${rows(g,g[0]?g[0].cost:0)}</div></div>`}).join('');
+  const tr=(OWNS&&OWNS.trips)||[];
+  if(tr.length){const mx=Number(tr[0].cost)||0;h+=`<div class="sec-title">By trip</div><div class="card">${tr.map(x=>`<div style="padding:4px 0"><div class="spread small" style="gap:8px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name||'A deleted trip')} <span class="muted">· ${esc(grpName(x.comp))}</span></span><span style="white-space:nowrap"><span class="muted">${x.calls} · </span>${usd(x.cost)}</span></div><div style="height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:3px"><div style="height:100%;width:${mx>0?Math.max(2,Math.round(x.cost/mx*100)):0}%;background:var(--gold)"></div></div></div>`).join('')}<div class="tiny muted" style="margin-top:6px">From when the app started recording the trip, which is the trip open in the app at the time.</div></div>`}
   h+=`<p class="tiny muted" style="margin:4px 4px 10px">Group is the comp the app was open on. Test mode counts against its group. These are the Clubhouse's own figures; Anthropic's bill is the official one.</p>`;
   return h}
+function ownerSettingsHtml(){
+  if(OWNS_ERR==='step'&&!OWNS)return `<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 20</b> in Supabase (SQL Editor) to switch on the balance and the alert levels. It's in the setup page.</p></div>`;
+  if(!OWNS)return `<div class="card muted">${OWNS_ERR?'That didn\'t load: '+esc(OWNS_ERR):'Loading…'}</div>`;
+  const o=OWNS;const est=o.balance_est!=null?Number(o.balance_est):null;const low=Number(o.low)||0;
+  const since=o.balance!=null?Number(o.balance)-(est??0):0;
+  let h=`<div class="card"><h3>💰 Claude balance</h3>`;
+  h+=est==null?`<p class="small muted" style="margin:4px 0 10px">Anthropic doesn't let apps read the balance, so enter it from the Claude Console whenever you top up or check it. The app then counts down what it uses.</p>`
+    :`<div style="font-size:28px;font-weight:800;margin:4px 0 0;color:${est<low?'var(--red)':'inherit'}">${usd(Math.max(0,est))}</div><div class="tiny muted" style="margin-bottom:10px">Estimated: ${usd(o.balance)} on ${esc(stamp(o.balance_at))}, less ${usd(since)} the app has used since. Anthropic's figure in the Console is the official one.</div>`;
+  h+=`<form data-form="ownBalance" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:150px;margin:0"><span>Balance in the Console now (US$)</span><input type="number" name="bal" min="0" max="10000" step="0.01" inputmode="decimal" placeholder="e.g. 25.00"></label><button class="btn sec" type="submit">Update</button></form>
+    <a class="btn ghost block" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener" style="margin-top:8px;text-decoration:none;text-align:center">Open Claude Console billing ↗</a></div>`;
+  h+=`<form data-form="ownAlerts"><div class="card"><h3>🔔 Spending alerts</h3><p class="small muted" style="margin:2px 0 10px">A phone notification and an email each time spending passes another step. 0 turns that alert off.</p>
+    <label class="f"><span>All groups, each month: alert the owners every (US$)</span><input type="number" name="month" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.month_step)}"></label>
+    <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owner email (owner.clubhouse).</div>
+    <label class="f"><span>Each trip: alert the comp admin every (US$)</span><input type="number" name="trip" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.trip_step)}"></label>
+    <div class="tiny muted" style="margin:-4px 0 10px">Goes to that comp's admin email (Settings › Admin › Email &amp; logo), or the owner if it has no admin.</div>
+    <label class="f"><span>Low balance: alert the owners below (US$)</span><input type="number" name="low" min="0" max="10000" step="1" inputmode="decimal" value="${low}"></label>
+    <div class="tiny muted" style="margin:-4px 0 10px">Uses the estimated balance above, so keep it up to date.</div>
+    <button class="btn block" type="submit">Save alerts</button></div></form>`;
+  return h}
+FORMS.ownBalance=async(fd)=>{const raw=String(fd.get('bal')||'').trim();const v=Number(raw);if(!raw||!Number.isFinite(v)||v<0||v>10000)return toast('Enter the balance in US dollars, e.g. 25.00');
+  try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:null,p_trip_step:null,p_low:null,p_balance:v});if(error)throw error;toast('Balance saved: '+usd(v));await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
+FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
+  if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
+  try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 VIEWS.owners=()=>{
   if(!ownersOn())return back()+`<div class="card muted">Only the app owner can see this.</div>`;
   ownersLoad();
@@ -4390,7 +4417,7 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml(),[['people','👥 People'],['spend','💳 Spending by group']],'ownView')};
+  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.spendCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose a cap between 0 and 200');
   try{const {error}=await window.ClubhouseSupabase.rpc('usage_set_cap',{p_cap:v});if(error)throw error;toast('Cap set to '+usd(v)+' a month');await spendLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};

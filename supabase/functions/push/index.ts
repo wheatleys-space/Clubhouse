@@ -14,7 +14,7 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { claim, ownerUids, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
-import { ownerEmail, sendEmail } from "../_shared/email.ts";
+import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_shared/email.ts";
 
 const APP = "https://wheatleys-space.github.io/Clubhouse/";
 // What people get unless they change it in the app.
@@ -99,9 +99,51 @@ Deno.serve(async (req) => {
     if (!(await claim(admin, `spend:${month}:${step}:${level}`))) return reply(200, { sent: 0, already: true });
     const cap = await num("claude_cap_usd");
     const passed = (level * step).toFixed(2).replace(/\.00$/, "");
-    const text = `💳 Claude spending has passed US$${passed} this month: US$${total.toFixed(2)}${cap ? ` of the US$${cap} cap` : ""}. Details in Settings › Admin › Chat.`;
+    const text = `💳 Claude spending has passed US$${passed} this month: US$${total.toFixed(2)}${cap ? ` of the US$${cap} cap` : ""}. Details in More › Owners.`;
     const sent = await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: text, url: APP, tag: `spend:${month}` });
     await sendEmail(ownerEmail(), `Claude spending passed US$${passed} this month`, `${text}\n\n${APP}`);
+    return reply(200, { sent });
+  }
+
+  // ------------------------------- a trip's Claude spending passed another step (to the comp admin)
+  if (body.kind === "trip_spend") {
+    const comp = String(body.comp ?? ""), trip = String(body.trip || "");
+    if (!/^(c_[a-z0-9]{1,40}_)?$/.test(comp) || !/^[A-Za-z0-9_-]{1,60}$/.test(trip)) return reply(400, { code: "bad_request" });
+    const { data: s } = await admin.from("app_settings").select("value").eq("key", "claude_trip_alert_usd").maybeSingle();
+    const step = s ? Number(s.value) : 5;
+    if (!(step > 0)) return reply(200, { sent: 0 });
+    const { data: rows } = await admin.from("claude_calls").select("cost_usd,reserved_usd").eq("comp", comp).eq("trip", trip);
+    // deno-lint-ignore no-explicit-any
+    const total = (rows || []).reduce((a: number, r: any) => a + Number(r.cost_usd ?? r.reserved_usd ?? 0), 0);
+    const level = Math.floor(total / step);
+    if (level < 1) return reply(200, { sent: 0 });
+    if (!(await claim(admin, `tripspend:${comp}:${trip}:${step}:${level}`))) return reply(200, { sent: 0, already: true });
+    const { data: t } = await admin.from("docs").select("data").eq("collection", comp + "trips").eq("id", trip).maybeSingle();
+    const { data: c } = await admin.from("docs").select("data").eq("collection", "comps").eq("id", comp ? comp.slice(2, -1) : "main").maybeSingle();
+    const group = c?.data?.name || (comp ? "the comp" : "Manly Masters");
+    const tname = t?.data?.name || "a trip";
+    const passed = (level * step).toFixed(2).replace(/\.00$/, "");
+    const text = `💳 Claude spending for ${tname} (${group}) has passed US$${passed}: US$${total.toFixed(2)} so far. Roasts, reports, scanning, course lookups and weather roasts all count.`;
+    let to = await compAdminUids(admin, comp);
+    if (!to.length) to = await ownerUids(admin);
+    const sent = await sendTo(admin, to, { title: "The Clubhouse", body: text, url: APP, tag: `tripspend:${comp}:${trip}` });
+    const emails = await compAdminEmails(admin, comp);
+    await sendEmail(emails.length ? emails : ownerEmail(), `Claude spending for ${tname} passed US$${passed}`, `${text}\n\n${APP}`);
+    return reply(200, { sent });
+  }
+
+  // ------------------------------- the estimated Claude balance is running low (to the owners)
+  if (body.kind === "low_balance") {
+    const { data: est } = await admin.rpc("claude_balance_est");
+    const { data: lowRow } = await admin.from("app_settings").select("value").eq("key", "claude_low_balance_usd").maybeSingle();
+    const { data: atRow } = await admin.from("app_settings").select("value").eq("key", "claude_balance_at").maybeSingle();
+    const low = lowRow ? Number(lowRow.value) : 5;
+    const left = Number(est);
+    if (est == null || !(low > 0) || !(left < low)) return reply(200, { sent: 0 });
+    if (!(await claim(admin, `lowbal:${atRow?.value || ""}:${low}`))) return reply(200, { sent: 0, already: true });
+    const text = `💳 Claude credit is running low: about US$${Math.max(0, left).toFixed(2)} left by the Clubhouse's reckoning. Top up in the Claude Console, then update the balance in More › Owners.`;
+    const sent = await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: text, url: APP, tag: "lowbal" });
+    await sendEmail(ownerEmail(), "Claude credit is running low", `${text}\n\nhttps://platform.claude.com/settings/billing\n${APP}`);
     return reply(200, { sent });
   }
 

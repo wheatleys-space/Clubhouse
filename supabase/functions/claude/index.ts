@@ -18,7 +18,7 @@
 // SUPABASE_URL and the server key are provided automatically.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { compOf, markComp } from "../_shared/claude.ts";
+import { compOf, markComp, tripOf } from "../_shared/claude.ts";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 
 // US dollars per million tokens. Update if you change CLAUDE_MODEL.
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   if (!allowed) return reply(403, { code: "forbidden", message: "Not on the list" });
 
   // 2. Is the request a sensible size?
-  let body: { prompt?: string; images?: { media_type: string; data: string }[]; json?: boolean; comp?: string };
+  let body: { prompt?: string; images?: { media_type: string; data: string }[]; json?: boolean; comp?: string; trip?: string };
   try { body = await req.json(); } catch { return reply(400, { code: "bad_request", message: "Bad request" }); }
   const prompt = String(body.prompt || "");
   if (!prompt) return reply(400, { code: "bad_request", message: "Missing prompt" });
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     return reply(429, { code: "rate_limited", message: "Easy, tiger. That's a lot of roasting. Try again later." });
   }
   const callId = gate.id as number;
-  await markComp(admin, callId, compOf(body.comp));
+  await markComp(admin, callId, compOf(body.comp), tripOf(body.trip));
   const finish = (inTok: number, outTok: number, cost: number) =>
     admin.rpc("claude_finish", { p_id: callId, p_in: inTok, p_out: outTok, p_cost: cost });
 
