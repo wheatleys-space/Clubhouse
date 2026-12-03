@@ -702,6 +702,12 @@ async function page(live, noSession) {
     S.config.main = { ...cfg(), funModel: 'gpt-4' }; const bad = funModel() === 'claude-opus-5-5'; S.config.main = old;
     return def && now && bad && /Tour Pro[\s\S]*On the tee/.test(h0) && /Sausage Sizzle Hacker[\s\S]*On the tee/.test(h1) && chatAdminSec().includes("Who's on the mic?") && funCost('claude-opus-5-5')==='about 4.3c' && funCost('claude-sonnet-5-5')==='about 2.2c' && funCost('claude-haiku-5-5')==='about 0.1c' && /a message/.test(h0); }), 'Admin › Chat: pick which Claude does the roasts (Tour Pro by default), with a rough cost per message');
 
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; const big = Array.from({ length: 200 }, (_, i) => ({ id: 'mm' + i, pid: 'p1', text: 'x'.repeat(150) + i, ts: Date.now() - (200 - i) * 1000 }));
+    const oldMsgs = S.messages; S.messages = Object.fromEntries(big.map(m => [m.id, m])); const e1 = chatCtx().length; const h0 = chatMemoryCard(true);
+    ACT.chatMemory({ dataset: { v: 'goldfish' } }); const g = chatCtx().length; const h1 = chatMemoryCard(true);
+    S.messages = oldMsgs; S.config.main = old;
+    return e1 > 20000 && g < 7000 && /elephant[\s\S]*Chosen/.test(h0) && /goldfish[\s\S]*Chosen/.test(h1) && /Saves about/.test(h1) && chatAdminSec().includes('How much chat does Claude remember'); }), 'Admin › Chat: goldfish memory sends less chat to Claude (elephant by default)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
