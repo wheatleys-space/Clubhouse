@@ -4420,7 +4420,7 @@ FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.
   if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 VIEWS.owners=()=>{
-  if(!ownersOn())return back()+`<div class="card muted">Only the app owner can see this.</div>`;
+  if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.</p><button class="btn" data-act="goMore" data-v="">Back to More</button></div>`;
   ownersLoad();
   let h=back()+`<h2 style="margin-bottom:10px">👑 Owners</h2>`;
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;

@@ -695,6 +695,8 @@ async function page(live, noSession) {
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; MY_EMAIL = me; UI.ownView = null;
     return h.includes('This is you') && /data-act="ownSet" data-v="dm@x.com" data-x="0"/.test(h) && /data-act="ownSet" data-v="ian@x.com" data-x="1"/.test(h) && /data-act="ownRemove" data-v="ian@x.com"/.test(h) && !/data-v="dave@x.com" data-x/.test(h) && h.includes('data-form="ownAdd"'); }), 'Owners › People: make or remove owners (not yourself), remove people, add an owner');
 
+  ok(await pg.evaluate(() => { const io = IS_OWNER; IS_OWNER = false; const more = VIEWS.more(); const h = VIEWS.owners(); IS_OWNER = io; return !more.includes('data-v="owners"') && h.includes("Wrong way, the tee's back that way") && !h.includes('data-form="ownAdd"'); }), "non-owners don't see Owners in More, and get turned back if they land there");
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
