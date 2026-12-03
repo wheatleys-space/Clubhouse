@@ -41,10 +41,22 @@ body.test header{background:linear-gradient(180deg,rgba(60,20,90,.6),rgba(80,30,
 #nextev .nx-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .logocol{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:none;width:78px;overflow:visible}
 .logocol h1{align-self:flex-start}
-#mename .ws{font-size:12.5px;letter-spacing:-2px;margin-left:3px}
-#mename{font-size:13.5px;font-weight:700;line-height:1.2;white-space:nowrap;position:relative;z-index:1}
+#mename .ws,#mename2 .ws{font-size:12.5px;letter-spacing:-2px;margin-left:3px}
+#mename,#mename2{font-size:13.5px;font-weight:700;line-height:1.2;white-space:nowrap;position:relative;z-index:1}
 header h1{font-size:20px;flex:none;display:flex;align-items:center}
 header h1 .flag{display:inline-block;width:78px;height:78px;flex:none;border-radius:12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+/* With a comp logo: comp logo on the left (same size as the Clubhouse tile), the Clubhouse on the right, words in the middle */
+.complogo{display:none}
+body.haslogo .complogo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:none;width:78px;overflow:visible}
+body.haslogo .complogo img{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+body.haslogo header .row1{gap:10px}
+body.haslogo .logocol{order:2}
+body.haslogo .logocol #mename{display:none}
+body.haslogo header .sub{order:1;align-self:center;margin-top:0;justify-content:center;text-align:center}
+body.haslogo #nextev,body.haslogo .mebanner,body.haslogo .subrow{justify-content:center!important}
+body.haslogo #nextev{flex-wrap:wrap;column-gap:5px;row-gap:0}body.haslogo #nextev .nx-t{white-space:normal;text-align:center;line-height:1.25}
+
+body.haslogo .compttl{font-size:15px!important;letter-spacing:.06em!important;line-height:1.15}
 header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:13px;opacity:.92;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;text-align:right}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;cursor:pointer}
 .pill.gold{background:var(--gold);color:#1d1606}
@@ -274,6 +286,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 <body>
 <header><div class="wrap">
   <div class="row1">
+    <div class="complogo" id="complogo"></div>
     <div class="logocol"><h1><img class="flag" src="logo.png" alt="The Clubhouse"></h1><div id="mename"></div></div>
     <div class="sub" id="sub"></div>
   </div>
@@ -305,6 +318,7 @@ const BASE=COMP==='main'?'':'c_'+COMP+'_';
 const CP=BASE+(TEST?'t_':'');
 window.CLUBHOUSE_COMP_BASE=BASE;/* so Claude calls record which group they were for */
 let COMPS={};
+let MEWS='';/* your trophies and spoons, shown by your name */
 if(TEST){try{const td=localStorage.getItem('clubhouse-testdate');if(td){const [d,tm]=td.split('T');const target=new Date(d+'T'+(tm||'09:00')).getTime();const RealDate=Date;const off=target-RealDate.now();
   class TDate extends RealDate{constructor(...a){if(a.length)super(...a);else super(RealDate.now()+off)}static now(){return RealDate.now()+off}};window.Date=TDate}}catch(e){}}
 const COLS=['shots','suggestions','askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf'];
@@ -1341,14 +1355,16 @@ function renderChrome(){
   sel.style.display=ts.length?'':'none';
   const meName=UI.me&&S.players[UI.me]?short(UI.me):'Who are you?';
   const status=t?(t.status==='complete'?'<span class="badge done">Final</span>':liveRound(t)?'<span class="badge live">Live</span>':''):'';
-  $('#sub').innerHTML=`<span style="display:block;align-self:stretch;width:100%;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.95">${compLogo()?`<span style="display:inline-flex;align-items:center;gap:8px;justify-content:center">${logoHtml(34)}${esc(compName(COMP))}</span>`:'🏆 '+esc(compName(COMP))}</span>`;
+  const hasLogo=!!compLogo();document.body.classList.toggle('haslogo',hasLogo);
+  {const cl=$('#complogo');const ch=hasLogo?`<span data-act="compsOpen" style="display:flex;cursor:pointer">${logoHtml(78)}</span>`:'';if(cl.dataset.h!==ch){cl.innerHTML=ch;cl.dataset.h=ch}}
+  $('#sub').innerHTML=`<span class="compttl" style="display:block;align-self:stretch;width:100%;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.95">${hasLogo?esc(compName(COMP)):'🏆 '+esc(compName(COMP))}</span>`;
   try{const x=nextEvent();const ph=myNextPH();if(x)$('#sub').insertAdjacentHTML('beforeend',`<span id="nextev" data-act="goMore" data-v="calendar"><span class="nx-l">Next</span> <span class="nx-t">${esc(x.title)}${x.time?' · '+esc(fmtTime(x.time)):''}${ph!=null?' · PH '+ph:''}</span></span>`)}catch(e){}
   {const mb=meBanner(t);$('#sub').insertAdjacentHTML('beforeend',mb)}
   {let kit='';try{const K=t&&kittyLedger()[t.id];if(K&&!K.off)kit=`<span class="pill" data-act="tab" data-v="betting" data-bv="kitty" title="Hole-in-one kitty" style="background:rgba(0,0,0,.28);padding:3px 9px;white-space:nowrap">Hole-in-One 💰 <b>${moneyShort(K.kitty)}</b></span>`}catch(e){}
-   if(kit||status)$('#sub').insertAdjacentHTML('beforeend',`<span style="flex-basis:100%;display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px">${status}${kit}</span>`)}
+   if(kit||status)$('#sub').insertAdjacentHTML('beforeend',`<span class="subrow" style="flex-basis:100%;display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px">${status}${kit}</span>`)}
   {const on=UI.me&&S.players[UI.me];let ws='';if(on){const c=careerWS(UI.me);ws=(c.wins?' <span class="ws">'+'🏆'.repeat(c.wins)+'</span>':'')+(c.spoons?' <span class="ws">'+'🥄'.repeat(c.spoons)+'</span>':'')}
-  $('#mename').innerHTML=on?esc(short(UI.me))+ws:''}
-  $('#mepill').innerHTML=`<button class="pill ${UI.me?'':'gold'}" data-act="pickMe">👤 ${esc(meName)}</button>`;
+  $('#mename').innerHTML=on?esc(short(UI.me))+ws:'';MEWS=on?ws:''}
+  $('#mepill').innerHTML=`<button class="pill ${UI.me?'':'gold'}" data-act="pickMe">👤 ${esc(meName)}${document.body.classList.contains('haslogo')?MEWS:''}</button>`;
   const pend=pendingForMe(t);
   $('#nav').innerHTML=NAV.map(([k,ic,l])=>`<button class="${UI.tab===k?'on':''}" data-act="tab" data-v="${k}"><span class="ic">${ic}</span>${l}${(()=>{const n=k==='more'?pend:k==='chat'?unread():k==='score'?hcpPend():0;return n?`<span class="dotbadge" style="position:absolute;top:4px;left:50%;margin-left:6px">${n}</span>`:''})()}</button>`).join('');
   document.body.classList.toggle('chat',UI.tab==='chat'&&MODE!=='connecting');
