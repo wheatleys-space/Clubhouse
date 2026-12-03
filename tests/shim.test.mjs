@@ -651,6 +651,20 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const old = { ...cfg() }; const me = UI.me; const io = IS_OWNER; IS_OWNER = false; UI.me = 'pb'; S.config.main = { ...old, roles: { ...(old.roles || {}), admin: ['pb'] } }; const a = joinOn(); ACCESS_DENIED = true; const b = joinOn(); ACCESS_DENIED = false; S.config.main = { ...old, roles: { ...(old.roles || {}), admin: ['pc'] } }; const c = joinOn(); S.config.main = old; UI.me = me; IS_OWNER = io; return a && !b && !c; }), 'join requests show for the comp admin (and not for other golfers)');
 
+  ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, oc = COMPS;
+    IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now();
+    COMPS = { ...COMPS, abc123: { name: 'Sunday Social' } };
+    OWN = { people: [ { email: 'mel@x.com', owner: true, added: '2026-01-01T00:00:00Z', last: '2026-12-01T00:00:00Z', name: 'Mel W', groups: [{ prefix: '', player: 'p1', name: 'Mel W' }, { prefix: 'c_abc123_', player: 'p2', name: 'Melly' }] },
+                      { email: 'new@x.com', owner: false, added: '2026-11-01T00:00:00Z', last: null, name: 'New Golfer', groups: [] } ],
+            spend: [ { month: '2026-11', group: '', cost: 1.5, calls: 3 }, { month: '2026-12', group: 'c_abc123_', cost: 0.25, calls: 1 }, { month: '2026-12', group: null, cost: 0.1, calls: 1 } ] };
+    const menu = VIEWS.more().includes('data-v="owners"');
+    UI.ownView = 'people'; const ppl = VIEWS.owners();
+    UI.ownView = 'spend'; const sp = VIEWS.owners();
+    IS_OWNER = false; const hidden = !VIEWS.more().includes('data-v="owners"');
+    IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; COMPS = oc; UI.ownView = null;
+    return menu && hidden && ppl.includes('Sunday Social') && ppl.includes('as Melly') && ppl.includes('Not linked to a group yet') && ppl.includes('2 people can sign in')
+      && sp.includes('US$1.85') && sp.includes('November 2026') && sp.includes('December 2026') && sp.includes('US$0.35') && sp.includes('Not sure'); }), 'Owners area: shows to owners only, with people and their groups, and spending by group and month');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

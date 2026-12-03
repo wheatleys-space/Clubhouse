@@ -373,6 +373,7 @@
 
   /* ---------------- sample (Claude) ---------------- */
   async function callClaude(body) {
+    if (typeof window.CLUBHOUSE_COMP_BASE === 'string') body.comp = window.CLUBHOUSE_COMP_BASE;
     var r = await sb.functions.invoke('claude', { body: body });
     if (r.error) {
       var detail = null;

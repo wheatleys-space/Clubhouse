@@ -12,6 +12,7 @@
 //   -> 404 { code: "not_found" } when nothing reliable turns up
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
+import { compOf, markComp } from "../_shared/claude.ts";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 
 // Lookups focus on par and stroke index; ratings are checked by hand with "Find ratings".
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
   const { data: allowed } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
   if (!allowed) return reply(403, { code: "forbidden", message: "Not on the list" });
 
-  let body: { name?: string; tee?: string; fresh?: boolean } = {};
+  let body: { name?: string; tee?: string; fresh?: boolean; comp?: string } = {};
   try { body = await req.json(); } catch { /* empty */ }
   const name = String(body.name || "").trim().slice(0, 100);
   const tee = String(body.tee || "").trim().slice(0, 40);
@@ -112,6 +113,7 @@ Deno.serve(async (req) => {
     if (gate.reason === "cap") return reply(402, { code: "quota_exceeded", message: "The roast bot is resting until next month, and so is course lookup." });
     return reply(429, { code: "rate_limited", message: "That's a lot of lookups. Try again later." });
   }
+  await markComp(admin, gate.id, compOf(body.comp));
 
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 1 });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: PROMPT(name, tee) }];
