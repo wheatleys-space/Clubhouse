@@ -4348,10 +4348,11 @@ async function spendWatch(){if(!accessOn())return;await spendLoad(true);if(!SPEN
 /* ---------- Owners area (More › Owners, app owners only) ----------
    Who has joined the app, which groups (comps) each person is linked to, and Claude spending by group.
    Needs step 19 in Supabase. */
-var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='',OWNS=null,OWNS_ERR='';
+var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='',OWNS=null,OWNS_ERR='',MY_EMAIL='';
 function ownersOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
 async function ownersLoad(force){if(!ownersOn()||ownBusy||(!force&&Date.now()-ownAt<60000))return;ownBusy=true;ownAt=Date.now();
-  try{const {data,error}=await window.ClubhouseSupabase.rpc('owner_overview');
+  try{if(!MY_EMAIL&&userCap&&userCap.email){try{MY_EMAIL=String(await userCap.email()||'').toLowerCase()}catch(e){}}
+    const {data,error}=await window.ClubhouseSupabase.rpc('owner_overview');
     if(error){OWN_ERR=/owner_overview|does not exist|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))?'step':(error.message||'error')}else{OWN=data;OWN_ERR=''}
     const r2=await window.ClubhouseSupabase.rpc('owner_spend');
     if(r2.error){OWNS_ERR=/owner_spend|does not exist|schema cache|PGRST202/i.test((r2.error.message||'')+(r2.error.code||''))?'step':(r2.error.message||'error')}else{OWNS=r2.data;OWNS_ERR=''}
@@ -4366,10 +4367,12 @@ function ownerPeopleHtml(){const ppl=OWN.people||[];
     <div class="list" style="margin:8px -14px -6px">${keys.map(k=>`<div class="item"><div class="grow small"><b>${esc(grpName(k))}</b></div><span class="small muted">${by[k].length}</span></div>`).join('')}${none.length?`<div class="item"><div class="grow small muted">Not linked to a group yet</div><span class="small muted">${none.length}</span></div>`:''}</div></div>`;
   const q=String(UI.ownQ||'').toLowerCase();
   const list=ppl.slice().sort((a,b)=>String(b.added||'').localeCompare(String(a.added||''))).filter(x=>!q||[x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix))].some(v=>String(v||'').toLowerCase().includes(q)));
+  h+=`<form data-form="ownAdd" class="card"><b>👑 Add an owner</b><p class="tiny muted" style="margin:2px 0 8px">Owners see this area, get the owner notifications and can change anything. They sign in with this email.</p><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:170px;margin:0"><span>Email</span><input type="email" name="email" placeholder="e.g. owner.clubhouse@gmail.com" autocomplete="off"></label><button class="btn sec" type="submit">Add</button></div></form>`;
   h+=`<input type="search" data-own-q placeholder="Search by name, email or group" value="${esc(UI.ownQ||'')}" style="width:100%;margin:0 0 10px">`;
   h+=`<div class="card flush list">${list.map(x=>`<div class="item" style="display:block" data-own-s="${esc([x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix)+' '+(g.name||''))].join(' ').toLowerCase())}"><div class="spread" style="gap:8px;align-items:flex-start"><div style="min-width:0"><div class="name">${esc(x.name||x.email)}${x.owner?' <span class="tiny muted">👑 owner</span>':''}</div>${x.name?`<div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email)}</div>`:''}</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${(x.groups||[]).length?x.groups.map(g=>`<span class="chip" style="padding:3px 9px;cursor:default">${esc(grpName(g.prefix))}${g.name&&g.name!==x.name?` <span class="muted">as ${esc(g.name)}</span>`:''}</span>`).join(''):'<span class="tiny muted">Not linked to a group yet</span>'}</div>
-    <div class="tiny muted" style="margin-top:6px">Joined ${esc(stamp(x.added))}${x.last?' · last in '+esc(stamp(x.last)):' · not signed in yet'}</div></div>`).join('')||'<div class="item muted small">Nobody matches that.</div>'}</div>`;
+    <div class="tiny muted" style="margin-top:6px">Joined ${esc(stamp(x.added))}${x.last?' · last in '+esc(stamp(x.last)):' · not signed in yet'}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${x.email===MY_EMAIL?'<span class="tiny muted">This is you</span>':x.owner?`<button class="btn sm sec" data-act="ownSet" data-v="${esc(x.email)}" data-x="0">Remove as owner</button>`:`<button class="btn sm sec" data-act="ownSet" data-v="${esc(x.email)}" data-x="1">👑 Make owner</button><button class="btn sm ghost" data-act="ownRemove" data-v="${esc(x.email)}">Remove from the app</button>`}</div></div>`).join('')||'<div class="item muted small">Nobody matches that.</div>'}</div>`;
   return h}
 function ownerSpendHtml(){const sp=OWN.spend||[];
   if(!sp.length)return `<div class="card muted">No Claude spending yet.</div>`;
@@ -4405,6 +4408,12 @@ function ownerSettingsHtml(){
     <div class="tiny muted" style="margin:-4px 0 10px">Uses the estimated balance above, so keep it up to date.</div>
     <button class="btn block" type="submit">Save alerts</button></div></form>`;
   return h}
+async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSupabase.rpc('owner_set',{p_email:email,p_owner:on});if(error)throw error;toast(on?email+' is now an owner':email+' is no longer an owner');await ownersLoad(true)}
+  catch(e){toast(/owner_set|schema cache|PGRST202/i.test(((e&&e.message)||'')+((e&&e.code)||''))?'Run step 21 in Supabase first':'That didn\'t work: '+((e&&e.message)||'please try again'))}}
+FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
+  askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
+ACT.ownSet=(el)=>{const em=el.dataset.v,on=el.dataset.x==='1';askYes(on?`Make ${em} an owner? They'll be able to see and change everything, including this area.`:`Stop ${em} being an owner? They can still sign in, just without the owner areas.`,()=>ownerSetRpc(em,on),on?'Make owner':'Remove as owner')};
+ACT.ownRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em} from the app? They won't be able to sign in until they're added again.`,async()=>{try{const {error}=await window.ClubhouseSupabase.rpc('access_remove',{p_email:em});if(error)throw error;toast('Removed');await ownersLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}},'Remove')};
 FORMS.ownBalance=async(fd)=>{const raw=String(fd.get('bal')||'').trim();const v=Number(raw);if(!raw||!Number.isFinite(v)||v<0||v>10000)return toast('Enter the balance in US dollars, e.g. 25.00');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:null,p_trip_step:null,p_low:null,p_balance:v});if(error)throw error;toast('Balance saved: '+usd(v));await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');

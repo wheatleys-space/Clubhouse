@@ -688,6 +688,13 @@ async function page(live, noSession) {
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; OWNS = os; OWNS_ERR = ''; UI.ownView = null;
     return st.includes('US$3.50') && st.includes('less US$16.50') && st.includes('data-form="ownAlerts"') && st.includes('alert the comp admin') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
 
+  ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, me = MY_EMAIL;
+    IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now(); MY_EMAIL = 'dave@x.com';
+    OWN = { people: [ { email: 'dave@x.com', owner: true, added: '2026-01-01', groups: [] }, { email: 'dm@x.com', owner: true, added: '2026-01-02', groups: [] }, { email: 'ian@x.com', owner: false, added: '2026-01-03', groups: [] } ], spend: [] };
+    UI.ownView = 'people'; const h = VIEWS.owners();
+    IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; MY_EMAIL = me; UI.ownView = null;
+    return h.includes('This is you') && /data-act="ownSet" data-v="dm@x.com" data-x="0"/.test(h) && /data-act="ownSet" data-v="ian@x.com" data-x="1"/.test(h) && /data-act="ownRemove" data-v="ian@x.com"/.test(h) && !/data-v="dave@x.com" data-x/.test(h) && h.includes('data-form="ownAdd"'); }), 'Owners › People: make or remove owners (not yourself), remove people, add an owner');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
