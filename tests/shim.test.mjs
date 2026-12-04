@@ -786,9 +786,10 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const t = { betting: { margin: 12 } }, z = { betting: { margin: 0 } }; return /12% margin/.test(bankMarginTxt(t)) && /no margin/.test(bankMarginTxt(z)) && /10% margin/.test(bankMarginTxt({})); }), 'Bank owners see the margin the bookie has set on the odds');
 
-  ok(await pg.evaluate(() => { const o = UI.balMode; const out = {}; ['all', 'exp', 'bets', 'calc', 'poker', 'comps'].forEach(k => { UI.balMode = k; out[k] = VIEWS.money() }); UI.balMode = o;
-    const a = out.all.slice(out.all.indexOf('>Balances<')); const order = ['Σ All', 'Expenses', 'Bets', 'Calcutta', 'Poker', 'Comps'].map(x => a.indexOf(x));
-    return order.every((x, i) => x > 0 && (!i || x > order[i - 1])) && /data-act="balMode" data-v="poker"/.test(a) && />Total</.test(a) && />Poker</.test(out.poker) && />Comps</.test(out.comps) && /Signed-off poker nights/.test(out.poker) && !/baltab/.test(a); }), 'Money › Balances: buttons for All, Expenses, Bets, Calcutta, Poker and Comps');
+  ok(await pg.evaluate(() => { const o = UI.balMode, mv = UI.moneyView; UI.moneyView = 'exp'; const top = VIEWS.money(); UI.moneyView = 'bal'; const out = {}; ['all', 'exp', 'bets', 'calc', 'poker', 'comps'].forEach(k => { UI.balMode = k; out[k] = VIEWS.money() }); UI.balMode = o; UI.moneyView = mv;
+    const mo = ['🧾 Expenses', '⚖️ Balances', '🤝 Settle up'].map(x => top.indexOf(x)); if (!(mo[0] > 0 && mo[1] > mo[0] && mo[2] > mo[1]) || /data-act="balMode"/.test(top)) return false;
+    const a = out.all.slice(out.all.indexOf('data-act="balMode"') - 200); const order = ['Σ All', 'Expenses', 'Bets', 'Calcutta', 'Poker', 'Comps'].map(x => a.indexOf(x));
+    return order.every((x, i) => x > 0 && (!i || x > order[i - 1])) && /data-act="balMode" data-v="poker"/.test(a) && />Total</.test(a) && />Poker</.test(out.poker) && />Comps</.test(out.comps) && /Signed-off poker nights/.test(out.poker) && !/baltab/.test(a); }), 'Money tab: Expenses, Balances and Settle up buttons; Balances has All, Expenses, Bets, Calcutta, Poker and Comps');
 
   ok(await pg.evaluate(() => { const id = Object.keys(S.players)[0], pl = S.players[id], op = pl.phone; pl.phone = '0412 345 678'; modalPayNow(id, 123.5); const h = document.querySelector('#sheet').innerHTML;
     pl.phone = ''; modalPayNow(id, 10); const h2 = document.querySelector('#sheet').innerHTML; closeModal(); pl.phone = op;
