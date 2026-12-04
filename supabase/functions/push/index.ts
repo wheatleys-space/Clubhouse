@@ -200,6 +200,41 @@ Deno.serve(async (req) => {
     return reply(200, { sent });
   }
 
+  // ------------------------------- player links: a request (to the admins), approved or declined (to the person)
+  // The server reads the link itself, so a phone can only trigger what's really there, once.
+  if (body.kind === "link") {
+    const prefix = String(body.prefix || ""), member = String(body.member || ""), ev = String(body.event || "");
+    if (!PREFIX.test(prefix) || /(^|_)t_$/.test(prefix) || !/^[0-9a-f-]{36}$/i.test(member)) return reply(400, { code: "bad_request" });
+    const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "members").eq("id", member).maybeSingle();
+    const m = row?.data || {};
+    const nameOf = async (pid: string) => {
+      const { data: p } = await admin.from("docs").select("data").eq("collection", prefix + "players").eq("id", pid).maybeSingle();
+      return p?.data?.name || p?.data?.nick || "a player";
+    };
+    if (ev === "request") {
+      if (member !== uid || !m.want) return reply(200, { sent: 0 });
+      if (!(await claim(admin, `lnk:${prefix}:${member}:${m.want}:${m.wantTs || ""}`))) return reply(200, { sent: 0, already: true });
+      const who = String(m.email || "Someone").slice(0, 120);
+      let to = await compAdminUids(admin, prefix);
+      if (!to.length) to = await ownerUids(admin);
+      const sent = await sendTo(admin, to.filter((u) => u !== member), { title: "🔗 Link request", body: `${who} has asked to be linked to ${await nameOf(String(m.want))}. Tap to review in Settings › Admin › Roles.`, url: APP, tag: `lnk:${member}` });
+      return reply(200, { sent });
+    }
+    if (ev === "approved") {
+      if (!m.playerId || m.want || m.by !== "admin") return reply(200, { sent: 0 });
+      if (!(await claim(admin, `lnkok:${prefix}:${member}:${m.playerId}:${m.ts || ""}`))) return reply(200, { sent: 0, already: true });
+      const sent = await sendTo(admin, [member], { title: "✅ You're linked", body: `You're linked to ${await nameOf(String(m.playerId))}. Your roles and bets now follow you.`, url: APP, tag: `lnk:${member}` });
+      return reply(200, { sent });
+    }
+    if (ev === "declined") {
+      if (!m.declined || m.want) return reply(200, { sent: 0 });
+      if (!(await claim(admin, `lnkno:${prefix}:${member}:${m.declined}:${m.declinedTs || ""}`))) return reply(200, { sent: 0, already: true });
+      const sent = await sendTo(admin, [member], { title: "The Clubhouse", body: `Your request to be linked to ${await nameOf(String(m.declined))} was declined. Check with an admin, then pick yourself again.`, url: APP, tag: `lnk:${member}` });
+      return reply(200, { sent });
+    }
+    return reply(400, { code: "bad_request" });
+  }
+
   if (body.kind === "test") {
     const sent = await sendTo(admin, [uid], { title: "The Clubhouse", body: "Notifications are working. Now go and make a birdie.", url: APP, tag: "test" });
     return reply(200, { sent });

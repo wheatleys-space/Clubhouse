@@ -625,6 +625,7 @@ function syncMe(){if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v
 /* Linking to a player needs an admin, except for admins, the comp creator, the owner, a comp with no admin yet,
    or the player the owner chose when approving this login. The database checks the same. */
 function linkDirect(pid){return MODE!=='live'||isAdmin()||!roleList('admin').length||(window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.player_id===pid)}
+function linkPush(member,event){if(MODE!=='live'||TEST||!window.ClubhouseSupabase)return;window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'link',prefix:CP,member,event}}).catch(()=>{})}
 const linkReqs=()=>Object.entries(S.members||{}).filter(([k,m])=>m&&m.want&&S.players[m.want]&&m.want!==m.playerId);
 function linkReqCard(){const rq=linkReqs();if(!rq.length||!isAdmin())return '';
   return `<div class="sec-title">Link requests (${rq.length})</div><div class="card flush list">${rq.map(([k,m])=>{const other=Object.entries(S.members).find(([kk,x])=>kk!==k&&x&&x.playerId===m.want);
@@ -636,7 +637,7 @@ async function setMe(pid){
     if(!uid){toast('Sign in to claim your player');return}
     const other=Object.entries(S.members).find(([k,m])=>k!==uid&&m.playerId===pid);
     if(other){toast('That player is linked to another account. Ask an admin to release it.');return}
-    if(!linkDirect(pid)){const cur=S.members[uid]||{};let em='';try{em=userCap&&userCap.email?String(await userCap.email()||''):''}catch(e){}put('members',uid,{...cur,want:pid,wantTs:Date.now(),...(em?{email:em}:{})});toast(`Request sent. An admin will confirm you're ${short(pid)}.`);schedule();return}
+    if(!linkDirect(pid)){const cur=S.members[uid]||{};let em='';try{em=userCap&&userCap.email?String(await userCap.email()||''):''}catch(e){}const nm={...cur,want:pid,wantTs:Date.now(),...(em?{email:em}:{})};delete nm.declined;delete nm.declinedTs;await put('members',uid,nm);linkPush(uid,'request');toast(`Request sent. An admin will confirm you're ${short(pid)}.`);schedule();return}
     put('members',uid,{playerId:pid,ts:Date.now()});
   }
   if(COMP!=='main'&&isCompCreator()&&!roleList('admin').length)saveCfg({roles:{...(cfg().roles||{}),admin:[pid]}});
@@ -4539,8 +4540,8 @@ FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase
 ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
 ACT.linkOk=(el)=>{if(!isAdmin())return toast('Only an admin can approve links');const k=el.dataset.v,m=S.members[k];if(!m||!m.want)return;const pid=m.want;
   Object.entries(S.members).forEach(([kk,x])=>{if(kk!==k&&x&&x.playerId===pid)del('members',kk)});
-  const n={...m,playerId:pid,ts:Date.now(),by:'admin'};delete n.want;delete n.wantTs;put('members',k,n);toast(`Approved: linked to ${short(pid)}`)};
-ACT.linkNo=(el)=>{if(!isAdmin())return toast('Only an admin can decline links');const k=el.dataset.v,m=S.members[k];if(!m)return;const n={...m};delete n.want;delete n.wantTs;put('members',k,n);toast('Declined')};
+  const n={...m,playerId:pid,ts:Date.now(),by:'admin'};delete n.want;delete n.wantTs;delete n.declined;delete n.declinedTs;put('members',k,n).then(()=>linkPush(k,'approved'));toast(`Approved: linked to ${short(pid)}`)};
+ACT.linkNo=(el)=>{if(!isAdmin())return toast('Only an admin can decline links');const k=el.dataset.v,m=S.members[k];if(!m)return;const n={...m,declined:m.want,declinedTs:Date.now()};delete n.want;delete n.wantTs;put('members',k,n).then(()=>linkPush(k,'declined'));toast('Declined')};
 ACT.linkCancel=()=>{const m=S.members[uid];if(!m)return;const n={...m};delete n.want;delete n.wantTs;put('members',uid,n);toast('Request cancelled');closeModal()};
 ACT.obRetry=()=>{toast('Trying to send…');obFlush().then(()=>{if(obCount())toast('Still no signal. Your changes are safe on this phone.')})};
 ACT.roastLevel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=ROAST_LEVELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({roastLevel:m[0]});toast(`${m[1]} ${m[2]} has the mic`)};

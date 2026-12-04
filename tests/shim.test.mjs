@@ -741,7 +741,7 @@ async function page(live, noSession) {
     S.config.main = { ...cfg(), roles: { ...(cfg().roles || {}), admin: [p2] } }; IS_OWNER = false;
     const direct = linkDirect(p1); IS_OWNER = true; const card = linkReqCard(); const n = linkReqs().length;
     ACT.linkOk({ dataset: { v: 'u_req' } }); const ok1 = S.members.u_req.playerId === p1 && !S.members.u_req.want;
-    S.members.u_x = { want: p2, wantTs: 1 }; ACT.linkNo({ dataset: { v: 'u_x' } }); const no = !S.members.u_x.want && !S.members.u_x.playerId;
+    S.members.u_x = { want: p2, wantTs: 1 }; ACT.linkNo({ dataset: { v: 'u_x' } }); const no = !S.members.u_x.want && !S.members.u_x.playerId && S.members.u_x.declined === p2;
     await new Promise(r => setTimeout(r, 300)); del('members', 'u_req'); del('members', 'u_x'); S.members = oldM; S.config.main = oldC; IS_OWNER = io;
     return direct === false && n === 1 && /brett@x.com wants to be/.test(card) && /Approve/.test(card) && ok1 && no; }), 'Player links: non-admins ask, and an admin approves or declines in Admin › Roles');
 
