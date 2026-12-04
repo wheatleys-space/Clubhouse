@@ -211,14 +211,14 @@
         '<p style="text-align:center">Ask the app owner to add this email, then tap Try again.</p>' +
         '<button style="' + BTN + '" onclick="location.reload()">Try again</button>' +
         '<button style="' + BTN2 + '" id="ch-out">Use a different email</button>');
-      o.querySelector('#ch-out').onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+      o.querySelector('#ch-out').onclick = function () { sb.auth.signOut().then(function () { try { if (window.dcClear) window.dcClear(); } catch (e) {} location.reload(); }); };
       return new Promise(function () {});
     }
     me = { id: session.user.id, email: session.user.email, allowed: true, is_owner: !!info.is_owner, player_id: info.player_id || null };
     // The player the owner linked this person to when approving them (the app links it on first sign-in).
     window.CLUBHOUSE_ME = { email: me.email, is_owner: me.is_owner, player_id: me.player_id };
     sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.reload(); });
-    window.clubhouseSignOut = function () { return sb.auth.signOut(); };
+    window.clubhouseSignOut = function () { try { if (window.dcClear) window.dcClear(); } catch (e) {} return sb.auth.signOut(); };
     hideOverlay();
     return me;
   }

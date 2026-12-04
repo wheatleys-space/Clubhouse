@@ -404,6 +404,14 @@ const timers={},chains={},dirty=new Set();
 let LOCAL_SCORE_TS=0;
 /* Outbox: changes that couldn't be sent (no phone reception) wait on this phone and are sent when the signal comes back.
    Kept per comp (and Test mode), so nothing crosses over. Each entry is the latest version of one record. */
+/* A copy of the latest data on this phone, so the app shows straight away (and with no signal)
+   while it connects. Replaced as soon as the real data arrives; cleared on sign out. */
+const DC_KEY='clubhouse-data-';
+function dcLoad(){if(TEST)return;let n=0;COLS.forEach(c=>{try{const v=localStorage.getItem(DC_KEY+CP+c);if(v&&!Object.keys(S[c]||{}).length){S[c]=JSON.parse(v)||{};n++}}catch(e){}});if(n)schedule()}
+const dcTimers={};
+function dcSave(c){if(TEST)return;clearTimeout(dcTimers[c]);dcTimers[c]=setTimeout(()=>{try{localStorage.setItem(DC_KEY+CP+c,JSON.stringify(S[c]||{}))}catch(e){try{localStorage.removeItem(DC_KEY+CP+c)}catch(x){}}},1500)}
+// On sign out, forget the data copy and anything unsent, so the next person on this phone starts clean.
+function dcClear(){try{Object.keys(localStorage).filter(k=>k.startsWith(DC_KEY)||k==='clubhouse-outbox').forEach(k=>localStorage.removeItem(k))}catch(e){}}
 const OUTBOX_KEY='clubhouse-outbox';
 function obAll(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'{}')||{}}catch(e){return {}}}
 function obSave(o){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(o))}catch(e){}try{obPill()}catch(e){}}
@@ -457,6 +465,7 @@ async function connect(){
     schedule();return;
   }
   MODE='live';
+  dcLoad();
   const t=setTimeout(()=>{if(loaded.size<COLS.length){STALE=true;schedule()}},10000);
   try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;schedule()})}catch(e){}
   COLS.forEach(c=>{
@@ -467,6 +476,7 @@ async function connect(){
       obMine().filter(x=>x.col===c).forEach(x=>{dirty.add(c+'/'+x.id);if(x.op==='del')delete o[x.id];else if(x.body)o[x.id]=x.body});
       S[c]=o;
       if(!snap.metadata.fromCache&&obCount())setTimeout(obFlush,500);
+      if(!snap.metadata.fromCache)dcSave(c);
       if(!snap.metadata.fromCache)loaded.add(c);
       if(loaded.size>=COLS.length){clearTimeout(t);STALE=false}
       schedule();

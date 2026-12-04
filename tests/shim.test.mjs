@@ -749,6 +749,11 @@ async function page(live, noSession) {
     const h = backupCard(); BK_ERR = 'step'; const h2 = backupCard(); BKUPS = b; BK_ERR = e; bkAt = at;
     return /Backups/.test(h) && /200 KB/.test(h) && /Download/.test(h) && /data-act="bkNow"/.test(h) && /step 23/.test(h2); }), 'Owners › Settings: weekly backups list with downloads and Back up now');
 
+  ok(await pg.evaluate(async () => { const c = 'players'; dcSave(c); await new Promise(r => setTimeout(r, 1700)); const saved = JSON.parse(localStorage.getItem(DC_KEY + CP + c) || '{}');
+    const same = Object.keys(saved).length === Object.keys(S.players).length && Object.keys(saved).length > 0;
+    localStorage.setItem('clubhouse-outbox', '{}'); dcClear(); const cleared = !localStorage.getItem(DC_KEY + CP + c) && !localStorage.getItem('clubhouse-outbox');
+    return same && cleared && typeof window.dcClear === 'function'; }), 'A copy of the data is kept on the phone for quick, no-signal opening, and cleared on sign out');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
