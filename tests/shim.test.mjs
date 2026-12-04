@@ -745,6 +745,10 @@ async function page(live, noSession) {
     await new Promise(r => setTimeout(r, 300)); del('members', 'u_req'); del('members', 'u_x'); S.members = oldM; S.config.main = oldC; IS_OWNER = io;
     return direct === false && n === 1 && /brett@x.com wants to be/.test(card) && /Approve/.test(card) && ok1 && no; }), 'Player links: non-admins ask, and an admin approves or declines in Admin › Roles');
 
+  ok(await pg.evaluate(() => { const b = BKUPS, e = BK_ERR, at = bkAt; bkAt = Date.now(); BKUPS = [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 204800, url: 'https://x.supabase.co/signed' }]; BK_ERR = '';
+    const h = backupCard(); BK_ERR = 'step'; const h2 = backupCard(); BKUPS = b; BK_ERR = e; bkAt = at;
+    return /Backups/.test(h) && /200 KB/.test(h) && /Download/.test(h) && /data-act="bkNow"/.test(h) && /step 23/.test(h2); }), 'Owners › Settings: weekly backups list with downloads and Back up now');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

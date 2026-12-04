@@ -4512,6 +4512,7 @@ function ownerSettingsHtml(){
     <div class="small" style="margin-bottom:8px">Now <b>${usd(cap)}</b>${spent!=null?` · ${usd(spent)} used this month (${cap>0?Math.min(100,Math.round(spent/cap*100)):100}%)`:''}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:150px;margin:0"><span>New cap (US$ a month)</span><input type="number" name="cap" min="0" max="200" step="1" inputmode="decimal" value="${cap}"></label><button class="btn sec" type="submit">Save cap</button></div>
     <div class="tiny muted" style="margin-top:6px">0 to 200. A 16-golfer trip on the Tour Pro uses about US$4.</div></form>`}
+  h+=backupCard();
   h+=`<form data-form="ownAlerts"><div class="card"><h3>🔔 Spending alerts</h3><p class="small muted" style="margin:2px 0 10px">A phone notification and an email each time spending passes another step. 0 turns that alert off.</p>
     <label class="f"><span>All groups, each month: alert the owners every (US$)</span><input type="number" name="month" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.month_step)}"></label>
     <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owner email (owner.clubhouse).</div>
@@ -4538,6 +4539,20 @@ ACT.ownSet=(el)=>{const em=el.dataset.v,on=el.dataset.x==='1';askYes(on?`Make ${
 ACT.ownRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em} from the app? They won't be able to sign in until they're added again.`,async()=>{try{const {error}=await window.ClubhouseSupabase.rpc('access_remove',{p_email:em});if(error)throw error;toast('Removed');await ownersLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}},'Remove')};
 FORMS.ownBalance=async(fd)=>{const raw=String(fd.get('bal')||'').trim();const v=Number(raw);if(!raw||!Number.isFinite(v)||v<0||v>10000)return toast('Enter the balance in US dollars, e.g. 25.00');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:null,p_trip_step:null,p_low:null,p_balance:v});if(error)throw error;toast('Balance saved: '+usd(v));await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
+var BKUPS=null,BK_ERR='',bkBusy=false,bkAt=0;
+async function bkLoad(force){if(bkBusy||MODE!=='live'||!window.ClubhouseSupabase||(!force&&Date.now()-bkAt<300000))return;bkBusy=true;bkAt=Date.now();
+  try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('backup',{body:{action:'list'}});if(error)throw error;BKUPS=(data&&data.backups)||[];BK_ERR=''}
+  catch(e){BK_ERR=/step 23|503/i.test(String((e&&e.message)||'')+String(e&&e.context&&e.context.status))?'step':'error'}finally{bkBusy=false;schedule()}}
+function backupCard(){bkLoad();
+  let h=`<div class="card"><h3>🗄️ Backups</h3><p class="small muted" style="margin:2px 0 10px">Everything in every comp (players, trips, scores, bets, money, chat and settings) and who has access, saved privately each Monday morning. The newest 12 are kept.</p>`;
+  if(BK_ERR==='step')h+=`<p class="small" style="margin:0 0 8px">Run <b>step 23</b> in Supabase to switch these on.</p>`;
+  else if(BK_ERR)h+=`<p class="small muted" style="margin:0 0 8px">The list didn't load. Try again shortly.</p>`;
+  else if(!BKUPS)h+=`<p class="small muted" style="margin:0 0 8px">Loading…</p>`;
+  else if(!BKUPS.length)h+=`<p class="small muted" style="margin:0 0 8px">No backups yet. The first one is made on Monday, or tap Back up now.</p>`;
+  else h+=`<div class="list" style="margin:0 -14px 8px">${BKUPS.slice(0,6).map(b=>`<div class="item"><div class="grow small">${esc(b.at?stamp(b.at):b.name)}<div class="tiny muted">${b.bytes?Math.max(1,Math.round(b.bytes/1024))+' KB':''}</div></div>${b.url?`<a class="btn sm sec" href="${esc(b.url)}" target="_blank" rel="noopener" style="text-decoration:none">Download</a>`:''}</div>`).join('')}</div>`;
+  return h+`<button class="btn sec block" data-act="bkNow">Back up now</button></div>`}
+ACT.bkNow=async(el)=>{el.disabled=true;toast('Backing up…');try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('backup',{body:{action:'now'}});if(error)throw error;toast(`Backed up ${data&&data.docs||0} records`);await bkLoad(true)}
+  catch(e){toast(/step 23/i.test(String((e&&e.message)||''))?'Run step 23 in Supabase first':'The backup didn\'t work. Try again shortly.')}finally{el.disabled=false}};
 FORMS.ownCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose a cap between 0 and 200 US dollars');
   try{const {error}=await window.ClubhouseSupabase.rpc('usage_set_cap',{p_cap:v});if(error)throw error;toast('Monthly cap is now '+usd(v));await spendLoad(true);schedule()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
