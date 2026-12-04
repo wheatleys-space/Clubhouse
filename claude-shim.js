@@ -69,7 +69,7 @@
       if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
     }
     overlay.innerHTML = '<div style="width:100%;max-width:380px;background:#fffdf7;border:1px solid #e3ddcd;border-radius:14px;padding:22px 18px;box-shadow:0 6px 24px rgba(0,0,0,.06)">' +
-      '<div style="font-size:34px;text-align:center">⛳</div>' +
+      '<div style="text-align:center"><img src="logo.png" alt="" width="96" height="96" style="width:96px;height:96px;border-radius:14px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))"></div>' +
       '<h2 style="font-family:Fraunces,Georgia,serif;text-align:center;margin:6px 0 14px;font-size:24px">The Clubhouse</h2>' +
       html + '</div>';
     return overlay;
