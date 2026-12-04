@@ -801,6 +801,11 @@ async function page(live, noSession) {
     const pl = settlePlan(t); window.balances = ob; window.paymentsFor = op; const st = pl.map(x => x.from + x.to + x.amount + x.st).join('|');
     return st === 'ac100paid|bc30review|bc20due' && /PAID/.test(payStamp('paid')) && /UNDER REVIEW/.test(payStamp('review')) && /DUE/.test(payStamp('due')); }), 'Settle-up keeps payments in the list, marked PAID, UNDER REVIEW or DUE');
 
+  ok(await pg.evaluate(() => { const a = payIdOf({ phone: '0412 345 678', email: 'b@x.com' }), b = payIdOf({ phone: '0412', email: 'b@x.com', payIdType: 'email' }), c = payIdOf({ phone: '', email: 'b@x.com' }), d = payIdOf({ phone: '0412', payIdType: 'email' }), e = payIdOf({});
+    const id = Object.keys(S.players)[0], pl = S.players[id], o = { ...pl }; Object.assign(pl, { phone: '0412 345 678', email: 'brett@x.com', payIdType: 'email' }); modalPayNow(id, 10); const h = document.querySelector('#sheet').innerHTML;
+    modalPlayer(id); const f = document.querySelector('#sheet form[data-form="player"]'); const chk = f && f.querySelector('input[name="payIdType"]:checked'); closeModal(); Object.keys(pl).forEach(k => delete pl[k]); Object.assign(pl, o);
+    return a.kind === 'phone' && b.kind === 'email' && c.kind === 'email' && d.kind === 'phone' && e === null && /PayID \(email\)/.test(h) && /brett@x.com/.test(h) && chk && chk.value === 'email'; }), 'PayID can be the mobile or the email, mobile unless blank, and the Pay screen follows it');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
