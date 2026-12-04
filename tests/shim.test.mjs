@@ -793,7 +793,7 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const id = Object.keys(S.players)[0], pl = S.players[id], op = pl.phone; pl.phone = '0412 345 678'; modalPayNow(id, 123.5); const h = document.querySelector('#sheet').innerHTML;
     pl.phone = ''; modalPayNow(id, 10); const h2 = document.querySelector('#sheet').innerHTML; closeModal(); pl.phone = op;
-    return /0412 345 678/.test(h) && /data-v="0412345678"/.test(h) && /data-v="123.50"/.test(h) && /Reference/.test(h) && /data-act="iPaid"/.test(h) && /hasn't added a PayID/.test(h2); }), 'Settle-up: tap to pay shows PayID, amount and reference to copy, then I\'ve paid');
+    return /doesn't make payments/.test(h) && /0412 345 678/.test(h) && /data-v="0412345678"/.test(h) && /data-v="123.50"/.test(h) && /Reference/.test(h) && /data-act="iPaid"/.test(h) && /hasn't added a PayID/.test(h2); }), 'Settle-up: tap to pay shows PayID, amount and reference to copy, then I\'ve paid');
 
   ok(await pg.evaluate(() => { const ob = window.balances, op = window.paymentsFor; const t = { id: 'x' };
     window.balances = (t, pend) => ({ b: pend ? { a: 0, b: -20, c: 20 } : { a: 0, b: -50, c: 50 }, parts: {} });
