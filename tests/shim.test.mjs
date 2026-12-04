@@ -719,6 +719,12 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => /Judge everything against the golfer's handicap/.test(ROAST_RULES) && /birdie or a big score from a high handicapper/.test(ROAST_RULES) && typeof phTag === 'function' && phTag({ ph: 36 }) === ' [playing hcp 36]' && (window.__rs = tripsSorted().flatMap(t => rounds(t).map(r => roundStats(t, r.id)))).every(x => typeof x === 'string')), 'Roasts judge lost balls, birdies and the rest against the golfer\'s handicap');
 
+  ok(await pg.evaluate(() => { const old = { ...cfg() }; const d = roastLevel() === 'heckler'; const ev = [{ key: 'round_t_r' }, { key: 'final_t' }, { key: 'bet_1', stake: 5 }, { key: 'bet_2', stake: 50 }, { key: 'sale_1' }, { key: 'adj_t_1' }, { key: 'req_1' }];
+    const pick = () => ev.filter(roastWanted).map(e => e.key).join(','); const h = pick(); const nH = funTripN().calls;
+    ACT.roastLevel({ dataset: { v: 'regular' } }); const r = pick(); const nR = funTripN().calls; UI.chatAdmView = 'brains'; const card = chatAdminSec();
+    ACT.roastLevel({ dataset: { v: 'quiet' } }); const q = pick(); const nQ = funTripN().calls; S.config.main = old; UI.chatAdmView = null;
+    return d && h.split(',').length === 7 && r === 'round_t_r,final_t,bet_2,adj_t_1' && q === 'round_t_r,final_t' && nH > nR && nR > nQ && /How chatty is the roast bot/.test(card) && /19th Hole Regular[\s\S]*Chosen/.test(card); }), 'Roast volume: Heckler by default, Regular skips small bets, Quiet only roasts results, and the trip cost follows');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

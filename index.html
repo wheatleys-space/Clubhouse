@@ -1766,7 +1766,7 @@ function roastEvents(t){
   const ev=[];if(!t)return ev;
   rounds(t).forEach(rd=>{if(roundComplete(t,rd.id))ev.push({key:'round_'+t.id+'_'+rd.id,what:`${rd.name} at ${rd.courseName||'the course'} has just finished.`,facts:[lbFacts(t,[rd.id],rd.name),roundStats(t,rd.id),rounds(t).length>1?lbFacts(t,rounds(t).map(r=>r.id),'Trip so far'):''].filter(Boolean).join(' ')})});
   if(tripComplete(t)&&rounds(t).length){const lb=leaderboard(t,rounds(t).map(r=>r.id));const l=lastPlace(t);ev.push({key:'final_'+t.id,what:`The trip is over. ${nk(tripChamp(t)||lb[0].pid)} is champion${l?' and '+nk(l.pid)+' takes the wooden spoon':''}.`,facts:lbFacts(t,rounds(t).map(r=>r.id),'Final')})}
-  betsFor(t).forEach(b=>{const o=marketOdds(t,b.market)[b.selection]||{};ev.push({key:'bet_'+b.id,what:`${nk(b.bettorId)} just bet $${b.stake} on ${nk(b.selection)} to win the ${marketName(t,b.market).toLowerCase()} at $${Number(b.odds).toFixed(2)}.`,facts:`${nk(b.selection)} currently has ${o.cur??0} points with ${o.rem??'?'} holes left. ${playerFacts(b.selection,t)}`})});
+  betsFor(t).forEach(b=>{const o=marketOdds(t,b.market)[b.selection]||{};ev.push({key:'bet_'+b.id,stake:Number(b.stake)||0,what:`${nk(b.bettorId)} just bet $${b.stake} on ${nk(b.selection)} to win the ${marketName(t,b.market).toLowerCase()} at $${Number(b.odds).toFixed(2)}.`,facts:`${nk(b.selection)} currently has ${o.cur??0} points with ${o.rem??'?'} holes left. ${playerFacts(b.selection,t)}`})});
   tradesFor(t).forEach(x=>ev.push({key:'sale_'+x.id,what:`Calcutta: ${nk(x.buyerId)} just paid $${x.price} for 75% of ${nk(x.golferId)}${x.sellerId!==x.golferId?' (from '+nk(x.sellerId)+')':''}.`,facts:playerFacts(x.golferId,t)+` Pot is now $${calcuttaPot(t)}.`}));
   (t.adjLog||[]).forEach(a=>ev.push({key:'adj_'+t.id+'_'+a.ts,what:`The handicap committee just ${a.kind==='manual'?(a.manual==null?'cleared the manual handicap of':'set a manual handicap of '+fHI(a.manual)+' for'):'set the shot adjustment to '+(a.strokes>0?'+':'')+a.strokes+' for'} ${nk(a.pid)}. Reason given: "${a.reason||'none'}".`,facts:playerFacts(a.pid,t)}));
   requestsFor(t).filter(r=>r.status==='pending').forEach(r=>ev.push({key:'req_'+r.id,what:`${nk(r.requestedBy)} has asked the committee to ${reqText(r)} for ${nk(r.pid)}. Reason: "${r.reason||''}".`,facts:playerFacts(r.pid,t)}));
@@ -1803,7 +1803,7 @@ function checkRoasts(){
   try{ensureHofLines(t)}catch(e){}
   const ev=roastEvents(t);
   if(!roastPrimed){ev.forEach(e=>roastSeen.add(e.key));roastPrimed=true;return}
-  ev.forEach(e=>{if(roastSeen.has(e.key))return;roastSeen.add(e.key);if(roasterOn())roastQ.push(e)});
+  ev.forEach(e=>{if(roastSeen.has(e.key))return;roastSeen.add(e.key);if(roasterOn()&&roastWanted(e))roastQ.push(e)});
   pumpRoasts();
 }
 async function pumpRoasts(){
@@ -1892,7 +1892,8 @@ function chatAdminSec(){const A=isAdmin();return subBtns(`<div class="spread" st
   ${A?`<label class="row small"><input type="checkbox" data-act="roastGroupToggle" ${cfg().roastOff?'':'checked'} style="width:20px;height:20px"> Roast bot allowed for the group</label><p class="tiny muted" style="margin:6px 0 0">Switching it off stops all automatic roasts and reports for everyone.</p>`:`<p class="small" style="margin:0">${cfg().roastOff?'⛔ Switched off for the group.':'✅ On for the group.'} Only admin can change this.</p>`}</div>
 <!--G:brains-->
   ${funModelCard(A)}
-  ${chatMemoryCard(A)}<!--G:spend-->${spendCard()}${A?chargeCard():''}<!--G:data-->
+  ${chatMemoryCard(A)}
+  ${roastLevelCard(A)}<!--G:spend-->${spendCard()}${A?chargeCard():''}<!--G:data-->
   ${A?'<div class="card"><h3>📦 Export all data</h3><p class="small muted">Downloads everything in this comp (players, trips, scores, bets, money, chat and settings) as one JSON file. Use it for backups or moving to the web app.</p><button class="btn sec block" data-act="exportAll">Download JSON</button></div>':''}
   ${A?'<div class="card"><h3>🗑️ Messages</h3><p class="small muted" style="margin:0">As admin you can delete any message: tap the ✕ next to it in the chat.</p></div>':''}`,[['roast','🎤 Roast bot'],['brains','🧠 Brains'],['spend','💳 Spending'],['data','🗂️ Data']],'chatAdmView')}
 /* Which Claude the roast bot uses (roasts, reports, the help bot, Hall of Fame lines, weather roasts).
@@ -1906,7 +1907,7 @@ const FUN_PRICE={'claude-opus-5-5':[4,20],'claude-sonnet-5-5':[2,10],'claude-hai
 function funCost(id){const p=FUN_PRICE[id];return funMoney((5000*p[0]+400*p[1])/1e6)}
 /* Rough Claude messages for a whole trip: a couple of bets and a Calcutta buy each, profile roasts after rounds,
    round roasts, reports and weather, the trip result, a few handicap changes and help questions. */
-function funTripN(){const t=curTrip();const n=t&&tripPlayers(t).length,r=t&&rounds(t).length;const N=n||16,R=r||3;return {N,R,guess:!n||!r,calls:Math.round(N*(3.2+0.6*R)+R*4+21)}}
+function funTripN(){const t=curTrip();const n=t&&tripPlayers(t).length,r=t&&rounds(t).length;const N=n||16,R=r||3;return {N,R,guess:!n||!r,calls:Math.round(N*({heckler:3.2,regular:1,quiet:0}[roastLevel()]+0.6*R)+R*4+13+{heckler:8,regular:5,quiet:0}[roastLevel()])}}
 /* Scorecard scanning always uses the Tour Pro: about 3,000 tokens in (photo and instructions) and 1,500 out.
    Course search (also the Tour Pro) runs up to 3 web searches and reads up to 2 pages: about US$0.20. The trip total allows one search per round. */
 const SCAN_USD=(3000*4+1500*20)/1e6,SEARCH_USD=0.2;
@@ -1921,6 +1922,17 @@ function funMoney(us){const t=curTrip();let c=tripCur(t),r=null;
   if(d!==2&&v<unit)return 'under '+fmtCur(unit,c);
   if(d===2&&v<1)return 'about '+(Math.round(v*100*10)/10).toString().replace(/\.0$/,'')+'c'+(c==='AUD'?'':' ('+curSym(c)+')');
   return 'about '+fmtCur(v,c)}
+/* How chatty the roast bot is. Results always get roasted; the rest depends on the level. */
+const ROAST_LEVELS=[['heckler','📣','The Heckler','Roasts everything: every bet, Calcutta sale, handicap change and result. Nothing gets past the 19th hole.'],
+  ['regular','🍺','The 19th Hole Regular','Results, handicap changes and bets of $20 or more. Saves the material for the punts that matter.'],
+  ['quiet','🤫','The Quiet Member','Only the round and trip results. Sits in the corner with a shandy and speaks when it counts.']];
+function roastLevel(){const v=cfg().roastLevel;return ROAST_LEVELS.some(x=>x[0]===v)?v:'heckler'}
+function roastWanted(e){const L=roastLevel(),k=String(e.key||'');if(L==='heckler'||/^(round|final)_/.test(k))return true;
+  if(L==='quiet')return false;return /^adj_/.test(k)||(/^bet_/.test(k)&&(e.stake||0)>=20)}
+function roastLevelCard(A){const cur=roastLevel();
+  return `<div class="card"><h3>🔊 How chatty is the roast bot?</h3><p class="small muted" style="margin:2px 0 10px">Round reports and profile roasts still appear whichever you pick.</p>
+    <div class="list" style="margin:0 -14px">${ROAST_LEVELS.map(([id,ic,nm,d])=>`<div class="item ${A?'click':''}" ${A?`data-act="roastLevel" data-v="${id}"`:''} style="${id===cur?'background:#eef6ef':''}"><span style="font-size:26px;flex:none">${ic}</span><div class="grow"><div class="name">${esc(nm)}</div><div class="tiny muted">${esc(d)}</div></div>${id===cur?'<span class="badge done">Chosen</span>':''}</div>`).join('')}</div>
+    ${A?'':'<p class="tiny muted" style="margin:8px 0 0">Only an admin can change this.</p>'}</div>`}
 function chatMemory(){return cfg().chatMemory==='goldfish'?'goldfish':'elephant'}
 function chatMemoryCard(A){const cur=chatMemory();const save=funMoney(4500*FUN_PRICE[funModel()][0]/1e6);
   const opts=[['elephant','🐘','Memory of an elephant','Remembers the last couple of days of chat, so that excuse from Tuesday comes back to bite. Costs a bit more.'],
@@ -1931,7 +1943,7 @@ function chatMemoryCard(A){const cur=chatMemory();const save=funMoney(4500*FUN_P
 function funModelCard(A){const cur=funModel();
   return `<div class="card"><h3>🧠 Who's on the mic?</h3><p class="small muted" style="margin:2px 0 10px">Pick which Claude writes the roasts, round reports, help bot answers and weather roasts. Scorecard scanning always gets the Tour Pro, because nobody wants a hacker adding up your card.</p>
     <div class="list" style="margin:0 -14px">${FUN_MODELS.map(([id,ic,nm,real,d,cost])=>`<div class="item ${A?'click':''}" ${A?`data-act="funModel" data-v="${id}"`:''} style="${id===cur?'background:#eef6ef':''}"><span style="font-size:26px;flex:none">${ic}</span><div class="grow"><div class="name">${esc(nm)} <span class="tiny muted">${esc(real)} · ${cost}</span></div><div class="tiny muted">${esc(d)}</div><div class="tiny" style="margin-top:2px"><span style="white-space:nowrap"><b>${esc(funCost(id))}</b> <span class="muted">a message</span></span><br><span class="muted">Trip total</span> <b style="white-space:nowrap">${esc(funTripCost(id))}</b><span class="muted">, spread across ${funTripN().N} golfers is</span> <b style="white-space:nowrap">${esc(funEach(id))}</b> <span class="muted">per person</span></div></div>${id===cur?'<span class="badge done">On the tee</span>':''}</div>`).join('')}</div>
-    <p class="tiny muted" style="margin:8px 0 0">Costs are a rough guide. The trip total is for ${funTripN().N} golfers and ${funTripN().R} round${funTripN().R===1?'':'s'}${funTripN().guess?' (no trip set up yet, so that\'s a guess)':''}, with a couple of bets each, a Calcutta and a few handicap changes: about ${funTripN().calls} messages.</p>
+    <p class="tiny muted" style="margin:8px 0 0">Costs are a rough guide. The trip total is for ${funTripN().N} golfers and ${funTripN().R} round${funTripN().R===1?'':'s'}${funTripN().guess?' (no trip set up yet, so that\'s a guess)':''}, with a couple of bets each, a Calcutta and a few handicap changes: about ${funTripN().calls} messages with ${esc(ROAST_LEVELS.find(x=>x[0]===roastLevel())[2])} on the roast bot.</p>
     <p class="tiny muted" style="margin:6px 0 0">🔎 <b>Course search and 📷 scanning</b> always use the Tour Pro, so they cost the same whichever mic you pick. A course search is about ${esc(funMoney(SEARCH_USD).replace(/^about /,''))} and a scorecard scan about ${esc(funMoney(SCAN_USD).replace(/^about /,''))}. The total allows a course search for each round (${funTripN().R}), the dearer of the two, though a course anyone has searched in the last 180 days is free. Scores during the trip are typed into the app, so they don't cost anything. Golfers scanning their own social rounds is extra.${A?'':' Only an admin can change this.'}</p></div>`}
 function roastTarget(v){const t=curTrip();
   if(v==='lb')return {what:'Roast the current leaderboard.',facts:t?lbFacts(t,rounds(t).map(r=>r.id),'Trip'):'No scores yet.'};
@@ -4470,6 +4482,7 @@ async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSup
 FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
   askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
 ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
+ACT.roastLevel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=ROAST_LEVELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({roastLevel:m[0]});toast(`${m[1]} ${m[2]} has the mic`)};
 ACT.chatMemory=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const v=el.dataset.v==='goldfish'?'goldfish':'elephant';saveCfg({chatMemory:v});toast(v==='goldfish'?'🐠 Goldfish mode. What were we talking about?':'🐘 Elephant mode. Nothing is forgotten')};
 ACT.ownSet=(el)=>{const em=el.dataset.v,on=el.dataset.x==='1';askYes(on?`Make ${em} an owner? They'll be able to see and change everything, including this area.`:`Stop ${em} being an owner? They can still sign in, just without the owner areas.`,()=>ownerSetRpc(em,on),on?'Make owner':'Remove as owner')};
 ACT.ownRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em} from the app? They won't be able to sign in until they're added again.`,async()=>{try{const {error}=await window.ClubhouseSupabase.rpc('access_remove',{p_email:em});if(error)throw error;toast('Removed');await ownersLoad(true)}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'))}},'Remove')};
