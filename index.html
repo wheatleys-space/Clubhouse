@@ -612,11 +612,21 @@ function modalTest(){const t=curTrip();const ps=Object.entries(S.players).sort((
   <div style="margin-top:14px"><button class="btn sec block" data-act="testCopy">↻ Copy real data in again</button><p class="tiny muted" id="testStatus" style="margin:6px 0 0">Replaces all test data with a fresh copy of the real Clubhouse.</p></div>
   <button class="btn block" data-act="testExit" style="margin-top:14px;background:#1a1a1a">Exit Test mode</button>`)}
 function syncMe(){if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v&&S.players[v]){UI.me=v;return}}if(MODE==='live'){autoLink();const m=uid&&S.members[uid];UI.me=m&&S.players[m.playerId]?m.playerId:null}}
+/* Linking to a player needs an admin, except for admins, the comp creator, the owner, a comp with no admin yet,
+   or the player the owner chose when approving this login. The database checks the same. */
+function linkDirect(pid){return MODE!=='live'||isAdmin()||!roleList('admin').length||(window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.player_id===pid)}
+const linkReqs=()=>Object.entries(S.members||{}).filter(([k,m])=>m&&m.want&&S.players[m.want]&&m.want!==m.playerId);
+function linkReqCard(){const rq=linkReqs();if(!rq.length||!isAdmin())return '';
+  return `<div class="sec-title">Link requests (${rq.length})</div><div class="card flush list">${rq.map(([k,m])=>{const other=Object.entries(S.members).find(([kk,x])=>kk!==k&&x&&x.playerId===m.want);
+    return `<div class="item" style="display:block"><div class="name">${esc(m.email||'Someone')} wants to be ${esc(pname(m.want))}</div>
+      <div class="tiny muted">${m.playerId&&S.players[m.playerId]?`Linked to ${esc(pname(m.playerId))} now. `:''}${other?`⚠️ ${esc(pname(m.want))} is linked to another login, which will be released.`:''}Asked ${esc(stamp(m.wantTs))}</div>
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="linkOk" data-v="${esc(k)}">Approve</button><button class="btn sm ghost" data-act="linkNo" data-v="${esc(k)}">Decline</button></div></div>`}).join('')}</div>`}
 async function setMe(pid){
   if(MODE==='live'){
     if(!uid){toast('Sign in to claim your player');return}
     const other=Object.entries(S.members).find(([k,m])=>k!==uid&&m.playerId===pid);
     if(other){toast('That player is linked to another account. Ask an admin to release it.');return}
+    if(!linkDirect(pid)){const cur=S.members[uid]||{};let em='';try{em=userCap&&userCap.email?String(await userCap.email()||''):''}catch(e){}put('members',uid,{...cur,want:pid,wantTs:Date.now(),...(em?{email:em}:{})});toast(`Request sent. An admin will confirm you're ${short(pid)}.`);schedule();return}
     put('members',uid,{playerId:pid,ts:Date.now()});
   }
   if(COMP!=='main'&&isCompCreator()&&!roleList('admin').length)saveCfg({roles:{...(cfg().roles||{}),admin:[pid]}});
@@ -3192,7 +3202,7 @@ function clearSec(){const t=curTrip();if(!t)return '<div class="card muted">Pick
   <p class="tiny muted" style="margin:0 4px">Can't be undone, though the weekly backup keeps a copy. To try things out without touching the real trip, use Test mode (More › 🧪 Switch to Test mode).</p>${!t.testCleared?`<button class="btn ghost block" data-act="keepTest">Keep it all (no reminder)</button>`:''}`}
 function adminSec(){const v=['courses','roles','chat','email'].includes(UI.adminView)||(['import','clear'].includes(UI.adminView)&&isAdmin())?UI.adminView:'players';
   const items=[['players','👥','Players'],['courses','🗺️','Courses'],['roles','🎖️','Roles'],['chat','💬','Chat'],['email','📧','Email & logo'],...(isAdmin()?[['import','📥','Import'],['clear','🧹','Clear test']]:[])];
-  return `<div class="admgrid">${items.map(([k,ic,l])=>`<button class="chip ${v===k?'on':''}" data-act="adminView" data-v="${k}"><span class="ic">${ic}</span><span>${esc(l)}</span></button>`).join('')}</div>`+(v==='clear'&&isAdmin()?clearSec():v==='import'?importSec():v==='courses'?VIEWS.courses():v==='roles'?VIEWS.roles():v==='chat'?chatAdminSec():v==='email'?emailLogoSec():VIEWS.players())}
+  return `<div class="admgrid">${items.map(([k,ic,l])=>`<button class="chip ${v===k?'on':''}" data-act="adminView" data-v="${k}"><span class="ic">${ic}</span><span>${esc(l)}${k==='roles'&&isAdmin()&&linkReqs().length?` <span class="badge warn">${linkReqs().length}</span>`:''}</span></button>`).join('')}</div>`+(v==='clear'&&isAdmin()?clearSec():v==='import'?importSec():v==='courses'?VIEWS.courses():v==='roles'?VIEWS.roles():v==='chat'?chatAdminSec():v==='email'?emailLogoSec():VIEWS.players())}
 /* Comp admin email (people asking to join go here) and the comp's logo for the banner. */
 function compLogo(){const l=cfg().logo;return typeof l==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(l)?l:''}
 function logoShape(){return cfg().logoShape==='circle'?'circle':'square'}
@@ -3221,6 +3231,7 @@ VIEWS.settings=()=>{
   const c=calcuttaCfg(t),bc=betCfg(t);const all=Object.entries(S.players).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
   const cur=cfg().currentTripId===t.id;const A=isGTM(),CC=can('calcutta'),BK=can('bookie'),LG=can('logistics');
   let h=back()+`<h2 style="margin-bottom:10px">${esc(t.name||'Trip')}</h2>`;
+  if(isAdmin()&&linkReqs().length)h+=`<div class="banner" style="margin-bottom:10px">🔗 ${linkReqs().length===1?'Someone has':linkReqs().length+' people have'} asked to be linked to a player. <a href="#" data-act="adminView" data-v="roles">Review in Admin › Roles</a></div>`;
   h+='<!--S:golf-->';if(A)h+=`<!--G:details--><form data-form="tripDetails"><div class="card"><h3>Details</h3>
     <label class="f"><span>Name</span><input type="text" name="name" value="${esc(t.name||'')}" required></label>
     <label class="f"><span>Venue</span><input type="text" name="venue" value="${esc(t.venue||'')}"></label>
@@ -3316,6 +3327,7 @@ VIEWS.roles=()=>{
   h+=accessCard()+logCard();
   h+=`<div class="card flush">`+Object.entries(ROLES).map(([k,r])=>{const l=roleList(k);return `<div class="role-row ${A?'click':''}" ${A?`data-act="editRole" data-v="${k}" style="cursor:pointer"`:''}><div class="grow"><div class="name">${r.name}${l.length>r.max||(r.min&&l.length&&l.length<r.min)?` <span class="badge warn">${l.length}/${r.min||r.max}</span>`:''}</div><div class="tiny muted">${r.desc}</div><div class="small" style="margin-top:4px">${l.length?l.map(p=>esc(short(p))).join(', '):`<span class="muted">${k==='golfpro'?'Not appointed: the trip manager covers it':'Open to everyone'}</span>`}</div></div>${A?'<span class="muted">›</span>':''}</div>`}).join('')+`</div>`;
   if(A){const fd=featDefaults();h+=`<div class="sec-title">Defaults for new trips</div><div class="card">${Object.keys(FEATS).map(k=>`<label class="row small" style="margin-bottom:8px"><input type="checkbox" data-act="featDefault" data-k="${k}" ${fd[k]!==false?'checked':''}> ${FEATS[k][0]} ${FEATS[k][1]}</label>`).join('')}<p class="tiny muted" style="margin:0">Applies to every trip that hasn't finished, until the role holder decides for that trip: the bookmaker for bets, the Calcutta co-ordinator for the Calcutta, and the golf pro for the kitty, nearest the pin and longest drive. Finished trips aren't affected.</p></div>`}
+  h+=linkReqCard();
   const mem=Object.entries(S.members).filter(([,m])=>S.players[m.playerId]);
   h+=`<div class="sec-title">Linked accounts (${mem.length}/${Object.keys(S.players).length})</div><div class="card small muted" style="padding:10px 14px">Each person taps “Who are you?” once to link their Claude account to their player. Roles follow that link.</div>`;
   if(mem.length)h+=`<div class="card flush list">`+mem.map(([k,m])=>`<div class="item"><div class="grow name">${esc(pname(m.playerId))}${k===uid?' <span class="badge live">You</span>':''}</div>${A&&k!==uid?`<button class="btn sm sec" data-act="unlink" data-v="${esc(k)}">Release</button>`:''}</div>`).join('')+`</div>`;
@@ -3657,7 +3669,8 @@ function modalBet(pid){if(isEW(UI.market))return modalBetEW(pid);const t=curTrip
   <button class="btn gold block" type="submit" ${mx<1?'disabled':''}>Place bet</button></form>`)}
 function modalMe(){const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
   const taken=new Set(Object.entries(S.members).filter(([k])=>k!==uid).map(([,m])=>m.playerId));
-  openModal(mHead('Who are you?')+(MODE==='live'?'<p class="small muted">This links your Claude account to your player, so your roles and bets follow you. Pick carefully: only an admin can undo it.</p>':'')+
+  const myReq=MODE==='live'&&S.members[uid]&&S.members[uid].want&&S.players[S.members[uid].want]?S.members[uid].want:null;
+  openModal(mHead('Who are you?')+(myReq?`<div class="banner" style="margin-bottom:10px">⏳ Waiting for an admin to confirm you're <b>${esc(pname(myReq))}</b>. <a href="#" data-act="linkCancel">Cancel request</a></div>`:'')+(MODE==='live'?`<p class="small muted">This links your Claude account to your player, so your roles and bets follow you.${linkDirect('')?' Pick carefully: only an admin can undo it.':' An admin confirms it before it takes effect.'}</p>`:'')+
   (ids.length?`<div class="card flush list">${ids.map(id=>`<div class="item ${taken.has(id)?'':'click'}" ${taken.has(id)?'':`data-act="setMe" data-v="${id}"`} style="${taken.has(id)?'opacity:.5':''}"><div class="grow name">${esc(pname(id))}</div>${UI.me===id?'✓':taken.has(id)?'<span class="tiny muted">linked</span>':''}</div>`).join('')}</div>`:`<p class="muted">No players yet.</p>${isMgr()?'<button class="btn" data-act="addPlayerFromMe">Add players</button>':''}`))}
 function modalGroup(){const t=curTrip();
   if(!canPickGroup()){const dg=t?myDrawGroup(t,UI.roundId,UI.me):null;return openModal(mHead('Scoring group')+`<p class="small" style="margin-top:0">You're scoring for <b>${UI.group.map(p=>esc(short(p))).join(', ')||'nobody yet'}</b>.</p><p class="small muted">${dg?'Groups come from the draw for each round.':'No groups are drawn for this round yet, so it\'s just you.'} Only the trip manager can change who you score for.</p><button class="btn block" data-act="close">OK</button>`)}
@@ -4513,6 +4526,11 @@ async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSup
 FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
   askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
 ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
+ACT.linkOk=(el)=>{if(!isAdmin())return toast('Only an admin can approve links');const k=el.dataset.v,m=S.members[k];if(!m||!m.want)return;const pid=m.want;
+  Object.entries(S.members).forEach(([kk,x])=>{if(kk!==k&&x&&x.playerId===pid)del('members',kk)});
+  const n={...m,playerId:pid,ts:Date.now(),by:'admin'};delete n.want;delete n.wantTs;put('members',k,n);toast(`Approved: linked to ${short(pid)}`)};
+ACT.linkNo=(el)=>{if(!isAdmin())return toast('Only an admin can decline links');const k=el.dataset.v,m=S.members[k];if(!m)return;const n={...m};delete n.want;delete n.wantTs;put('members',k,n);toast('Declined')};
+ACT.linkCancel=()=>{const m=S.members[uid];if(!m)return;const n={...m};delete n.want;delete n.wantTs;put('members',uid,n);toast('Request cancelled');closeModal()};
 ACT.obRetry=()=>{toast('Trying to send…');obFlush().then(()=>{if(obCount())toast('Still no signal. Your changes are safe on this phone.')})};
 ACT.roastLevel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=ROAST_LEVELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({roastLevel:m[0]});toast(`${m[1]} ${m[2]} has the mic`)};
 ACT.chatMemory=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const v=el.dataset.v==='goldfish'?'goldfish':'elephant';saveCfg({chatMemory:v});toast(v==='goldfish'?'🐠 Goldfish mode. What were we talking about?':'🐘 Elephant mode. Nothing is forgotten')};

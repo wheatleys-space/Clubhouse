@@ -736,6 +736,15 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const o = OWNS, sp = SPEND; OWNS = { month_step: 5, trip_step: 5, low: 5, balance: null, balance_at: null, balance_est: null, trips: [] }; SPEND = { cap: 12, spent: 3, calls: 4, month: '2026-12', people: [] };
     const h = ownerSettingsHtml(); OWNS = o; SPEND = sp; return /Monthly Claude cap/.test(h) && /data-form="ownCap"/.test(h) && /name="cap"[^>]*value="12"/.test(h) && /25%/.test(h) && typeof FORMS.ownCap === 'function'; }), 'Owners › Settings: change the monthly Claude cap in the app');
 
+  ok(await pg.evaluate(async () => { const oldM = S.members, oldC = { ...cfg() }; const ids = Object.keys(S.players); const [p1, p2] = ids; const io = IS_OWNER;
+    S.members = { u_other: { playerId: p2, ts: 1 }, u_req: { want: p1, wantTs: Date.now(), email: 'brett@x.com' } };
+    S.config.main = { ...cfg(), roles: { ...(cfg().roles || {}), admin: [p2] } }; IS_OWNER = false;
+    const direct = linkDirect(p1); IS_OWNER = true; const card = linkReqCard(); const n = linkReqs().length;
+    ACT.linkOk({ dataset: { v: 'u_req' } }); const ok1 = S.members.u_req.playerId === p1 && !S.members.u_req.want;
+    S.members.u_x = { want: p2, wantTs: 1 }; ACT.linkNo({ dataset: { v: 'u_x' } }); const no = !S.members.u_x.want && !S.members.u_x.playerId;
+    await new Promise(r => setTimeout(r, 300)); del('members', 'u_req'); del('members', 'u_x'); S.members = oldM; S.config.main = oldC; IS_OWNER = io;
+    return direct === false && n === 1 && /brett@x.com wants to be/.test(card) && /Approve/.test(card) && ok1 && no; }), 'Player links: non-admins ask, and an admin approves or declines in Admin › Roles');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
