@@ -745,20 +745,30 @@ async function page(live, noSession) {
     await new Promise(r => setTimeout(r, 300)); del('members', 'u_req'); del('members', 'u_x'); S.members = oldM; S.config.main = oldC; IS_OWNER = io;
     return direct === false && n === 1 && /brett@x.com wants to be/.test(card) && /Approve/.test(card) && ok1 && no; }), 'Player links: non-admins ask, and an admin approves or declines in Admin › Roles');
 
-  ok(await pg.evaluate(() => { const b = BKUPS, e = BK_ERR, at = bkAt; bkAt = Date.now(); BKUPS = [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 204800, url: 'https://x.supabase.co/signed' }]; BK_ERR = '';
-    const h = backupCard(); BK_ERR = 'step'; const h2 = backupCard(); BKUPS = b; BK_ERR = e; bkAt = at;
-    return /Backups/.test(h) && /200 KB/.test(h) && /Download/.test(h) && /data-act="bkNow"/.test(h) && /step 23/.test(h2); }), 'Owners › Settings: weekly backups list with downloads and Back up now');
+  ok(await pg.evaluate(() => { const st = bkSt('full'), o = { ...st }; Object.assign(st, { at: Date.now(), err: '', list: [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 204800, url: 'https://x.supabase.co/signed' }] });
+    const h = backupCard(); st.err = 'step'; const h2 = backupCard(); st.err = 'no'; const h3 = backupCard(); Object.assign(st, o);
+    return /Full backups/.test(h) && /200 KB/.test(h) && /Download/.test(h) && /data-act="bkNow" data-v="full"/.test(h) && /step 23/.test(h2) && h3 === ''; }), 'Owners › Settings: weekly backups list with downloads and Back up now');
 
   ok(await pg.evaluate(async () => { const c = 'players'; dcSave(c); await new Promise(r => setTimeout(r, 1700)); const saved = JSON.parse(localStorage.getItem(DC_KEY + CP + c) || '{}');
     const same = Object.keys(saved).length === Object.keys(S.players).length && Object.keys(saved).length > 0;
     localStorage.setItem('clubhouse-outbox', '{}'); dcClear(); const cleared = !localStorage.getItem(DC_KEY + CP + c) && !localStorage.getItem('clubhouse-outbox');
     return same && cleared && typeof window.dcClear === 'function'; }), 'A copy of the data is kept on the phone for quick, no-signal opening, and cleared on sign out');
 
-  ok(await pg.evaluate(() => { const b = BKUPS, at = bkAt, io = IS_OWNER, cs = COMPS; bkAt = Date.now(); IS_OWNER = true; COMPS = { abc: { name: 'Northern Beaches' } };
-    BKUPS = [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 1000, url: 'u' }, { name: 'clubhouse-2026-12-08-01-00-before-restore.json', at: '2026-12-08T01:00:00Z', bytes: 1000, url: 'u' }];
-    const card = backupCard(); ACT.bkRestore(); const m = document.querySelector('#sheet form[data-form="bkRestore"]'); const h = m ? m.outerHTML : '';
-    const sc = bkScopes().map(x => x[0]).join('|'); closeModal(); BKUPS = b; bkAt = at; IS_OWNER = io; COMPS = cs;
-    return /data-act="bkRestore"/.test(card) && /Type RESTORE to confirm/.test(h) && /safety copy before a restore/.test(h) && /Northern Beaches/.test(h) && sc === '|c_abc_|all'; }), 'Backups: owners can restore one comp or everything, typing RESTORE to confirm');
+  ok(await pg.evaluate(() => { const st = bkSt('full'), o = { ...st }, io = IS_OWNER, cs = COMPS; IS_OWNER = true; COMPS = { abc: { name: 'Northern Beaches' } };
+    Object.assign(st, { at: Date.now(), err: '', list: [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 1000, url: 'u' }, { name: 'clubhouse-2026-12-08-01-00-before-restore.json', at: '2026-12-08T01:00:00Z', bytes: 1000, url: 'u' }] });
+    const card = backupCard(); ACT.bkRestore({ dataset: { v: 'full' } }); const m = document.querySelector('#sheet form[data-form="bkRestore"]'); const h = m ? m.outerHTML : '';
+    const sc = bkScopes().map(x => x[0]).join('|'); closeModal(); Object.assign(st, o); IS_OWNER = io; COMPS = cs;
+    return /data-act="bkRestore"/.test(card) && /Type RESTORE to confirm/.test(h) && /safety copy before a restore/i.test(h) && /Northern Beaches/.test(h) && sc === '|c_abc_|all'; }), 'Backups: owners can restore one comp or everything, typing RESTORE to confirm');
+
+  ok(await pg.evaluate(() => { const k = 'c_abc_', st = bkSt(k), o = { ...st }, cs = COMPS; COMPS = { abc: { name: 'Northern Beaches' } };
+    Object.assign(st, { at: Date.now(), err: '', list: [{ name: 'comp-abc/clubhouse-abc-2026-12-07-16-17-round.json', at: '2026-12-07T16:17:00Z', bytes: 3000, url: 'u' }, { name: 'comp-abc/clubhouse-abc-2026-12-06-16-17-daily.json', at: '2026-12-06T16:17:00Z', bytes: 3000, url: 'u' }] });
+    const card = backupCard(k); ACT.bkRestore({ dataset: { v: k } }); const m = document.querySelector('#sheet form[data-form="bkRestore"]'); const h = m ? m.outerHTML : '';
+    closeModal(); Object.assign(st, o); COMPS = cs;
+    return /Backups for Northern Beaches/.test(card) && /After a round/.test(card) && /Daily, around a trip/.test(card) && /data-v="c_abc_"/.test(card)
+      && /name="scope" value="c_abc_"/.test(h) && !/<select name="scope"/.test(h) && /Restores <b>Northern Beaches<\/b> only/.test(h); }), 'Comp admins can back up and restore their own comp, with daily and after-round backups');
+
+  ok(await pg.evaluate(() => { const live = MODE === 'live' && !TEST && !!window.ClubhouseSupabase; bkSoon('bets'); bkSoon('poker'); const n = Object.keys(bkSoonT).length;
+    Object.keys(bkSoonT).forEach(k => { clearTimeout(bkSoonT[k]); delete bkSoonT[k] }); return live ? n === 1 : n === 0; }), 'Big moments queue one backup a few minutes later, not one per change');
 
   ok(await pg.evaluate(() => { const oldM = S.members; const ids = Object.keys(S.players); S.members = { u1: { playerId: ids[0] }, u2: { want: ids[1], wantTs: 1 } };
     const h = VIEWS.roles(); S.members = oldM; return new RegExp('Linked accounts \\(1/' + ids.length + '\\)').test(h) && new RegExp('Not linked yet \\(' + (ids.length - 1) + '\\)').test(h) && /Requested/.test(h) && /Not taken/.test(h); }), 'Admin › Roles shows who is linked and who is not linked yet (and who has asked)');
