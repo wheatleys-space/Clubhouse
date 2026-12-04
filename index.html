@@ -1743,10 +1743,20 @@ const roasterOn=()=>MODE==='live'&&!!SAMPLE&&cfg().roastOff!==true;
 const nk=pid=>{const p=P(pid);return p.nick||p.name||'Someone'};
 function lbFacts(t,rids,label){const lb=leaderboard(t,rids).filter(r=>r.holes);if(!lb.length)return '';const line=r=>`${nk(r.pid)} ${r.tot} pts (${fPar(r.toPar)})`;
   return `${label}: leader ${lb.slice(0,3).map(line).join(', ')}; at the bottom ${lb.slice(-2).map(line).join(', ')}.`}
+/* A golfer's playing handicap for a round, for roasts that judge stats against it. */
+const phTag=(c)=>` [playing hcp ${c.ph}]`;
 function roundStats(t,rid){const out=[];const rows=tripPlayers(t).map(pid=>({pid,c:calcCard(t,rid,pid)})).filter(x=>x.c.full&&!x.c.summary);if(!rows.length)return '';
-  const top=(f,lbl)=>{const r=rows.map(x=>({pid:x.pid,v:sum(x.c[f].map(v=>num(v)||0))})).sort((a,b)=>b.v-a.v)[0];if(r&&r.v)out.push(`most ${lbl}: ${nk(r.pid)} (${r.v})`)};
+  const top=(f,lbl)=>{const r=rows.map(x=>({pid:x.pid,c:x.c,v:sum(x.c[f].map(v=>num(v)||0))})).sort((a,b)=>b.v-a.v)[0];if(r&&r.v)out.push(`most ${lbl}: ${nk(r.pid)} (${r.v})${phTag(r.c)}`)};
   top('bunkers','bunkers');top('lost','lost balls');top('putts','putts');
-  const w=rows.map(x=>({pid:x.pid,v:x.c.per.filter(p=>p===0).length})).sort((a,b)=>b.v-a.v)[0];if(w&&w.v)out.push(`most wipes: ${nk(w.pid)} (${w.v})`);
+  const w=rows.map(x=>({pid:x.pid,c:x.c,v:x.c.per.filter(p=>p===0).length})).sort((a,b)=>b.v-a.v)[0];if(w&&w.v)out.push(`most wipes: ${nk(w.pid)} (${w.v})${phTag(w.c)}`);
+  const rd=roundOf(t,rid);
+  const bird=rd?rows.map(x=>({pid:x.pid,c:x.c,v:x.c.gross.filter((g,i)=>num(g)>0&&num(g)<rd.par[i]).length})).filter(x=>x.v):[];
+  if(bird.length)out.push('under par holes: '+bird.map(x=>`${nk(x.pid)} ${x.v}${phTag(x.c)}`).join(', '));
+  // Surprises for the handicap: low markers having a shocker, high markers playing out of their skin
+  const sur=[];rows.forEach(x=>{const ph=num(x.c.ph);if(ph==null)return;const lost=sum(x.c.lost.map(v=>num(v)||0)),wp=x.c.per.filter(p=>p===0).length,b=bird.find(z=>z.pid===x.pid);
+    if(ph<=12&&lost>=3)sur.push(`${nk(x.pid)} lost ${lost} balls off a ${ph}`);if(ph<=12&&wp>=4)sur.push(`${nk(x.pid)} wiped ${wp} holes off a ${ph}`);
+    if(ph>=20&&b)sur.push(`${nk(x.pid)} went under par ${b.v} time${b.v>1?'s':''} off a ${ph}`)});
+  if(sur.length)out.push('surprising for their handicap: '+sur.join('; '));
   return out.length?'Stats: '+out.join('; ')+'.':''}
 function playerFacts(pid,t){const f=formOf(pid);const recs=roundRecords(pid).filter(r=>r.pts!=null);const x=t?hiFor(pid,t):{};const wins=Object.values(S.honours).filter(h=>pidByName(h.champion)===pid).length+tripsSorted().filter(tt=>tripComplete(tt)&&rounds(tt).length&&leaderboard(tt,rounds(tt).map(r=>r.id))[0]?.pid===pid).length;
   const lp=tripsSorted().filter(tt=>tripComplete(tt)&&lastPlace(tt)?.pid===pid).length+Object.values(S.honours).filter(h=>pidByName(h.loser)===pid).length;
@@ -1763,7 +1773,8 @@ function roastEvents(t){
   return ev;
 }
 const ROAST_RULES=`You are the resident roast comic in the group chat of a long-running mates' golf trip comp. Write ONE chat message (1 or 2 sentences, under 230 characters) roasting the event below.
-Style: sharp, cheeky, edgy 19th-hole banter between old mates. Punch at golf, betting decisions, handicaps and form. Clean: no swearing, nothing sexual, no jokes about race, nationality, accents, religion, body, age, health, family or money troubles. Affectionate underneath. At most one emoji. Use the names exactly as given. Don't invent scores or facts. Reply with the message only, no quotes.`;
+Style: sharp, cheeky, edgy 19th-hole banter between old mates. Punch at golf, betting decisions, handicaps and form. Clean: no swearing, nothing sexual, no jokes about race, nationality, accents, religion, body, age, health, family or money troubles. Affectionate underneath. At most one emoji. Use the names exactly as given. Don't invent scores or facts. Reply with the message only, no quotes.
+Judge everything against the golfer's handicap. A high handicapper losing a few balls, finding bunkers, three-putting or wiping holes is just a normal day, so don't treat it as news; the same from a low or scratch handicapper is a genuine disaster and fair game. It works in reverse too: a birdie or a big score from a high handicapper is a real shock (roast the luck, or question the handicap), while from a low handicapper it's just what they're meant to do. Rough guide: 0 to 5 is scratch-ish, 6 to 12 low, 13 to 20 mid, over 20 high.`;
 /* The group chat as ammunition: as many recent messages from people (not bots) as fit, newest kept, oldest first. */
 function chatCtx(maxChars){maxChars=maxChars||24000;if(chatMemory()==='goldfish')maxChars=Math.min(maxChars,6000);const ms=msgsSorted().filter(m=>!m.bot&&m.pid!=='claude'&&m.text&&String(m.text).trim());const out=[];let n=0;
   for(let i=ms.length-1;i>=0;i--){const m=ms[i];const line=`${nk(m.pid)}: ${String(m.text).replace(/\s+/g,' ').trim().slice(0,400)}`;if(n+line.length>maxChars)break;out.unshift(line);n+=line.length+1}

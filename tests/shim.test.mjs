@@ -717,6 +717,8 @@ async function page(live, noSession) {
     UI.crsQ = ''; S.courses = old; main.innerHTML = keep;
     return a.length === 2 && a.every(x => x.startsWith('barnbougle')) && none && kept; }), 'Courses: search box filters as you type ("barn" finds both Barnbougles)');
 
+  ok(await pg.evaluate(() => /Judge everything against the golfer's handicap/.test(ROAST_RULES) && /birdie or a big score from a high handicapper/.test(ROAST_RULES) && typeof phTag === 'function' && phTag({ ph: 36 }) === ' [playing hcp 36]' && (window.__rs = tripsSorted().flatMap(t => rounds(t).map(r => roundStats(t, r.id)))).every(x => typeof x === 'string')), 'Roasts judge lost balls, birdies and the rest against the golfer\'s handicap');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
