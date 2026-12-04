@@ -784,6 +784,8 @@ async function page(live, noSession) {
     const old = S.events[id]; S.events[id] = { title: 'Dinner', date: '2099-01-01', time: '19:00', end: '21:30' }; const it = calItems().find(x => x.id === id); delete S.events[id]; if (old) S.events[id] = old;
     return hasEnd && e1 === '21:30' && e2 === '' && e3 === '' && it && it.end === '21:30'; }), 'Calendar events can have an optional end time, later than the start');
 
+  ok(await pg.evaluate(() => { const t = { betting: { margin: 12 } }, z = { betting: { margin: 0 } }; return /12% margin/.test(bankMarginTxt(t)) && /no margin/.test(bankMarginTxt(z)) && /10% margin/.test(bankMarginTxt({})); }), 'Bank owners see the margin the bookie has set on the odds');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
