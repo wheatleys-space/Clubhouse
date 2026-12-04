@@ -3341,7 +3341,10 @@ VIEWS.roles=()=>{
   h+=linkReqCard();
   const mem=Object.entries(S.members).filter(([,m])=>S.players[m.playerId]);
   h+=`<div class="sec-title">Linked accounts (${mem.length}/${Object.keys(S.players).length})</div><div class="card small muted" style="padding:10px 14px">Each person taps “Who are you?” once to link their Claude account to their player. Roles follow that link.</div>`;
-  if(mem.length)h+=`<div class="card flush list">`+mem.map(([k,m])=>`<div class="item"><div class="grow name">${esc(pname(m.playerId))}${k===uid?' <span class="badge live">You</span>':''}</div>${A&&k!==uid?`<button class="btn sm sec" data-act="unlink" data-v="${esc(k)}">Release</button>`:''}</div>`).join('')+`</div>`;
+  if(mem.length)h+=`<div class="card flush list">`+mem.slice().sort((x,y)=>pname(x[1].playerId).localeCompare(pname(y[1].playerId))).map(([k,m])=>`<div class="item"><div class="grow name">✅ ${esc(pname(m.playerId))}${k===uid?' <span class="badge live">You</span>':''}</div>${A&&k!==uid?`<button class="btn sm sec" data-act="unlink" data-v="${esc(k)}">Release</button>`:''}</div>`).join('')+`</div>`;
+  {const taken=new Set(mem.map(([,m])=>m.playerId)),asked=new Set(linkReqs().map(([,m])=>m.want));
+    const free=Object.keys(S.players).filter(p=>!taken.has(p)).sort((x,y)=>pname(x).localeCompare(pname(y)));
+    if(free.length)h+=`<div class="sec-title">Not linked yet (${free.length})</div><div class="card flush list">${free.map(p=>`<div class="item"><div class="grow name" style="font-weight:500">${esc(pname(p))}</div>${asked.has(p)?'<span class="badge warn">Requested</span>':'<span class="tiny muted">Not taken</span>'}</div>`).join('')}</div>`}
   return h;
 };
 const wxIcon=s=>{s=String(s||'').toLowerCase();return /storm|thunder/.test(s)?'⛈️':/shower|rain|drizzle/.test(s)?'🌧️':/fog|mist/.test(s)?'🌫️':/wind/.test(s)?'💨':/partly|mostly sunny|few clouds/.test(s)?'⛅':/cloud|overcast/.test(s)?'☁️':/sun|clear|fine/.test(s)?'☀️':'🌤️'};

@@ -760,6 +760,9 @@ async function page(live, noSession) {
     const sc = bkScopes().map(x => x[0]).join('|'); closeModal(); BKUPS = b; bkAt = at; IS_OWNER = io; COMPS = cs;
     return /data-act="bkRestore"/.test(card) && /Type RESTORE to confirm/.test(h) && /safety copy before a restore/.test(h) && /Northern Beaches/.test(h) && sc === '|c_abc_|all'; }), 'Backups: owners can restore one comp or everything, typing RESTORE to confirm');
 
+  ok(await pg.evaluate(() => { const oldM = S.members; const ids = Object.keys(S.players); S.members = { u1: { playerId: ids[0] }, u2: { want: ids[1], wantTs: 1 } };
+    const h = VIEWS.roles(); S.members = oldM; return new RegExp('Linked accounts \\(1/' + ids.length + '\\)').test(h) && new RegExp('Not linked yet \\(' + (ids.length - 1) + '\\)').test(h) && /Requested/.test(h) && /Not taken/.test(h); }), 'Admin › Roles shows who is linked and who is not linked yet (and who has asked)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
