@@ -806,6 +806,9 @@ async function page(live, noSession) {
     modalPlayer(id); const f = document.querySelector('#sheet form[data-form="player"]'); const chk = f && f.querySelector('input[name="payIdType"]:checked'); closeModal(); Object.keys(pl).forEach(k => delete pl[k]); Object.assign(pl, o);
     return a.kind === 'phone' && b.kind === 'email' && c.kind === 'email' && d.kind === 'phone' && e === null && /PayID \(email\)/.test(h) && /brett@x.com/.test(h) && chk && chk.value === 'email'; }), 'PayID can be the mobile or the email, mobile unless blank, and the Pay screen follows it');
 
+  ok(await pg.evaluate(() => { const mv = UI.moneyView; UI.moneyView = 'exp'; const e = VIEWS.money(); UI.moneyView = 'settle'; const st = VIEWS.money(); UI.moneyView = mv;
+    return !/data-act="addPayment"/.test(e) && /Record a one-off payment/.test(st); }), 'Record a one-off payment lives in Settle up, not at the top of Money');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
