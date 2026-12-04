@@ -809,6 +809,13 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const mv = UI.moneyView; UI.moneyView = 'exp'; const e = VIEWS.money(); UI.moneyView = 'settle'; const st = VIEWS.money(); UI.moneyView = mv;
     return !/data-act="addPayment"/.test(e) && /Record a one-off payment/.test(st); }), 'Record a one-off payment lives in Settle up, not at the top of Money');
 
+  ok(await pg.evaluate(() => { const ol = window.liveBets, oo = window.marketOddsRaw; const ps = Object.keys(S.players).slice(0, 4); const t = { id: 'x', players: ps, betting: { bankPerGolfer: 25, shortenAt: 50 } }; window.marketOddsRaw = () => ({ g1: { p: .2, odds: 5 }, g2: { p: .1, odds: 9 }, g3: { p: .1, odds: 9 } });
+    let bets = []; window.liveBets = () => bets; const at = L => { bets = [{ bettorId: 'z', market: 'm', selection: 'g1', stake: L / 5, odds: 5 }]; return marketOdds(t, 'm').g1 };
+    const a = at(40), b = at(75), c = at(100), d = marketOdds(t, 'm').g2;
+    const room = payoutRoom(t, 'y', 'm', 'g1');
+    window.liveBets = ol; window.marketOddsRaw = oo;
+    return bankCap(t) === 100 && a.odds === 5 && !a.shortened && b.shortened && b.odds < 5 && b.odds > 3 && b.base === 5 && c.full && c.odds === 3 && d.odds === 9 && room === 0; }), 'Odds shorten as the Bank\'s payout on a golfer builds, and the golfer is fully backed at the cap');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
