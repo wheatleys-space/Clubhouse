@@ -2781,10 +2781,13 @@ VIEWS.players=()=>{
   return back()+`<div class="spread" style="margin-bottom:10px"><h2>Players</h2>${isMgr()?'<button class="btn sm" data-act="editPlayer">＋ Add</button>':''}</div>`+
   (groups.length?groups.map(([l,g])=>`${l?`<div class="sec-title">${esc(l)} (${g.length})</div>`:''}<div class="card flush list">${g.map(row).join('')}</div>`).join(''):`<div class="card muted">No players yet.</div>`);
 };
+const crsHide=n=>{const q=String(UI.crsQ||'').trim().toLowerCase();return !!q&&!String(n||'').toLowerCase().includes(q)};
+function crsNone(){const el=document.getElementById('crsNone');if(!el)return;const rows=[...document.querySelectorAll('[data-crs-s]')];el.style.display=rows.length&&rows.every(r=>r.style.display==='none')?'':'none'}
 VIEWS.courses=()=>{
   const cs=Object.entries(S.courses).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));const ok=isMgr()||can('logistics');
   return back()+`<div class="spread" style="margin-bottom:10px"><h2>Courses</h2>${ok?'<button class="btn sm" data-act="editCourse">＋ Add</button>':''}</div>`+
-  (cs.length?`<div class="card flush list">`+cs.map(([id,c])=>`<div class="item ${ok?'click':''}" ${ok?`data-act="editCourse" data-v="${id}"`:''}><div class="grow"><div class="name">${esc(c.name)}</div><div class="tiny muted">Par ${sum(c.par)} · Rating ${c.rating??'–'} · Slope ${c.slope??'–'}</div></div>${ok?'<span class="muted">›</span>':''}</div>`).join('')+`</div>`:`<div class="card muted">No courses yet. Add one and scan its scorecard.</div>`);
+  (cs.length>5?`<input type="search" data-crs-q placeholder="🔎 Search ${cs.length} courses, e.g. Barn" value="${esc(UI.crsQ||'')}" autocomplete="off" style="width:100%;margin:0 0 10px">`:'')+
+  (cs.length?`<div class="card flush list">`+cs.map(([id,c])=>`<div class="item ${ok?'click':''}" data-crs-s="${esc(String(c.name||'').toLowerCase())}" ${crsHide(c.name)?'style="display:none"':''} ${ok?`data-act="editCourse" data-v="${id}"`:''}><div class="grow"><div class="name">${esc(c.name)}</div><div class="tiny muted">Par ${sum(c.par)} · Rating ${c.rating??'–'} · Slope ${c.slope??'–'}</div></div>${ok?'<span class="muted">›</span>':''}</div>`).join('')+`</div><div id="crsNone" class="card muted small" style="display:${cs.length&&cs.every(([,c])=>crsHide(c.name))?'':'none'}">No courses match. Try fewer letters, or tap ＋ Add.</div>`:`<div class="card muted">No courses yet. Add one and scan its scorecard.</div>`);
 };
 VIEWS.handicaps=()=>{
   const t=curTrip();if(!t)return back()+noTrip();
@@ -4271,6 +4274,8 @@ const FORMS={
 };
 $('#msgBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();ACT.sendMsg()}});
 /* Owners › People search filters as you type, without redrawing the page */
+document.addEventListener('input',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-crs-q]'))return;UI.crsQ=el.value;const q=el.value.trim().toLowerCase();
+  document.querySelectorAll('[data-crs-s]').forEach(r=>{r.style.display=!q||r.dataset.crsS.includes(q)?'':'none'});crsNone()});
 document.addEventListener('input',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-own-q]'))return;UI.ownQ=el.value;const q=el.value.trim().toLowerCase();
   document.querySelectorAll('[data-own-s]').forEach(r=>{r.style.display=!q||r.dataset.ownS.includes(q)?'':'none'})});
 $('#msgBox').addEventListener('input',e=>{const b=e.target;b.style.height='auto';b.style.height=Math.min(120,b.scrollHeight)+'px'});

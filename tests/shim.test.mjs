@@ -708,6 +708,15 @@ async function page(live, noSession) {
     S.messages = oldMsgs; S.config.main = old;
     return e1 > 20000 && g < 7000 && /elephant[\s\S]*Chosen/.test(h0) && /goldfish[\s\S]*Chosen/.test(h1) && /Saves about/.test(h1) && (UI.chatAdmView='brains',chatAdminSec().includes('How much chat does Claude remember')); }), 'Admin › Chat: goldfish memory sends less chat to Claude (elephant by default)');
 
+  ok(await pg.evaluate(async () => { const old = S.courses; S.courses = {}; ['Barnbougle Dunes','Barnbougle Lost Farm','Royal Sydney','Manly','Long Reef','Cape Wickham','Ocean Dunes'].forEach((n, i) => S.courses['c' + i] = { name: n, par: Array(18).fill(4), si: [], rating: 72, slope: 130 });
+    UI.crsQ = ''; const main = document.querySelector('main'); const keep = main.innerHTML; main.innerHTML = VIEWS.courses(); const box = document.querySelector('[data-crs-q]');
+    box.value = 'BARN'; box.dispatchEvent(new Event('input', { bubbles: true }));
+    const vis = () => [...document.querySelectorAll('[data-crs-s]')].filter(r => r.style.display !== 'none').map(r => r.dataset.crsS);
+    const a = vis(); box.value = 'zzz'; box.dispatchEvent(new Event('input', { bubbles: true })); const none = document.getElementById('crsNone').style.display === '' && vis().length === 0;
+    main.innerHTML = VIEWS.courses(); const kept = document.querySelector('[data-crs-q]').value === 'zzz' && document.getElementById('crsNone').style.display === '';
+    UI.crsQ = ''; S.courses = old; main.innerHTML = keep;
+    return a.length === 2 && a.every(x => x.startsWith('barnbougle')) && none && kept; }), 'Courses: search box filters as you type ("barn" finds both Barnbougles)');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
