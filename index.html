@@ -1893,6 +1893,10 @@ function funModel(){const m=cfg().funModel;return FUN_MODELS.some(x=>x[0]===m)?m
 /* Rough cost of one typical roast (about 5,000 tokens in, 400 out), in the trip's currency. */
 const FUN_PRICE={'claude-opus-5-5':[4,20],'claude-sonnet-5-5':[2,10],'claude-haiku-5-5':[0.1,0.5]};
 function funCost(id){const p=FUN_PRICE[id];return funMoney((5000*p[0]+400*p[1])/1e6)}
+/* Rough Claude messages for a whole trip: a couple of bets and a Calcutta buy each, profile roasts after rounds,
+   round roasts, reports and weather, the trip result, a few handicap changes and help questions. */
+function funTripN(){const t=curTrip();const N=(t&&tripPlayers(t).length)||16,R=(t&&rounds(t).length)||3;return {N,R,calls:Math.round(N*(3.2+0.6*R)+R*4+21)}}
+function funTripCost(id){const p=FUN_PRICE[id];return funMoney(funTripN().calls*(5000*p[0]+400*p[1])/1e6)}
 function funMoney(us){const t=curTrip();let c=tripCur(t),r=null;
   if(c==='AUD'||c==='USD'){const ch=chargeCfg(t);r=c==='USD'?1:((ch.rateCur||'AUD')==='AUD'&&ch.audUsd>0?ch.audUsd:0.65)}
   else{const ch=chargeCfg(t);if(ch.rateAt&&ch.rateCur===c&&ch.audUsd>0)r=ch.audUsd;else c='USD',r=1}
@@ -1910,8 +1914,8 @@ function chatMemoryCard(A){const cur=chatMemory();const save=funMoney(4500*FUN_P
     ${A?'':'<p class="tiny muted" style="margin:8px 0 0">Only an admin can change this.</p>'}</div>`}
 function funModelCard(A){const cur=funModel();
   return `<div class="card"><h3>🧠 Who's on the mic?</h3><p class="small muted" style="margin:2px 0 10px">Pick which Claude writes the roasts, round reports, help bot answers and weather roasts. Scorecard scanning always gets the Tour Pro, because nobody wants a hacker adding up your card.</p>
-    <div class="list" style="margin:0 -14px">${FUN_MODELS.map(([id,ic,nm,real,d,cost])=>`<div class="item ${A?'click':''}" ${A?`data-act="funModel" data-v="${id}"`:''} style="${id===cur?'background:#eef6ef':''}"><span style="font-size:26px;flex:none">${ic}</span><div class="grow"><div class="name">${esc(nm)} <span class="tiny muted">${esc(real)} · ${cost}</span></div><div class="tiny muted">${esc(d)}</div><div class="tiny" style="margin-top:2px"><b>${esc(funCost(id))}</b> <span class="muted">a message</span></div></div>${id===cur?'<span class="badge done">On the tee</span>':''}</div>`).join('')}</div>
-    <p class="tiny muted" style="margin:8px 0 0">Costs are a rough guide for a typical roast. Long round reports cost about double.${A?'':' Only an admin can change this.'}</p></div>`}
+    <div class="list" style="margin:0 -14px">${FUN_MODELS.map(([id,ic,nm,real,d,cost])=>`<div class="item ${A?'click':''}" ${A?`data-act="funModel" data-v="${id}"`:''} style="${id===cur?'background:#eef6ef':''}"><span style="font-size:26px;flex:none">${ic}</span><div class="grow"><div class="name">${esc(nm)} <span class="tiny muted">${esc(real)} · ${cost}</span></div><div class="tiny muted">${esc(d)}</div><div class="tiny" style="margin-top:2px"><span style="white-space:nowrap"><b>${esc(funCost(id))}</b> <span class="muted">a message ·</span></span> <span style="white-space:nowrap"><b>${esc(funTripCost(id))}</b> <span class="muted">a trip</span></span></div></div>${id===cur?'<span class="badge done">On the tee</span>':''}</div>`).join('')}</div>
+    <p class="tiny muted" style="margin:8px 0 0">Costs are a rough guide. A trip is ${funTripN().N} players and ${funTripN().R} round${funTripN().R===1?'':'s'} with a couple of bets each, a Calcutta and a few handicap changes (about ${funTripN().calls} messages). Scorecard scanning is extra.${A?'':' Only an admin can change this.'}</p></div>`}
 function roastTarget(v){const t=curTrip();
   if(v==='lb')return {what:'Roast the current leaderboard.',facts:t?lbFacts(t,rounds(t).map(r=>r.id),'Trip'):'No scores yet.'};
   if(v==='book'){const bs=t?betsFor(t):[];return {what:'Roast the betting book: who is backing whom.',facts:bs.slice(0,15).map(b=>`${nk(b.bettorId)} $${b.stake} on ${nk(b.selection)} @ $${Number(b.odds).toFixed(2)}`).join('; ')||'No bets yet.'}}
