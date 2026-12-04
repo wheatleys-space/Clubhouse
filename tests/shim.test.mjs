@@ -773,9 +773,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const oldM = S.members; const ids = Object.keys(S.players); S.members = { u1: { playerId: ids[0] }, u2: { want: ids[1], wantTs: 1 } };
     const ov = UI.rolesView; UI.rolesView = 'roles'; const r0 = VIEWS.roles(); UI.rolesView = 'links'; const h = VIEWS.roles(); UI.rolesView = ov; S.members = oldM; return !/Linked accounts/.test(r0) && /data-v="links"/.test(r0) && /data-v="access"/.test(r0) && new RegExp('Linked accounts \\(1/' + ids.length + '\\)').test(h) && new RegExp('Not linked yet \\(' + (ids.length - 1) + '\\)').test(h) && /Requested/.test(h) && /Not taken/.test(h); }), 'Admin › Roles is split into Roles, Player links, Access and Trip defaults; Player links shows who is linked, who is not, and who has asked');
 
-  ok(await pg.evaluate(() => { const om = UI.me, oc = S.config.main; S.config.main = { ...(oc || {}), roles: {} }; UI.me = Object.keys(S.players)[0]; const h = meRolesCard(); const pl = S.players[UI.me], og = pl.ga, oo = pl.other;
-    pl.ga = 4; const lo = meNoRoleCard(); pl.ga = 24; const hi = meNoRoleCard(); pl.ga = og; pl.other = oo; UI.me = om; S.config.main = oc;
-    return /Do the scoring/.test(lo) && /Off 4/.test(lo) && !/Do the scoring/.test(hi) && /Touring member/.test(h) && /Bring the banter/.test(h) && /Study the odds/.test(h) && /19th/.test(h); }), 'Golfers with no role get a Touring member card with their unofficial duties (scoring only for low handicappers)');
+  ok(await pg.evaluate(() => { const om = UI.me, oc = S.config.main; S.config.main = { ...(oc || {}), roles: {} }; UI.me = Object.keys(S.players)[0]; const h = meRolesCard(); const pl = S.players[UI.me], og = pl.ga, oo = pl.other; const ot = Object.values(S.players).filter(x => x !== pl).map(x => [x, x.ga]); ot.forEach(([x], i) => x.ga = 10 + i);
+    pl.ga = -5; const lo = meNoRoleCard(); pl.ga = 60; const hi = meNoRoleCard(); pl.ga = 4; pl.ga = og; pl.other = oo; ot.forEach(([x, g]) => x.ga = g); UI.me = om; S.config.main = oc;
+    return /Do the scoring/.test(lo) && /Off -5/.test(lo) && !/Do the scoring/.test(hi) && /Touring member/.test(h) && /Bring the banter/.test(h) && /Study the odds/.test(h) && /19th/.test(h); }), 'Golfers with no role get a Touring member card with their unofficial duties (scoring only for those below the median handicap)');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
