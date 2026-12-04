@@ -777,6 +777,13 @@ async function page(live, noSession) {
     pl.ga = -5; const lo = meNoRoleCard(); pl.ga = 60; const hi = meNoRoleCard(); pl.ga = 4; pl.ga = og; pl.other = oo; ot.forEach(([x, g]) => x.ga = g); UI.me = om; S.config.main = oc;
     return /Do the scoring/.test(lo) && /Off -5/.test(lo) && !/Do the scoring/.test(hi) && /Touring member/.test(h) && /Bring the banter/.test(h) && /Study the odds/.test(h) && /19th/.test(h); }), 'Golfers with no role get a Touring member card with their unofficial duties (scoring only for those below the median handicap)');
 
+  ok(await pg.evaluate(() => EXP_CATS.some(c => c[0] === 'Car hire') && EXP_CATS.some(c => c[0] === 'Power')), 'Expenses have Car hire and Power categories');
+
+  ok(await pg.evaluate(async () => { const id = 'ev_endtest'; modalEvent(); const f = document.querySelector('#sheet form[data-form="event"]'); const hasEnd = !!(f && f.end);
+    const fd = new FormData(); fd.set('time', '19:00'); fd.set('end', '21:30'); const e1 = evEnd(fd); fd.set('end', '18:00'); const e2 = evEnd(fd); fd.set('time', ''); fd.set('end', '21:00'); const e3 = evEnd(fd); closeModal();
+    const old = S.events[id]; S.events[id] = { title: 'Dinner', date: '2099-01-01', time: '19:00', end: '21:30' }; const it = calItems().find(x => x.id === id); delete S.events[id]; if (old) S.events[id] = old;
+    return hasEnd && e1 === '21:30' && e2 === '' && e3 === '' && it && it.end === '21:30'; }), 'Calendar events can have an optional end time, later than the start');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
