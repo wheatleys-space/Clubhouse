@@ -771,7 +771,7 @@ async function page(live, noSession) {
     Object.keys(bkSoonT).forEach(k => { clearTimeout(bkSoonT[k]); delete bkSoonT[k] }); return live ? n === 1 : n === 0; }), 'Big moments queue one backup a few minutes later, not one per change');
 
   ok(await pg.evaluate(() => { const oldM = S.members; const ids = Object.keys(S.players); S.members = { u1: { playerId: ids[0] }, u2: { want: ids[1], wantTs: 1 } };
-    const h = VIEWS.roles(); S.members = oldM; return new RegExp('Linked accounts \\(1/' + ids.length + '\\)').test(h) && new RegExp('Not linked yet \\(' + (ids.length - 1) + '\\)').test(h) && /Requested/.test(h) && /Not taken/.test(h); }), 'Admin › Roles shows who is linked and who is not linked yet (and who has asked)');
+    const ov = UI.rolesView; UI.rolesView = 'roles'; const r0 = VIEWS.roles(); UI.rolesView = 'links'; const h = VIEWS.roles(); UI.rolesView = ov; S.members = oldM; return !/Linked accounts/.test(r0) && /data-v="links"/.test(r0) && /data-v="access"/.test(r0) && new RegExp('Linked accounts \\(1/' + ids.length + '\\)').test(h) && new RegExp('Not linked yet \\(' + (ids.length - 1) + '\\)').test(h) && /Requested/.test(h) && /Not taken/.test(h); }), 'Admin › Roles is split into Roles, Player links, Access and Trip defaults; Player links shows who is linked, who is not, and who has asked');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
