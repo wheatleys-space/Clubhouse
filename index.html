@@ -172,7 +172,7 @@ nav.bottom button.on .ic{transform:scale(1.08)}
 .chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .chips.tight{gap:5px}.chips.tight .chip{padding:6px 9px;font-size:13.5px}
 .chips.hof{gap:4px}.chips.hof .chip{flex:1 1 auto;padding:6px 4px;font-size:13px}
-table.money td,table.money th{padding:9px 5px}
+table.money td,table.money th{padding:9px 3px}table.money th{font-size:11px;letter-spacing:.02em}table.money td{font-size:14px}table.money td:first-child{padding-left:0}
 .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
 table{width:100%;border-collapse:collapse}
 th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -1499,10 +1499,10 @@ VIEWS.betBoard=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick
   const val=r=>m==='bets'?[r.bets,r.pBets]:m==='calc'?[r.calc,r.pCalc]:m==='poker'?[r.pk,r.pPk]:m==='comps'?[r.cp,r.pCp]:[r.tot,r.pTot];
   rows.sort((a,b)=>val(b)[1]-val(a)[1]||val(b)[0]-val(a)[0]);
   const c=(k,l)=>`<button class="chip ${m===k?'on':''}" data-act="lbMode" data-v="${k}">${l}</button>`;
-  const sub=r=>m==='bets'?(r.n?`${r.n} bet${r.n>1?'s':''} · ${r.won} won · ${money(r.staked)} staked`:'No bets'):m==='poker'?'':m==='calc'?'':`Bets ${money(r.bets)} · Calc ${money(r.calc)} · Poker ${money(r.pk)} · Comps ${money(r.cp)}`;
+  const sub=r=>m==='bets'?(r.n?`${r.n} bet${r.n>1?'s':''} · ${r.won} won · ${money(r.staked)} staked`:'No bets'):m==='poker'?'':m==='calc'?'':`Bets ${money(r.bets)} · Calcutta ${money(r.calc)} · Poker ${money(r.pk)} · Comps ${money(r.cp)}`;
   const title={total:'Total',bets:'Bets',calc:'Calcutta',poker:'Poker',comps:'Nearest the pin & longest drive'}[m];
   const note={total:'Total = settled bets + Calcutta + signed-off poker + comps.',bets:'Settled at the odds, including bookie share.',calc:'Buys count now; payouts land when the trip is final.',poker:'Signed-off nights. Projected includes cash-outs entered on open nights.',comps:'Settles when each round is complete.'}[m];
-  return `<div class="chips tight" style="margin-bottom:10px">${c('total','Σ Total')}${c('bets','🎲 Bets')}${c('calc','🔨 Calc')}${c('poker','🃏 Poker')}${c('comps','🎯 Comps')}</div>
+  return `<div class="chips tight" style="margin-bottom:10px">${c('total','Σ Total')}${c('bets','🎲 Bets')}${c('calc','🔨 Calcutta')}${c('poker','🃏 Poker')}${c('comps','🎯 Comps')}</div>
   <div class="card"><div class="spread"><h3>${esc(t.name)}</h3><span class="tiny muted">${title}</span></div>
   <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Now</th><th class="num">Projected</th></tr></thead><tbody>
   ${rows.map((r,i)=>{const [v,pv]=val(r);const sb=sub(r);return `<tr${r.pid===UI.me?' class="me"':''}><td class="pos">${i+1}</td><td class="nm">${pLink(r.pid,esc(short(r.pid)))}${sb?`<div class="tiny muted">${sb}</div>`:''}</td><td class="num">${sgn(v)}</td><td class="num">${sgn(pv)}</td></tr>`}).join('')}
@@ -1513,7 +1513,7 @@ VIEWS.betAll=()=>{const ts=tripsSorted().filter(t=>betsFor(t).length||tradesFor(
   const rows=Object.values(tot).sort((a,b)=>b.pNet-a.pNet||b.net-a.net);
   if(!rows.length)return '<div class="card muted">No betting or poker history yet. This builds from trips run in the app.</div>';
   return `<div class="card"><div class="spread"><h3>All-time winnings & losses</h3><span class="tiny muted">${ts.length} trip${ts.length>1?'s':''}</span></div>
-  <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Bets</th><th class="num">Calc.</th><th class="num">Poker</th><th class="num">Net</th></tr></thead><tbody>
+  <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Bets</th><th class="num">Calcutta</th><th class="num">Poker</th><th class="num">Net</th></tr></thead><tbody>
   ${rows.map((r,i)=>`<tr${r.pid===UI.me?' class="me"':''}><td class="pos">${i+1}</td><td class="nm">${pLink(r.pid,esc(short(r.pid)))}<div class="tiny muted">${r.trips} wknd${r.trips>1?'s':''} · ${r.n} bet${r.n===1?'':'s'}${r.settled?` · ${Math.round(100*r.won/r.settled)}% won`:''}</div></td><td class="num">${pc(r.bets,r.pBets)}</td><td class="num">${pc(r.calc,r.pCalc)}</td><td class="num">${sgn(r.poker)}</td><td class="num">${pc(r.net,r.pNet)}</td></tr>`).join('')}
   </tbody></table></div>`};
 
