@@ -2821,7 +2821,7 @@ VIEWS.money=()=>{
   }else{
 
   h+=`<div class="sec-title">Settle up</div>`;
-  h+=tr.length?`<div class="card flush list">`+tr.map(x=>{const mineToPay=x.from===UI.me;const mineToGet=x.to===UI.me;return `<div class="item"><div class="grow"><b>${esc(short(x.from))}</b> pays <b>${esc(short(x.to))}</b></div><div class="amt">${money(x.amount)}</div>${mineToPay?`<button class="btn sm gold" data-act="iPaid" data-t="${x.to}" data-v="${x.amount}">I've paid</button>`:mineToGet||isMgr()||can('finance')&&finFilled?`<button class="btn sm sec" data-act="markPaid" data-f="${x.from}" data-t="${x.to}" data-v="${x.amount}">Record</button>`:''}</div>`}).join('')+`</div>`:`<div class="card small muted">All square. Nobody owes anything.</div>`;
+  h+=tr.length?`<div class="card flush list">`+tr.map(x=>{const mineToPay=x.from===UI.me;const mineToGet=x.to===UI.me;return `<div class="item${mineToPay?' click':''}" ${mineToPay?`data-act="payNow" data-t="${x.to}" data-v="${x.amount}"`:''} style="${mineToPay?'background:#fbf3dc':''}"><div class="grow"><b>${esc(short(x.from))}</b> pays <b>${esc(short(x.to))}</b>${mineToPay?'<div class="tiny muted">Tap to pay by PayID</div>':''}</div><div class="amt">${money(x.amount)}</div>${mineToPay?`<button class="btn sm gold" data-act="payNow" data-t="${x.to}" data-v="${x.amount}">Pay</button>`:mineToGet||isMgr()||can('finance')&&finFilled?`<button class="btn sm sec" data-act="markPaid" data-f="${x.from}" data-t="${x.to}" data-v="${x.amount}">Record</button>`:''}</div>`}).join('')+`</div>`:`<div class="card small muted">All square. Nobody owes anything.</div>`;
   h+=`<p class="tiny muted" style="margin:-4px 4px 8px">Fewest possible transfers. The payer taps <b>I've paid</b>, then the receiver confirms. Includes approved expenses${calcFinal?', the Calcutta':''}, settled bets, comps and signed-off poker nights.${calcFinal?'':' The Calcutta joins once the trip is final.'}</p>`;}
   {/* Balances, one view at a time: All, then the same order as Betting. */
     const BM=[['all','Σ All'],['exp','🧾 Expenses'],['bets','🎲 Bets'],['calc','🔨 Calcutta'],['poker','🃏 Poker'],['comps','🎯 Comps']];
@@ -3640,6 +3640,15 @@ function modalExpense(id){const t=curTrip();const e0=id?S.expenses[id]:{paidBy:U
   <div class="grid2" style="margin-bottom:6px">${tripPlayers(t).map(p=>`<label class="f" style="margin-bottom:6px"><span>${esc(short(p))}</span><input type="number" step="0.01" min="0" inputmode="decimal" name="sh_${p}" value="${e.shares&&e.shares[p]?e.shares[p]:''}" oninput="expLeft(this.form)"></label>`).join('')}</div></div>
   ${roleList('finance').length&&!can('finance')?'<p class="tiny muted">The financial controller approves expenses before they count in balances. Editing resets approval.</p>':''}
   ${editable?'<button class="btn block" type="submit">Save</button>':''}${id&&editable?`<button class="btn ghost block" type="button" data-act="delExpense" data-v="${id}" style="color:var(--red);margin-top:6px">Delete expense</button>`:''}</form>`)}
+/* Pay someone from settle-up: their PayID, the amount and a reference, each one tap to copy, then "I've paid". */
+function payRef(){const t=curTrip();return ('Clubhouse '+String((t&&t.name)||'')).replace(/[^A-Za-z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,36).trim()}
+function modalPayNow(to,amt){const p=S.players[to]||{};const ph=String(p.phone||'').trim();const a=Number(amt)||0;const amtTxt=a.toFixed(2);
+  const row=(l,v,shown)=>`<div class="item"><div class="grow"><div class="tiny muted">${l}</div><div class="name">${shown}</div></div><button type="button" class="btn sm sec" data-act="copyTxt" data-v="${esc(v)}">Copy</button></div>`;
+  openModal(mHead('Pay '+esc(short(to)))+`<p class="small" style="margin-top:0">Open your banking app and pay <b>${esc(pname(to))}</b> by PayID. Copy each bit below, then come back and tap <b>I've paid</b>.</p>
+  <div class="card flush list" style="margin-bottom:12px">${ph?row('PayID (mobile)',ph.replace(/\s+/g,''),esc(ph)):`<div class="item"><div class="grow small">${esc(short(to))} hasn't added a PayID yet. Ask them for their bank details, or they can add their mobile under Players.</div></div>`}
+  ${row('Name',pname(to),esc(pname(to)))}${row('Amount',amtTxt,money(a))}${row('Reference',payRef(),esc(payRef()))}</div>
+  <button class="btn block" data-act="iPaid" data-t="${to}" data-v="${a}">✓ I've paid ${esc(short(to))}</button>
+  <p class="tiny muted" style="text-align:center;margin:8px 0 0">${esc(short(to))} is then asked to confirm they received it.</p>`)}
 function modalPayment(f,to,amt){const t=curTrip();
   openModal(mHead('Record payment')+`<form data-form="payment">
   <div class="grid2"><label class="f"><span>From</span><select name="from">${opts(tripPlayers(t),f||UI.me)}</select></label><label class="f"><span>To</span><select name="to">${opts(tripPlayers(t),to)}</select></label></div>
@@ -3953,7 +3962,9 @@ const ACT={
   rejectExp:(el)=>{const e=S.expenses[el.dataset.v];put('expenses',el.dataset.v,{...e,status:'rejected',approvedBy:UI.me||null,approvedTs:Date.now()});toast('Rejected')},
   addPayment:()=>modalPayment(),
   markPaid:(el)=>modalPayment(el.dataset.f,el.dataset.t,el.dataset.v),
-  iPaid:(el)=>{const t=curTrip();put('payments',newId(),{tripId:t.id,from:UI.me,to:el.dataset.t,amount:Number(el.dataset.v),status:'pending',ts:Date.now()});toast(short(el.dataset.t)+' will be asked to confirm')},
+  payNow:(el)=>modalPayNow(el.dataset.t,el.dataset.v),
+  copyTxt:async(el)=>{const v=el.dataset.v||'';try{await navigator.clipboard.writeText(v);toast('Copied')}catch(e){prompt('Copy this:',v)}},
+  iPaid:(el)=>{closeModal();const t=curTrip();put('payments',newId(),{tripId:t.id,from:UI.me,to:el.dataset.t,amount:Number(el.dataset.v),status:'pending',ts:Date.now()});toast(short(el.dataset.t)+' will be asked to confirm')},
   confirmPay:(el)=>{const p=S.payments[el.dataset.v];put('payments',el.dataset.v,{...p,status:'confirmed',confirmedBy:UI.me||null,confirmedTs:Date.now()});toast('Confirmed')},
   disputePay:(el)=>{const p=S.payments[el.dataset.v];put('payments',el.dataset.v,{...p,status:'disputed',confirmedBy:UI.me||null,confirmedTs:Date.now()});toast('Marked as not received')},
   delPayment:(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this payment?','delPayment',el.dataset.v);del('payments',el.dataset.v);closeModal()},

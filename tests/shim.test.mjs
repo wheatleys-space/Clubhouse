@@ -790,6 +790,10 @@ async function page(live, noSession) {
     const a = out.all.slice(out.all.indexOf('>Balances<')); const order = ['Σ All', 'Expenses', 'Bets', 'Calcutta', 'Poker', 'Comps'].map(x => a.indexOf(x));
     return order.every((x, i) => x > 0 && (!i || x > order[i - 1])) && /data-act="balMode" data-v="poker"/.test(a) && />Total</.test(a) && />Poker</.test(out.poker) && />Comps</.test(out.comps) && /Signed-off poker nights/.test(out.poker) && !/baltab/.test(a); }), 'Money › Balances: buttons for All, Expenses, Bets, Calcutta, Poker and Comps');
 
+  ok(await pg.evaluate(() => { const id = Object.keys(S.players)[0], pl = S.players[id], op = pl.phone; pl.phone = '0412 345 678'; modalPayNow(id, 123.5); const h = document.querySelector('#sheet').innerHTML;
+    pl.phone = ''; modalPayNow(id, 10); const h2 = document.querySelector('#sheet').innerHTML; closeModal(); pl.phone = op;
+    return /0412 345 678/.test(h) && /data-v="0412345678"/.test(h) && /data-v="123.50"/.test(h) && /Reference/.test(h) && /data-act="iPaid"/.test(h) && /hasn't added a PayID/.test(h2); }), 'Settle-up: tap to pay shows PayID, amount and reference to copy, then I\'ve paid');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
