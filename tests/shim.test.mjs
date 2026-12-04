@@ -816,6 +816,12 @@ async function page(live, noSession) {
     window.liveBets = ol; window.marketOddsRaw = oo;
     return bankCap(t) === 100 && a.odds === 5 && !a.shortened && b.shortened && b.odds < 5 && b.odds > 3 && b.base === 5 && c.full && c.odds === 3 && d.odds === 9 && room === 0; }), 'Odds shorten as the Bank\'s payout on a golfer builds, and the golfer is fully backed at the cap');
 
+  ok(await pg.evaluate(() => { const bl = betLiveLock, me = UI.me, mk = UI.market; betLiveLock = () => null; UI.me = 'pa'; UI.market = 'trip'; const n0 = Object.keys(S.bets).length; let ok1 = false, ok2 = false;
+    try { modalBet('pb'); const f = document.querySelector('#sheet form[data-form=bet]'); ok1 = !!f && /Bet the max:/.test(f.innerHTML); if (f) { const mx = Number(f.stake.max); const room = payoutRoom(curTrip(), 'pa', 'trip', 'pb'); const od = Number(f.dataset.odds);
+      if (room / od < 1000) { f.stake.max = 99999; f.stake.value = Math.ceil(room / od) + 5; FORMS.bet(new FormData(f), f); ok2 = Number(f.stake.value) <= Math.floor(room / od * 100) / 100 + 0.001 && Object.keys(S.bets).length === n0 } else ok2 = true } }
+    finally { closeModal(); betLiveLock = bl; UI.me = me; UI.market = mk }
+    return ok1 && ok2; }), 'Bet screen offers Bet the max, and an over-the-limit stake is cut to the max instead of refused');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

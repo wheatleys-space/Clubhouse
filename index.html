@@ -3729,6 +3729,7 @@ function modalBetEW(pid){const t=curTrip();const bc=betCfg(t);const wm=ewWin(UI.
   <p><b>${esc(pname(pid))}</b> each way in the ${esc(marketName(t,wm).toLowerCase())}: <b>$${o.odds.toFixed(2)}</b> to win, <b>$${q.odds.toFixed(2)}</b> to finish top 3</p>
   <div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#eef3f8">🎯 ${EW_NOTE}</div>
   <label class="f"><span>Stake $ each way (max ${money(mx)})</span><input type="number" step="any" min="1" max="${mx}" name="stake" value="${v}" inputmode="decimal" required oninput="ewNote(this,${o.odds},${q.odds})"></label>
+  ${mx>=1?`<button type="button" class="btn sm sec" style="margin:-4px 0 10px" onclick="const i=this.form.stake;i.value=${mx};i.dispatchEvent(new Event('input'))">Bet the max: ${money(mx)} each way</button>`:''}
   <p class="small" id="ewNote" style="margin:-4px 0 10px">${ewText(v,o.odds,q.odds)}</p>
   <p class="small muted">Odds are locked when you place the bet. If the total payout is big enough to need the bookie's OK, both bets go to them together.</p>
   <button class="btn gold block" type="submit" ${mx<1?'disabled':''}>Place each way bet</button></form>`)}
@@ -3743,6 +3744,7 @@ function modalBet(pid){if(isEW(UI.market))return modalBetEW(pid);const t=curTrip
   openModal(mHead('Place a bet')+`<form data-form="bet" data-p="${pid}" data-odds="${o.odds}">
   <p><b>${esc(pname(pid))}</b> to win the ${esc(marketName(t,UI.market).toLowerCase())} at <b>$${o.odds.toFixed(2)}</b></p>${o.shortened?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#fbf3dc">↓ Shortened from $${o.base.toFixed(2)}: plenty of money is already on ${esc(short(pid))}.</div>`:''}
   <label class="f"><span>Stake $ (max ${money(mx)})</span><input type="number" step="any" min="1" max="${mx}" name="stake" value="${Math.min(5,mx)}" inputmode="decimal" required oninput="betNote(this,${o.odds},${num(bc.confirmOver)||0},${prior})"></label>
+  ${mx>=1?`<button type="button" class="btn sm sec" style="margin:-4px 0 10px" onclick="const i=this.form.stake;i.value=${mx};i.dispatchEvent(new Event('input'))">Bet the max: ${money(mx)} to win ${money(mx*o.odds)}</button>`:''}
   ${prior>0?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#eef3f8">You already stand to collect <b>${money(prior)}</b> on ${esc(short(pid))} in this market. Limits count all your bets on the same outcome together. <span id="betCombined">With this bet: <b>${money(prior+Math.min(5,mx)*o.odds)}</b>.</span></div>`:''}
   <div id="betNote" class="banner" style="display:${num(bc.confirmOver)>0&&prior+Math.min(5,mx)*o.odds>num(bc.confirmOver)?'block':'none'};margin:0 0 10px">⏳ ${prior>0?'Together with your earlier bets this':'This'} pays over ${money(num(bc.confirmOver)||0)}, so ${approverLabel({bettorId:UI.me})} needs to confirm it before it counts. You'll get a heads-up when they do.</div>
   <p class="small muted">Odds are locked when you place the bet. Return on a win is stake × odds. You can win up to ${money(room)} more on ${esc(short(pid))} in this market (cap ${money(payoutCap(t))}).</p>
@@ -4366,7 +4368,8 @@ const FORMS={
       if(sel===UI.me)return toast('You can\'t bet on yourself');if(!marketField(t,wm).includes(sel)||!marketField(t,pm).includes(sel))return toast('That golfer isn\'t in this market');
       if(!feat(t,'bets')){closeModal();return toast('Bets are off for this trip')}if(marketSettled(t,wm)||marketSettled(t,pm)||!bc.open)return toast('Market is closed');if(betLiveLock(t)){closeModal();return toast('Betting is locked while golf is in progress')}if(!bookies(t).length)return toast('Nobody owns a stake in the Clubhouse Bank');
       const ow=Math.min(marketOdds(t,wm)[sel].odds,Number(f.dataset.odds)),op=Math.min(marketOdds(t,pm)[sel].odds,Number(f.dataset.podds));
-      if(stake*ow>payoutRoom(t,UI.me,wm,sel)+0.005||stake*op>payoutRoom(t,UI.me,pm,sel)+0.005)return toast(roomMsg(t,sel,wm))
+      if(stake*ow>payoutRoom(t,UI.me,wm,sel)+0.005||stake*op>payoutRoom(t,UI.me,pm,sel)+0.005){const mx=Math.min(bc.maxStake,Math.floor((bc.maxPerPerson-mine)/2*100)/100,Math.floor(payoutRoom(t,UI.me,wm,sel)/ow*100)/100,Math.floor(payoutRoom(t,UI.me,pm,sel)/op*100)/100);
+        if(mx<1)return toast(roomMsg(t,sel,wm));f.stake.value=mx;f.stake.dispatchEvent(new Event('input'));return toast(`Most you can bet now is ${money(mx)} each way. Stake updated: tap Place each way bet to confirm`)}
       const prior=priorPayout(t,UI.me,wm,sel)+priorPayout(t,UI.me,pm,sel);const pend=num(bc.confirmOver)>0&&prior+stake*ow+stake*op>num(bc.confirmOver);const appr=approverLabel({bettorId:UI.me});if(pend&&isBookie(UI.me)&&!coBookies(UI.me).length)return toast('You need a co-bookie to approve this one. Ask an admin to appoint a second bookmaker.');
       const ew=newId(),ts=Date.now(),base={tripId:t.id,bettorId:UI.me,selection:sel,stake,ts,ew,...(pend?{pending:true}:{})};
       put('bets',newId(),{...base,market:wm,odds:ow});put('bets',newId(),{...base,market:pm,odds:op});closeModal();
@@ -4376,7 +4379,8 @@ const FORMS={
     if(!marketField(t,UI.market).includes(f.dataset.p))return toast('That golfer isn\'t in this market');
     if(!feat(t,'bets')){closeModal();return toast('Bets are off for this trip')}if(marketSettled(t,UI.market)||!bc.open)return toast('Market is closed');if(betLiveLock(t)){closeModal();return toast('Betting is locked while golf is in progress')}if(!bookies(t).length)return toast('Nobody owns a stake in the Clubhouse Bank');
     const fresh=marketOdds(t,UI.market)[f.dataset.p].odds;const odds=Math.min(fresh,Number(f.dataset.odds));
-    if(stake*odds>payoutRoom(t,UI.me,UI.market,f.dataset.p)+0.005)return toast(roomMsg(t,f.dataset.p,UI.market));
+    {const room=payoutRoom(t,UI.me,UI.market,f.dataset.p);if(stake*odds>room+0.005){const mx=Math.min(bc.maxStake,bc.maxPerPerson-mine,Math.floor(room/odds*100)/100);
+      if(mx<1)return toast(roomMsg(t,f.dataset.p,UI.market));f.stake.value=mx;f.stake.dispatchEvent(new Event('input'));return toast(`Most you can bet now is ${money(mx)}, paying ${money(mx*odds)}. Stake updated: tap Place bet to confirm`)}}
     const prior=priorPayout(t,UI.me,UI.market,f.dataset.p);const pend=num(bc.confirmOver)>0&&prior+stake*odds>num(bc.confirmOver);const appr=approverLabel({bettorId:UI.me});if(pend&&isBookie(UI.me)&&!coBookies(UI.me).length)return toast('You need a co-bookie to approve this one. Ask an admin to appoint a second bookmaker.');
     put('bets',newId(),{tripId:t.id,bettorId:UI.me,market:UI.market,selection:f.dataset.p,stake,odds,ts:Date.now(),...(pend?{pending:true}:{})});closeModal();toast(pend?`${prior?'With your earlier bets it':'It'} pays over ${money(bc.confirmOver)}, so it's gone to ${appr} to confirm`:'Bet placed at $'+odds.toFixed(2))},
   group:(fd)=>{if(!canPickGroup()){closeModal();return toast('Only the trip manager can change scoring groups')}const t=curTrip();UI.group=fd.getAll('g');UI.groupKey=t?grpKey(t,UI.roundId):null;UI.groupAuto=false;saveUI();closeModal()},
