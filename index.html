@@ -236,6 +236,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 #modal .sheet{background:var(--paper);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){#modal{align-items:center}#modal .sheet{border-radius:18px}}
 #modal .sheet h2{margin-bottom:12px}
+#obPill{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff3d6;color:#5a4300;border:1px solid #e9c46a;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;z-index:55;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;z-index:60;display:none;max-width:90vw}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .stat div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
@@ -304,6 +305,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 <nav class="bottom"><div class="wrap" id="nav"></div></nav></footer>
 <div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
+<button id="obPill" data-act="obRetry" style="display:none"></button>
 <div id="alert" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
@@ -400,6 +402,26 @@ function saveUI(){lsSet(LS_UI,{nameMode:UI.nameMode,tripId:UI.tripId,roundId:UI.
 /* ---------- data layer ---------- */
 const timers={},chains={},dirty=new Set();
 let LOCAL_SCORE_TS=0;
+/* Outbox: changes that couldn't be sent (no phone reception) wait on this phone and are sent when the signal comes back.
+   Kept per comp (and Test mode), so nothing crosses over. Each entry is the latest version of one record. */
+const OUTBOX_KEY='clubhouse-outbox';
+function obAll(){try{return JSON.parse(localStorage.getItem(OUTBOX_KEY)||'{}')||{}}catch(e){return {}}}
+function obSave(o){try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(o))}catch(e){}try{obPill()}catch(e){}}
+function obMine(){const o=obAll();return Object.values(o).filter(x=>x&&x.cp===CP)}
+function obCount(){return obMine().length}
+function obAdd(col,id,op){const o=obAll();const was=obCount();o[CP+'|'+col+'|'+id]={cp:CP,col,id,op,body:op==='set'?JSON.parse(JSON.stringify(S[col][id]||null)):null,ts:Date.now()};obSave(o);
+  if(!was)toast('📵 No signal. Saved on your phone, and it will send when you\'re back in range.');schedule()}
+function obDrop(col,id){const o=obAll();const k=CP+'|'+col+'|'+id;if(o[k]){delete o[k];obSave(o)}}
+const netErr=e=>{const c=e&&e.code;return !c||c==='unavailable'||c==='deadline_exceeded'};
+let obBusy=false;
+async function obFlush(){if(obBusy||MODE!=='live'||!db||!obCount())return;obBusy=true;let sent=0;
+  try{for(const x of obMine().sort((a,b)=>a.ts-b.ts)){const key=x.col+'/'+x.id;
+      try{if(x.op==='del')await db.collection(CP+x.col).doc(x.id).delete();else if(x.body)await db.collection(CP+x.col).doc(x.id).set(x.body);obDrop(x.col,x.id);dirty.delete(key);sent++}
+      catch(e){if(netErr(e))break;obDrop(x.col,x.id);dirty.delete(key);if(e&&e.code==='forbidden'){toast(e.message||'One change couldn\'t be saved');window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+x.col)}}}}
+  finally{obBusy=false}
+  if(sent){toast(obCount()?`📶 Sent ${sent}. ${obCount()} still waiting.`:`📶 Back in range. ${sent===1?'Your change has':'All '+sent+' changes have'} been saved.`);schedule()}}
+window.addEventListener('online',()=>setTimeout(obFlush,1500));
+setInterval(()=>{if(obCount())obFlush()},20000);
 function put(col,id,data,debounce=0){if(col==='scores')LOCAL_SCORE_TS=Date.now();
   S[col]={...S[col],[id]:data};schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
@@ -408,8 +430,9 @@ function put(col,id,data,debounce=0){if(col==='scores')LOCAL_SCORE_TS=Date.now()
   return new Promise(res=>{timers[key]=setTimeout(()=>{
     chains[key]=(chains[key]||Promise.resolve()).then(()=>{const body=S[col][id];return body?db.collection(CP+col).doc(id).set(JSON.parse(JSON.stringify(body))):null})
       .catch(e=>{const c=e&&e.code;if(c==='forbidden'){toast(e.message||'You can\'t change that');dirty.delete(key);window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+col);return}
+        if(netErr(e)){obAdd(col,id,'set');return 'queued'}
         toast(c==='invalid_argument'?'You have view-only access, so changes are not saved':c==='quota_exceeded'?'Storage is full':'Save failed, please retry');if(c==='invalid_argument')CAN_WRITE=false})
-      .then(()=>{dirty.delete(key);res()});
+      .then(r=>{if(r==='queued'){res();return}obDrop(col,id);dirty.delete(key);res()});
   },debounce)});
 }
 function del(col,id){
@@ -417,7 +440,7 @@ function del(col,id){
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live')return Promise.resolve();
   const key=col+'/'+id;clearTimeout(timers[key]);dirty.add(key);
-  chains[key]=(chains[key]||Promise.resolve()).then(()=>db.collection(CP+col).doc(id).delete()).catch(e=>{if(e&&e.code==='forbidden'){toast(e.message||'You can\'t delete that');window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+col)}else toast('Delete failed')}).then(()=>dirty.delete(key));
+  chains[key]=(chains[key]||Promise.resolve()).then(()=>db.collection(CP+col).doc(id).delete()).catch(e=>{if(e&&e.code==='forbidden'){toast(e.message||'You can\'t delete that');window.CLUBHOUSE_REFETCH&&window.CLUBHOUSE_REFETCH(CP+col)}else if(netErr(e)){obAdd(col,id,'del');return 'queued'}else toast('Delete failed')}).then(r=>{if(r==='queued')return;obDrop(col,id);dirty.delete(key)});
   return chains[key];
 }
 async function connect(){
@@ -441,7 +464,9 @@ async function connect(){
     q.onSnapshot(snap=>{
       const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});
       for(const k of dirty){const [cc,id]=k.split('/');if(cc===c&&S[c][id])o[id]=S[c][id]}
+      obMine().filter(x=>x.col===c).forEach(x=>{dirty.add(c+'/'+x.id);if(x.op==='del')delete o[x.id];else if(x.body)o[x.id]=x.body});
       S[c]=o;
+      if(!snap.metadata.fromCache&&obCount())setTimeout(obFlush,500);
       if(!snap.metadata.fromCache)loaded.add(c);
       if(loaded.size>=COLS.length){clearTimeout(t);STALE=false}
       schedule();
@@ -1354,7 +1379,8 @@ function renderNext(){const el=$('#nextev');if(!el)return;const x=nextEvent();if
   const days=Math.round((new Date(x.date+'T00:00')-new Date(todayStr()+'T00:00'))/86400000);
   const rel=days<=0?'Today':days===1?'Tomorrow':days<14?'In '+days+' days':days<60?'In '+Math.round(days/7)+' weeks':'In '+Math.round(days/30.4)+' months';
   el.innerHTML=`<span class="nx-l">Next</span><span class="nx-t">${esc(x.title)} · ${fmtDate(x.date)}${x.time?', '+esc(fmtTime(x.time)):''}</span><span class="nx-w">${rel}</span>`}
-function renderChrome(){
+function obPill(){const el=document.getElementById('obPill');if(!el)return;const n=obCount();el.style.display=n?'':'none';if(n)el.textContent=`📵 ${n} change${n===1?'':'s'} waiting to send · tap to retry`}
+function renderChrome(){try{obPill()}catch(e){}
   const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
@@ -4482,6 +4508,7 @@ async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSup
 FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
   askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
 ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
+ACT.obRetry=()=>{toast('Trying to send…');obFlush().then(()=>{if(obCount())toast('Still no signal. Your changes are safe on this phone.')})};
 ACT.roastLevel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=ROAST_LEVELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({roastLevel:m[0]});toast(`${m[1]} ${m[2]} has the mic`)};
 ACT.chatMemory=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const v=el.dataset.v==='goldfish'?'goldfish':'elephant';saveCfg({chatMemory:v});toast(v==='goldfish'?'🐠 Goldfish mode. What were we talking about?':'🐘 Elephant mode. Nothing is forgotten')};
 ACT.ownSet=(el)=>{const em=el.dataset.v,on=el.dataset.x==='1';askYes(on?`Make ${em} an owner? They'll be able to see and change everything, including this area.`:`Stop ${em} being an owner? They can still sign in, just without the owner areas.`,()=>ownerSetRpc(em,on),on?'Make owner':'Remove as owner')};

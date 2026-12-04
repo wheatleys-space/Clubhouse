@@ -725,6 +725,14 @@ async function page(live, noSession) {
     ACT.roastLevel({ dataset: { v: 'quiet' } }); const q = pick(); const nQ = funTripN().calls; S.config.main = old; UI.chatAdmView = null;
     return d && h.split(',').length === 7 && r === 'round_t_r,final_t,bet_2,adj_t_1' && q === 'round_t_r,final_t' && nH > nR && nR > nQ && /How chatty is the roast bot/.test(card) && /19th Hole Regular[\s\S]*Chosen/.test(card); }), 'Roast volume: Heckler by default, Regular skips small bets, Quiet only roasts results, and the trip cost follows');
 
+  ok(await pg.evaluate(async () => { const real = db.collection; const fail = () => Promise.reject({ code: 'unavailable', message: 'Failed to fetch' });
+    db.collection = (n) => ({ doc: () => ({ set: fail, delete: fail }) });
+    await put('scores', 'zz_off', { gross: [5], ts: 1 }); const queued = obCount() === 1; await new Promise(r => setTimeout(r, 400)); const pill = document.getElementById('obPill'); const shown = pill.style.display === '' && /1 change waiting/.test(pill.textContent);
+    await obFlush(); const stillQ = obCount() === 1;
+    db.collection = real; await obFlush(); const sent = obCount() === 0; const doc = await db.collection(CP + 'scores').doc('zz_off').get(); await new Promise(r => setTimeout(r, 400));
+    const gone = document.getElementById('obPill').style.display === 'none'; await del('scores', 'zz_off');
+    window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return queued && shown && stillQ && sent && doc.exists && gone; }), 'No signal: a score waits on the phone, shows "waiting to send", and is saved when the signal is back');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
