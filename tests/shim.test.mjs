@@ -786,6 +786,10 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const t = { betting: { margin: 12 } }, z = { betting: { margin: 0 } }; return /12% margin/.test(bankMarginTxt(t)) && /no margin/.test(bankMarginTxt(z)) && /10% margin/.test(bankMarginTxt({})); }), 'Bank owners see the margin the bookie has set on the odds');
 
+  ok(await pg.evaluate(() => { const o = UI.balMode; const out = {}; ['all', 'exp', 'bets', 'calc', 'poker', 'comps'].forEach(k => { UI.balMode = k; out[k] = VIEWS.money() }); UI.balMode = o;
+    const a = out.all.slice(out.all.indexOf('>Balances<')); const order = ['Σ All', 'Expenses', 'Bets', 'Calcutta', 'Poker', 'Comps'].map(x => a.indexOf(x));
+    return order.every((x, i) => x > 0 && (!i || x > order[i - 1])) && /data-act="balMode" data-v="poker"/.test(a) && />Total</.test(a) && />Poker</.test(out.poker) && />Comps</.test(out.comps) && /Signed-off poker nights/.test(out.poker) && !/baltab/.test(a); }), 'Money › Balances: buttons for All, Expenses, Bets, Calcutta, Poker and Comps');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

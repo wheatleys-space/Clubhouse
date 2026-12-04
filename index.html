@@ -392,7 +392,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','profile','compRound','repRound','prevTab'];
+const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','balMode','profile','compRound','repRound','prevTab'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -2823,9 +2823,16 @@ VIEWS.money=()=>{
   h+=`<div class="sec-title">Settle up</div>`;
   h+=tr.length?`<div class="card flush list">`+tr.map(x=>{const mineToPay=x.from===UI.me;const mineToGet=x.to===UI.me;return `<div class="item"><div class="grow"><b>${esc(short(x.from))}</b> pays <b>${esc(short(x.to))}</b></div><div class="amt">${money(x.amount)}</div>${mineToPay?`<button class="btn sm gold" data-act="iPaid" data-t="${x.to}" data-v="${x.amount}">I've paid</button>`:mineToGet||isMgr()||can('finance')&&finFilled?`<button class="btn sm sec" data-act="markPaid" data-f="${x.from}" data-t="${x.to}" data-v="${x.amount}">Record</button>`:''}</div>`}).join('')+`</div>`:`<div class="card small muted">All square. Nobody owes anything.</div>`;
   h+=`<p class="tiny muted" style="margin:-4px 4px 8px">Fewest possible transfers. The payer taps <b>I've paid</b>, then the receiver confirms. Includes approved expenses${calcFinal?', the Calcutta':''}, settled bets, comps and signed-off poker nights.${calcFinal?'':' The Calcutta joins once the trip is final.'}</p>`;}
-  h+=`<div class="sec-title">Balances</div><div class="card flush" style="overflow-x:auto"><table class="baltab"><thead><tr><th class="stk0">Player</th><th class="num stk1">Total</th><th class="num">Expenses</th><th class="num">Calcutta</th><th class="num">Bets</th>${Object.keys(parts.poker).length?'<th class="num">Poker</th>':''}${Object.keys(parts.comps).length?'<th class="num">Comps</th>':''}</tr></thead><tbody>`;const hasPk=Object.keys(parts.poker).length>0;
-  Object.keys(b).sort((x,y)=>b[y]-b[x]).forEach(p=>{const f=v=>Math.abs(v||0)<0.005?'<span class="muted">–</span>':`<span class="${v>0?'pos-amt':'neg-amt'}">${money(v)}</span>`;h+=`<tr class="${p===UI.me?'me':''}"><td class="name stk0">${esc(short(p))}</td><td class="num amt stk1 ${b[p]>0.005?'pos-amt':b[p]<-0.005?'neg-amt':''}">${f(b[p])}</td><td class="num small">${f(parts.exp[p])}</td><td class="num small">${f(parts.calc[p])}</td><td class="num small">${f(parts.bets[p])}</td>${hasPk?`<td class="num small">${f(parts.poker[p])}</td>`:''}${Object.keys(parts.comps).length?`<td class="num small">${f(parts.comps[p])}</td>`:''}</tr>`});
-  h+=`</tbody></table></div><p class="tiny muted" style="margin:0 4px">Total is after confirmed payments. Positive means you're owed. Swipe across for the breakdown.</p>`;
+  {/* Balances, one view at a time: All, then the same order as Betting. */
+    const BM=[['all','Σ All'],['exp','🧾 Expenses'],['bets','🎲 Bets'],['calc','🔨 Calcutta'],['poker','🃏 Poker'],['comps','🎯 Comps']];
+    const m=BM.some(([k])=>k===UI.balMode)?UI.balMode:'all';const pv=(k,p)=>(parts[k]||{})[p]||0;const val=p=>m==='all'?b[p]||0:pv(m,p);
+    const f=v=>Math.abs(v||0)<0.005?'<span class="muted">–</span>':`<span class="${v>0?'pos-amt':'neg-amt'}">${v>0?'+':''}${money(v)}</span>`;
+    const brk=p=>[['exp','Expenses'],['bets','Bets'],['calc','Calcutta'],['poker','Poker'],['comps','Comps']].filter(([k])=>Math.abs(pv(k,p))>=0.005).map(([k,l])=>`${l} ${pv(k,p)>0?'+':''}${money(pv(k,p))}`).join(' · ');
+    const ids=Object.keys(b).sort((x,y)=>val(y)-val(x)||String(short(x)).localeCompare(String(short(y))));
+    const note={all:'Total is after confirmed payments. Positive means you\'re owed.',exp:'Approved expenses: what you paid for the group, less your share.',bets:'Settled bets, including the Bank\'s share.',calc:calcFinal?'Buys and payouts.':'Buys and payouts. Joins settle-up once the trip is final.',poker:'Signed-off poker nights.',comps:'Nearest the pin and longest drive, once each round is complete.'}[m];
+    h+=`<div class="sec-title">Balances</div><div class="chips tight" style="margin-bottom:10px">${BM.map(([k,l])=>`<button class="chip ${m===k?'on':''}" data-act="balMode" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="card"><table class="lb money"><thead><tr><th>Golfer</th><th class="num">${m==='all'?'Total':esc(BM.find(x=>x[0]===m)[1].replace(/^\S+ /,''))}</th></tr></thead><tbody>${ids.map(p=>{const sb=m==='all'?brk(p):'';return `<tr${p===UI.me?' class="me"':''}><td class="nm">${esc(short(p))}${sb?`<div class="tiny muted">${sb}</div>`:''}</td><td class="num"><b>${f(val(p))}</b></td></tr>`}).join('')}</tbody></table>
+    <p class="tiny muted" style="margin:8px 0 0">${note}</p></div>`}
   const me=UI.me;const shareOf=e=>expShare(e,me);
   const mineV=UI.expMine&&me;const done0=ex.filter(e=>expStatus(e)!=='pending');const done=mineV?done0.filter(e=>(e.split||[]).includes(me)||e.paidBy===me):done0;
   const appr=done.filter(e=>expStatus(e)==='approved');
@@ -4042,6 +4049,7 @@ const ACT={
   compEdit:(el)=>modalCompEdit(el.dataset.k,el.dataset.r,el.dataset.p),
   compMiss:(el)=>{const d=el.dataset;const t=curTrip();const cur=compEntry(t,roundOf(t,d.r),d.p,d.k);const m=d.k==='ntp'?'miss':'na';saveComp(d.r,d.p,d.k,cur===m?null:m)},
   lbMode:(el)=>{UI.lbMode=el.dataset.v;render()},
+  balMode:(el)=>{UI.balMode=el.dataset.v;render()},
   repRound:(el)=>{UI.repRound=el.dataset.v;render()},
   betView:(el)=>{UI.betView=el.dataset.v;render()},
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
