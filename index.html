@@ -1297,6 +1297,13 @@ function balances(t,includePending){
   paymentsFor(t).forEach(x=>{const st=payStatus(x);if(st==='confirmed'||(includePending&&st==='pending')){addP('paid',x.from,x.amount);addP('paid',x.to,-x.amount)}});
   return {b,parts,calcFinal};
 }
+/* Settle-up: each payment made shows as PAID (confirmed) or UNDER REVIEW (waiting for the receiver), and
+   whatever is still owed after those shows as DUE, in the fewest transfers. */
+function settlePlan(t){const pays=paymentsFor(t);const out=[];
+  pays.forEach(p=>{const st=payStatus(p);if(st!=='confirmed'&&st!=='pending')return;const a=Number(p.amount)||0;out.push({from:p.from,to:p.to,amount:a,paid:st==='confirmed'?a:0,pend:st==='pending'?[p]:[],left:0,st:st==='confirmed'?'paid':'review',ts:p.ts||0})});
+  settle(balances(t,true).b).forEach(x=>out.push({...x,paid:0,pend:[],left:x.amount,st:'due'}));return out}
+function payStamp(st){const [l,c]={paid:['PAID','#c2412d'],review:['UNDER REVIEW','#2f6db5'],due:['DUE','#b7791f']}[st];
+  return `<span style="display:inline-block;border:2px solid ${c};color:${c};border-radius:4px;padding:0 6px;font-size:11px;font-weight:800;letter-spacing:.08em;transform:rotate(-4deg);line-height:1.5">${l}</span>`}
 function settle(b){
   const cr=[],dr=[];Object.entries(b).forEach(([p,v])=>{if(v>0.005)cr.push([p,v]);else if(v<-0.005)dr.push([p,-v])});
   cr.sort((a,b)=>b[1]-a[1]);dr.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;
@@ -2821,8 +2828,18 @@ VIEWS.money=()=>{
   }else{
 
   h+=`<div class="sec-title">Settle up</div>`;
-  h+=tr.length?`<div class="card flush list">`+tr.map(x=>{const mineToPay=x.from===UI.me;const mineToGet=x.to===UI.me;return `<div class="item${mineToPay?' click':''}" ${mineToPay?`data-act="payNow" data-t="${x.to}" data-v="${x.amount}"`:''} style="${mineToPay?'background:#fbf3dc':''}"><div class="grow"><b>${esc(short(x.from))}</b> pays <b>${esc(short(x.to))}</b>${mineToPay?'<div class="tiny muted">Tap to pay by PayID</div>':''}</div><div class="amt">${money(x.amount)}</div>${mineToPay?`<button class="btn sm gold" data-act="payNow" data-t="${x.to}" data-v="${x.amount}">Pay</button>`:mineToGet||isMgr()||can('finance')&&finFilled?`<button class="btn sm sec" data-act="markPaid" data-f="${x.from}" data-t="${x.to}" data-v="${x.amount}">Record</button>`:''}</div>`}).join('')+`</div>`:`<div class="card small muted">All square. Nobody owes anything.</div>`;
-  h+=`<p class="tiny muted" style="margin:-4px 4px 8px">Fewest possible transfers. The payer taps <b>I've paid</b>, then the receiver confirms. Includes approved expenses${calcFinal?', the Calcutta':''}, settled bets, comps and signed-off poker nights.${calcFinal?'':' The Calcutta joins once the trip is final.'}</p>`;}
+  {const plan=settlePlan(t);const me=UI.me;const recOK=isMgr()||can('finance')&&finFilled;
+    const row=x=>{const toPay=x.from===me&&x.st==='due',toGet=x.to===me;const pend=x.pend[0];
+      const act=toPay?`<button class="btn sm gold" data-act="payNow" data-t="${x.to}" data-v="${x.left}">Pay</button>`
+        :x.st==='review'&&toGet&&pend?`<div class="row" style="flex-direction:column;gap:4px"><button class="btn sm" data-act="confirmPay" data-v="${pend.id}">Received</button><button class="btn sm sec" data-act="disputePay" data-v="${pend.id}">Not yet</button></div>`
+        :x.st==='due'&&(toGet||recOK)?`<button class="btn sm sec" data-act="markPaid" data-f="${x.from}" data-t="${x.to}" data-v="${x.left}">Record</button>`:'';
+      return `<div class="item${toPay?' click':''}" ${toPay?`data-act="payNow" data-t="${x.to}" data-v="${x.left}"`:''}><div class="grow"><b>${esc(short(x.from))}</b> pays <b>${esc(short(x.to))}</b><div style="margin-top:4px">${payStamp(x.st)}${toPay?' <span class="tiny muted">Tap to pay by PayID</span>':''}</div></div><div class="amt" style="${x.st==='paid'?'opacity:.55':''}">${money(x.amount)}</div>${act}</div>`};
+    const mine=plan.filter(x=>me&&(x.from===me||x.to===me)),others=plan.filter(x=>!(me&&(x.from===me||x.to===me)));
+    const ord={due:0,review:1,paid:2};const so=a=>a.slice().sort((x,y)=>ord[x.st]-ord[y.st]);
+    if(!plan.length)h+=`<div class="card small muted">All square. Nobody owes anything.</div>`;
+    else{if(me)h+=`<div class="tiny muted" style="margin:0 4px 6px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Me</div>`+(mine.length?`<div class="card flush list">${so(mine).map(row).join('')}</div>`:`<div class="card small muted">You don't owe anyone, and nobody owes you.</div>`);
+      if(others.length)h+=`<div class="tiny muted" style="margin:14px 4px 6px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">${me?'Others':'Everyone'}</div><div class="card flush list">${so(others).map(row).join('')}</div>`}}
+  h+=`<p class="tiny muted" style="margin:-4px 4px 8px">Fewest possible transfers. The payer taps <b>Pay</b> (it shows <b>UNDER REVIEW</b>), then the receiver confirms and it's stamped <b>PAID</b>. Includes approved expenses${calcFinal?', the Calcutta':''}, settled bets, comps and signed-off poker nights.${calcFinal?'':' The Calcutta joins once the trip is final.'}</p>`;}
   {/* Balances, one view at a time: All, then the same order as Betting. */
     const BM=[['all','Σ All'],['exp','🧾 Expenses'],['bets','🎲 Bets'],['calc','🔨 Calcutta'],['poker','🃏 Poker'],['comps','🎯 Comps']];
     const m=BM.some(([k])=>k===UI.balMode)?UI.balMode:'all';const pv=(k,p)=>(parts[k]||{})[p]||0;const val=p=>m==='all'?b[p]||0:pv(m,p);

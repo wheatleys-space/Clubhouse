@@ -794,6 +794,12 @@ async function page(live, noSession) {
     pl.phone = ''; modalPayNow(id, 10); const h2 = document.querySelector('#sheet').innerHTML; closeModal(); pl.phone = op;
     return /0412 345 678/.test(h) && /data-v="0412345678"/.test(h) && /data-v="123.50"/.test(h) && /Reference/.test(h) && /data-act="iPaid"/.test(h) && /hasn't added a PayID/.test(h2); }), 'Settle-up: tap to pay shows PayID, amount and reference to copy, then I\'ve paid');
 
+  ok(await pg.evaluate(() => { const ob = window.balances, op = window.paymentsFor; const t = { id: 'x' };
+    window.balances = (t, pend) => ({ b: pend ? { a: 0, b: -20, c: 20 } : { a: 0, b: -50, c: 50 }, parts: {} });
+    window.paymentsFor = () => [{ id: 'p1', from: 'a', to: 'c', amount: 100, status: 'confirmed' }, { id: 'p2', from: 'b', to: 'c', amount: 30, status: 'pending' }, { id: 'p3', from: 'b', to: 'c', amount: 5, status: 'disputed' }];
+    const pl = settlePlan(t); window.balances = ob; window.paymentsFor = op; const st = pl.map(x => x.from + x.to + x.amount + x.st).join('|');
+    return st === 'ac100paid|bc30review|bc20due' && /PAID/.test(payStamp('paid')) && /UNDER REVIEW/.test(payStamp('review')) && /DUE/.test(payStamp('due')); }), 'Settle-up keeps payments in the list, marked PAID, UNDER REVIEW or DUE');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
