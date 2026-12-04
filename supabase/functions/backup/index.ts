@@ -8,6 +8,9 @@
 //                         last one is more than 6 days old, so extra calls do nothing
 //   {action: "list"}      owner only: the backups, with download links for an hour
 //   {action: "now"}       owner only: make a backup straight away
+//   {action: "restore", name, scope}
+//                         owner only: put one comp ('' Manly Masters, 'c_xxx_') or 'all' back to
+//                         that backup, after first making a safety backup of how things are now
 //
 // Keeps the newest 12 (about three months). Nothing here ever goes in the repo.
 
@@ -37,14 +40,14 @@ async function listBackups(admin: any) {
 }
 
 // deno-lint-ignore no-explicit-any
-async function makeBackup(admin: any) {
+async function makeBackup(admin: any, tag = "") {
   const docs = await allRows(admin, "docs", "collection,id,data,updated_at", "collection");
   const access = await allRows(admin, "allowed_users", "*", "email");
   const requests = await allRows(admin, "access_requests", "*", "email");
   const settings = await allRows(admin, "app_settings", "*", "key");
   const at = new Date();
   const body = JSON.stringify({ kind: "clubhouse-backup", version: 1, at: at.toISOString(), docs, access, requests, settings });
-  const name = `clubhouse-${at.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+  const name = `clubhouse-${at.toISOString().slice(0, 16).replace(/[:T]/g, "-")}${tag ? "-" + tag : ""}.json`;
   const { error } = await admin.storage.from(BUCKET).upload(name, new Blob([body], { type: "application/json" }), { contentType: "application/json", upsert: true });
   if (error) throw new Error(error.message);
   // Keep the newest few
@@ -78,6 +81,25 @@ Deno.serve(async (req) => {
     if (!me?.is_owner) return reply(403, { code: "forbidden", message: "Only an owner can do this" });
 
     if (body.action === "now") return reply(200, { made: true, ...(await makeBackup(admin)) });
+    if (body.action === "restore") {
+      // deno-lint-ignore no-explicit-any
+      const b = body as any;
+      const name = String(b.name || ""), scope = String(b.scope ?? "");
+      if (!/^clubhouse-[0-9a-z-]+\.json$/.test(name)) return reply(400, { code: "bad_request", message: "Pick a backup" });
+      if (!(scope === "all" || /^(c_[a-z0-9]{1,40}_)?$/.test(scope))) return reply(400, { code: "bad_request", message: "Pick a comp" });
+      const { data: file, error: dErr } = await admin.storage.from(BUCKET).download(name);
+      if (dErr || !file) return reply(404, { code: "not_found", message: "That backup wasn't found" });
+      const saved = JSON.parse(await file.text());
+      if (saved?.kind !== "clubhouse-backup" || !Array.isArray(saved.docs)) return reply(400, { code: "bad_request", message: "That isn't a Clubhouse backup" });
+      const safety = await makeBackup(admin, "before-restore");
+      const { data: r, error: rErr } = await admin.rpc("restore_docs", { p_scope: scope, p_docs: saved.docs });
+      if (rErr) {
+        if (/restore_docs|schema cache|PGRST202/i.test(rErr.message || "")) return reply(503, { code: "step", message: "Run step 24 in Supabase first" });
+        throw new Error(rErr.message);
+      }
+      console.log("restore", email, name, scope || "main", JSON.stringify(r));
+      return reply(200, { restored: true, from: saved.at, safety: safety.name, ...r });
+    }
     if (body.action === "list") {
       const files = await listBackups(admin);
       const links = await Promise.all(files.map(async (f: { name: string; created_at?: string; metadata?: { size?: number } }) => {

@@ -754,6 +754,12 @@ async function page(live, noSession) {
     localStorage.setItem('clubhouse-outbox', '{}'); dcClear(); const cleared = !localStorage.getItem(DC_KEY + CP + c) && !localStorage.getItem('clubhouse-outbox');
     return same && cleared && typeof window.dcClear === 'function'; }), 'A copy of the data is kept on the phone for quick, no-signal opening, and cleared on sign out');
 
+  ok(await pg.evaluate(() => { const b = BKUPS, at = bkAt, io = IS_OWNER, cs = COMPS; bkAt = Date.now(); IS_OWNER = true; COMPS = { abc: { name: 'Northern Beaches' } };
+    BKUPS = [{ name: 'clubhouse-2026-12-07-16-17.json', at: '2026-12-07T16:17:00Z', bytes: 1000, url: 'u' }, { name: 'clubhouse-2026-12-08-01-00-before-restore.json', at: '2026-12-08T01:00:00Z', bytes: 1000, url: 'u' }];
+    const card = backupCard(); ACT.bkRestore(); const m = document.querySelector('#sheet form[data-form="bkRestore"]'); const h = m ? m.outerHTML : '';
+    const sc = bkScopes().map(x => x[0]).join('|'); closeModal(); BKUPS = b; bkAt = at; IS_OWNER = io; COMPS = cs;
+    return /data-act="bkRestore"/.test(card) && /Type RESTORE to confirm/.test(h) && /safety copy before a restore/.test(h) && /Northern Beaches/.test(h) && sc === '|c_abc_|all'; }), 'Backups: owners can restore one comp or everything, typing RESTORE to confirm');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
