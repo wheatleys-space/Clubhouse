@@ -814,7 +814,8 @@ async function page(live, noSession) {
     const a = at(40), b = at(75), c = at(100), d = marketOdds(t, 'm').g2;
     const room = payoutRoom(t, 'y', 'm', 'g1');
     window.liveBets = ol; window.marketOddsRaw = oo;
-    return bankCap(t) === 100 && a.odds === 5 && !a.shortened && b.shortened && b.odds < 5 && b.odds > 3 && b.base === 5 && c.full && c.odds === 3 && d.odds === 9 && room === 0; }), 'Odds shorten as the Bank\'s payout on a golfer builds, and the golfer is fully backed at the cap');
+    t.betting.hardCap = false; window.liveBets = () => bets; window.marketOddsRaw = () => ({ g1: { p: .2, odds: 5 } }); const e = at(100), g = at(150); const room2 = payoutRoom(t, 'y', 'm', 'g1'); window.liveBets = ol; window.marketOddsRaw = oo;
+    return bankCap(t) === 100 && a.odds === 5 && !a.shortened && b.shortened && b.odds < 5 && b.odds > 3 && b.base === 5 && c.full && c.odds === 3 && d.odds === 9 && room === 0 && !e.full && e.odds === 3 && !g.full && g.odds < 3 && room2 > 0; }), 'Odds shorten as the Bank\'s payout on a golfer builds; with the hard cap the golfer is fully backed, without it betting stays open and odds keep shortening');
 
   ok(await pg.evaluate(() => { const bl = betLiveLock, me = UI.me, mk = UI.market; betLiveLock = () => null; UI.me = 'pa'; UI.market = 'trip'; const n0 = Object.keys(S.bets).length; let ok1 = false, ok2 = false;
     try { modalBet('pb'); const f = document.querySelector('#sheet form[data-form=bet]'); ok1 = !!f && /Bet the max:/.test(f.innerHTML); if (f) { const mx = Number(f.stake.max); const room = payoutRoom(curTrip(), 'pa', 'trip', 'pb'); const od = Number(f.dataset.odds);
