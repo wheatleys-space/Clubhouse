@@ -733,6 +733,9 @@ async function page(live, noSession) {
     const gone = document.getElementById('obPill').style.display === 'none'; await del('scores', 'zz_off');
     window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return queued && shown && stillQ && sent && doc.exists && gone; }), 'No signal: a score waits on the phone, shows "waiting to send", and is saved when the signal is back');
 
+  ok(await pg.evaluate(() => { const o = OWNS, sp = SPEND; OWNS = { month_step: 5, trip_step: 5, low: 5, balance: null, balance_at: null, balance_est: null, trips: [] }; SPEND = { cap: 12, spent: 3, calls: 4, month: '2026-12', people: [] };
+    const h = ownerSettingsHtml(); OWNS = o; SPEND = sp; return /Monthly Claude cap/.test(h) && /data-form="ownCap"/.test(h) && /name="cap"[^>]*value="12"/.test(h) && /25%/.test(h) && typeof FORMS.ownCap === 'function'; }), 'Owners › Settings: change the monthly Claude cap in the app');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
