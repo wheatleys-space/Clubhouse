@@ -823,11 +823,20 @@ async function page(live, noSession) {
     finally { closeModal(); betLiveLock = bl; UI.me = me; UI.market = mk }
     return ok1 && ok2; }), 'Bet screen offers Bet the max, and an over-the-limit stake is cut to the max instead of refused');
 
-  ok(await pg.evaluate(async () => { const t = curTrip(); const ps = tripPlayers(t); const payee = ps[0]; const old = t.appFee, io = IS_OWNER; IS_OWNER = true;
-    const h = ownerChargesHtml(); t.appFee = { pp: 10, payee }; await feeSync(t); await new Promise(r => setTimeout(r, 300)); const e = S.expenses[feeId(t)];
-    const ok1 = e && e.amount === 10 * (ps.length - 1) && !e.split.includes(payee) && e.paidBy === payee && e.status === 'approved';
-    t.appFee = { pp: 0, payee }; await feeSync(t); await new Promise(r => setTimeout(r, 300)); const gone = !S.expenses[feeId(t)]; t.appFee = old; IS_OWNER = io;
-    return /data-form="ownCharge"/.test(h) && /Fee per person/.test(h) && /Also charge what Claude cost/.test(h) && ok1 && gone; }), 'Owners › Charges: a set fee per person (not the payee) goes on the trip as an expense paid to the owner');
+  ok(await pg.evaluate(() => { const ob = window.billOf, of = window.firstTripId, io = IS_OWNER; const t = curTrip(); const os = t.start, oc = t.passClaim;
+    const main = passState(t);
+    let B = { plan: 'paid', pp: 5, cap: 60, firstFree: true, passes: {} }; window.billOf = () => B; window.firstTripId = () => 'other';
+    t.start = ymdOf(new Date(Date.now() + 30 * 864e5)); const far = [passState(t), passLocked(t)];
+    t.start = ymdOf(new Date(Date.now() + 3 * 864e5)); const near = [passState(t), passLocked(t)];
+    const n0 = Object.keys(S.bets).length; const r = put('bets', 'zz_locked', { tripId: t.id, bettorId: 'x', stake: 1 }); const blocked = Object.keys(S.bets).length === n0;
+    const amt = passAmount(t); const card = passCard(t); const ban = passBanner(t);
+    t.passClaim = { ts: 1, amount: amt }; const cl = [passState(t), passLocked(t)];
+    B = { ...B, passes: { [t.id]: { amount: amt, paidBy: tripPlayers(t)[0] } } }; const pd = [passState(t), passLocked(t)];
+    B = { ...B, passes: {} }; window.firstTripId = () => t.id; const ff = passState(t);
+    IS_OWNER = true; const oh = ownerChargesHtml(); IS_OWNER = io;
+    window.billOf = ob; window.firstTripId = of; t.start = os; t.passClaim = oc;
+    return main === 'free' && far[0] === 'due' && !far[1] && near[1] && blocked && amt === Math.min(60, 5 * tripPlayers(t).length) && /I've paid/.test(card) && /Trip pass needed/.test(ban)
+      && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /data-form="billPay"/.test(oh) && /First trip free/.test(oh); }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');

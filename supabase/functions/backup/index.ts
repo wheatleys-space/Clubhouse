@@ -34,7 +34,7 @@ const stamp = (d: Date) => d.toISOString().slice(0, 16).replace(/[:T]/g, "-");
 function inScope(coll: string, scope: string) {
   if (/^(c_[a-z0-9]+_)?t_/.test(coll)) return false;
   if (scope === "all") return true;
-  if (scope === "") return !coll.startsWith("c_") && coll !== "comps";
+  if (scope === "") return !coll.startsWith("c_") && coll !== "comps" && coll !== "billing";
   return coll.startsWith(scope);
 }
 

@@ -235,6 +235,30 @@ Deno.serve(async (req) => {
     return reply(400, { code: "bad_request" });
   }
 
+  // Trip passes: the organiser says they've paid (to the owners), and an owner marks it paid (to the organiser).
+  if (body.kind === "pass") {
+    const prefix = String(body.prefix || ""), trip = String(body.trip || ""), ev = String(body.event || "");
+    if (!PREFIX.test(prefix) || /(^|_)t_$/.test(prefix) || !/^[A-Za-z0-9_-]{1,80}$/.test(trip)) return reply(400, { code: "bad_request" });
+    const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "trips").eq("id", trip).maybeSingle();
+    const t = row?.data || {}, c = t.passClaim || {};
+    const key = prefix ? prefix.slice(2, -1) : "main";
+    if (ev === "claim") {
+      if (c.uid !== uid) return reply(200, { sent: 0 });
+      if (!(await claim(admin, `pass:${prefix}:${trip}:${c.ts || ""}`))) return reply(200, { sent: 0, already: true });
+      const sent = await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🎟️ Trip pass paid", body: `${String(c.name || "The organiser").slice(0, 80)} says they've paid ${String(c.amount || "")} for ${String(t.name || "a trip").slice(0, 80)}. Check your bank, then mark it paid in More › Owners › Charges.`, url: APP, tag: `pass:${trip}` });
+      return reply(200, { sent });
+    }
+    if (ev === "paid") {
+      const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", key).maybeSingle();
+      const p = b?.data?.passes?.[trip];
+      if (!p || !c.uid) return reply(200, { sent: 0 });
+      if (!(await claim(admin, `passok:${prefix}:${trip}:${p.ts || ""}`))) return reply(200, { sent: 0, already: true });
+      const sent = await sendTo(admin, [c.uid], { title: "✅ Trip pass confirmed", body: `${String(t.name || "Your trip").slice(0, 80)} is unlocked: live scoring, betting and the Calcutta are all go.`, url: APP, tag: `pass:${trip}` });
+      return reply(200, { sent });
+    }
+    return reply(400, { code: "bad_request" });
+  }
+
   if (body.kind === "test") {
     const sent = await sendTo(admin, [uid], { title: "The Clubhouse", body: "Notifications are working. Now go and make a birdie.", url: APP, tag: "test" });
     return reply(200, { sent });

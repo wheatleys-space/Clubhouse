@@ -430,7 +430,7 @@ async function obFlush(){if(obBusy||MODE!=='live'||!db||!obCount())return;obBusy
   if(sent){toast(obCount()?`📶 Sent ${sent}. ${obCount()} still waiting.`:`📶 Back in range. ${sent===1?'Your change has':'All '+sent+' changes have'} been saved.`);schedule()}}
 window.addEventListener('online',()=>setTimeout(obFlush,1500));
 setInterval(()=>{if(obCount())obFlush()},20000);
-function put(col,id,data,debounce=0){if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
+function put(col,id,data,debounce=0){if((col==='scores'||col==='bets'||col==='trades')&&passGate(col,data))return Promise.resolve('locked');if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
   S[col]={...S[col],[id]:data};schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live'){toast('Still connecting, try again in a moment');return Promise.resolve()}
@@ -468,6 +468,7 @@ async function connect(){
   dcLoad();
   const t=setTimeout(()=>{if(loaded.size<COLS.length){STALE=true;schedule()}},10000);
   try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;schedule()})}catch(e){}
+  try{db.collection('billing').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());BILL=o;schedule()})}catch(e){}
   COLS.forEach(c=>{
     const q=c==='messages'?db.collection(CP+c).orderBy('ts','desc').limit(200):db.collection(CP+c);
     q.onSnapshot(snap=>{
@@ -1477,6 +1478,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     if(CAN_WRITE===false)h+=`<div class="banner">You have view-only access. Ask the organiser to add you as an editor to enter scores.</div>`;
     if(MODE==='live'&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
     if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
+    try{h+=passBanner(curTrip())}catch(e){}
     const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
@@ -1953,33 +1955,76 @@ async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.Clubhouse
     if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&JSON.stringify(prev.shares||null)===JSON.stringify(shares)&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payer)return;
     await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,audUsd:rate,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
   catch(e){}finally{chargeBusy=false}}
-setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length){chargeSync(curTrip());feeSyncAll()}}catch(e){}},60000);
-/* ---------- App fee (set by an owner) ----------
-   A set amount per person on a trip, paid to the owner (t.appFee = {pp, payee}). It's one expense, split equally
-   between everyone on the trip except the person it's paid to, and kept up to date as golfers join or drop out
-   until the books are locked. */
-const feeId=t=>'appfee_'+t.id;
-const feeCfg=t=>({pp:0,payee:'',...((t&&t.appFee)||{})});
-async function feeSync(t){if(!t||t.imported||booksLocked(t))return;const c=feeCfg(t);const id=feeId(t);const prev=S.expenses[id];
-  const split=tripPlayers(t).filter(p=>p!==c.payee);const pp=Math.round((Number(c.pp)||0)*100)/100;
-  if(!(pp>0)||!c.payee||!S.players[c.payee]||!split.length){if(prev)await del('expenses',id);return}
-  const amount=Math.round(pp*split.length*100)/100;
-  if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payee)return;
-  await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:`📱 Clubhouse app fee (${money(pp)} each)`,amount,paidBy:c.payee,split,shares:null,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'appfee'})}
-let feeBusy=false;
-async function feeSyncAll(){if(feeBusy||MODE!=='live'||TEST)return;feeBusy=true;try{for(const t of Object.values(S.trips))if(t&&t.appFee)await feeSync(t)}catch(e){}finally{feeBusy=false}}
-function ownerChargesHtml(){const ts=tripsSorted().filter(t=>!t.imported&&(!tripComplete(t)||!booksLocked(t)));
-  const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));const meP=UI.me&&S.players[UI.me]?UI.me:'';
-  let h=`<div class="card small muted" style="padding:10px 14px">Charge a trip in <b>${esc(compName(COMP))}</b> for using the app: a set amount per person, what Claude cost, or both. Each goes on the trip's expenses, paid to you, so it comes back in settle-up. To charge another comp's trips, switch to that comp first.</div>`;
-  if(!ts.length)return h+`<div class="card small muted">No upcoming or open trips in this comp.</div>`;
-  return h+ts.map(t=>{const f=feeCfg(t),c=chargeCfg(t);const payee=f.payee||c.payer||meP;const on=tripPlayers(t).includes(payee);const n=tripPlayers(t).filter(p=>p!==payee).length;const fe=S.expenses[feeId(t)],ce=S.expenses[chargeId(t)];const lk=booksLocked(t);
-    return `<div class="card"><div class="spread"><h3 style="margin:0">${esc(t.name)}</h3><span class="tiny muted">${t.start?esc(fmtDate(t.start)):''}</span></div>
-    <form data-form="ownCharge" data-t="${t.id}" style="margin-top:10px">
-    <div class="grid2"><label class="f"><span>Fee per person ${esc(curSym(tripCur(t)))}</span><input type="number" name="pp" min="0" step="0.01" value="${Number(f.pp)||''}" placeholder="0" inputmode="decimal" ${lk?'disabled':''}></label>
-    <label class="f"><span>Paid to</span><select name="payee" ${lk?'disabled':''}>${ps.map(p=>`<option value="${p}" ${p===payee?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label></div>
-    <label class="row small" style="margin:-2px 0 10px"><input type="checkbox" name="claude" ${c.on?'checked':''} ${lk?'disabled':''} style="width:20px;height:20px"> Also charge what Claude cost (split equally, from ${c.months} months before the trip)</label>
-    <p class="tiny muted" style="margin:0 0 10px">${n} golfer${n===1?'':'s'} pay${n===1?'s':''} the fee${on?' (not counting the person it\'s paid to, who\'s on this trip)':''}.${fe?` Fee so far: <b>${money(fe.amount)}</b>.`:''}${ce?` Claude so far: <b>${money(ce.amount)}</b>.`:''}${lk?' 🔒 The books are locked, so this can\'t change now.':''}</p>
-    ${lk?'':'<button class="btn sec block" type="submit">Save</button>'}</form></div>`}).join('')}
+setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length){chargeSync(curTrip());passRecoverSync()}}catch(e){}},60000);
+/* ---------- Plans and trip passes (owners) ----------
+   Each comp is on a plan: free, or paid per trip. A paid comp's organiser buys a trip pass before the trip
+   (the owner marks it paid). Until then, from a week before the trip, live scoring, betting and the Calcutta
+   are locked; planning, chat and everything else work. The pass is then added to the trip's expenses, paid by
+   the organiser and shared by everyone, so they get it back at settle-up. Plans and passes are in the
+   "billing" collection, which only an owner can change (supabase/step26-billing.sql). */
+let BILL={};
+const BILL_FROM=Date.parse('2026-12-05T00:00:00+11:00');/* comps created from here are paid unless an owner says otherwise */
+const PASS_GRACE_DAYS=7;
+function billLocal(){try{return JSON.parse(localStorage.getItem('clubhouse-billing')||'{}')}catch(e){return {}}}
+const billAll=()=>MODE==='live'?BILL:billLocal();
+async function billPut(id,data){if(MODE==='live'&&db){await db.collection('billing').doc(id).set(data);BILL={...BILL,[id]:data}}else{const a=billLocal();a[id]=data;localStorage.setItem('clubhouse-billing',JSON.stringify(a))}}
+function billOf(key){key=key||COMP;const d=billAll()[key]||{};const c=(compsAll()[key]||{});
+  const def=key==='main'?'free':(Number(c.createdTs)||0)>=BILL_FROM?'paid':'free';
+  return {plan:d.plan==='paid'||d.plan==='free'?d.plan:def,pp:num(d.pp)??5,cap:num(d.cap)??60,firstFree:d.firstFree!==false,passes:d.passes||{},set:!!d.plan}}
+const billPay=()=>({name:'',payId:'',...(billAll().settings||{})});
+function firstTripId(){const ts=tripsSorted().filter(t=>!t.imported&&!t.virtual&&!t.approxDates).slice().sort((a,b)=>String(a.start||'9').localeCompare(String(b.start||'9')));return ts[0]&&ts[0].id}
+function passAmount(t){const b=billOf();return Math.round(Math.min(b.cap>0?b.cap:Infinity,b.pp*tripPlayers(t).length)*100)/100}
+/* free (plan or Test mode or an old trip), first (first trip free), paid, claimed (organiser says paid), due */
+function passState(t){if(!t||TEST||t.imported||t.virtual)return 'free';const b=billOf();if(b.plan!=='paid')return 'free';if(b.passes[t.id])return 'paid';
+  if(b.firstFree&&firstTripId()===t.id)return 'first';return t.passClaim&&t.passClaim.ts?'claimed':'due'}
+function passDaysLeft(t){return t&&t.start?Math.ceil((new Date(t.start+'T00:00:00')-Date.now())/864e5):99}
+/* Live scoring, bets and Calcutta sales wait for the trip pass. */
+let passToastAt=0;
+function passGate(col,data){try{const t=(data&&data.tripId&&S.trips[data.tripId])||curTrip();if(!t||!passLocked(t))return false;if(Date.now()-passToastAt>4000){passToastAt=Date.now();toast('🎟️ '+passLockMsg(t))}return true}catch(e){return false}}
+function passLocked(t){const st=passState(t);return (st==='due'||st==='claimed')&&passDaysLeft(t)<=PASS_GRACE_DAYS&&!(tripComplete(t)&&booksLocked(t))}
+const passOrg=()=>isAdmin()||isMgr()||IS_OWNER;
+function passLockMsg(t){return passState(t)==='claimed'?'Waiting for the trip pass to be confirmed. Live scoring, betting and the Calcutta unlock as soon as it is.':'This trip needs a trip pass for live scoring, betting and the Calcutta.'+(passOrg()?' Buy it in ⚙️ Settings › Admin.':' Ask your organiser to buy it.')}
+/* Banner at the top of the app when a pass is needed */
+function passBanner(t){if(!t)return '';const st=passState(t);if(st!=='due'&&st!=='claimed')return '';const d=passDaysLeft(t);const lk=passLocked(t);
+  if(!lk&&!passOrg())return '';if(!lk&&!['board','settings','score','bets'].includes(UI.tab))return '';
+  return `<div class="banner" style="${lk?'border-color:var(--red)':''}">🎟️ <b>${st==='claimed'?'Trip pass: waiting for confirmation':lk?'Trip pass needed':'Trip pass due'}</b> ${st==='claimed'?'The owner has been told you\'ve paid. Everything unlocks once they confirm.':lk?(passOrg()?'Live scoring, betting and the Calcutta are locked until it\'s paid.':esc(passLockMsg(t))):`Live scoring, betting and the Calcutta lock ${d>PASS_GRACE_DAYS?esc(fmtDate(ymdOf(new Date(new Date(t.start+'T00:00:00')-PASS_GRACE_DAYS*864e5))))+' (a week before the trip)':'soon'} until it's paid.`}${passOrg()&&st==='due'?` <a href="#" data-act="passOpen">Buy the pass</a>`:''}</div>`}
+/* The organiser's card (Settings › Admin) */
+function passCard(t){if(!t)return '';const st=passState(t);if(st==='free')return '';const b=billOf();const n=tripPlayers(t).length;const amt=passAmount(t);const pay=billPay();
+  if(st==='first')return `<div class="card"><h3>🎟️ Trip pass</h3><p class="small" style="margin:0">Your first trip is on us. Live scoring, betting and the Calcutta are all unlocked.</p></div>`;
+  if(st==='paid'){const x=b.passes[t.id];return `<div class="card"><h3>🎟️ Trip pass</h3><p class="small" style="margin:0">✅ Paid${x.amount?' ('+money(x.amount)+')':''}. Everything's unlocked for ${esc(t.name)}.</p></div>`}
+  const calc=`${money(b.pp)} a golfer × ${n}${b.cap>0&&b.pp*n>b.cap?`, capped at ${money(b.cap)}`:''}`;
+  return `<div class="card" id="passCard"><h3>🎟️ Trip pass for ${esc(t.name)}</h3><p class="small" style="margin:4px 0 10px"><b>${money(amt)}</b> (${calc}). It unlocks live scoring, betting and the Calcutta, and covers Claude for the roasts, help desk and scorecard scans. Once it's confirmed, it's added to the trip's expenses so everyone chips in.</p>
+  ${st==='claimed'?`<p class="small" style="margin:0">⏳ You said you paid ${money(t.passClaim.amount||amt)} ${t.passClaim.ts?esc(stamp(t.passClaim.ts)):''}. Waiting for the owner to confirm.</p>`:
+  `<div class="banner" style="margin:0 0 10px">⚠️ <b>The Clubhouse doesn't take payments.</b> That's what your bank is for. Pay by PayID, then tap <b>I've paid</b>.</div>
+  ${pay.payId?`<div class="card flush list" style="margin-bottom:10px">${[['PayID',pay.payId],['Name',pay.name],['Amount',amt.toFixed(2)],['Reference',('Clubhouse pass '+t.name).replace(/[^A-Za-z0-9 ]/g,'').slice(0,36)]].filter(x=>x[1]).map(([l,v])=>`<div class="item"><div class="grow"><div class="tiny muted">${l}</div><div class="name">${l==='Amount'?money(amt):esc(v)}</div></div><button type="button" class="btn sm sec" data-act="copyTxt" data-v="${esc(v)}">Copy</button></div>`).join('')}</div>`:'<p class="small muted">The owner hasn\'t added their PayID yet. Ask them how to pay.</p>'}
+  <button class="btn gold block" data-act="passClaim">✓ I've paid ${money(amt)}</button>`}</div>`}
+/* After an owner marks a pass paid: one expense on the trip, paid by whoever paid for the pass, shared equally. */
+const passExpId=t=>'pass_'+t.id;
+let passBusy=false;
+async function passRecoverSync(){if(passBusy||MODE!=='live'||TEST)return;passBusy=true;try{const b=billOf();
+  for(const t of Object.values(S.trips)){if(!t||t.imported)continue;const x=b.passes[t.id];const id=passExpId(t);const prev=S.expenses[id];
+    if(!x||!x.amount||!x.paidBy||!S.players[x.paidBy]){if(prev&&prev.auto==='pass'&&!booksLocked(t))await del('expenses',id);continue}
+    if(booksLocked(t))continue;const split=tripPlayers(t);if(!split.length)continue;
+    if(prev&&Math.abs((prev.amount||0)-x.amount)<0.005&&prev.paidBy===x.paidBy&&(prev.split||[]).join()===split.join())continue;
+    await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🎟️ Clubhouse trip pass',amount:x.amount,paidBy:x.paidBy,split,shares:null,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'pass'})}}
+  catch(e){}finally{passBusy=false}}
+/* Owners › Charges */
+function ownerChargesHtml(){const pay=billPay();const keys=['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&/^[a-z0-9]{1,40}$/.test(k))];
+  let h=`<div class="card"><h3>💳 Where groups pay you</h3><form data-form="billPay"><div class="grid2"><label class="f"><span>Name</span><input type="text" name="name" value="${esc(pay.name)}" placeholder="e.g. Mel Wheatley"></label><label class="f"><span>PayID</span><input type="text" name="payId" value="${esc(pay.payId)}" placeholder="Mobile or email"></label></div><button class="btn sec block" type="submit">Save</button></form><p class="tiny muted" style="margin:8px 0 0">Shown to organisers when they buy a trip pass.</p></div>`;
+  h+=`<div class="sec-title">Plans</div><div class="card small muted" style="padding:10px 14px">Free comps never pay. Paid comps buy a pass for each trip before it starts: live scoring, betting and the Calcutta lock from a week before the trip until it's paid. New comps start on Paid.</div>`;
+  h+=keys.map(k=>{const b=billOf(k);return `<div class="card"><form data-form="billPlan" data-k="${esc(k)}"><div class="spread"><h3 style="margin:0">${esc(compName(k))}</h3><span class="badge ${b.plan==='paid'?'warn':'live'}">${b.plan==='paid'?'Paid':'Free'}</span></div>
+    <div class="chips" style="margin:10px 0">${[['free','Free'],['paid','Paid']].map(([v,l])=>`<label class="chip ${b.plan===v?'on':''}" style="cursor:pointer"><input type="radio" name="plan" value="${v}" ${b.plan===v?'checked':''} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`).join('')}</div>
+    <div class="grid2"><label class="f"><span>Per golfer $</span><input type="number" name="pp" min="0" step="0.5" value="${b.pp}" inputmode="decimal"></label><label class="f"><span>Cap per trip $</span><input type="number" name="cap" min="0" step="1" value="${b.cap}" inputmode="decimal"></label></div>
+    <label class="row small" style="margin:-2px 0 10px"><input type="checkbox" name="firstFree" ${b.firstFree?'checked':''} style="width:20px;height:20px"> First trip free</label>
+    <button class="btn sec block" type="submit">Save</button></form></div>`}).join('');
+  const ts=tripsSorted().filter(t=>!t.imported&&!t.virtual);const b=billOf();
+  h+=`<div class="sec-title">Trip passes: ${esc(compName(COMP))}</div>`;
+  if(b.plan!=='paid')h+=`<div class="card small muted">${esc(compName(COMP))} is on the Free plan.</div>`;
+  else if(!ts.length)h+=`<div class="card small muted">No trips yet.</div>`;
+  else h+=`<div class="card flush list">${ts.map(t=>{const st=passState(t);const x=b.passes[t.id];const c=t.passClaim;
+    return `<div class="item"><div class="grow"><div class="name">${esc(t.name)}</div><div class="tiny muted">${t.start?esc(fmtDate(t.start))+' · ':''}${st==='paid'?`✅ Paid ${money(x.amount||0)}${S.players[x.paidBy]?' by '+esc(short(x.paidBy)):''}`:st==='first'?'🎁 First trip free':st==='claimed'?`⏳ ${esc(c.name||'The organiser')} says they paid ${money(c.amount||0)}`:`Due: ${money(passAmount(t))}`}</div></div>
+    ${st==='paid'?`<button class="btn sm ghost" data-act="passUndo" data-v="${t.id}">Undo</button>`:st==='first'?'':`<button class="btn sm ${st==='claimed'?'':'sec'}" data-act="passMark" data-v="${t.id}">Mark paid</button>`}</div>`}).join('')}</div>`;
+  return h+`<p class="tiny muted" style="margin:6px 4px 0">To see another comp's trips, switch to that comp. You'll get a notification when an organiser says they've paid.</p>`}
 
 function chatAdminSec(){const A=isAdmin();return subBtns(`<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div><!--G:roast-->
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
@@ -3319,7 +3364,7 @@ VIEWS.settings=()=>{
   const cur=cfg().currentTripId===t.id;const A=isGTM(),CC=can('calcutta'),BK=can('bookie'),LG=can('logistics');
   let h=back()+`<h2 style="margin-bottom:10px">${esc(t.name||'Trip')}</h2>`;
   if(isAdmin()&&linkReqs().length)h+=`<div class="banner" style="margin-bottom:10px">🔗 ${linkReqs().length===1?'Someone has':linkReqs().length+' people have'} asked to be linked to a player. <a href="#" data-act="adminView" data-v="roles">Review in Admin › Roles</a></div>`;
-  h+='<!--S:golf-->';if(A)h+=`<!--G:details--><form data-form="tripDetails"><div class="card"><h3>Details</h3>
+  h+='<!--S:golf-->';if(A&&!isAdmin()&&!IS_OWNER)h+='<!--G:details-->'+passCard(t);if(A)h+=`<!--G:details--><form data-form="tripDetails"><div class="card"><h3>Details</h3>
     <label class="f"><span>Name</span><input type="text" name="name" value="${esc(t.name||'')}" required></label>
     <label class="f"><span>Venue</span><input type="text" name="venue" value="${esc(t.venue||'')}"></label>
     ${locationFields(t)}
@@ -3383,7 +3428,7 @@ VIEWS.settings=()=>{
   if(LG)h+=`<button class="btn sec block" data-act="editRound">＋ Add round</button>`;
   h+='<!--S:golfpro-->';if(isGolfPro())h+='<!--G:rounds-->'+roundsCard(false,true);
   h+='<!--S:money-->'+(isFinance()?fcSettings(t):roleNote('finance','💼 Money'));
-  h+='<!--S:admintab-->'+adminSec();
+  h+='<!--S:admintab-->'+(isAdmin()||IS_OWNER?passCard(t):'')+adminSec();
   h+='<!--S:golf-->';if(A)h+=`<!--G:danger--><div class="sec-title">Danger zone</div><button class="btn red block" data-act="delTrip">Delete this trip</button>`;
   if(PEEK_BUILD)return h;
   const parts=h.split(/<!--S:(\w+)-->/);const head=parts[0];const sec={};for(let k=1;k<parts.length;k+=2)sec[parts[k]]=(sec[parts[k]]||'')+parts[k+1];
@@ -4718,11 +4763,23 @@ VIEWS.owners=()=>{
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
   return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
-FORMS.ownCharge=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can set app charges');const t=S.trips[f.dataset.t];if(!t)return;if(booksLocked(t))return toast('The books are locked for this trip');
-  const pp=Math.max(0,Math.round((Number(fd.get('pp'))||0)*100)/100),payee=String(fd.get('payee')||'');if(!S.players[payee])return toast('Choose who it\'s paid to');
-  const cl=!!fd.get('claude');const cc={...(t.claudeCharge||{}),on:cl,...(cl?{payer:payee,split:(t.claudeCharge&&t.claudeCharge.split)||'equal',months:(t.claudeCharge&&t.claudeCharge.months)||3}:{})};
-  await saveTrip(t,{appFee:{pp,payee},claudeCharge:cc});chargeAt[t.id]=0;setTimeout(()=>{const x=S.trips[t.id];feeSync(x);chargeSync(x,true)},800);
-  toast(pp>0||cl?`Saved. ${t.name} will be charged${pp>0?' '+money(pp)+' each':''}${pp>0&&cl?' plus':''}${cl?' Claude usage':''}`:'Charges switched off for '+t.name)};
+FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};
+  const d={...cur,plan:fd.get('plan')==='paid'?'paid':'free',pp:Math.max(0,Number(fd.get('pp'))||0),cap:Math.max(0,Number(fd.get('cap'))||0),firstFree:!!fd.get('firstFree')};
+  try{await billPut(k,d);toast(`${compName(k)}: ${d.plan==='paid'?'Paid, '+money(d.pp)+' a golfer':'Free'}`)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+ACT.passOpen=()=>{UI.tab='settings';if(isAdmin()||IS_OWNER)UI.setTab='admintab';else{UI.setTab='golf';UI.tmView='details'}render();setTimeout(()=>{const c=document.getElementById('passCard');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},200)};
+ACT.passClaim=()=>{const t=curTrip();if(!t||!passOrg())return;const amt=passAmount(t);askYes(`Have you paid ${money(amt)} for the ${t.name} trip pass?`,async()=>{
+  await saveTrip(t,{passClaim:{uid:uid||null,by:UI.me||null,name:UI.me&&S.players[UI.me]?pname(UI.me):'',amount:amt,ts:Date.now()}});toast('Thanks. The owner has been told');
+  try{if(MODE==='live')window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'pass',prefix:CP,trip:t.id,event:'claim'}}).catch(()=>{})}catch(e){}},'I\'ve paid')};
+ACT.passMark=(el)=>{if(!IS_OWNER)return;const t=S.trips[el.dataset.v];if(!t)return;const c=t.passClaim||{};const ps=tripPlayers(t);const amt=Number(c.amount)||passAmount(t);
+  openModal(mHead('Mark trip pass paid')+`<form data-form="passMark" data-t="${t.id}"><p class="small" style="margin-top:0">${esc(t.name)}. Check it's arrived in your bank first.</p>
+  <div class="grid2"><label class="f"><span>Amount $</span><input type="number" name="amount" min="0" step="0.01" value="${amt}" inputmode="decimal"></label><label class="f"><span>Paid by</span><select name="by">${ps.map(p=>`<option value="${p}" ${p===c.by?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label></div>
+  <p class="tiny muted" style="margin:-4px 0 10px">It's added to the trip's expenses as paid by them, shared by everyone on the trip.</p><button class="btn block" type="submit">✓ Mark paid</button></form>`)};
+FORMS.passMark=async(fd,f)=>{if(!IS_OWNER)return;const t=S.trips[f.dataset.t];if(!t)return;const b=billAll()[COMP]||{};const amount=Math.max(0,Math.round((Number(fd.get('amount'))||0)*100)/100);
+  const d={...b,plan:billOf().plan,passes:{...(b.passes||{}),[t.id]:{amount,paidBy:String(fd.get('by')||''),ts:Date.now()}}};
+  try{await billPut(COMP,d);closeModal();toast(t.name+' unlocked');setTimeout(passRecoverSync,500);
+    try{if(MODE==='live')window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'pass',prefix:CP,trip:t.id,event:'paid'}}).catch(()=>{})}catch(e){}}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+ACT.passUndo=(el)=>{if(!IS_OWNER)return;const t=S.trips[el.dataset.v];askYes(`Mark the ${t?t.name:'trip'} pass as not paid? Its expense comes off the trip and live features lock again.`,async()=>{const b=billAll()[COMP]||{};const ps={...(b.passes||{})};delete ps[el.dataset.v];await billPut(COMP,{...b,plan:billOf().plan,passes:ps});setTimeout(passRecoverSync,500);toast('Marked not paid')},'Undo')};
 FORMS.spendCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose a cap between 0 and 200');
   try{const {error}=await window.ClubhouseSupabase.rpc('usage_set_cap',{p_cap:v});if(error)throw error;toast('Cap set to '+usd(v)+' a month');await spendLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 
