@@ -1953,7 +1953,34 @@ async function chargeSync(t,force){if(!t||MODE!=='live'||TEST||!window.Clubhouse
     if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&JSON.stringify(prev.shares||null)===JSON.stringify(shares)&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payer)return;
     await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🤖 Claude (roasts, help desk, lookups)',amount,usd:Math.round(usd*100)/100,audUsd:rate,paidBy:c.payer,split,shares,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'claude',upto:Date.now()})}
   catch(e){}finally{chargeBusy=false}}
-setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)chargeSync(curTrip())}catch(e){}},60000);
+setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length){chargeSync(curTrip());feeSyncAll()}}catch(e){}},60000);
+/* ---------- App fee (set by an owner) ----------
+   A set amount per person on a trip, paid to the owner (t.appFee = {pp, payee}). It's one expense, split equally
+   between everyone on the trip except the person it's paid to, and kept up to date as golfers join or drop out
+   until the books are locked. */
+const feeId=t=>'appfee_'+t.id;
+const feeCfg=t=>({pp:0,payee:'',...((t&&t.appFee)||{})});
+async function feeSync(t){if(!t||t.imported||booksLocked(t))return;const c=feeCfg(t);const id=feeId(t);const prev=S.expenses[id];
+  const split=tripPlayers(t).filter(p=>p!==c.payee);const pp=Math.round((Number(c.pp)||0)*100)/100;
+  if(!(pp>0)||!c.payee||!S.players[c.payee]||!split.length){if(prev)await del('expenses',id);return}
+  const amount=Math.round(pp*split.length*100)/100;
+  if(prev&&Math.abs((prev.amount||0)-amount)<0.005&&(prev.split||[]).join()===split.join()&&prev.paidBy===c.payee)return;
+  await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:`📱 Clubhouse app fee (${money(pp)} each)`,amount,paidBy:c.payee,split,shares:null,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'appfee'})}
+let feeBusy=false;
+async function feeSyncAll(){if(feeBusy||MODE!=='live'||TEST)return;feeBusy=true;try{for(const t of Object.values(S.trips))if(t&&t.appFee)await feeSync(t)}catch(e){}finally{feeBusy=false}}
+function ownerChargesHtml(){const ts=tripsSorted().filter(t=>!t.imported&&(!tripComplete(t)||!booksLocked(t)));
+  const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));const meP=UI.me&&S.players[UI.me]?UI.me:'';
+  let h=`<div class="card small muted" style="padding:10px 14px">Charge a trip in <b>${esc(compName(COMP))}</b> for using the app: a set amount per person, what Claude cost, or both. Each goes on the trip's expenses, paid to you, so it comes back in settle-up. To charge another comp's trips, switch to that comp first.</div>`;
+  if(!ts.length)return h+`<div class="card small muted">No upcoming or open trips in this comp.</div>`;
+  return h+ts.map(t=>{const f=feeCfg(t),c=chargeCfg(t);const payee=f.payee||c.payer||meP;const on=tripPlayers(t).includes(payee);const n=tripPlayers(t).filter(p=>p!==payee).length;const fe=S.expenses[feeId(t)],ce=S.expenses[chargeId(t)];const lk=booksLocked(t);
+    return `<div class="card"><div class="spread"><h3 style="margin:0">${esc(t.name)}</h3><span class="tiny muted">${t.start?esc(fmtDate(t.start)):''}</span></div>
+    <form data-form="ownCharge" data-t="${t.id}" style="margin-top:10px">
+    <div class="grid2"><label class="f"><span>Fee per person ${esc(curSym(tripCur(t)))}</span><input type="number" name="pp" min="0" step="0.01" value="${Number(f.pp)||''}" placeholder="0" inputmode="decimal" ${lk?'disabled':''}></label>
+    <label class="f"><span>Paid to</span><select name="payee" ${lk?'disabled':''}>${ps.map(p=>`<option value="${p}" ${p===payee?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label></div>
+    <label class="row small" style="margin:-2px 0 10px"><input type="checkbox" name="claude" ${c.on?'checked':''} ${lk?'disabled':''} style="width:20px;height:20px"> Also charge what Claude cost (split equally, from ${c.months} months before the trip)</label>
+    <p class="tiny muted" style="margin:0 0 10px">${n} golfer${n===1?'':'s'} pay${n===1?'s':''} the fee${on?' (not counting the person it\'s paid to, who\'s on this trip)':''}.${fe?` Fee so far: <b>${money(fe.amount)}</b>.`:''}${ce?` Claude so far: <b>${money(ce.amount)}</b>.`:''}${lk?' 🔒 The books are locked, so this can\'t change now.':''}</p>
+    ${lk?'':'<button class="btn sec block" type="submit">Save</button>'}</form></div>`}).join('')}
+
 function chatAdminSec(){const A=isAdmin();return subBtns(`<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div><!--G:roast-->
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
   ${A?`<label class="row small"><input type="checkbox" data-act="roastGroupToggle" ${cfg().roastOff?'':'checked'} style="width:20px;height:20px"> Roast bot allowed for the group</label><p class="tiny muted" style="margin:6px 0 0">Switching it off stops all automatic roasts and reports for everyone.</p>`:`<p class="small" style="margin:0">${cfg().roastOff?'⛔ Switched off for the group.':'✅ On for the group.'} Only admin can change this.</p>`}</div>
@@ -4689,8 +4716,13 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['settings','⚙️ Settings']],'ownView')};
+  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
+FORMS.ownCharge=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can set app charges');const t=S.trips[f.dataset.t];if(!t)return;if(booksLocked(t))return toast('The books are locked for this trip');
+  const pp=Math.max(0,Math.round((Number(fd.get('pp'))||0)*100)/100),payee=String(fd.get('payee')||'');if(!S.players[payee])return toast('Choose who it\'s paid to');
+  const cl=!!fd.get('claude');const cc={...(t.claudeCharge||{}),on:cl,...(cl?{payer:payee,split:(t.claudeCharge&&t.claudeCharge.split)||'equal',months:(t.claudeCharge&&t.claudeCharge.months)||3}:{})};
+  await saveTrip(t,{appFee:{pp,payee},claudeCharge:cc});chargeAt[t.id]=0;setTimeout(()=>{const x=S.trips[t.id];feeSync(x);chargeSync(x,true)},800);
+  toast(pp>0||cl?`Saved. ${t.name} will be charged${pp>0?' '+money(pp)+' each':''}${pp>0&&cl?' plus':''}${cl?' Claude usage':''}`:'Charges switched off for '+t.name)};
 FORMS.spendCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose a cap between 0 and 200');
   try{const {error}=await window.ClubhouseSupabase.rpc('usage_set_cap',{p_cap:v});if(error)throw error;toast('Cap set to '+usd(v)+' a month');await spendLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
 

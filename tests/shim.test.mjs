@@ -823,6 +823,12 @@ async function page(live, noSession) {
     finally { closeModal(); betLiveLock = bl; UI.me = me; UI.market = mk }
     return ok1 && ok2; }), 'Bet screen offers Bet the max, and an over-the-limit stake is cut to the max instead of refused');
 
+  ok(await pg.evaluate(async () => { const t = curTrip(); const ps = tripPlayers(t); const payee = ps[0]; const old = t.appFee, io = IS_OWNER; IS_OWNER = true;
+    const h = ownerChargesHtml(); t.appFee = { pp: 10, payee }; await feeSync(t); await new Promise(r => setTimeout(r, 300)); const e = S.expenses[feeId(t)];
+    const ok1 = e && e.amount === 10 * (ps.length - 1) && !e.split.includes(payee) && e.paidBy === payee && e.status === 'approved';
+    t.appFee = { pp: 0, payee }; await feeSync(t); await new Promise(r => setTimeout(r, 300)); const gone = !S.expenses[feeId(t)]; t.appFee = old; IS_OWNER = io;
+    return /data-form="ownCharge"/.test(h) && /Fee per person/.test(h) && /Also charge what Claude cost/.test(h) && ok1 && gone; }), 'Owners › Charges: a set fee per person (not the payee) goes on the trip as an expense paid to the owner');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
