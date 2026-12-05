@@ -4680,8 +4680,8 @@ function ownerSettingsHtml(){
   h+=`<form data-form="ownAlerts"><div class="card"><h3>🔔 Spending alerts</h3><p class="small muted" style="margin:2px 0 10px">A phone notification and an email each time spending passes another step. 0 turns that alert off.</p>
     <label class="f"><span>All groups, each month: alert the owners every (US$)</span><input type="number" name="month" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.month_step)}"></label>
     <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owner email (owner.clubhouse).</div>
-    <label class="f"><span>Each trip: alert the comp admin every (US$)</span><input type="number" name="trip" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.trip_step)}"></label>
-    <div class="tiny muted" style="margin:-4px 0 10px">Goes to that comp's admin email (Settings › Admin › Email &amp; logo), or the owner if it has no admin.</div>
+    <label class="f"><span>Each trip: alert the owners every (US$)</span><input type="number" name="trip" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.trip_step)}"></label>
+    <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owners only. Comp admins don't get Claude spending alerts, since the trip pass covers it.</div>
     <label class="f"><span>Low balance: alert the owners below (US$)</span><input type="number" name="low" min="0" max="10000" step="1" inputmode="decimal" value="${low}"></label>
     <div class="tiny muted" style="margin:-4px 0 10px">Uses the estimated balance above, so keep it up to date.</div>
     <button class="btn block" type="submit">Save alerts</button></div></form>`;

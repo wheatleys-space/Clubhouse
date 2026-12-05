@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     return reply(200, { sent });
   }
 
-  // ------------------------------- a trip's Claude spending passed another step (to the comp admin)
+  // ------------------------------- a trip's Claude spending passed another step (to the owners, who pay the Claude bill)
   if (body.kind === "trip_spend") {
     const comp = String(body.comp ?? ""), trip = String(body.trip || "");
     if (!/^(c_[a-z0-9]{1,40}_)?$/.test(comp) || !/^[A-Za-z0-9_-]{1,60}$/.test(trip)) return reply(400, { code: "bad_request" });
@@ -124,11 +124,8 @@ Deno.serve(async (req) => {
     const tname = t?.data?.name || "a trip";
     const passed = (level * step).toFixed(2).replace(/\.00$/, "");
     const text = `💳 Claude spending for ${tname} (${group}) has passed US$${passed}: US$${total.toFixed(2)} so far. Roasts, reports, scanning, course lookups and weather roasts all count.`;
-    let to = await compAdminUids(admin, comp);
-    if (!to.length) to = await ownerUids(admin);
-    const sent = await sendTo(admin, to, { title: "The Clubhouse", body: text, url: APP, tag: `tripspend:${comp}:${trip}` });
-    const emails = await compAdminEmails(admin, comp);
-    await sendEmail(emails.length ? emails : ownerEmail(), `Claude spending for ${tname} passed US$${passed}`, `${text}\n\n${APP}`);
+    const sent = await sendTo(admin, await ownerUids(admin), { title: "The Clubhouse", body: text, url: APP, tag: `tripspend:${comp}:${trip}` });
+    await sendEmail(ownerEmail(), `Claude spending for ${tname} passed US$${passed}`, `${text}\n\n${APP}`);
     return reply(200, { sent });
   }
 

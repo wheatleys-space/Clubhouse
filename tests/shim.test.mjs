@@ -686,7 +686,7 @@ async function page(live, noSession) {
     UI.ownView = 'settings'; const st = VIEWS.owners(); UI.ownView = 'spend'; const sp = VIEWS.owners();
     OWNS = null; OWNS_ERR = 'step'; UI.ownView = 'settings'; const need = VIEWS.owners();
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; OWNS = os; OWNS_ERR = ''; UI.ownView = null;
-    return st.includes('US$3.50') && st.includes('less US$16.50') && st.includes('data-form="ownAlerts"') && st.includes('alert the comp admin') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
+    return st.includes('US$3.50') && st.includes('less US$16.50') && st.includes('data-form="ownAlerts"') && st.includes('Each trip: alert the owners') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
 
   ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, me = MY_EMAIL;
     IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now(); MY_EMAIL = 'dave@x.com';
