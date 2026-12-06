@@ -846,6 +846,23 @@ async function page(live, noSession) {
     const old = { start: '2020-01-10', end: '2020-01-12', claudeCharge: { on: true } }; const w = chargeWin(old);
     return a.on && a.payer === pl && a.split === 'equal' && !b.on && !c.on && /Covered by the trip pass/.test(card) && w && w.to === '2020-01-26'; }), 'Free comps split Claude across each trip automatically; paid comps never charge it; charging stops two weeks after a trip');
 
+  ok(await pg.evaluate(() => { const more = VIEWS.more(); const url = inviteUrl('main');
+    modalComps(); const m = document.querySelector('.modal, #modal') ? document.body.innerHTML : ''; closeModal();
+    modalCompNew(true); const fresh = document.body.innerHTML; closeModal(); modalCompNew(); const warn = document.body.innerHTML; closeModal();
+    return /New weekend in /.test(more) && /Start a new comp/.test(more) && /Invite people to /.test(more) && !/＋ New trip/.test(more)
+      && /\?join=main$/.test(url) && /📨 Invite people to/.test(m) && /Set up your group/.test(fresh) && /type="hidden" name="ok1"/.test(fresh) && /Planning another weekend with the same group/.test(warn) && /name="ok1" style/.test(warn); }), 'Invites: More and the comps screen show New weekend, Start a new comp and an invite link, and newcomers get a simple set-up');
+
+  ok(await pg.evaluate(() => { const ob = window.billOf, io = IS_OWNER; const t = curTrip(); const os = t.status, oe = t.end;
+    window.billOf = () => ({ plan: 'free', passes: {} }); IS_OWNER = false;
+    t.status = 'upcoming'; t.end = ymdOf(new Date(Date.now() + 5 * 864e5)); const notYet = fbDue(t) ? 'x' : '';
+    t.status = 'complete'; t.end = ymdOf(new Date(Date.now() - 2 * 864e5)); const card = fbCard(t);
+    const of = FEEDBACK; FEEDBACK = { [fbTripId(t)]: { skipped: true } }; const after = fbCard(t);
+    FEEDBACK = { a_gen_1: { name: 'Kev', stars: 4, better: 'More banter', compName: 'Manly Masters', ts: 1 } };
+    IS_OWNER = true; const own = ownerFeedbackHtml(); const ownCard = fbCard(t);
+    window.billOf = () => ({ plan: 'paid', passes: {} }); IS_OWNER = false; const paid = fbCanGeneral() === (!TEST && fbAdmin());
+    FEEDBACK = of; window.billOf = ob; IS_OWNER = io; t.status = os; t.end = oe;
+    return notYet === '' && /How did .* go\?/.test(card) && /data-act="fbSkip"/.test(card) && after === '' && /More banter/.test(own) && /4\.0 ⭐/.test(own) && ownCard === '' && paid; }), 'Feedback: asked after a finished weekend in free comps (not owners), Not now hides it, and owners read it all');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

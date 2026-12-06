@@ -256,6 +256,21 @@ Deno.serve(async (req) => {
     return reply(400, { code: "bad_request" });
   }
 
+  // ------------------------------- someone left feedback (to the owners)
+  if (body.kind === "feedback") {
+    const id = String(body.id || "");
+    if (!/^[A-Za-z0-9_-]{1,160}$/.test(id) || !id.startsWith(uid + "_")) return reply(400, { code: "bad_request" });
+    const { data: row } = await admin.from("docs").select("data").eq("collection", "feedback").eq("id", id).maybeSingle();
+    const f = row?.data;
+    if (!f || f.skipped) return reply(200, { sent: 0 });
+    if (!(await claim(admin, `fb:${id}:${f.ts || ""}`))) return reply(200, { sent: 0, already: true });
+    const who = String(f.name || "Someone").slice(0, 60), where = [f.compName, f.tripName].filter(Boolean).map((x: unknown) => String(x).slice(0, 60)).join(", ");
+    const stars = Number(f.stars) > 0 ? " " + "⭐".repeat(Math.min(5, Number(f.stars))) : "";
+    const gist = String(f.better || f.worked || f.hard || "").slice(0, 120);
+    const sent = await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: `💬 Feedback from ${who}${stars}`, body: `${where ? where + ": " : ""}${gist || "Have a look in More › Owners › Feedback."}`, url: APP, tag: `fb:${id}` });
+    return reply(200, { sent });
+  }
+
   if (body.kind === "test") {
     const sent = await sendTo(admin, [uid], { title: "The Clubhouse", body: "Notifications are working. Now go and make a birdie.", url: APP, tag: "test" });
     return reply(200, { sent });

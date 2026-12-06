@@ -326,7 +326,7 @@ const COMP=(()=>{try{return localStorage.getItem('clubhouse-comp')||'main'}catch
 const BASE=COMP==='main'?'':'c_'+COMP+'_';
 const CP=BASE+(TEST?'t_':'');
 window.CLUBHOUSE_COMP_BASE=BASE;/* so Claude calls record which group they were for */
-let COMPS={};
+let COMPS={},COMPS_LOADED=false,FEEDBACK={};
 let MEWS='';/* your trophies and spoons, shown by your name */
 if(TEST){try{const td=localStorage.getItem('clubhouse-testdate');if(td){const [d,tm]=td.split('T');const target=new Date(d+'T'+(tm||'09:00')).getTime();const RealDate=Date;const off=target-RealDate.now();
   class TDate extends RealDate{constructor(...a){if(a.length)super(...a);else super(RealDate.now()+off)}static now(){return RealDate.now()+off}};window.Date=TDate}}catch(e){}}
@@ -467,7 +467,8 @@ async function connect(){
   MODE='live';
   dcLoad();
   const t=setTimeout(()=>{if(loaded.size<COLS.length){STALE=true;schedule()}},10000);
-  try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;schedule()})}catch(e){}
+  try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;COMPS_LOADED=true;schedule();setTimeout(joinPending,0)})}catch(e){}
+  try{db.collection('feedback').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());FEEDBACK=o;schedule()})}catch(e){}
   try{db.collection('billing').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());BILL=o;schedule()})}catch(e){}
   COLS.forEach(c=>{
     const q=c==='messages'?db.collection(CP+c).orderBy('ts','desc').limit(200):db.collection(CP+c);
@@ -511,19 +512,52 @@ function modalHistory(){const c=compsAll()[COMP]||{};openModal(mHead('📜 Histo
 function modalHistEdit(){openModal(mHead('History of '+esc(compName(COMP)))+`<form data-form="histSave"><p class="small muted" style="margin-top:0">Optional. How it started, who started it, famous moments, traditions. Use <b>## </b> for a heading, <b>- </b> for a bullet point and <b>**bold**</b>. Leave it empty to hide the link.</p>
   <textarea name="history" rows="16" style="width:100%;font-size:15px;line-height:1.45" placeholder="## How it started&#10;It began in 2009 when…&#10;&#10;## Traditions&#10;- The spoon goes to last place&#10;- Winner buys the first round">${esc(compHistory())}</textarea>
   <button class="btn block" type="submit" style="margin-top:10px">Save</button></form>`)}
-function modalComps(){const mine=myComps();const c=compsAll()[COMP];
+function modalComps(){const mine=myComps();const c=compsAll()[COMP];const cur=compName(COMP);
   openModal(mHead('🏆 Your comps')+`<div class="card flush list">${mine.map(id=>`<div class="item ${id===COMP?'':'click'}" ${id===COMP?'':`data-act="compGo" data-v="${id}"`}><div class="grow"><div class="name">${esc(compName(id))}</div>${id!=='main'&&compsAll()[id]&&compsAll()[id].createdBy===myId()?'<div class="tiny muted">You created this</div>':''}</div>${id===COMP?'<span class="badge">Current</span>':'<span class="muted">›</span>'}</div>`).join('')}</div>
-  ${COMP!=='main'&&c&&c.code?`<p class="small" style="margin:10px 0">Invite others to <b>${esc(c.name)}</b> with code <b style="font-size:16px;letter-spacing:.08em">${esc(c.code)}</b>. They open the Clubhouse, go to Me › Comps › Join with a code.</p>`:''}
-  ${isAdmin()?`<form data-form="compRename" class="row" style="gap:8px;margin-top:10px"><input type="text" name="name" value="${esc(compName(COMP))}" maxlength="40" style="flex:1"><button class="btn sec" type="submit">Rename</button></form>`:''}
-  <button class="btn sec block" data-act="compJoin" style="margin-top:10px">Join a comp with a code</button>
-  <button class="btn sec block" data-act="compNew" style="margin-top:8px">＋ Create a new comp</button>`)}
-function modalCompNew(){const cur=compName(COMP);
-  openModal(mHead('Create a new comp?')+`<div class="banner" style="margin-top:0">⚠️ <b>Planning another trip with the same group?</b> Don't create a new comp. Add a new trip inside <b>${esc(cur)}</b> instead (More › ＋ New trip), so handicaps, records, the honour roll and the kitty carry over.</div>
-  <p class="small">A new comp is a completely separate group, like a different club or mates' comp (say, Manly Masters). It starts empty and <b>won't share any data</b> with ${esc(cur)}: no players, trips, handicaps, history, bets or money. Historical results can be uploaded into it afterwards.</p>
-  <form data-form="compNew"><label class="f"><span>Comp name</span><input type="text" name="name" placeholder="e.g. Manly Masters" maxlength="40" required></label>
-  <label class="row small" style="margin-bottom:8px;align-items:flex-start"><input type="checkbox" name="ok1" style="margin-top:3px"> I understand a new comp starts empty and won't share data with ${esc(cur)}.</label>
-  <label class="row small" style="margin-bottom:12px;align-items:flex-start"><input type="checkbox" name="ok2" style="margin-top:3px"> This is a different group, not just another trip for ${esc(cur)}.</label>
+  <button class="btn block" data-act="invite" data-v="${esc(COMP)}" style="margin-top:12px">📨 Invite people to ${esc(cur)}</button>
+  <p class="tiny muted" style="margin:6px 0 0;text-align:center">Sends a link. They tap it, pop in their email, and an admin lets them in.${COMP!=='main'&&c&&c.code?` Or they can use code <b>${esc(c.code)}</b>.`:''}</p>
+  ${isAdmin()?`<form data-form="compRename" class="row" style="gap:8px;margin-top:12px"><input type="text" name="name" value="${esc(cur)}" maxlength="40" style="flex:1"><button class="btn sec" type="submit">Rename</button></form>`:''}
+  <div class="sec-title" style="margin-top:16px">Start something new</div>${startNewList()}
+  <button class="btn sec block" data-act="compJoin" style="margin-top:10px">Join a comp with a code</button>`)}
+/* The two ways to start something, side by side so it's clear which is which. */
+function startNewList(){const cur=compName(COMP);
+  return `<div class="card flush list menu">${isMgr()?`<div class="item click" data-act="newTrip"><span class="ic">⛳</span><div class="grow"><div class="name">New weekend in ${esc(cur)}</div><div class="tiny muted">Same group, another trip. Players, handicaps, records and the honour roll carry over.</div></div><span class="muted">›</span></div>`:`<div class="item"><span class="ic">⛳</span><div class="grow"><div class="name">New weekend in ${esc(cur)}</div><div class="tiny muted">Ask ${esc(cur)}'s admin or trip manager to set it up. It goes in here, so everything carries over.</div></div></div>`}
+  <div class="item click" data-act="compNew"><span class="ic">🏆</span><div class="grow"><div class="name">Start a new comp</div><div class="tiny muted">A different group of golfers, starting fresh with its own players, trips and money.</div></div><span class="muted">›</span></div></div>`}
+function modalCompNew(fresh){const cur=compName(COMP);
+  openModal(mHead(fresh?'Set up your group':'Start a new comp?')+(fresh?`<p class="small" style="margin-top:0">Welcome! A comp is your group of golfers. It holds your players, golf weekends, handicaps, bets and money.</p><ol class="small" style="padding-left:20px;margin:0 0 12px;line-height:1.6"><li>Name your comp</li><li>Add your players (Settings › Admin)</li><li>Create your first weekend (More › ⛳ New weekend)</li><li>Send everyone your invite link</li></ol>`:`<div class="banner" style="margin-top:0">⚠️ <b>Planning another weekend with the same group?</b> Don't start a new comp. Add a new weekend inside <b>${esc(cur)}</b> instead (More › ⛳ New weekend in ${esc(cur)}), so handicaps, records, the honour roll and the kitty carry over.</div>
+  <p class="small">A new comp is a completely separate group, like a different club or another mates' comp. It starts empty and <b>won't share any data</b> with ${esc(cur)}: no players, trips, handicaps, history, bets or money. Historical results can be uploaded into it afterwards.</p>`)+`
+  <form data-form="compNew"><label class="f"><span>Comp name</span><input type="text" name="name" placeholder="e.g. Bunker Boys Invitational" maxlength="40" required></label>
+  ${fresh?'<input type="hidden" name="ok1" value="1"><input type="hidden" name="ok2" value="1">':`<label class="row small" style="margin-bottom:8px;align-items:flex-start"><input type="checkbox" name="ok1" style="margin-top:3px"> I understand a new comp starts empty and won't share data with ${esc(cur)}.</label>
+  <label class="row small" style="margin-bottom:12px;align-items:flex-start"><input type="checkbox" name="ok2" style="margin-top:3px"> This is a different group, not just another weekend for ${esc(cur)}.</label>`}
   <button class="btn block" type="submit">Create comp</button></form>`)}
+/* ---------- Invite links ----------
+   ?join=<code> opens the sign-in screen with "You've been invited to X". Their request goes to that
+   comp's admin. Once they're in, the app adds them to the comp and switches to it. */
+function inviteCode(id){id=id||COMP;if(id==='main')return 'main';const c=compsAll()[id];return String((c&&c.code)||id)}
+function inviteUrl(id){return location.origin+location.pathname+'?join='+encodeURIComponent(inviteCode(id))}
+async function shareInvite(id){const name=compName(id),url=inviteUrl(id);const text=`Come and join ${name} in The Clubhouse, our golf app for scores, bets and banter. Tap the link and pop in your email.`;
+  if(navigator.share){try{await navigator.share({title:'Join '+name,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Invite link copied. Paste it into your group chat')}
+  catch(e){openModal(mHead('Invite link')+`<p class="small" style="margin-top:0">Copy this and send it to your group:</p><textarea readonly rows="3" style="width:100%" onfocus="this.select()">${esc(url)}</textarea>`)}}
+function inviteCard(){if(TEST)return '';const cur=compName(COMP);const auto=!!cfg().autoJoin;
+  return `<div class="card"><div class="spread" style="align-items:flex-start;gap:10px"><div><b>📨 Invite link for ${esc(cur)}</b><div class="tiny muted" style="margin-top:2px;word-break:break-all">${esc(inviteUrl(COMP))}</div></div></div>
+  <button class="btn block" data-act="invite" data-v="${esc(COMP)}" style="margin-top:10px">Share invite link</button>
+  ${isAdmin()?`<form data-form="autoJoin" class="row small" style="margin-top:10px;align-items:flex-start;gap:8px"><input type="checkbox" name="on" ${auto?'checked':''} onchange="this.form.requestSubmit()" style="margin-top:3px"><span><b>Let people with the link straight in</b><br><span class="muted">${auto?'On: anyone with the link can sign in without waiting. You\'ll be told when they join.':'Off: you approve each person below. Safer if the link gets passed around.'}</span></span></form>`:''}</div>`}
+/* Arrived through an invite link: once signed in, join that comp and open it. */
+let JOIN_DONE=false;
+function joinPending(){if(JOIN_DONE||MODE!=='live'||!uid||TEST)return;let code=null;try{code=localStorage.getItem('clubhouse-join')}catch(e){}
+  if(!code){welcomeCheck();return}
+  const drop=()=>{JOIN_DONE=true;try{localStorage.removeItem('clubhouse-join');localStorage.removeItem('clubhouse-newgroup')}catch(e){}};
+  if(code==='main'){drop();if(COMP!=='main'){try{localStorage.setItem('clubhouse-welcome','main')}catch(e){}compSwitch('main')}else welcomeModal('main');return}
+  const all=COMPS;const id=Object.keys(all).find(k=>(all[k].code||k)===code);
+  if(!id){if(COMPS_LOADED){drop();toast('That invite link is out of date. Ask for a new one')}return}
+  drop();const c=all[id];const go=()=>{if(COMP!==id){try{localStorage.setItem('clubhouse-welcome',id)}catch(e){}compSwitch(id)}else welcomeModal(id)};
+  if((c.members||{})[uid]||c.createdBy===uid)return go();
+  compsPut(id,{...c,members:{...(c.members||{}),[uid]:true}}).then(go).catch(e=>toast('Could not join '+(c.name||'the comp')+': '+((e&&e.message)||e)))}
+function welcomeCheck(){let w=null,ng=null;try{w=localStorage.getItem('clubhouse-welcome');ng=localStorage.getItem('clubhouse-newgroup')}catch(e){}
+  if(w){JOIN_DONE=true;try{localStorage.removeItem('clubhouse-welcome')}catch(e){}if(w===COMP)setTimeout(()=>welcomeModal(w),700);return}
+  if(ng){JOIN_DONE=true;try{localStorage.removeItem('clubhouse-newgroup')}catch(e){}if(!myComps().some(id=>id!=='main'&&compsAll()[id]&&compsAll()[id].createdBy===uid))setTimeout(()=>modalCompNew(true),700)}}
+function welcomeModal(id){const n=compName(id);openModal(mHead('🎉 Welcome to '+esc(n))+`<p class="small" style="margin-top:0">You're in. One thing to do first: tap <b>Who are you?</b> at the top and pick your name, so your scores, bets and money follow you.</p><p class="small">Not on the list yet? Tell ${esc(n)}'s admin and they'll add you.</p><button class="btn block" data-act="close">Let's go</button>`)}
 function modalCompJoin(){openModal(mHead('Join a comp')+`<p class="small" style="margin-top:0">Ask the person who created the comp for its invite code.</p><form data-form="compJoin"><label class="f"><span>Invite code</span><input type="text" name="code" autocapitalize="none" placeholder="e.g. k3x9qp" required></label><button class="btn block" type="submit">Join</button></form>`)}
 function reloadApp(){try{location.reload()}catch(e){toast('Close and reopen the Clubhouse to switch')}}
 function testSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
@@ -1479,6 +1513,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     if(MODE==='live'&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
     if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
     try{h+=passBanner(curTrip())}catch(e){}
+    if(UI.tab==='board'||(UI.tab==='more'&&!UI.more))try{h+=fbCard(curTrip())}catch(e){}
     const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
@@ -2204,7 +2239,7 @@ async function askHelp(q,qid){if(!SAMPLE)return;HELP_BUSY=true;schedule();
   catch(e){const c=e&&e.code;toast(c==='quota_exceeded'?'The help desk is resting until next month (spending cap reached)':c==='rate_limited'?'Easy, tiger. Too many questions just now. Try again later':'The help desk is out to lunch. Try again in a moment')}
   finally{HELP_BUSY=false;UI.chatJump=true;schedule()}}
 const noTrip=()=>`<div class="card empty"><div class="big">⛳</div><h2>Welcome to the Clubhouse</h2><p class="muted">Add your players and courses, then set up the first trip.</p>
-  <div class="row wrap" style="justify-content:center"><button class="btn" data-act="setTabGo" data-v="admintab">Add players</button>${isMgr()?'<button class="btn sec" data-act="newTrip">New trip</button>':''}</div></div>`;
+  <div class="row wrap" style="justify-content:center"><button class="btn" data-act="setTabGo" data-v="admintab">Add players</button>${isMgr()?'<button class="btn sec" data-act="newTrip">New weekend</button>':''}<button class="btn sec" data-act="invite" data-v="${esc(COMP)}">📨 Invite people</button></div></div>`;
 const pLink=(pid,label)=>`<a href="#" data-act="profile" data-p="${pid}" style="color:inherit;text-decoration:none">${label}</a>`;
 
 /* ---------- Board (PGA style) ---------- */
@@ -2962,7 +2997,9 @@ VIEWS.more=()=>{
   const mine=myRoles();
   return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span>${`<div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div>`}</div>`+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+
   `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
-  ${isMgr()?'<button class="btn sec block" data-act="newTrip">＋ New trip</button>':''}${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
+  <div class="sec-title">Start something new</div>${startNewList()}
+  <div class="card flush list menu"><div class="item click" data-act="invite" data-v="${esc(COMP)}"><span class="ic">📨</span><div class="grow"><div class="name">Invite people to ${esc(compName(COMP))}</div><div class="tiny muted">Send a link. They tap it, sign in, and they're in once approved.</div></div><span class="muted">›</span></div>${fbCanGeneral()?`<div class="item click" data-act="fbOpen"><span class="ic">💬</span><div class="grow"><div class="name">Send feedback</div><div class="tiny muted">What's working, what's not, what you'd love to see</div></div><span class="muted">›</span></div>`:''}</div>
+  ${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
   ${UI.me&&S.players[UI.me]?`<div style="margin-top:8px">${retireBtn(UI.me)}</div>`:''}
   <p class="tiny muted" style="text-align:center;margin:18px 0 0">App version ${esc(APP_VERSION)}</p>`;
 };
@@ -3461,7 +3498,7 @@ let MONEY_N={};
 function subBtns(html,list,key){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
-  const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
+  const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='rolesView'&&k==='access'&&joinOn()?((ACCESS&&ACCESS.pending)||[]).length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
   return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
@@ -4003,13 +4040,13 @@ function applyAdj(t,pid,strokes,reason){t={...t,...(S.trips[t.id]||{}),id:t.id};
 const ACT={
   tab:(el)=>{UI.tab=el.dataset.v;UI.more=null;if(el.dataset.bv)UI.betView=el.dataset.bv;if(el.dataset.hof)UI.hof=el.dataset.hof;if(UI.tab==='chat')UI.chatJump=true;window.scrollTo(0,0);render()},
   expDone:(el)=>{const t=curTrip();if(!t||!UI.me)return;saveTrip(t,{expDone:{...(t.expDone||{}),[UI.me]:el.dataset.v==='1'}});toast(el.dataset.v==='1'?'Thanks. Noted that all yours are in':'Undone')},
-  lockBooks:()=>{const t=curTrip();if(!isFinance())return;const pend=expensesFor(t).filter(e=>expStatus(e)==='pending').length;const dis=expensesFor(t).filter(e=>expDisputed(e)).length;askYes(`${pend?pend+' expense'+(pend>1?'s are':' is')+' still waiting for approval. ':''}${dis?dis+' expense'+(dis>1?'s are':' is')+' still challenged. ':''}Lock the books? Settle-up goes out to everyone, with a chat message and a to-do for anyone who owes money.`,async()=>{try{await chargeSync(t,true)}catch(e){}saveTrip(curTrip(),{booksLocked:true,booksLockedTs:Date.now()});toast('Books locked. Settle-up is out')},'Lock')},
+  lockBooks:()=>{const t=curTrip();if(!isFinance())return;const pend=expensesFor(t).filter(e=>expStatus(e)==='pending').length;const dis=expensesFor(t).filter(e=>expDisputed(e)).length;askYes(`${pend?pend+' expense'+(pend>1?'s are':' is')+' still waiting for approval. ':''}${dis?dis+' expense'+(dis>1?'s are':' is')+' still challenged. ':''}Lock the books? Settle-up goes out to everyone, with a chat message and a to-do for anyone who owes money.`,async()=>{try{await chargeSync(t,true)}catch(e){}saveTrip(curTrip(),{booksLocked:true,booksLockedTs:Date.now()});toast('Books locked. Settle-up is out');if(fbAdmin()&&!fbAll()[fbTripId(t)])setTimeout(()=>modalFeedback(t.id),1500)},'Lock')},
   unlockBooks:()=>{const t=curTrip();if(!isFinance())return;askYes('Reopen the books? Settle-up is hidden again until you lock them.',()=>{saveTrip(t,{booksLocked:false});toast('Books reopened')},'Reopen')},
   gaEdit:(el)=>modalGaEdit(el.dataset.p),
   handBack:(el)=>{const r=el.dataset.v;const c=(cfg().roleTemp||{})[r];if(!c)return;const rt={...(cfg().roleTemp||{})};delete rt[r];saveCfg({roleTemp:rt});decree(r==='poker'?'poker':'bet',`${short(c.from||UI.me)} is back in charge of the ${(ROLES[r]||{name:r}).name.toLowerCase()} job. Thanks for minding the shop, ${short(c.to)}.`);toast('Role handed back')},
   expMine:(el)=>{UI.expMine=el.dataset.v==='1';saveUI();render()},
   gaAll:()=>{UI.gaAll=!UI.gaAll;render()},
-  compsOpen:()=>modalComps(),histOpen:()=>modalHistory(),histEdit:()=>{if(!isAdmin())return;modalHistEdit()},compNew:()=>modalCompNew(),compJoin:()=>modalCompJoin(),compGo:(el)=>compSwitch(el.dataset.v),
+  compsOpen:()=>modalComps(),histOpen:()=>modalHistory(),histEdit:()=>{if(!isAdmin())return;modalHistEdit()},compNew:()=>modalCompNew(),invite:(el,e)=>{if(e)e.preventDefault();closeModal();shareInvite(el.dataset.v||COMP)},compJoin:()=>modalCompJoin(),compGo:(el)=>compSwitch(el.dataset.v),
   testTools:()=>modalTest(),
   testStats:()=>{const t=curTrip();if(!TEST||!t)return;closeModal();rounds(t).forEach(r=>testFill(r.id,'stats',false));toast('Stats added to every filled scorecard')},
   mockPoker:(el)=>{closeModal();mockPoker(el.dataset.v).catch(e=>toast('Poker failed: '+(e&&e.message||e)))},
@@ -4523,30 +4560,38 @@ var ACCESS=null,accessAt=0,accessBusy=false;
 function accessOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
 /* Join requests: the owner, plus the main comp's admins (they can let people in once step 18 has run). */
 let ACCESS_DENIED=false;
-function joinOn(){return MODE==='live'&&!!window.ClubhouseSupabase&&(IS_OWNER||(BASE===''&&!ACCESS_DENIED&&!!UI.me&&roleList('admin').includes(UI.me)))}
+function joinOn(){return MODE==='live'&&!!window.ClubhouseSupabase&&(IS_OWNER||(!ACCESS_DENIED&&(COMP==='main'?BASE===''&&!!UI.me&&roleList('admin').includes(UI.me):isCompCreator()||(!!UI.me&&roleList('admin').includes(UI.me)))))}
+/* Manly Masters uses the full list (step 18). Any other comp sees only the requests from its own invite link (step 27). */
+const accMain=()=>COMP==='main';
+function accWhat(p){return p.intent==='new'&&!p.comp?'wants to start a new comp':'wants to join '+compName(p.comp&&(p.comp==='main'||compsAll()[p.comp])?p.comp:accMain()?'main':COMP)}
 async function accessLoad(force){
   if(!joinOn()||accessBusy||(!force&&Date.now()-accessAt<60000))return;accessBusy=true;accessAt=Date.now();
-  try{const {data,error}=await window.ClubhouseSupabase.rpc('access_overview');
+  try{const {data,error}=accMain()?await window.ClubhouseSupabase.rpc('access_overview'):await window.ClubhouseSupabase.rpc('comp_access_overview',{p_comp:COMP});
     if(error&&!IS_OWNER&&(error.code==='42501'||/owner/i.test(error.message||''))){ACCESS_DENIED=true;schedule()}
-    if(!error&&data){ACCESS=data;(data.pending||[]).forEach(p=>alertQ.push({em:'🚪',msg:`${p.name} wants to join the Clubhouse. Approve them in Settings › Admin › Roles & members.`,rd:{name:'Access'},key:'acc_'+p.email+'_'+p.at}));pumpAlerts();schedule()}}
+    if(!error&&data){ACCESS=data;(data.pending||[]).forEach(p=>alertQ.push({em:'🚪',msg:`${p.name} ${accWhat(p)}. Approve them in Settings › Admin › Roles › Access.`,rd:{name:'Access'},key:'acc_'+p.email+'_'+p.at}));pumpAlerts();schedule()}}
   catch(e){}finally{accessBusy=false}}
 setInterval(()=>{if(!document.hidden)accessLoad()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)accessLoad()});
 function accessActions(){if(!joinOn())return [];accessLoad();const p=(ACCESS&&ACCESS.pending)||[];
-  return p.length?[{role:'admin',em:'🚪',text:p.length===1?`${p[0].name} wants to join`:`${p.length} people want to join`,sub:'Approve or decline in Roles & members',go:'roles'}]:[]}
-function accessCard(){if(!joinOn())return '';accessLoad();
-  if(!ACCESS)return `<div class="sec-title">Who can sign in</div><div class="card small muted">Loading…</div>`;
-  const pend=ACCESS.pending||[],ok=ACCESS.approved||[];let h='';
-  if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;
-  h+=`<div class="sec-title">Who can sign in (${ok.length})</div><div class="card small muted" style="padding:10px 14px">Only these emails can open the Clubhouse. Anyone else can ask to join from the sign-in screen.</div>`;
+  return p.length?[{role:'admin',em:'🚪',text:p.length===1?`${p[0].name} wants to join`:`${p.length} people want to join`,sub:'Approve or decline in Roles › Access',go:'roles'}]:[]}
+function accessCard(){const inv=inviteCard();if(!joinOn())return inv;accessLoad();
+  if(!ACCESS)return inv+`<div class="sec-title">Who can sign in</div><div class="card small muted">Loading…</div>`;
+  const pend=ACCESS.pending||[],ok=ACCESS.approved||[];let h=inv;
+  if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${IS_OWNER&&accMain()?esc(accWhat(p).replace(/^w/,'W'))+' · ':''}${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;
+  if(!accMain()){h+=`<div class="sec-title">Let in with your link (${ok.length})</div>${ok.length?`<div class="card flush list">${ok.map(a=>`<div class="item"><div class="grow"><div class="name">${esc(a.name||a.email)}</div><div class="tiny muted">${esc(a.email)}</div></div></div>`).join('')}</div>`:`<div class="card small muted">Nobody yet. Share the link above.</div>`}`;return h}
+  h+=`<div class="sec-title">Who can sign in (${ok.length})</div><div class="card small muted" style="padding:10px 14px">Only these emails can open the Clubhouse. Anyone else can ask to join from the sign-in screen, or with an invite link.</div>`;
   h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div><div class="tiny muted">${a.name?esc(a.email)+' · ':''}${a.player&&S.players[a.player]?'Plays as '+esc(nameOf(a.player)):a.owner?'Links themselves':'No player linked'}</div></div><div class="row" style="gap:6px;flex-wrap:wrap">${a.owner?'':`<button class="btn sm sec" data-act="accLink" data-v="${esc(a.email)}">Player</button><button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div></div>`).join('')}</div>`;
   h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><label class="f"><span>Their player</span>${accPlayerSelect('','')}</label><button class="btn block" type="submit">Add</button></form>`;
   return h}
 async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true);return true}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'));return false}}
 ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCESS&&ACCESS.pending)||[]).find(x=>x.email===em);const who=p?p.name:em;
-  if(ok)return accPickModal(em,who,'approve');
-  askYes(`Decline ${who}? They won't be able to ask again.`,()=>accessRpc('access_decide',{p_email:em,p_approve:false},`${who} declined`),'Decline')};
+  const other=!accMain()||(p&&p.comp&&p.comp!=='main');
+  if(ok&&!other)return accPickModal(em,who,'approve');
+  const run=ap=>accMain()?accessRpc('access_decide',{p_email:em,p_approve:ap,p_player:null},ap?`${who} can sign in now`:`${who} declined`):accessRpc('comp_access_decide',{p_comp:COMP,p_email:em,p_approve:ap},ap?`${who} can sign in now`:`${who} declined`);
+  if(ok)return run(true).then(r=>r&&accWelcome(em,who));
+  askYes(`Decline ${who}? They won't be able to ask again.`,()=>run(false),'Decline')};
 ACT.accRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em}? They won't be able to open the Clubhouse until you add them again.`,()=>accessRpc('access_remove',{p_email:em},'Removed'),'Remove')};
+FORMS.autoJoin=(fd)=>{if(!isAdmin()||TEST)return;const on=!!fd.get('on');saveCfg({autoJoin:on});toast(on?'People with the link can now come straight in':'You\'ll approve each person who uses the link')};
 FORMS.accAdd=(fd,f)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!em)return;accessRpc('access_add',{p_email:em,p_name:String(fd.get('name')||'').trim(),p_player:fd.get('player')||null},'Added. They can sign in now').then(()=>{try{f.reset()}catch(e){}})};
 /* Linking people to players. The choice is saved with their approval; their app links it the first time they sign in. */
 function accTakenBy(pid,exceptEmail){const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.player===pid&&x.email!==exceptEmail);return a?(a.name||a.email):''}
@@ -4558,7 +4603,7 @@ function accPickModal(email,who,mode){const a=((ACCESS&&ACCESS.approved)||[]).fi
   openModal(mHead(mode==='approve'?'Approve '+esc(who):'Player for '+esc(who))+`<form data-form="accPick" data-email="${esc(email)}" data-mode="${mode}" data-who="${esc(who)}"><p class="small muted" style="margin-top:0">${esc(email)}</p><label class="f"><span>Which player are they?</span>${accPlayerSelect(sel,email)}</label><p class="tiny muted">They'll be linked to this player the first time they sign in, so their scores, bets and roles follow them. If the player is linked to an old login, this replaces it.</p><button class="btn block" type="submit">${mode==='approve'?'Approve':'Save'}</button></form>`)}
 /* After approving, email them to say they're in (Supabase's "Invite user" email). */
 async function accWelcome(email,who){if(MODE!=='live'||!window.ClubhouseSupabase)return;
-  try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('signin',{body:{email,action:'welcome'}});if(error)throw error;
+  try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('signin',{body:{email,action:'welcome',comp:accMain()?'':COMP}});if(error)throw error;
     toast(data&&data.sent?`📧 ${who} has been emailed to say they're in`:data&&data.reason==='has_account'?`${who} already has an account, so no email was needed`:`Couldn't email ${who}. Let them know they can sign in now.`)}
   catch(e){toast(`Couldn't email ${who}. Let them know they can sign in now.`)}}
 ACT.accLink=(el)=>{const em=el.dataset.v;const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===em);accPickModal(em,(a&&a.name)||em,'link')};
@@ -4666,6 +4711,39 @@ function ownerSpendHtml(){const sp=OWN.spend||[];
   if(tr.length){const mx=Number(tr[0].cost)||0;h+=`<div class="sec-title">By trip</div><div class="card">${tr.map(x=>`<div style="padding:4px 0"><div class="spread small" style="gap:8px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name||'A deleted trip')} <span class="muted">· ${esc(grpName(x.comp))}</span></span><span style="white-space:nowrap"><span class="muted">${x.calls} · </span>${usd(x.cost)}</span></div><div style="height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:3px"><div style="height:100%;width:${mx>0?Math.max(2,Math.round(x.cost/mx*100)):0}%;background:var(--gold)"></div></div></div>`).join('')}<div class="tiny muted" style="margin-top:6px">From when the app started recording the trip, which is the trip open in the app at the time.</div></div>`}
   h+=`<p class="tiny muted" style="margin:4px 4px 10px">Group is the comp the app was open on. Test mode counts against its group. These are the Clubhouse's own figures; Anthropic's bill is the official one.</p>`;
   return h}
+/* ---------- Feedback ----------
+   Comp admins (after a weekend) and anyone in the owner's own free comps can tell the owner what
+   worked and what didn't. Stored in "feedback": only owners can read it all (step 27). */
+function fbLocal(){try{return JSON.parse(localStorage.getItem('clubhouse-feedback')||'{}')}catch(e){return {}}}
+const fbAll=()=>MODE==='live'?FEEDBACK:fbLocal();
+async function fbPut(id,data){if(MODE==='live'&&db){await db.collection('feedback').doc(id).set(data);FEEDBACK={...FEEDBACK,[id]:data}}else{const a=fbLocal();a[id]=data;localStorage.setItem('clubhouse-feedback',JSON.stringify(a))}}
+function fbAdmin(){return !IS_OWNER&&(isCompCreator()||(!!UI.me&&roleList('admin').includes(UI.me)))}
+function fbCanGeneral(){return !IS_OWNER&&!TEST&&(fbAdmin()||billOf(COMP).plan==='free')}
+const fbTripId=t=>myId()+'_'+COMP+'_'+t.id;
+function fbDue(t){if(!t||t.virtual||!fbCanGeneral()||!tripComplete(t))return false;const end=t.end||t.start;if(!end)return false;const days=(Date.parse(todayStr())-Date.parse(end))/864e5;return days>=0&&days<=45&&!fbAll()[fbTripId(t)]}
+function fbCard(t){if(!fbDue(t))return '';
+  return `<div class="card" style="border-left:4px solid var(--green)"><b>💬 How did ${esc(t.name)} go?</b><p class="small muted" style="margin:4px 0 10px">${fbAdmin()?'You ran it, so you know what worked and what was a pain. Two minutes, and it shapes what gets built next.':'Two minutes. It goes to the app owner and shapes what gets built next.'}</p><div class="row" style="gap:8px"><button class="btn" data-act="fbOpen" data-v="${esc(t.id)}">Give feedback</button><button class="btn sec" data-act="fbSkip" data-v="${esc(t.id)}">Not now</button></div></div>`}
+function modalFeedback(tid){const t=tid?S.trips[tid]:null;const adm=fbAdmin();
+  openModal(mHead('💬 '+(t?esc(t.name):'Send feedback'))+`<form data-form="fb" data-t="${esc(tid||'')}">
+  <div class="small" style="margin-bottom:6px"><b>${t?'How was the Clubhouse for this weekend?':'How are you finding the Clubhouse?'}</b></div>
+  <div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">${[1,2,3,4,5].map(n=>`<label class="chip" style="padding:6px 10px;display:flex;align-items:center;gap:4px"><input type="radio" name="stars" value="${n}">${n} ⭐</label>`).join('')}</div>
+  <label class="f"><span>What worked well?</span><textarea name="worked" rows="3" maxlength="1000" placeholder="${adm?'e.g. Live scoring, the Calcutta, settle-up':'e.g. The live leaderboard, betting, the banter'}"></textarea></label>
+  <label class="f"><span>What should be better?</span><textarea name="better" rows="3" maxlength="1000" placeholder="Anything clunky, confusing or missing"></textarea></label>
+  ${adm?`<label class="f"><span>Anything hard to set up or run?</span><textarea name="hard" rows="2" maxlength="1000" placeholder="e.g. Adding players, rounds, roles, money"></textarea></label>`:''}
+  <button class="btn block" type="submit">Send</button></form>`)}
+ACT.fbOpen=(el,e)=>{if(e)e.preventDefault();modalFeedback(el.dataset.v||'')};
+ACT.fbSkip=(el)=>{const t=S.trips[el.dataset.v];if(!t)return;fbPut(fbTripId(t),{uid:myId(),comp:COMP,trip:t.id,skipped:true,ts:Date.now()}).catch(()=>{});toast('No worries. You can always send feedback from More')};
+FORMS.fb=async(fd,f)=>{const stars=Number(fd.get('stars'))||0;const tx=k=>String(fd.get(k)||'').trim().slice(0,1000);const worked=tx('worked'),better=tx('better'),hard=tx('hard');
+  if(!stars&&!worked&&!better&&!hard)return toast('Give it some stars or a few words');const tid=f.dataset.t||'';const t=tid?S.trips[tid]:null;
+  const id=t?fbTripId(t):myId()+'_gen_'+Date.now();
+  const d={uid:myId(),pid:UI.me||null,name:UI.me?nameOf(UI.me):'',comp:COMP,compName:compName(COMP),trip:t?t.id:null,tripName:t?t.name:null,role:fbAdmin()?'admin':'golfer',stars:stars||null,worked,better,hard,ts:Date.now()};
+  try{await fbPut(id,d)}catch(e){return toast('That didn\'t send: '+((e&&e.message)||'try again'))}closeModal();toast('Thanks! That\'s gone to the app owner');
+  try{if(MODE==='live')window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'feedback',id}}).catch(()=>{})}catch(e){}};
+function ownerFeedbackHtml(){const list=Object.entries(fbAll()).filter(([,x])=>x&&!x.skipped).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0));
+  if(!list.length)return `<div class="card small muted">No feedback yet. Comp admins are asked after each weekend, and anyone in your free comps can send it from More › Send feedback.</div>`;
+  const rated=list.filter(([,x])=>x.stars>0);const avg=rated.length?sum(rated.map(([,x])=>x.stars))/rated.length:0;
+  return (rated.length?`<div class="card small" style="padding:10px 14px">Average <b>${avg.toFixed(1)} ⭐</b> from ${rated.length} rating${rated.length===1?'':'s'}</div>`:'')+list.map(([,x])=>`<div class="card"><div class="spread" style="gap:8px;align-items:flex-start"><div><b>${esc(x.name||'Someone')}</b>${x.role==='admin'?' <span class="badge">Admin</span>':''}<div class="tiny muted">${esc(x.compName||'')}${x.tripName?' · '+esc(x.tripName):''} · ${esc(fmtDate(new Date(x.ts||0).toISOString().slice(0,10)))}</div></div>${x.stars?`<span style="white-space:nowrap">${'⭐'.repeat(Math.min(5,x.stars))}</span>`:''}</div>
+    ${x.worked?`<p class="small" style="margin:8px 0 0"><b>Worked:</b> ${esc(x.worked)}</p>`:''}${x.better?`<p class="small" style="margin:6px 0 0"><b>Better:</b> ${esc(x.better)}</p>`:''}${x.hard?`<p class="small" style="margin:6px 0 0"><b>Hard to run:</b> ${esc(x.hard)}</p>`:''}</div>`).join('')}
 function ownerSettingsHtml(){
   if(OWNS_ERR==='step'&&!OWNS)return `<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 20</b> in Supabase (SQL Editor) to switch on the balance and the alert levels. It's in the setup page.</p></div>`;
   if(!OWNS)return `<div class="card muted">${OWNS_ERR?'That didn\'t load: '+esc(OWNS_ERR):'Loading…'}</div>`;
@@ -4766,7 +4844,7 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['settings','⚙️ Settings']],'ownView')};
+  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};

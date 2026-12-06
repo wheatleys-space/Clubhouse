@@ -54,6 +54,25 @@
     return { code: 'unavailable', message: msg || 'Network problem' };
   }
 
+  /* ---------------- invite links (?join=<comp code>) ---------------- */
+  // Kept until the app has added them to the comp, so it survives the sign-in email round trip.
+  var JOIN = null, JOIN_NAME = '';
+  try {
+    var jq = new URLSearchParams(location.search).get('join');
+    if (jq && /^[a-z0-9]{1,24}$/i.test(jq)) {
+      localStorage.setItem('clubhouse-join', jq.toLowerCase());
+      var u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+    JOIN = localStorage.getItem('clubhouse-join');
+  } catch (e) {}
+  async function inviteName() {
+    if (!JOIN || JOIN_NAME) return JOIN_NAME;
+    try { var r = await sb.functions.invoke('signin', { body: { action: 'invite', comp: JOIN } }); JOIN_NAME = (r.data && r.data.name) || ''; } catch (e) {}
+    if (!JOIN_NAME) { try { localStorage.removeItem('clubhouse-join'); } catch (e) {} JOIN = null; }
+    return JOIN_NAME;
+  }
+  function inviteLine() { return JOIN_NAME ? '<p style="margin:0 0 12px;text-align:center;background:#e8f3ec;border-radius:10px;padding:10px">🎉 You\'ve been invited to <b>' + esc(JOIN_NAME) + '</b>.</p>' : ''; }
+
   /* ---------------- sign-in screen ---------------- */
   var overlay = null;
   function showOverlay(html) {
@@ -85,8 +104,8 @@
 
   function askEmail(prefill, note) {
     return new Promise(function (resolve) {
-      var o = showOverlay(
-        '<p style="margin:0 0 12px;text-align:center">Pop in your email and we\'ll send you a sign-in code.</p>' +
+      var o = showOverlay(inviteLine() +
+        '<p style="margin:0 0 12px;text-align:center">Pop in your email and we\'ll send you a sign-in code. New here? Same thing: we\'ll check if you\'re on the list, and if not you can ask to join.</p>' +
         (note ? '<p style="margin:0 0 12px;color:#b4432f;text-align:center">' + esc(note) + '</p>' : '') +
         '<form id="ch-email"><input style="' + INPUT + '" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" value="' + esc(prefill || '') + '">' +
         '<button style="' + BTN + '" type="submit">Send my code</button></form>');
@@ -109,7 +128,7 @@
 
       function waiting(name) {
         var o = showOverlay('<p style="text-align:center">' + (name ? 'Thanks, <b>' + esc(name) + '</b>. ' : '') +
-          'Your request to join is with the app owner.</p>' +
+          'Your request to join is with ' + (JOIN_NAME ? esc(JOIN_NAME) + '\'s admin' : 'the app owner') + '.</p>' +
           '<p style="text-align:center;color:#6b726c">Keep this screen open and it will let you in as soon as you\'re approved. Or close it and come back later.</p>' + OTHER);
         otherBtn(o);
         poll = setInterval(async function () {
@@ -122,14 +141,19 @@
       }
       function declined() {
         var o = showOverlay('<p style="text-align:center"><b>' + esc(email) + '</b> isn\'t on the list.</p>' +
-          '<p style="text-align:center;color:#6b726c">If you think that\'s a mistake, have a word with the app owner.</p>' + OTHER);
+          '<p style="text-align:center;color:#6b726c">If you think that\'s a mistake, have a word with ' + (JOIN_NAME ? 'whoever sent your invite' : 'the app owner') + '.</p>' + OTHER);
         otherBtn(o);
       }
       function ask(msg) {
-        var o = showOverlay('<p style="margin:0 0 12px;text-align:center"><b>' + esc(email) + '</b> isn\'t on the list yet. Ask to join and the app owner can let you in.</p>' +
+        var RAD = 'display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e3ddcd;border-radius:10px;margin-top:8px;background:#fff';
+        var o = showOverlay(inviteLine() + '<p style="margin:0 0 12px;text-align:center"><b>' + esc(email) + '</b> isn\'t on the list yet. ' +
+          (JOIN_NAME ? 'Ask to join and ' + esc(JOIN_NAME) + '\'s admin can let you in.' : 'Ask to join and you\'ll be let in.') + '</p>' +
           (msg ? '<p style="margin:0 0 12px;color:#b4432f;text-align:center">' + esc(msg) + '</p>' : '') +
           '<form id="ch-join"><input style="' + INPUT + '" name="name" maxlength="60" required autocomplete="name" placeholder="Your name">' +
-          '<input style="' + INPUT + ';margin-top:8px" name="note" maxlength="200" placeholder="How you know the group (optional)">' +
+          (JOIN_NAME ? '' : '<div style="margin-top:10px;font-weight:600">What are you after?</div>' +
+            '<label style="' + RAD + '"><input type="radio" name="intent" value="join" checked style="margin-top:3px"><span><b>Join a group</b><br><span style="color:#6b726c;font-size:14px">My mates already use the Clubhouse. Tip: ask them for their invite link, it gets you in faster.</span></span></label>' +
+            '<label style="' + RAD + '"><input type="radio" name="intent" value="new" style="margin-top:3px"><span><b>Start a new group</b><br><span style="color:#6b726c;font-size:14px">I want to run our own comp and golf weekends.</span></span></label>') +
+          '<input style="' + INPUT + ';margin-top:8px" name="note" maxlength="200" placeholder="' + (JOIN_NAME ? 'Anything the admin should know (optional)' : 'Your group, or who you know (optional)') + '">' +
           '<button style="' + BTN + '" type="submit">Ask to join</button></form>' + OTHER);
         otherBtn(o);
         o.querySelector('form').onsubmit = async function (e) {
@@ -137,7 +161,9 @@
           var fd = new FormData(e.target), name = String(fd.get('name') || '').trim();
           if (!name) return;
           showOverlay('<p style="text-align:center">Sending your request…</p>');
-          var r = await sb.functions.invoke('signin', { body: { email: email, action: 'request', name: name, note: String(fd.get('note') || '') } });
+          var intent = JOIN_NAME ? 'join' : String(fd.get('intent') || 'join');
+          try { if (intent === 'new') localStorage.setItem('clubhouse-newgroup', '1'); } catch (x) {}
+          var r = await sb.functions.invoke('signin', { body: { email: email, action: 'request', name: name, note: String(fd.get('note') || ''), comp: JOIN_NAME ? JOIN : '', intent: intent } });
           var d = r.data || {};
           if (d.allowed) return done(email);
           if (d.request === 'pending') return waiting(name);
@@ -153,6 +179,7 @@
   }
 
   async function signIn() {
+    if (JOIN) { showOverlay('<p style="text-align:center">Opening your invite…</p>'); await inviteName(); }
     var email = await askEmail(localStorage.getItem('ch-last-email') || '');
     for (;;) {
       showOverlay('<p style="text-align:center">Sending…</p>');

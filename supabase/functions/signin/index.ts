@@ -6,8 +6,12 @@
 //   { email }                         -> is this email approved?
 //        { allowed: true }            (their account now exists; send a code)
 //        { allowed: false, request: 'pending' | 'declined' | null }
-//   { email, action: 'request', name, note }
-//        -> records a request to join, which the owner approves in the app
+//   { email, action: 'request', name, note, comp?, intent? }
+//        -> records a request to join. With a comp code (from an invite link,
+//           ?join=<code>) it goes to that comp's admin, who approves it in the
+//           app. If the comp has "let invited people straight in" on, they're
+//           approved there and then. intent 'new' = wants to start their own comp.
+//   { action: 'invite', comp }        -> the comp's name, for the invite screen
 //   { email, action: 'welcome' }      (owners only, signed in)
 //        -> emails a newly approved person to say they're in. Uses Supabase's
 //           "Invite user" email (Authentication > Emails), sent through the
@@ -18,22 +22,43 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { ownerUids, sendTo } from "../_shared/push.ts";
-import { compAdminEmails, compAdminUids, sendEmail } from "../_shared/email.ts";
+import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_shared/email.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
 const APP = "https://wheatleys-space.github.io/Clubhouse/";
+const CODE = /^[a-z0-9]{1,24}$/;
+const WHERE = "Settings › Admin › Roles › Access";
+
+type Admin = ReturnType<typeof adminClient>;
+// The comp an invite link points at: its code, its name and its data prefix.
+async function inviteComp(admin: Admin, raw: unknown) {
+  const code = String(raw || "").trim().toLowerCase();
+  if (!CODE.test(code)) return null;
+  const { data: row } = await admin.from("docs").select("data").eq("collection", "comps").eq("id", code).maybeSingle();
+  if (code === "main") return { code, name: String(row?.data?.name || "Manly Masters"), prefix: "", createdBy: "" };
+  if (!row) return null;
+  return { code, name: String(row.data?.name || "the comp"), prefix: `c_${code}_`, createdBy: String(row.data?.createdBy || "") };
+}
+async function compCfg(admin: Admin, prefix: string) {
+  const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
+  return row?.data || {};
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return reply(405, { code: "method" });
 
-  let body: { email?: string; action?: string; name?: string; note?: string } = {};
+  let body: { email?: string; action?: string; name?: string; note?: string; comp?: string; intent?: string } = {};
   try { body = await req.json(); } catch { /* bad body */ }
+  const admin = adminClient();
+
+  if (body.action === "invite") {
+    const c = await inviteComp(admin, body.comp);
+    return c ? reply(200, { name: c.name }) : reply(404, { code: "no_comp" });
+  }
   const email = String(body.email || "").trim().toLowerCase();
   if (!EMAIL.test(email)) return reply(400, { code: "bad_email" });
-
-  const admin = adminClient();
 
   if (body.action === "welcome") {
     // Only a signed-in owner can send it, and only to someone already approved.
@@ -43,7 +68,15 @@ Deno.serve(async (req) => {
     if (!me) return reply(401, { code: "signin" });
     const { data: owner } = await admin.from("allowed_users").select("email").eq("email", me).eq("is_owner", true).maybeSingle();
     // The main comp's admins can let people in too (step 18), so they can send the welcome email.
-    if (!owner && !(await compAdminUids(admin, "")).includes(String(who?.user?.id || ""))) return reply(403, { code: "forbidden" });
+    // So can a comp's own admin (or creator), for people who asked to join that comp (step 27).
+    const myId = String(who?.user?.id || "");
+    let okay = !!owner || (await compAdminUids(admin, "")).includes(myId);
+    if (!okay && body.comp) {
+      const c = await inviteComp(admin, body.comp);
+      const { data: rq } = await admin.from("access_requests").select("comp").eq("email", email).maybeSingle();
+      okay = !!c && rq?.comp === c.code && (c.createdBy === myId || (await compAdminUids(admin, c.prefix)).includes(myId));
+    }
+    if (!okay) return reply(403, { code: "forbidden" });
     const { data: ok } = await admin.from("allowed_users").select("email").eq("email", email).maybeSingle();
     if (!ok) return reply(404, { code: "not_approved" });
     const { error: wErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: APP });
@@ -77,24 +110,47 @@ Deno.serve(async (req) => {
     if (!name) return reply(400, { code: "need_name" });
     const { count } = await admin.from("access_requests").select("email", { count: "exact", head: true }).eq("status", "pending");
     if ((count || 0) >= MAX_PENDING) return reply(429, { code: "too_many_requests" });
+    const comp = await inviteComp(admin, body.comp);
+    const intent = body.intent === "new" ? "new" : "join";
+    const note = String(body.note || "").trim().slice(0, 200);
+    // The comp has "let invited people straight in" turned on: approve them now.
+    const auto = !!comp && (await compCfg(admin, comp.prefix)).autoJoin === true;
     const { error: iErr } = await admin.from("access_requests").upsert({
-      email, name, note: String(body.note || "").trim().slice(0, 200) || null,
-      status: "pending", created_at: new Date().toISOString(), decided_at: null,
+      email, name, note: note || null, comp: comp?.code || null, intent,
+      status: auto ? "approved" : "pending", created_at: new Date().toISOString(), decided_at: auto ? new Date().toISOString() : null,
     });
     if (iErr) { console.error(iErr); return reply(500, { code: "unavailable" }); }
-    // Let the comp admins know straight away (if they've turned notifications on); the owner if there are none.
+    if (auto) {
+      const { error: aErr } = await admin.from("allowed_users").upsert({ email, note: name }, { onConflict: "email", ignoreDuplicates: true });
+      if (aErr) { console.error(aErr); return reply(500, { code: "unavailable" }); }
+      const { error: cErr } = await admin.auth.admin.createUser({ email, email_confirm: true });
+      if (cErr && !/already|exists|registered/i.test(cErr.message)) { console.error("createUser", cErr.message); return reply(500, { code: "unavailable" }); }
+    }
+    // Who hears about it: the invited comp's admins (or whoever made it). Someone wanting
+    // their own comp, or a comp nobody runs yet, goes to the owners. Untagged requests go
+    // to Manly Masters' admins, as before.
+    const where = comp ? comp.name : "The Clubhouse";
+    const what = auto ? `${name} has joined ${where} with your invite link.`
+      : intent === "new" && !comp ? `${name} wants to start their own comp in The Clubhouse. Approve them in ${WHERE}.`
+      : `${name} wants to join ${where}. Approve them in ${WHERE}.`;
     try {
-      const admins = await compAdminUids(admin, "");
-      await sendTo(admin, admins.length ? admins : await ownerUids(admin), { title: "The Clubhouse", body: `${name} wants to join. Approve them in Settings › Admin › Roles & members.`, url: "https://wheatleys-space.github.io/Clubhouse/", tag: `join:${email}` });
+      let to: string[] = [];
+      if (comp) { to = await compAdminUids(admin, comp.prefix); if (comp.createdBy) to = [...new Set([...to, comp.createdBy])]; }
+      else if (intent !== "new") to = await compAdminUids(admin, "");
+      await sendTo(admin, to.length ? to : await ownerUids(admin), { title: "The Clubhouse", body: what, url: APP, tag: `join:${email}` });
     } catch (e) { console.error("join push", e); }
-    // And email the comp admin (the main comp's admin email, or its admins' own emails).
     try {
-      const to = await compAdminEmails(admin, "");
-      const note = String(body.note || "").trim().slice(0, 200);
-      await sendEmail(to, `${name} wants to join The Clubhouse`,
-        `${name} (${email}) has asked to join The Clubhouse.${note ? `\n\nTheir note: ${note}` : ""}\n\nApprove or decline them in the app: Settings › Admin › Roles & members.\nhttps://wheatleys-space.github.io/Clubhouse/\n\nThe Clubhouse`);
+      let to: string[] = [];
+      if (comp) to = await compAdminEmails(admin, comp.prefix);
+      else if (intent !== "new") to = await compAdminEmails(admin, "");
+      if (!to.length && comp?.createdBy) {
+        const { data } = await admin.auth.admin.getUserById(comp.createdBy);
+        if (data?.user?.email) to = [data.user.email.toLowerCase()];
+      }
+      await sendEmail(to.length ? to : ownerEmail(), auto ? `${name} joined ${where}` : `${name} wants to join ${where}`,
+        `${what.replace(/ Approve them in .*$/, "")} (${email})${note ? `\n\nTheir note: ${note}` : ""}\n\n${auto ? "They can sign in now." : `Approve or decline them in the app: ${WHERE}.`}\n${APP}\n\nThe Clubhouse`);
     } catch (e) { console.error("join email", e); }
-    return reply(200, { allowed: false, request: "pending" });
+    return reply(200, auto ? { allowed: true, joined: comp?.name } : { allowed: false, request: "pending", comp: comp?.name || null });
   }
 
   // An "approved" request whose email was later removed counts as declined.
