@@ -24,7 +24,7 @@
 
   // Photos are private (step 29): each one gets a signed link, valid for a week and remembered on
   // this phone. Until it's signed the picture is blank for a moment, then the app redraws.
-  var SIGN_TTL = 7 * 86400, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  var SIGN_TTL = 7 * 86400, BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var SIGNED = {}, signQ = {}, signT = null;
   try { SIGNED = JSON.parse(localStorage.getItem('ch-signed') || '{}') || {}; } catch (e) { SIGNED = {}; }
   function publicUrl(id) { return cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + id; }
@@ -33,12 +33,21 @@
     if (!sb) { signT = setTimeout(signNow, 600); return; }
     var ids = Object.keys(signQ); signQ = {};
     if (!ids.length) return;
-    var r = null;
-    try { r = await sb.storage.from(BUCKET).createSignedUrls(ids, SIGN_TTL); } catch (e) { r = null; }
-    var got = {};
-    ((r && r.data) || []).forEach(function (x) {
-      if (x && x.path && x.signedUrl) { got[x.path] = 1; SIGNED[x.path] = { url: x.signedUrl, exp: Date.now() + SIGN_TTL * 1000 }; }
-    });
+    var got = {}, exp = Date.now() + SIGN_TTL * 1000;
+    // The photo function signs them (it checks which comps you're in). Storage itself is the backup.
+    try {
+      var f = await sb.functions.invoke('photo', { body: { paths: ids } });
+      var u = (f && f.data && f.data.urls) || {};
+      Object.keys(u).forEach(function (k) { if (u[k]) { got[k] = 1; SIGNED[k] = { url: u[k], exp: exp }; } });
+    } catch (e) {}
+    var rest = ids.filter(function (id) { return !got[id]; });
+    if (rest.length) {
+      var r = null;
+      try { r = await sb.storage.from(BUCKET).createSignedUrls(rest, SIGN_TTL); } catch (e) { r = null; }
+      ((r && r.data) || []).forEach(function (x) {
+        if (x && x.path && x.signedUrl) { got[x.path] = 1; SIGNED[x.path] = { url: x.signedUrl, exp: exp }; }
+      });
+    }
     // Not signed (say, before the photos were made private): fall back to the old public link for now.
     ids.forEach(function (id) { if (!got[id]) SIGNED[id] = { url: publicUrl(id), exp: Date.now() + 10 * 60000, tmp: 1 }; });
     var keep = {}, now = Date.now();
