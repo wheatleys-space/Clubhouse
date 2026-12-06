@@ -713,11 +713,17 @@ async function setMe(pid){
 
 /* ---------- render scheduling ---------- */
 let rq=false,deferred=false;
+/* While a photo picker is open, don't redraw the page (it would swap the picker out and lose the photo). */
+let PICK_UNTIL=0;
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.closest&&(t.matches('input[type=file]')||(t.closest('label')&&t.closest('label').querySelector('input[type=file]'))))PICK_UNTIL=Date.now()+90000},true);
+document.addEventListener('change',e=>{if(e.target&&e.target.type==='file'){PICK_UNTIL=0;setTimeout(schedule,50)}});
+window.addEventListener('focus',()=>{if(PICK_UNTIL)setTimeout(()=>{PICK_UNTIL=0;schedule()},2500)});
 function schedule(){
   titleCache={};if(rq)return;rq=true;
   requestAnimationFrame(()=>{rq=false;
     const a=document.activeElement;
     if(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){deferred=true;syncMe();renderChrome();checkAlerts();return}
+    if(Date.now()<PICK_UNTIL){deferred=true;syncMe();renderChrome();checkAlerts();setTimeout(schedule,1500);return}
     render();
   });
 }
@@ -1822,13 +1828,15 @@ function modalAceAdd(){openModal(mHead('Add a hole-in-one')+`<form data-form="ac
   <div class="grid2"><label class="f"><span>Hole</span><input type="number" name="hole" min="1" max="18" required></label><label class="f"><span>Date</span><input type="date" name="date"></label></div>
   <div class="grid2"><label class="f"><span>Par</span><input type="number" name="par" min="3" max="5" value="3"></label><label class="f"><span>Metres</span><input type="number" name="metres" min="0"></label></div>
   <label class="f"><span>Photo (optional)</span><input type="file" name="photo" accept="image/*"></label><button class="btn block" type="submit">Add to the honour roll</button></form>`)}
+/* The photo picker's own handler, so it still works if the page redraws while the picker is open. */
+function aceFile(el){if(!el||!el.dataset.ace||!el.files||!el.files[0])return;const id=el.dataset.ace;const f=el.files[0];toast('Uploading photo…');aceUpload(f).then(img=>{put('aces',id,{...(S.aces[id]||{}),img,ts:Date.now()});toast('Photo added')}).catch(err=>toast(String(err.message||err)))}
 async function aceUpload(file){if(!ASSETS)throw new Error('Photos work in the live app');const blob=await shrinkImage(file);const r=await ASSETS.upload(blob,{type:blob.type||'image/jpeg'});return r.id}
 function aceHonour(){
   let h=`<div class="spread" style="margin:4px 4px 10px"><div class="small muted">Every ace, newest first</div><button class="btn sm sec" data-act="aceAdd">＋ Add one</button></div>`;
   const list=aceRoll();
   h+=list.length?list.map(a=>`<div class="card" style="padding:0;overflow:hidden">${a.img&&legacyImg(a.img)?`<div class="tiny muted" style="padding:10px 14px;background:var(--line,#eee)">📷 This photo was saved in the old version of the app and didn't come across. Tap Change to add it again.</div>`:a.img?`<img src="${esc(blobUrl(a.img))}" alt="Hole-in-one: ${esc(nameOf(a.pid))}" loading="lazy" data-act="viewImg" data-v="${esc(a.img)}" style="width:100%;max-height:260px;object-fit:cover;display:block;cursor:zoom-in" onerror="photoFail(this)">`:''}
     <div style="padding:12px 14px;display:flex;gap:10px;align-items:flex-start"><div style="font-size:26px">⛳</div><div class="grow"><b>${pLink(a.pid,esc(nameOf(a.pid)))}</b><div class="small">Hole ${a.hole}${a.par?' · par '+a.par:''}${a.metres?' · '+a.metres+'m':''}${a.course?' · '+esc(a.course):''}</div><div class="tiny muted">${a.date?fmtDate(a.date)+(String(a.date).slice(0,4)<String(new Date().getFullYear())?' '+String(a.date).slice(0,4):''):''}${a.trip?' · '+esc(a.trip):''}${a.amount?' · won '+money(a.amount)+' kitty':''}</div></div>
-    <div class="row" style="gap:4px;flex-direction:column;align-items:flex-end"><label class="btn sm sec" style="cursor:pointer;white-space:nowrap">📷 ${a.img?'Change':'Add photo'}<input type="file" accept="image/*" style="display:none" data-ace="${esc(a.id)}"></label>${a.manual&&(isMgr()||a.addedBy===UI.me)?`<button class="btn sm ghost" data-act="aceDel" data-v="${esc(a.id)}">Remove</button>`:''}</div></div></div>`).join(''):`<div class="card small muted">No holes-in-one yet. Someone's due.</div>`;
+    <div class="row" style="gap:4px;flex-direction:column;align-items:flex-end"><label class="btn sm sec" style="cursor:pointer;white-space:nowrap">📷 ${a.img?'Change':'Add photo'}<input type="file" accept="image/*" style="display:none" data-ace="${esc(a.id)}" onchange="aceFile(this)"></label>${a.manual&&(isMgr()||a.addedBy===UI.me)?`<button class="btn sm ghost" data-act="aceDel" data-v="${esc(a.id)}">Remove</button>`:''}</div></div></div>`).join(''):`<div class="card small muted">No holes-in-one yet. Someone's due.</div>`;
   return h}
 VIEWS.kitty=()=>{const t=curTrip();const all=kittyLedger();const K=t&&all[t.id];
   if(!K)return '<div class="card muted">The kitty starts with the first trip run in the app.</div>';
@@ -4376,7 +4384,7 @@ document.addEventListener('input',e=>{if(e.target&&e.target.form&&e.target.name)
 document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1';
   if(e.target.id==='tripsel'){UI.tripId=e.target.value;UI.roundId=null;UI.boardRound='all';saveUI();render()}
   if(e.target.dataset.actChange==='saleGolfer')saleOwnerNote();
-  if(e.target.dataset.ace&&e.target.files&&e.target.files[0]){const id=e.target.dataset.ace;const f=e.target.files[0];toast('Uploading photo…');aceUpload(f).then(img=>{put('aces',id,{...(S.aces[id]||{}),img,ts:Date.now()});toast('Photo added')}).catch(err=>toast(String(err.message||err)))}
+
   if(e.target.dataset.change==='impFile'&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value='';if(!isAdmin())return;toast('Reading '+f.name+'…');
     f.arrayBuffer().then(readXlsx).then(book=>{const plan=impPlan(book);window._impPlan=plan;const np=Object.values(plan.newP);const sc=plan.trips.reduce((a,t)=>a+t.scores.length,0);
       openModal(mHead('Import preview')+`<div class="card flush list">${[['👥 New players',np.length],['✏️ Players updated',plan.players.filter(r=>r._upd).length],['✈️ Trips',plan.trips.length],['📝 Scores',sc],['🏆 Honours',plan.honours.length]].map(([a,b])=>`<div class="item"><div class="grow small">${a}</div><b>${b}</b></div>`).join('')}</div>
