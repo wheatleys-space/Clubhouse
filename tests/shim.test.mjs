@@ -838,6 +838,14 @@ async function page(live, noSession) {
     return main === 'free' && far[0] === 'due' && !far[1] && near[1] && blocked && amt === Math.min(60, 5 * tripPlayers(t).length) && /I've paid/.test(card) && /Trip pass needed/.test(ban)
       && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /data-form="billPay"/.test(oh) && /First trip free/.test(oh); }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
 
+  ok(await pg.evaluate(() => { const ob = window.billOf; const t = curTrip(); const oc = t.claudeCharge; const pl = tripPlayers(t)[0];
+    window.billOf = () => ({ plan: 'free', claudePayer: pl, passes: {} }); delete t.claudeCharge; const a = chargeCfg(t);
+    t.claudeCharge = { on: false }; const b = chargeCfg(t);
+    window.billOf = () => ({ plan: 'paid', claudePayer: pl, passes: {} }); t.claudeCharge = { on: true, payer: pl }; const c = chargeCfg(t); const card = chargeCard();
+    window.billOf = ob; t.claudeCharge = oc;
+    const old = { start: '2020-01-10', end: '2020-01-12', claudeCharge: { on: true } }; const w = chargeWin(old);
+    return a.on && a.payer === pl && a.split === 'equal' && !b.on && !c.on && /Covered by the trip pass/.test(card) && w && w.to === '2020-01-26'; }), 'Free comps split Claude across each trip automatically; paid comps never charge it; charging stops two weeks after a trip');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

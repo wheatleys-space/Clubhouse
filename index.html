@@ -1903,16 +1903,20 @@ function modalRoast(){const t=curTrip();const ps=t?tripPlayers(t):Object.keys(S.
    kept up to date by any open phone. Split equally (default) or by who used it; use by people not on
    the trip is shared equally. t.claudeCharge = {on, months, split:'equal'|'user', rate, payer}. */
 const CHARGE_DEF={on:false,months:3,split:'equal',audUsd:0.65,rateAuto:true,rateAt:0,rateDate:'',rateSrc:'',payer:''};
-const chargeCfg=t=>{const c={...CHARGE_DEF,...((t&&t.claudeCharge)||{})};if(!(t&&t.claudeCharge&&t.claudeCharge.audUsd)&&t&&t.claudeCharge&&t.claudeCharge.rate)c.audUsd=Math.round(1/t.claudeCharge.rate*10000)/10000;return c};
+/* Free comps (the owner's own groups): Claude is split across each trip automatically, paid to whoever the owner
+   chose, unless that trip has it switched off. Paid comps never charge Claude: the trip pass covers it. */
+const chargeCfg=t=>{const c={...CHARGE_DEF,...((t&&t.claudeCharge)||{})};
+  try{const b=billOf();if(b.plan==='paid')c.on=false;else if(b.claudePayer&&S.players[b.claudePayer]){if(!(t&&t.claudeCharge&&'on' in t.claudeCharge))c.on=true;if(!c.payer)c.payer=b.claudePayer}}catch(e){}if(!(t&&t.claudeCharge&&t.claudeCharge.audUsd)&&t&&t.claudeCharge&&t.claudeCharge.rate)c.audUsd=Math.round(1/t.claudeCharge.rate*10000)/10000;return c};
 const chargeId=t=>'claude_'+t.id;
 const ymdOf=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 function addMonths(d,n){const x=new Date(d+'T00:00:00');x.setMonth(x.getMonth()+n);return x}
 /* A trip's charging window, as Sydney dates: from N months before it starts to the day the books were locked (or today). */
 function chargeWin(t){const c=chargeCfg(t);if(!c.on||!t.start)return null;const from=ymdOf(addMonths(t.start,-c.months));
-  const to=booksLocked(t)&&t.booksLockedTs?ymdOf(new Date(t.booksLockedTs)):todayStr();return to<from?null:{from,to}}
+  const stop=ymdOf(new Date(new Date((t.end||t.start)+'T00:00:00').getTime()+14*864e5));/* at the latest, two weeks after the trip */
+  let to=booksLocked(t)&&t.booksLockedTs?ymdOf(new Date(t.booksLockedTs)):todayStr();if(to>stop)to=stop;return to<from?null:{from,to}}
 /* Trips charging on a given day: each takes an equal part of that day's cost. */
 function chargeTrips(){return tripsSorted().filter(x=>!x.imported).map(x=>({t:x,w:chargeWin(x)})).filter(x=>x.w)}
-function chargeCard(){const t=curTrip();if(!t)return '';const c=chargeCfg(t);const e=S.expenses[chargeId(t)];const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));
+function chargeCard(){const t=curTrip();if(!t)return '';if(billOf().plan==='paid')return `<div class="card"><h3>🧾 Claude costs</h3><p class="small muted" style="margin:0">Covered by the trip pass, so there's nothing to charge.</p></div>`;const c=chargeCfg(t);const e=S.expenses[chargeId(t)];const ps=Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));
   const payer=c.payer||(UI.me&&S.players[UI.me]?UI.me:'');const others=chargeTrips().filter(x=>x.t.id!==t.id).map(x=>x.t.name);
   return `<div class="card"><h3>🧾 Charge Claude to ${esc(t.name)}</h3><p class="small muted" style="margin:4px 0 10px">Adds what Claude cost (roasts, help desk, lookups and weather roasts) to this trip's expenses, from a set time before the trip until the financial controller locks the books. It updates by itself.</p>
   <form data-form="claudeCharge">
@@ -1970,7 +1974,7 @@ const billAll=()=>MODE==='live'?BILL:billLocal();
 async function billPut(id,data){if(MODE==='live'&&db){await db.collection('billing').doc(id).set(data);BILL={...BILL,[id]:data}}else{const a=billLocal();a[id]=data;localStorage.setItem('clubhouse-billing',JSON.stringify(a))}}
 function billOf(key){key=key||COMP;const d=billAll()[key]||{};const c=(compsAll()[key]||{});
   const def=key==='main'?'free':(Number(c.createdTs)||0)>=BILL_FROM?'paid':'free';
-  return {plan:d.plan==='paid'||d.plan==='free'?d.plan:def,pp:num(d.pp)??5,cap:num(d.cap)??60,firstFree:d.firstFree!==false,passes:d.passes||{},set:!!d.plan}}
+  return {plan:d.plan==='paid'||d.plan==='free'?d.plan:def,claudePayer:d.claudePayer||'',pp:num(d.pp)??5,cap:num(d.cap)??60,firstFree:d.firstFree!==false,passes:d.passes||{},set:!!d.plan}}
 const billPay=()=>({name:'',payId:'',...(billAll().settings||{})});
 function firstTripId(){const ts=tripsSorted().filter(t=>!t.imported&&!t.virtual&&!t.approxDates).slice().sort((a,b)=>String(a.start||'9').localeCompare(String(b.start||'9')));return ts[0]&&ts[0].id}
 function passAmount(t){const b=billOf();return Math.round(Math.min(b.cap>0?b.cap:Infinity,b.pp*tripPlayers(t).length)*100)/100}
@@ -2016,6 +2020,7 @@ function ownerChargesHtml(){const pay=billPay();const keys=['main',...Object.key
     <div class="chips" style="margin:10px 0">${[['free','Free'],['paid','Paid']].map(([v,l])=>`<label class="chip ${b.plan===v?'on':''}" style="cursor:pointer"><input type="radio" name="plan" value="${v}" ${b.plan===v?'checked':''} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`).join('')}</div>
     <div class="grid2"><label class="f"><span>Per golfer $</span><input type="number" name="pp" min="0" step="0.5" value="${b.pp}" inputmode="decimal"></label><label class="f"><span>Cap per trip $</span><input type="number" name="cap" min="0" step="1" value="${b.cap}" inputmode="decimal"></label></div>
     <label class="row small" style="margin:-2px 0 10px"><input type="checkbox" name="firstFree" ${b.firstFree?'checked':''} style="width:20px;height:20px"> First trip free</label>
+    ${k===COMP?`<label class="f"><span>On Free: split Claude across each trip, paid to</span><select name="claudePayer"><option value="">Don't charge Claude</option>${Object.keys(S.players).filter(p=>!isRetired(p)).sort((a,c)=>pname(a).localeCompare(pname(c))).map(p=>`<option value="${p}" ${p===b.claudePayer?'selected':''}>${esc(pname(p))}</option>`).join('')}</select></label><p class="tiny muted" style="margin:-4px 0 10px">Every trip in ${esc(compName(k))} gets what Claude cost (from 3 months before until the books are locked) as one expense, split equally and paid back to this person. Paid comps don't, as the pass covers it.</p>`:`<p class="tiny muted" style="margin:0 0 10px">${b.claudePayer?'Claude is split across each trip.':'Claude isn\'t charged.'} Switch to this comp to change who it's paid to.</p>`}
     <button class="btn sec block" type="submit">Save</button></form></div>`}).join('');
   const ts=tripsSorted().filter(t=>!t.imported&&!t.virtual);const b=billOf();
   h+=`<div class="sec-title">Trip passes: ${esc(compName(COMP))}</div>`;
@@ -4765,8 +4770,8 @@ VIEWS.owners=()=>{
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};
-  const d={...cur,plan:fd.get('plan')==='paid'?'paid':'free',pp:Math.max(0,Number(fd.get('pp'))||0),cap:Math.max(0,Number(fd.get('cap'))||0),firstFree:!!fd.get('firstFree')};
-  try{await billPut(k,d);toast(`${compName(k)}: ${d.plan==='paid'?'Paid, '+money(d.pp)+' a golfer':'Free'}`)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+  const d={...cur,plan:fd.get('plan')==='paid'?'paid':'free',pp:Math.max(0,Number(fd.get('pp'))||0),cap:Math.max(0,Number(fd.get('cap'))||0),firstFree:!!fd.get('firstFree'),...(fd.has('claudePayer')?{claudePayer:String(fd.get('claudePayer')||'')}:{})};
+  try{await billPut(k,d);toast(`${compName(k)}: ${d.plan==='paid'?'Paid, '+money(d.pp)+' a golfer':'Free'+(d.claudePayer?', Claude split across each trip':'')}`);if(k===COMP)setTimeout(()=>{chargeAt={};chargeSync(curTrip(),true)},800)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.passOpen=()=>{UI.tab='settings';if(isAdmin()||IS_OWNER)UI.setTab='admintab';else{UI.setTab='golf';UI.tmView='details'}render();setTimeout(()=>{const c=document.getElementById('passCard');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},200)};
 ACT.passClaim=()=>{const t=curTrip();if(!t||!passOrg())return;const amt=passAmount(t);askYes(`Have you paid ${money(amt)} for the ${t.name} trip pass?`,async()=>{
   await saveTrip(t,{passClaim:{uid:uid||null,by:UI.me||null,name:UI.me&&S.players[UI.me]?pname(UI.me):'',amount:amt,ts:Date.now()}});toast('Thanks. The owner has been told');
