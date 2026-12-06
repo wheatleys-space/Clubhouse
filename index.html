@@ -497,7 +497,9 @@ function compsLocal(){try{return JSON.parse(localStorage.getItem('clubhouse-comp
 function compsAll(){return MODE==='live'?COMPS:compsLocal()}
 function compName(id){if(id==='main')return (compsAll().main||{}).name||'Manly Masters';return (compsAll()[id]||{}).name||'Comp'}
 function myId(){return uid||'local'}
-function myComps(){const all=compsAll();return ['main',...Object.keys(all).filter(id=>id!=='main'&&((all[id].members||{})[myId()]||all[id].createdBy===myId())).sort((a,b)=>compName(a).localeCompare(compName(b)))]}
+/* Someone who came in through another comp's invite (or to start their own) can't see Manly Masters (step 28). */
+function mainLocked(){return MODE==='live'&&!IS_OWNER&&!!window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.main===false}
+function myComps(){const all=compsAll();return [...(mainLocked()?[]:['main']),...Object.keys(all).filter(id=>id!=='main'&&((all[id].members||{})[myId()]||all[id].createdBy===myId())).sort((a,b)=>compName(a).localeCompare(compName(b)))]}
 function isCompCreator(){if(COMP==='main')return false;const c=compsAll()[COMP];return !!(c&&c.createdBy&&c.createdBy===myId())}
 async function compsPut(id,data){if(MODE==='live'&&db){await db.collection('comps').doc(id).set(data);COMPS={...COMPS,[id]:data}}else{const all=compsLocal();all[id]=data;localStorage.setItem('clubhouse-comps',JSON.stringify(all))}}
 function compSwitch(id){testSet('clubhouse-comp',id==='main'?null:id);testSet('clubhouse-testmode',null);testSet('clubhouse-testme',null);testSet('clubhouse-testdate',null);reloadApp()}
@@ -543,17 +545,25 @@ function inviteCard(){if(TEST)return '';const cur=compName(COMP);const auto=!!cf
   return `<div class="card"><div class="spread" style="align-items:flex-start;gap:10px"><div><b>📨 Invite link for ${esc(cur)}</b><div class="tiny muted" style="margin-top:2px;word-break:break-all">${esc(inviteUrl(COMP))}</div></div></div>
   <button class="btn block" data-act="invite" data-v="${esc(COMP)}" style="margin-top:10px">Share invite link</button>
   ${isAdmin()?`<form data-form="autoJoin" class="row small" style="margin-top:10px;align-items:flex-start;gap:8px"><input type="checkbox" name="on" ${auto?'checked':''} onchange="this.form.requestSubmit()" style="margin-top:3px"><span><b>Let people with the link straight in</b><br><span class="muted">${auto?'On: anyone with the link can sign in without waiting. You\'ll be told when they join.':'Off: you approve each person below. Safer if the link gets passed around.'}</span></span></form>`:''}</div>`}
+/* Join with a code. The server checks it (step 28: comp codes aren't visible to everyone any more). */
+async function compJoinCode(code){const sb=window.ClubhouseSupabase;
+  if(MODE==='live'&&sb){const {data,error}=await sb.rpc('comp_join',{p_code:code});if(!error&&data&&data.id)return data.id;
+    if(error&&!/PGRST202|42883|comp_join/i.test((error.code||'')+' '+(error.message||'')))throw new Error(/No comp/i.test(error.message||'')?'No comp with that code':error.message||'Could not join')}
+  const all=compsAll();const id=Object.keys(all).find(k=>(all[k].code||k)===code);if(!id||id==='main')throw new Error('No comp with that code');const c=all[id];
+  await compsPut(id,{...c,members:{...(c.members||{}),[myId()]:true}});return id}
 /* Arrived through an invite link: once signed in, join that comp and open it. */
 let JOIN_DONE=false;
 function joinPending(){if(JOIN_DONE||MODE!=='live'||!uid||TEST)return;let code=null;try{code=localStorage.getItem('clubhouse-join')}catch(e){}
-  if(!code){welcomeCheck();return}
+  /* Approved for a comp but signed in on another device (no link saved here): use the comp their request was for. */
+  const inv=window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.invited;if(!code&&inv&&COMPS_LOADED&&!((COMPS[inv]||{}).members||{})[uid]&&(COMPS[inv]||{}).createdBy!==uid)code=inv;
+  if(!code){welcomeCheck();if(mainLocked()&&COMP==='main'&&COMPS_LOADED){const o=myComps()[0];if(o){JOIN_DONE=true;compSwitch(o)}}return}
   const drop=()=>{JOIN_DONE=true;try{localStorage.removeItem('clubhouse-join');localStorage.removeItem('clubhouse-newgroup')}catch(e){}};
   if(code==='main'){drop();if(COMP!=='main'){try{localStorage.setItem('clubhouse-welcome','main')}catch(e){}compSwitch('main')}else welcomeModal('main');return}
   const all=COMPS;const id=Object.keys(all).find(k=>(all[k].code||k)===code);
-  if(!id){if(COMPS_LOADED){drop();toast('That invite link is out of date. Ask for a new one')}return}
-  drop();const c=all[id];const go=()=>{if(COMP!==id){try{localStorage.setItem('clubhouse-welcome',id)}catch(e){}compSwitch(id)}else welcomeModal(id)};
-  if((c.members||{})[uid]||c.createdBy===uid)return go();
-  compsPut(id,{...c,members:{...(c.members||{}),[uid]:true}}).then(go).catch(e=>toast('Could not join '+(c.name||'the comp')+': '+((e&&e.message)||e)))}
+  const go=id=>{if(COMP!==id){try{localStorage.setItem('clubhouse-welcome',id)}catch(e){}compSwitch(id)}else welcomeModal(id)};
+  if(id&&((all[id].members||{})[uid]||all[id].createdBy===uid)){drop();return go(id)}
+  if(!COMPS_LOADED)return;drop();
+  compJoinCode(code).then(go).catch(()=>toast('That invite link is out of date. Ask for a new one'))}
 function welcomeCheck(){let w=null,ng=null;try{w=localStorage.getItem('clubhouse-welcome');ng=localStorage.getItem('clubhouse-newgroup')}catch(e){}
   if(w){JOIN_DONE=true;try{localStorage.removeItem('clubhouse-welcome')}catch(e){}if(w===COMP)setTimeout(()=>welcomeModal(w),700);return}
   if(ng){JOIN_DONE=true;try{localStorage.removeItem('clubhouse-newgroup')}catch(e){}if(!myComps().some(id=>id!=='main'&&compsAll()[id]&&compsAll()[id].createdBy===uid))setTimeout(()=>modalCompNew(true),700)}}
@@ -1515,7 +1525,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     try{h+=passBanner(curTrip())}catch(e){}
     if(UI.tab==='board'||(UI.tab==='more'&&!UI.more))try{h+=fbCard(curTrip())}catch(e){}
     const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
-    try{h+=fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
+    try{h+=mainLocked()&&COMP==='main'?noCompHtml():fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
   const keepX=[...v.querySelectorAll('.chips')].map(c=>c.scrollLeft);
   /* Keep anything typed or picked in an unsaved form when the page redraws. */
@@ -2238,6 +2248,9 @@ async function askHelp(q,qid){if(!SAMPLE)return;HELP_BUSY=true;schedule();
     const a=String(text||'').trim().replace(/^["']|["']$/g,'').slice(0,1200);if(a)await put('askbot',newId(),{pid:'claude',bot:true,text:a,re:qid,ts:Date.now()})}
   catch(e){const c=e&&e.code;toast(c==='quota_exceeded'?'The help desk is resting until next month (spending cap reached)':c==='rate_limited'?'Easy, tiger. Too many questions just now. Try again later':'The help desk is out to lunch. Try again in a moment')}
   finally{HELP_BUSY=false;UI.chatJump=true;schedule()}}
+const noCompHtml=()=>`<div class="card empty"><div class="big">⛳</div><h2>Welcome to the Clubhouse</h2><p class="muted">You're in, but not part of a comp yet.</p>
+  <button class="btn block" data-act="compNew" data-v="fresh">🏆 Start a new comp</button><button class="btn sec block" data-act="compJoin" style="margin-top:8px">Join with a code</button>
+  <p class="tiny muted" style="margin:12px 0 0">Joining your mates? Ask them for their invite link and tap it on this phone.</p></div>`;
 const noTrip=()=>`<div class="card empty"><div class="big">⛳</div><h2>Welcome to the Clubhouse</h2><p class="muted">Add your players and courses, then set up the first trip.</p>
   <div class="row wrap" style="justify-content:center"><button class="btn" data-act="setTabGo" data-v="admintab">Add players</button>${isMgr()?'<button class="btn sec" data-act="newTrip">New weekend</button>':''}<button class="btn sec" data-act="invite" data-v="${esc(COMP)}">📨 Invite people</button></div></div>`;
 const pLink=(pid,label)=>`<a href="#" data-act="profile" data-p="${pid}" style="color:inherit;text-decoration:none">${label}</a>`;
@@ -4046,7 +4059,7 @@ const ACT={
   handBack:(el)=>{const r=el.dataset.v;const c=(cfg().roleTemp||{})[r];if(!c)return;const rt={...(cfg().roleTemp||{})};delete rt[r];saveCfg({roleTemp:rt});decree(r==='poker'?'poker':'bet',`${short(c.from||UI.me)} is back in charge of the ${(ROLES[r]||{name:r}).name.toLowerCase()} job. Thanks for minding the shop, ${short(c.to)}.`);toast('Role handed back')},
   expMine:(el)=>{UI.expMine=el.dataset.v==='1';saveUI();render()},
   gaAll:()=>{UI.gaAll=!UI.gaAll;render()},
-  compsOpen:()=>modalComps(),histOpen:()=>modalHistory(),histEdit:()=>{if(!isAdmin())return;modalHistEdit()},compNew:()=>modalCompNew(),invite:(el,e)=>{if(e)e.preventDefault();closeModal();shareInvite(el.dataset.v||COMP)},compJoin:()=>modalCompJoin(),compGo:(el)=>compSwitch(el.dataset.v),
+  compsOpen:()=>modalComps(),histOpen:()=>modalHistory(),histEdit:()=>{if(!isAdmin())return;modalHistEdit()},compNew:(el)=>modalCompNew(!!(el&&el.dataset&&el.dataset.v==='fresh')),invite:(el,e)=>{if(e)e.preventDefault();closeModal();shareInvite(el.dataset.v||COMP)},compJoin:()=>modalCompJoin(),compGo:(el)=>compSwitch(el.dataset.v),
   testTools:()=>modalTest(),
   testStats:()=>{const t=curTrip();if(!TEST||!t)return;closeModal();rounds(t).forEach(r=>testFill(r.id,'stats',false));toast('Stats added to every filled scorecard')},
   mockPoker:(el)=>{closeModal();mockPoker(el.dataset.v).catch(e=>toast('Poker failed: '+(e&&e.message||e)))},
@@ -4467,8 +4480,7 @@ const FORMS={
   hofNote:(fd,f)=>{if(!isAdmin())return;const [k,id]=f.dataset.v.split(/:(.+)/);const fld=k.endsWith('s')?'hofSpoonNote':'hofNote';const note=String(fd.get('note')||'').trim().slice(0,240);if(k[0]==='t'){const t=S.trips[id];if(t){const ex=fld==='hofNote'?{champion:fd.get('champion')||null,championHow:String(fd.get('championHow')||'').trim()}:{};put('trips',id,{...t,...ex,[fld]:note,[fld+'Auto']:false})}}else{const x=S.honours[id];if(x)put('honours',id,{...x,[fld]:note})}closeModal();toast(note?'Saved':'Removed')},
   histSave:async(fd)=>{if(!isAdmin())return;const history=String(fd.get('history')||'').trim().slice(0,20000);const c=compsAll()[COMP]||{code:COMP,name:compName(COMP)};try{await compsPut(COMP,{...c,history,historyBy:UI.me||null,historyTs:Date.now()})}catch(e){return toast('Could not save: '+(e.message||e))}closeModal();render();toast(history?'History saved':'History removed')},
   compRename:async(fd)=>{if(!isAdmin())return;const name=String(fd.get('name')||'').trim();if(!name)return toast('Give it a name');const c=compsAll()[COMP]||{code:COMP};try{await compsPut(COMP,{...c,name})}catch(e){return toast('Could not rename: '+(e.message||e))}closeModal();render();toast('Renamed to '+name)},
-  compJoin:async(fd)=>{const code=String(fd.get('code')||'').trim().toLowerCase();const all=compsAll();const id=Object.keys(all).find(k=>(all[k].code||k)===code);if(!id)return toast('No comp with that code');
-    const c=all[id];try{await compsPut(id,{...c,members:{...(c.members||{}),[myId()]:true}})}catch(e){return toast('Could not join: '+(e.message||e))}toast('Joined '+c.name);setTimeout(()=>compSwitch(id),600)},
+  compJoin:async(fd)=>{const code=String(fd.get('code')||'').trim().toLowerCase();if(!code)return;let id;try{id=await compJoinCode(code)}catch(e){return toast((e&&e.message)||'Could not join')}toast('Joined '+compName(id));setTimeout(()=>compSwitch(id),600)},
   testMe:(fd)=>{testSet('clubhouse-testme',fd.get('p')||null);closeModal();UI.me=null;syncMe();if(!fd.get('p'))UI.me=null;reloadApp()},
   testDate:(fd)=>{const d=fd.get('d');if(!d)return toast('Pick a date');testSet('clubhouse-testdate',d+'T'+(fd.get('tm')||'09:00'));reloadApp()},
   testFill:(fd)=>{testFill(fd.get('r'),fd.get('m'),!!fd.get('aces'));closeModal()},

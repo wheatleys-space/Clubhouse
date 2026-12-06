@@ -243,7 +243,7 @@
     }
     me = { id: session.user.id, email: session.user.email, allowed: true, is_owner: !!info.is_owner, player_id: info.player_id || null };
     // The player the owner linked this person to when approving them (the app links it on first sign-in).
-    window.CLUBHOUSE_ME = { email: me.email, is_owner: me.is_owner, player_id: me.player_id };
+    window.CLUBHOUSE_ME = { email: me.email, is_owner: me.is_owner, player_id: me.player_id, main: info.main !== false, invited: info.invited || null };
     sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.reload(); });
     window.clubhouseSignOut = function () { try { if (window.dcClear) window.dcClear(); } catch (e) {} return sb.auth.signOut(); };
     hideOverlay();

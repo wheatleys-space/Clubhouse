@@ -863,6 +863,13 @@ async function page(live, noSession) {
     FEEDBACK = of; window.billOf = ob; IS_OWNER = io; t.status = os; t.end = oe;
     return notYet === '' && /How did .* go\?/.test(card) && /data-act="fbSkip"/.test(card) && after === '' && /More banter/.test(own) && /4\.0 ⭐/.test(own) && ownCard === '' && paid; }), 'Feedback: asked after a finished weekend in free comps (not owners), Not now hides it, and owners read it all');
 
+  ok(await pg.evaluate(() => { const was = window.CLUBHOUSE_ME, io = IS_OWNER; IS_OWNER = false;
+    window.CLUBHOUSE_ME = { main: false }; const locked = mainLocked() === (MODE === 'live') && (MODE !== 'live' || !myComps().includes('main')); const card = noCompHtml();
+    window.CLUBHOUSE_ME = { main: true }; const open = !mainLocked() && myComps()[0] === 'main';
+    IS_OWNER = true; window.CLUBHOUSE_ME = { main: false }; const own = !mainLocked();
+    window.CLUBHOUSE_ME = was; IS_OWNER = io;
+    return locked && open && own && /Start a new comp/.test(card) && /data-v="fresh"/.test(card) && /invite link/.test(card); }), 'Comp privacy: people who can\'t see Manly Masters get their own comps, or a start or join screen');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
