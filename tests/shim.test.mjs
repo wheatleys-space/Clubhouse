@@ -107,7 +107,7 @@ async function page(live, noSession) {
   const t = await pg.evaluate(async () => (await SAMPLE('roast someone', { cache: false })).text);
   ok(/Shame/.test(t), 'SAMPLE returns text from the claude function');
 
-  ok(await pg.evaluate(() => blobUrl('u/2026-11/a.jpg') === 'https://fake.supabase.co/storage/v1/object/public/clubhouse/u/2026-11/a.jpg'), 'blobUrl points at Supabase Storage');
+  ok(await pg.evaluate(async () => { const first = blobUrl('u/2026-11/a.jpg'); await new Promise(r => setTimeout(r, 1500)); const then = blobUrl('u/2026-11/a.jpg'); return /^data:image\/gif/.test(first) && /^https:\/\/fake\.supabase\.co\/storage\/v1\/object\//.test(then); }), 'photos get a private signed link (blank for a moment, then the real link)');
   // Automatic roasts: on for every phone, claimed once, admin can switch off
   ok(await pg.evaluate(() => roasterOn() === true), 'automatic roasts are on without a tick box');
   ok(await pg.evaluate(() => { modalRoast(); const has = !!document.querySelector('[data-act=roasterToggle]'); closeModal(); return !has; }), 'the roast bot screen has no "this phone" tick box');
@@ -869,6 +869,19 @@ async function page(live, noSession) {
     IS_OWNER = true; window.CLUBHOUSE_ME = { main: false }; const own = !mainLocked();
     window.CLUBHOUSE_ME = was; IS_OWNER = io;
     return locked && open && own && /Start a new comp/.test(card) && /data-v="fresh"/.test(card) && /invite link/.test(card); }), 'Comp privacy: people who can\'t see Manly Masters get their own comps, or a start or join screen');
+
+  ok(await pg.evaluate(() => { const card = setupCard(true); const st = setupSteps();
+    const box = document.createElement('div'); box.innerHTML = courseSearchHtml('select') + '<select name="courseId"></select>'; const f = document.createElement('form'); f.appendChild(box); document.body.appendChild(f);
+    const cs = f.querySelector('.csearch'); const hadC = S.courses.zz_cs; S.courses.zz_cs = { name: 'Wollongong Golf Club', par: [4], si: [1] }; const any = S.courses.zz_cs; const word = String(any.name).split(/\s+/)[0].toLowerCase();
+    cs.querySelector('input').value = word.toUpperCase(); csRender(cs); const hit = cs.querySelector('[data-act="csPick"]');
+    cs.querySelector('input').value = 'zzqx'; csRender(cs); const miss = /No match yet/.test(cs.innerHTML);
+    CS_CACHE['bonv'] = [{ name: 'Bonville Library Test', rating: 72, slope: 130, par: [4, 4, 3], si: [1, 2, 3] }]; cs.querySelector('input').value = 'bonv'; csRender(cs); const lib = /From the Clubhouse course library/.test(cs.innerHTML) && /<b>Bonv<\/b>/.test(cs.innerHTML);
+    f.remove(); if (hadC) S.courses.zz_cs = hadC; else delete S.courses.zz_cs;
+    return /Get .* going/.test(card) && st.length === 6 && /data-act="setupHide"/.test(card) && !!hit && miss && lib && csHit('The Lakes Golf Club', ['golf', 'lakes']) && !csHit('The Lakes', ['bonv']); }), 'New comp checklist, and course search: any case, words in any order, plus the course library');
+
+  ok(await pg.evaluate(() => { const was = COMPS; const c0 = compsAll().main; COMPS = { ...COMPS, main: { name: 'Manly Masters', code: 'k2x9' } }; const a = inviteCode('main'); COMPS = was;
+    const u = window.CLUBHOUSE_BLOB_URL ? window.CLUBHOUSE_BLOB_URL('https://x.test/a.jpg') : 'https://x.test/a.jpg';
+    return a === 'k2x9' && u === 'https://x.test/a.jpg' && typeof ACT.inviteReset === 'function' && typeof ACT.accMain === 'function'; }), 'Invite links use the current code after a reset');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');

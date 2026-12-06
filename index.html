@@ -324,6 +324,7 @@ const TEST=(()=>{try{return localStorage.getItem('clubhouse-testmode')==='1'}cat
 /* ---------- Comps: separate groups, each with its own data, in the same app ---------- */
 const COMP=(()=>{try{return localStorage.getItem('clubhouse-comp')||'main'}catch(e){return 'main'}})();
 const BASE=COMP==='main'?'':'c_'+COMP+'_';
+try{window.CLUBHOUSE_COMP=COMP;window.addEventListener('clubhouse-blobs',()=>{try{schedule()}catch(e){}})}catch(e){}
 const CP=BASE+(TEST?'t_':'');
 window.CLUBHOUSE_COMP_BASE=BASE;/* so Claude calls record which group they were for */
 let COMPS={},COMPS_LOADED=false,FEEDBACK={};
@@ -532,19 +533,37 @@ function modalCompNew(fresh){const cur=compName(COMP);
   ${fresh?'<input type="hidden" name="ok1" value="1"><input type="hidden" name="ok2" value="1">':`<label class="row small" style="margin-bottom:8px;align-items:flex-start"><input type="checkbox" name="ok1" style="margin-top:3px"> I understand a new comp starts empty and won't share data with ${esc(cur)}.</label>
   <label class="row small" style="margin-bottom:12px;align-items:flex-start"><input type="checkbox" name="ok2" style="margin-top:3px"> This is a different group, not just another weekend for ${esc(cur)}.</label>`}
   <button class="btn block" type="submit">Create comp</button></form>`)}
+/* ---------- Getting a new comp going ----------
+   A checklist for a new comp's admin, ticking off as they go. Not for Manly Masters. */
+function setupSteps(){const roles=Object.entries(cfg().roles||{}).some(([k,v])=>k!=='admin'&&Array.isArray(v)&&v.length);
+  return [['name','✏️','Name your comp',true],['players','👥','Add your players',Object.keys(S.players).length>=2],['courses','🗺️','Add a course',Object.keys(S.courses).length>=1],
+    ['trip','⛳','Create your first weekend',Object.keys(S.trips).length>=1],['roles','🎖️','Hand out roles (money, bookie, scoring…)',roles],['invite','📨','Send your invite link',!!cfg().inviteSent]]}
+function setupCard(force){if(!force&&(COMP==='main'||TEST||!isAdmin()||cfg().setupHidden))return '';const st=setupSteps();const done=st.filter(x=>x[3]).length;if(done===st.length&&!force)return '';
+  return `<div class="card"><div class="spread" style="align-items:baseline;gap:8px"><b>🚀 Get ${esc(compName(COMP))} going</b><span class="tiny muted">${done} of ${st.length} done</span></div>
+  <div style="height:6px;background:var(--line,#e3ddcd);border-radius:6px;margin:8px 0 4px;overflow:hidden"><div style="height:100%;width:${Math.round(done/st.length*100)}%;background:var(--green,#0f6b40)"></div></div>
+  <div class="list">${st.map(([k,ic,l,ok])=>`<div class="item ${ok?'':'click'}" ${ok?'':`data-act="setupGo" data-v="${k}"`} style="padding:8px 0"><span style="width:22px;text-align:center">${ok?'✅':ic}</span><div class="grow small" style="${ok?'color:var(--muted);text-decoration:line-through':''}">${esc(l)}</div>${ok?'':'<span class="muted">›</span>'}</div>`).join('')}</div>
+  <div style="text-align:right"><a href="#" class="tiny muted" data-act="setupHide">Hide this</a></div></div>`}
+const act_setupGo=(el,e)=>{if(e)e.preventDefault();const v=el.dataset.v;if(v==='trip')return modalNewTrip();if(v==='invite')return shareInvite(COMP);
+  UI.tab='settings';UI.setTab='admintab';UI.adminView=v;if(v==='roles')UI.rolesView='roles';saveUI();window.scrollTo(0,0);render()};
+const act_setupHide=(el,e)=>{if(e)e.preventDefault();if(!isAdmin())return;saveCfg({setupHidden:true});toast('Hidden. Everything is still in Settings › Admin')};
 /* ---------- Invite links ----------
    ?join=<code> opens the sign-in screen with "You've been invited to X". Their request goes to that
    comp's admin. Once they're in, the app adds them to the comp and switches to it. */
-function inviteCode(id){id=id||COMP;if(id==='main')return 'main';const c=compsAll()[id];return String((c&&c.code)||id)}
+function inviteCode(id){id=id||COMP;const c=compsAll()[id];return String((c&&c.code)||id)}
 function inviteUrl(id){return location.origin+location.pathname+'?join='+encodeURIComponent(inviteCode(id))}
 async function shareInvite(id){const name=compName(id),url=inviteUrl(id);const text=`Come and join ${name} in The Clubhouse, our golf app for scores, bets and banter. Tap the link and pop in your email.`;
-  if(navigator.share){try{await navigator.share({title:'Join '+name,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Invite link copied. Paste it into your group chat')}
+  const sent=()=>{if(id===COMP&&isAdmin()&&!TEST&&!cfg().inviteSent)saveCfg({inviteSent:true})};
+  if(navigator.share){try{await navigator.share({title:'Join '+name,text,url});sent();return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+'\n'+url);sent();toast('Invite link copied. Paste it into your group chat')}
   catch(e){openModal(mHead('Invite link')+`<p class="small" style="margin-top:0">Copy this and send it to your group:</p><textarea readonly rows="3" style="width:100%" onfocus="this.select()">${esc(url)}</textarea>`)}}
 function inviteCard(){if(TEST)return '';const cur=compName(COMP);const auto=!!cfg().autoJoin;
   return `<div class="card"><div class="spread" style="align-items:flex-start;gap:10px"><div><b>📨 Invite link for ${esc(cur)}</b><div class="tiny muted" style="margin-top:2px;word-break:break-all">${esc(inviteUrl(COMP))}</div></div></div>
   <button class="btn block" data-act="invite" data-v="${esc(COMP)}" style="margin-top:10px">Share invite link</button>
-  ${isAdmin()?`<form data-form="autoJoin" class="row small" style="margin-top:10px;align-items:flex-start;gap:8px"><input type="checkbox" name="on" ${auto?'checked':''} onchange="this.form.requestSubmit()" style="margin-top:3px"><span><b>Let people with the link straight in</b><br><span class="muted">${auto?'On: anyone with the link can sign in without waiting. You\'ll be told when they join.':'Off: you approve each person below. Safer if the link gets passed around.'}</span></span></form>`:''}</div>`}
+  ${isAdmin()?`<form data-form="autoJoin" class="row small" style="margin-top:10px;align-items:flex-start;gap:8px"><input type="checkbox" name="on" ${auto?'checked':''} onchange="this.form.requestSubmit()" style="margin-top:3px"><span><b>Let people with the link straight in</b><br><span class="muted">${auto?'On: anyone with the link can sign in without waiting. You\'ll be told when they join.':'Off: you approve each person below. Safer if the link gets passed around.'}</span></span></form>
+  <div class="spread" style="margin-top:10px;gap:10px;align-items:center"><span class="tiny muted">Link gone further than you'd like? Reset it and the old one stops working.</span><button class="btn sm sec" data-act="inviteReset" style="flex:none">Reset link</button></div>`:''}</div>`}
+const act_inviteReset=()=>{if(!isAdmin()||TEST)return;const cur=compName(COMP);
+  askYes(`Reset the invite link for ${cur}? The old link and code stop working straight away. Everyone already in stays in.`,async()=>{const code=Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,'')||String(Date.now());
+    const c=compsAll()[COMP]||{name:cur};try{await compsPut(COMP,{...c,code})}catch(e){return toast('That didn\'t work: '+((e&&e.message)||'try again'))}render();toast('New link ready. Share it with anyone who still needs it')},'Reset')};
 /* Join with a code. The server checks it (step 28: comp codes aren't visible to everyone any more). */
 async function compJoinCode(code){const sb=window.ClubhouseSupabase;
   if(MODE==='live'&&sb){const {data,error}=await sb.rpc('comp_join',{p_code:code});if(!error&&data&&data.id)return data.id;
@@ -558,8 +577,8 @@ function joinPending(){if(JOIN_DONE||MODE!=='live'||!uid||TEST)return;let code=n
   const inv=window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.invited;if(!code&&inv&&COMPS_LOADED&&!((COMPS[inv]||{}).members||{})[uid]&&(COMPS[inv]||{}).createdBy!==uid)code=inv;
   if(!code){welcomeCheck();if(mainLocked()&&COMP==='main'&&COMPS_LOADED){const o=myComps()[0];if(o){JOIN_DONE=true;compSwitch(o)}}return}
   const drop=()=>{JOIN_DONE=true;try{localStorage.removeItem('clubhouse-join');localStorage.removeItem('clubhouse-newgroup')}catch(e){}};
-  if(code==='main'){drop();if(COMP!=='main'){try{localStorage.setItem('clubhouse-welcome','main')}catch(e){}compSwitch('main')}else welcomeModal('main');return}
-  const all=COMPS;const id=Object.keys(all).find(k=>(all[k].code||k)===code);
+  const all=COMPS;let id=Object.keys(all).find(k=>(all[k].code||k)===code);if(!id&&code==='main'&&!(all.main&&all.main.code))id='main';
+  if(id==='main'){drop();if(COMP!=='main'){try{localStorage.setItem('clubhouse-welcome','main')}catch(e){}compSwitch('main')}else welcomeModal('main');return}
   const go=id=>{if(COMP!==id){try{localStorage.setItem('clubhouse-welcome',id)}catch(e){}compSwitch(id)}else welcomeModal(id)};
   if(id&&((all[id].members||{})[uid]||all[id].createdBy===uid)){drop();return go(id)}
   if(!COMPS_LOADED)return;drop();
@@ -1523,7 +1542,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     if(MODE==='live'&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
     if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
     try{h+=passBanner(curTrip())}catch(e){}
-    if(UI.tab==='board'||(UI.tab==='more'&&!UI.more))try{h+=fbCard(curTrip())}catch(e){}
+    if(UI.tab==='board'||(UI.tab==='more'&&!UI.more))try{h+=setupCard()+fbCard(curTrip())}catch(e){}
     const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=mainLocked()&&COMP==='main'?noCompHtml():fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
@@ -1786,7 +1805,7 @@ function modalSocial(dr){dr=dr||{};const cs=Object.entries(S.courses||{}).sort((
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan your filled-in scorecard<input type="file" accept="image/*" capture="environment" id="socScanInput"></label><div class="tiny muted" id="socScanStatus" style="margin-top:6px">Snap your card after the round. Claude reads the course and your score on every hole, then works out your adjusted gross and points.</div></div>`:'';
   openModal(mHead('Add a social round')+scan+`<form data-form="socialAdd"><input type="hidden" name="holes" value="">${A?`<label class="f"><span>Golfer</span><select name="pid">${opts(Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b))),UI.me)}</select></label>`:''}
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(dr.date||todayStr())}" required></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" value="${esc(dr.tee||'')}" placeholder="White"></label></div>
-  <label class="f"><span>Course</span><select name="courseId" onchange="document.getElementById('socOther').style.display=this.value==='other'?'block':'none'">${cs.map(([id,c])=>`<option value="${id}" ${dr.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}${qc.length?`<optgroup label="Added with rating and slope">${qc.map(c=>`<option value="q:${esc(c.name)}">${esc(c.name)} · ${num(c.rating)}/${num(c.slope)||113}</option>`).join('')}</optgroup>`:''}<option value="other">New course: just scratch rating and slope…</option></select></label>
+  ${courseSearchHtml('select')}<label class="f"><span>Course</span><select name="courseId" onchange="document.getElementById('socOther').style.display=this.value==='other'?'block':'none'">${cs.map(([id,c])=>`<option value="${id}" ${dr.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}${qc.length?`<optgroup label="Added with rating and slope">${qc.map(c=>`<option value="q:${esc(c.name)}">${esc(c.name)} · ${num(c.rating)}/${num(c.slope)||113}</option>`).join('')}</optgroup>`:''}<option value="other">New course: just scratch rating and slope…</option></select></label>
   <div class="tiny" style="margin:-6px 0 10px">Not listed? <a href="#" onclick="const s=this.closest('form').courseId;s.value='other';s.onchange();return false">Quick add with scratch rating and slope</a>, or <a href="#" data-act="socNewCourse">＋ add the full scorecard</a> so it can be used on trips too.</div>
   <div id="socOther" style="display:none"><label class="f"><span>Course name</span><input type="text" name="cname" placeholder="e.g. Manly Golf Club"></label>
   <button type="button" class="btn sm sec" style="margin:-4px 0 6px" onclick="socLookup(this)">🔎 Look up rating and slope</button><div class="tiny muted" id="socLookStatus" style="margin:0 0 10px">${courseLookupOn()?'Claude searches the web using the course name and your tees.':'Needs the internet.'}</div>
@@ -3685,13 +3704,44 @@ function modalCourse(id){const c=id?S.courses[id]:{par:Array(18).fill(4),si:Arra
   const g=(name,arr)=>`<div class="hgrid">${arr.map((v,i)=>`<div><div class="lbl">${i+1}</div><input type="number" name="${name}${i}" value="${v}" inputmode="numeric"></div>`).join('')}</div>`;
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan scorecard<input type="file" accept="image/*" capture="environment" id="scanInput"></label><div class="tiny muted" id="scanStatus" style="margin-top:6px">Take a photo of the card. Claude reads par, stroke index, rating and slope, and fills them in below for you to check.</div></div>`:
     `<div class="tiny muted" style="margin-bottom:10px">Scorecard scanning works in the published app.</div>`;
-  const look=courseLookupOn()?`<div class="lookbox"><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="lookName" value="${esc(id?String(c.name||'').replace(/[,–-].*$/,'').trim():'')}" placeholder="Course name, e.g. Bonville Golf Resort" style="flex:1;min-width:180px"><button type="button" class="btn" data-act="courseLook">🔎 Look up</button></div><div class="tiny muted" id="lookStatus" style="margin-top:6px">Claude searches the web for the scorecard: par, stroke index, rating and slope for each set of tees. Scanning the card is the backup.</div><div id="lookTees" class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>`:'';
-  openModal(mHead(id?'Edit course':'Add course')+look+scan+`<form data-form="course" data-id="${id||''}">
+  const look=courseLookupOn()?`<div class="lookbox"><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="lookName" onkeydown="if(event.key==='Enter')event.preventDefault()" value="${esc(id?String(c.name||'').replace(/[,–-].*$/,'').trim():'')}" placeholder="Course name, e.g. Bonville Golf Resort" style="flex:1;min-width:180px"><button type="button" class="btn" data-act="courseLook">🔎 Look up</button></div><div class="tiny muted" id="lookStatus" style="margin-top:6px">Claude searches the web for the scorecard: par, stroke index, rating and slope for each set of tees. Scanning the card is the backup.</div><div id="lookTees" class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>`:'';
+  openModal(mHead(id?'Edit course':'Add course')+`<form data-form="course" data-id="${id||''}">${id?'':courseSearchHtml('fill')}`+look+scan+`
   <label class="f"><span>Course & tees</span><input type="text" name="name" value="${esc(c.name||'')}" placeholder="e.g. Bonville, Blue tees" required></label>
   <div class="grid2"><label class="f"><span>Course rating</span><input type="number" step="0.1" name="rating" value="${c.rating??''}"></label><label class="f"><span>Slope</span><input type="number" name="slope" value="${c.slope??''}"></label></div>
   <label class="f"><span>Par</span></label>${g('par',c.par)}<label class="f" style="margin-top:12px"><span>Stroke index</span></label>${g('si',c.si)}
   <p class="tiny muted">If you name the tees above before scanning, Claude reads that row. Leave rating and slope blank to use par and 113.</p>
   <button class="btn block" type="submit">Save course</button>${id&&isMgr()?`<button class="btn ghost block" type="button" data-act="delCourse" data-v="${id}" style="color:var(--red);margin-top:6px">Delete course</button>`:''}</form>`)}
+/* ---------- Course search ----------
+   Start typing and matching courses appear: this comp's own, then the Clubhouse course library
+   (every comp's courses, course details only). Every word typed must appear in the name. */
+let CS_LIB=[],CS_T=null,CS_CACHE={};
+function csWords(q){return String(q||'').toLowerCase().split(/\s+/).filter(Boolean)}
+function csHit(name,ws){const n=String(name||'').toLowerCase();return ws.every(w=>n.includes(w))}
+function csMark(name,ws){let h=esc(name);const w=ws.slice().sort((a,b)=>b.length-a.length)[0];if(!w)return h;const i=String(name).toLowerCase().indexOf(w);if(i<0)return h;return esc(name.slice(0,i))+'<b>'+esc(name.slice(i,i+w.length))+'</b>'+esc(name.slice(i+w.length))}
+function courseSearchHtml(mode){return `<div class="csearch" data-m="${mode}" style="margin-bottom:10px"><input type="search" autocomplete="off" placeholder="🔎 Start typing a course name" oninput="csInput(this)" onkeydown="if(event.key==='Enter')event.preventDefault()" style="width:100%"><div class="cslist"></div></div>`}
+function csRender(box){const inp=box.querySelector('input');const ws=csWords(inp.value);const list=box.querySelector('.cslist');const mode=box.dataset.m;
+  if(!ws.length||inp.value.trim().length<2){list.innerHTML='';return}
+  const mine=Object.entries(S.courses||{}).filter(([,c])=>csHit(c.name,ws)).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name))).slice(0,8);
+  const have=new Set(Object.values(S.courses||{}).map(c=>String(c.name||'').trim().toLowerCase()));
+  const lib=(CS_CACHE[inp.value.trim().toLowerCase()]||[]).map((c,i)=>[c,i]).filter(([c])=>!have.has(String(c.name||'').trim().toLowerCase())).slice(0,8);
+  const row=(k,name,sub)=>`<div class="item click" data-act="csPick" data-k="${k}" style="padding:8px 12px"><div class="grow small">${csMark(name,ws)}${sub?`<div class="tiny muted">${sub}</div>`:''}</div><span class="muted">›</span></div>`;
+  let h='';if(mine.length)h+=`<div class="tiny muted" style="padding:6px 12px 0">${mode==='fill'?'Already in your courses':'Your courses'}</div>`+mine.map(([id,c])=>row('l:'+id,c.name,mode==='fill'?'Tap to edit it':'')).join('');
+  if(lib.length)h+=`<div class="tiny muted" style="padding:6px 12px 0">From the Clubhouse course library</div>`+lib.map(([c,i])=>row('x:'+i,c.name,[c.rating?'Rating '+c.rating:'',c.slope?'Slope '+c.slope:'',Array.isArray(c.par)?'Par '+sum(c.par.map(Number)):''].filter(Boolean).join(' · '))).join('');
+  if(!h)h=`<div class="item small muted" style="padding:8px 12px">${CS_T?'Searching…':'No match yet. Keep typing, or add it below.'}</div>`;
+  list.innerHTML=`<div class="card flush list" style="margin:6px 0 0;max-height:280px;overflow:auto">${h}</div>`}
+function csInput(inp){const box=inp.closest('.csearch');const q=inp.value.trim().toLowerCase();csRender(box);
+  if(q.length<2||CS_CACHE[q]||MODE!=='live'||!window.ClubhouseSupabase)return;clearTimeout(CS_T);
+  CS_T=setTimeout(async()=>{try{const {data,error}=await window.ClubhouseSupabase.rpc('course_library',{p_q:q});CS_CACHE[q]=error?[]:(data||[])}catch(e){CS_CACHE[q]=[]}CS_T=null;if(document.body.contains(box))csRender(box)},250);csRender(box)}
+const act_csPick=async(el)=>{const box=el.closest('.csearch');const f=box.closest('form');const mode=box.dataset.m;const k=el.dataset.k;const inp=box.querySelector('input');
+  const lib=k[0]==='x'?(CS_CACHE[inp.value.trim().toLowerCase()]||[])[+k.slice(2)]:null;let id=k[0]==='l'?k.slice(2):null;
+  if(mode==='fill'){if(id)return modalCourse(id);if(!lib||!f)return;f.querySelector('[name=name]').value=lib.name||'';f.querySelector('[name=rating]').value=lib.rating??'';f.querySelector('[name=slope]').value=lib.slope??'';
+    for(let i=0;i<18;i++){const p=f.querySelector(`[name=par${i}]`),x=f.querySelector(`[name=si${i}]`);if(p&&Array.isArray(lib.par)&&lib.par[i]!=null)p.value=lib.par[i];if(x&&Array.isArray(lib.si)&&lib.si[i]!=null)x.value=lib.si[i]}
+    box.querySelector('.cslist').innerHTML='';inp.value='';toast('Filled in from the library. Check the tees, then save');return}
+  if(lib){id=newId();const par=(lib.par||[]).map(Number).slice(0,18),si=(lib.si||[]).map(Number).slice(0,18);while(par.length<18)par.push(4);while(si.length<18)si.push(si.length+1);
+    try{await put('courses',id,{name:String(lib.name||'Course'),rating:num(lib.rating),slope:num(lib.slope),par,si})}catch(e){return toast('Could not add it: '+((e&&e.message)||'try again'))}toast(lib.name+' added to your courses')}
+  const sel=f&&f.querySelector('select[name=courseId]');if(!sel||!id)return;
+  if(!Array.from(sel.options).some(o=>o.value===id)){const o=document.createElement('option');o.value=id;o.textContent=(S.courses[id]||lib||{}).name||'Course';sel.insertBefore(o,sel.firstChild)}
+  sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}));box.querySelector('.cslist').innerHTML='';inp.value=''};
 function normName(x){return String(x||'').toLowerCase().replace(/golf|club|country|gc|cc|the|course|links|resort|[–\-()]/g,' ').replace(/\s+/g,' ').trim()}
 function findCourse(name){const n=normName(name);if(!n)return null;let best=null,bs=0;Object.entries(S.courses||{}).forEach(([id,c])=>{const m=normName(c.name);const w=n.split(' ').filter(x=>x.length>2&&m.includes(x)).length;if(w>bs){bs=w;best=id}});return bs?best:null}
 /* Social round strokes: course handicap caps blow-ups (net double bogey); 93% playing handicap scores the points. */
@@ -3747,7 +3797,7 @@ function modalRound(rid,draft){const t=curTrip();const r={...(rid?roundOf(t,rid)
   const cs=Object.entries(S.courses);
   openModal(mHead(rid?'Edit round':'Add round')+(cs.length?'':'<div class="banner">No courses yet. Add one below to get started.</div>')+`<form data-form="round" data-id="${rid||''}">
   <label class="f"><span>Name (optional)</span><input type="text" name="name" value="${esc(r.name||'')}" placeholder="Leave blank to use the course name"></label>
-  <label class="f"><span>Course</span><select name="courseId" required>${cs.sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,c])=>`<option value="${id}" ${r.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  ${courseSearchHtml('select')}<label class="f"><span>Course</span><select name="courseId" required>${cs.sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'')).map(([id,c])=>`<option value="${id}" ${r.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
   ${isMgr()||can('logistics')?`<button type="button" class="btn ghost sm" data-act="newCourseFromRound" data-r="${rid||''}" style="margin:-4px 0 10px;padding-left:0">＋ Add a new course (scan the scorecard)</button>`:''}
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(r.date||t.start||'')}"></label><label class="f"><span>First tee</span><input type="time" name="tee" value="${esc(r.tee||'')}"></label></div>
   <label class="f"><span>Holes</span><select name="nine"><option value="" ${!r.nine?'selected':''}>Full 18</option><option value="front" ${r.nine==='front'?'selected':''}>Front 9</option><option value="back" ${r.nine==='back'?'selected':''}>Back 9</option></select></label>
@@ -4592,7 +4642,7 @@ function accessCard(){const inv=inviteCard();if(!joinOn())return inv;accessLoad(
   if(pend.length)h+=`<div class="sec-title">Asking to join (${pend.length})</div><div class="card flush list">${pend.map(p=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(p.name)}</div><div class="tiny muted">${IS_OWNER&&accMain()?esc(accWhat(p).replace(/^w/,'W'))+' · ':''}${esc(p.email)}${p.note?' · '+esc(p.note):''}</div></div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="accDecide" data-v="${esc(p.email)}" data-ok="1">Approve</button><button class="btn sm sec" data-act="accDecide" data-v="${esc(p.email)}" data-ok="0">Decline</button></div></div>`).join('')}</div>`;
   if(!accMain()){h+=`<div class="sec-title">Let in with your link (${ok.length})</div>${ok.length?`<div class="card flush list">${ok.map(a=>`<div class="item"><div class="grow"><div class="name">${esc(a.name||a.email)}</div><div class="tiny muted">${esc(a.email)}</div></div></div>`).join('')}</div>`:`<div class="card small muted">Nobody yet. Share the link above.</div>`}`;return h}
   h+=`<div class="sec-title">Who can sign in (${ok.length})</div><div class="card small muted" style="padding:10px 14px">Only these emails can open the Clubhouse. Anyone else can ask to join from the sign-in screen, or with an invite link.</div>`;
-  h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div><div class="tiny muted">${a.name?esc(a.email)+' · ':''}${a.player&&S.players[a.player]?'Plays as '+esc(nameOf(a.player)):a.owner?'Links themselves':'No player linked'}</div></div><div class="row" style="gap:6px;flex-wrap:wrap">${a.owner?'':`<button class="btn sm sec" data-act="accLink" data-v="${esc(a.email)}">Player</button><button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div></div>`).join('')}</div>`;
+  h+=`<div class="card flush list">${ok.map(a=>`<div class="item" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:180px"><div class="name">${esc(a.name||a.email)}${a.owner?' <span class="badge">Owner</span>':''}</div><div class="tiny muted">${a.name?esc(a.email)+' · ':''}${a.player&&S.players[a.player]?'Plays as '+esc(nameOf(a.player)):a.owner?'Links themselves':'No player linked'}</div>${a.outside?`<div class="tiny" style="color:var(--amber,#b07a00);margin-top:2px">From ${esc(a.from||'another comp')} · not in ${esc(compName('main'))} yet</div>`:''}</div><div class="row" style="gap:6px;flex-wrap:wrap">${a.outside?`<button class="btn sm" data-act="accMain" data-v="${esc(a.email)}">Add to ${esc(compName('main'))}</button>`:''}${a.owner?'':`<button class="btn sm sec" data-act="accLink" data-v="${esc(a.email)}">Player</button><button class="btn sm sec" data-act="accRemove" data-v="${esc(a.email)}">Remove</button>`}</div></div>`).join('')}</div>`;
   h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><label class="f"><span>Their player</span>${accPlayerSelect('','')}</label><button class="btn block" type="submit">Add</button></form>`;
   return h}
 async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true);return true}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'));return false}}
@@ -4602,6 +4652,9 @@ ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCE
   const run=ap=>accMain()?accessRpc('access_decide',{p_email:em,p_approve:ap,p_player:null},ap?`${who} can sign in now`:`${who} declined`):accessRpc('comp_access_decide',{p_comp:COMP,p_email:em,p_approve:ap},ap?`${who} can sign in now`:`${who} declined`);
   if(ok)return run(true).then(r=>r&&accWelcome(em,who));
   askYes(`Decline ${who}? They won't be able to ask again.`,()=>run(false),'Decline')};
+Object.assign(ACT,{inviteReset:act_inviteReset,setupGo:act_setupGo,setupHide:act_setupHide,csPick:act_csPick});
+ACT.accMain=(el)=>{const em=el.dataset.v;const a=((ACCESS&&ACCESS.approved)||[]).find(x=>x.email===em);const who=(a&&a.name)||em;const mm=compName('main');
+  askYes(`Add ${who} to ${mm}? They'll see ${mm}'s players, trips, scores and money, as well as their own comp.`,()=>accessRpc('access_main',{p_email:em,p_on:true},`${who} is in ${mm} now`),'Add')};
 ACT.accRemove=(el)=>{const em=el.dataset.v;askYes(`Remove ${em}? They won't be able to open the Clubhouse until you add them again.`,()=>accessRpc('access_remove',{p_email:em},'Removed'),'Remove')};
 FORMS.autoJoin=(fd)=>{if(!isAdmin()||TEST)return;const on=!!fd.get('on');saveCfg({autoJoin:on});toast(on?'People with the link can now come straight in':'You\'ll approve each person who uses the link')};
 FORMS.accAdd=(fd,f)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!em)return;accessRpc('access_add',{p_email:em,p_name:String(fd.get('name')||'').trim(),p_player:fd.get('player')||null},'Added. They can sign in now').then(()=>{try{f.reset()}catch(e){}})};

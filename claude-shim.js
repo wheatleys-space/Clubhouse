@@ -22,10 +22,39 @@
   var BUCKET = 'clubhouse';
   var PAGE = 1000; // PostgREST returns at most 1000 rows per request
 
+  // Photos are private (step 29): each one gets a signed link, valid for a week and remembered on
+  // this phone. Until it's signed the picture is blank for a moment, then the app redraws.
+  var SIGN_TTL = 7 * 86400, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  var SIGNED = {}, signQ = {}, signT = null;
+  try { SIGNED = JSON.parse(localStorage.getItem('ch-signed') || '{}') || {}; } catch (e) { SIGNED = {}; }
+  function publicUrl(id) { return cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + id; }
+  async function signNow() {
+    signT = null;
+    if (!sb) { signT = setTimeout(signNow, 600); return; }
+    var ids = Object.keys(signQ); signQ = {};
+    if (!ids.length) return;
+    var r = null;
+    try { r = await sb.storage.from(BUCKET).createSignedUrls(ids, SIGN_TTL); } catch (e) { r = null; }
+    var got = {};
+    ((r && r.data) || []).forEach(function (x) {
+      if (x && x.path && x.signedUrl) { got[x.path] = 1; SIGNED[x.path] = { url: x.signedUrl, exp: Date.now() + SIGN_TTL * 1000 }; }
+    });
+    // Not signed (say, before the photos were made private): fall back to the old public link for now.
+    ids.forEach(function (id) { if (!got[id]) SIGNED[id] = { url: publicUrl(id), exp: Date.now() + 10 * 60000, tmp: 1 }; });
+    var keep = {}, now = Date.now();
+    Object.keys(SIGNED).forEach(function (k) { if (SIGNED[k].exp > now && !SIGNED[k].tmp) keep[k] = SIGNED[k]; });
+    try { localStorage.setItem('ch-signed', JSON.stringify(keep)); } catch (e) {}
+    try { window.dispatchEvent(new Event('clubhouse-blobs')); } catch (e) {}
+  }
   window.CLUBHOUSE_BLOB_URL = function (id) {
     id = String(id || '');
-    if (/^https?:\/\//.test(id)) return id;
-    return cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + id;
+    if (/^(https?:|data:)/.test(id)) return id;
+    var s = SIGNED[id];
+    if (s && s.exp > Date.now() + 3600000) return s.url;
+    if (s && s.tmp && s.exp > Date.now()) return s.url;
+    signQ[id] = 1;
+    if (!signT) signT = setTimeout(signNow, sb ? 30 : 600);
+    return BLANK;
   };
 
   var sb = null; // Supabase client
@@ -391,7 +420,9 @@
       var type = (opts && opts.type) || blob.type || 'image/jpeg';
       var ext = (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
       var uuid = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
-      var path = 'u/' + new Date().toISOString().slice(0, 7) + '/' + uuid + '.' + ext;
+      // Filed under the comp it belongs to, so only that comp can see it (step 29).
+      var comp = String(window.CLUBHOUSE_COMP || 'main').replace(/[^a-z0-9]/g, '') || 'main';
+      var path = 'c/' + comp + '/' + new Date().toISOString().slice(0, 7) + '/' + uuid + '.' + ext;
       var r = await sb.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false });
       if (r.error) throw mapErr(r.error);
       return { id: path, url: window.CLUBHOUSE_BLOB_URL(path) };

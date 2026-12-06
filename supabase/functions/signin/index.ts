@@ -35,10 +35,13 @@ type Admin = ReturnType<typeof adminClient>;
 async function inviteComp(admin: Admin, raw: unknown) {
   const code = String(raw || "").trim().toLowerCase();
   if (!CODE.test(code)) return null;
-  const { data: row } = await admin.from("docs").select("data").eq("collection", "comps").eq("id", code).maybeSingle();
-  if (code === "main") return { code, name: String(row?.data?.name || "Manly Masters"), prefix: "", createdBy: "" };
+  // A comp's current code (it can be reset, step 29). Comps whose code was never changed use their id.
+  const { data: rows } = await admin.from("docs").select("id,data").eq("collection", "comps").or(`id.eq.${code},data->>code.eq.${code}`);
+  const row = (rows || []).find((r: { id: string; data?: { code?: string } }) => String(r.data?.code || r.id) === code);
+  if (!row && code === "main" && !(rows || []).length) return { code: "main", name: "Manly Masters", prefix: "", createdBy: "" };
   if (!row) return null;
-  return { code, name: String(row.data?.name || "the comp"), prefix: `c_${code}_`, createdBy: String(row.data?.createdBy || "") };
+  if (row.id === "main") return { code: "main", name: String(row.data?.name || "Manly Masters"), prefix: "", createdBy: "" };
+  return { code: row.id, name: String(row.data?.name || "the comp"), prefix: `c_${row.id}_`, createdBy: String(row.data?.createdBy || "") };
 }
 async function compCfg(admin: Admin, prefix: string) {
   const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
