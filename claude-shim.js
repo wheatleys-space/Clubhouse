@@ -440,9 +440,17 @@
       var uuid = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
       // Filed under the comp it belongs to, so only that comp can see it (step 29).
       var comp = String(window.CLUBHOUSE_COMP || 'main').replace(/[^a-z0-9]/g, '') || 'main';
+      var FNWHY = '';
+      // Through the photo function first (it checks you're in the comp, then saves it with the server key).
+      try {
+        var b64 = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(blob); });
+        var f = await sb.functions.invoke('photo', { body: { action: 'upload', comp: comp, type: type, data: b64 } });
+        if (f && f.data && f.data.id) return { id: f.data.id, url: window.CLUBHOUSE_BLOB_URL(f.data.id) };
+        if (f && f.error) { var why = ''; try { var j = await f.error.context.json(); why = (j && (j.detail || j.code)) || ''; } catch (x) {} if (/too_large/.test(why)) { var e1 = new Error('That photo is too big'); e1.code = 'too_large'; throw e1; } console.warn('photo upload via function failed', why); FNWHY = why || 'error'; }
+      } catch (e) { if (e && e.code === 'too_large') throw e; }
       var path = 'c/' + comp + '/' + new Date().toISOString().slice(0, 7) + '/' + uuid + '.' + ext;
       var r = await sb.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false });
-      if (r.error) throw mapErr(r.error);
+      if (r.error) { var me2 = mapErr(r.error); if (FNWHY) { try { me2.message = 'Photo didn\'t save (' + FNWHY + ')'; } catch (x) {} } throw me2; }
       return { id: path, url: window.CLUBHOUSE_BLOB_URL(path) };
     }
   };
