@@ -25,7 +25,8 @@
   // Photos are private (step 29): each one gets a signed link, valid for a week and remembered on
   // this phone. Until it's signed the picture is blank for a moment, then the app redraws.
   var SIGN_TTL = 7 * 86400, BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-  var SIGNED = {}, signQ = {}, signT = null;
+  var SIGNED = {}, signQ = {}, signT = null, BLOB_WHY = {};
+  window.CLUBHOUSE_BLOB_WHY = function (id) { return BLOB_WHY[String(id || '')] || ''; };
   try { SIGNED = JSON.parse(localStorage.getItem('ch-signed') || '{}') || {}; } catch (e) { SIGNED = {}; }
   function publicUrl(id) { return cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + id; }
   async function signNow() {
@@ -35,18 +36,26 @@
     if (!ids.length) return;
     var got = {}, exp = Date.now() + SIGN_TTL * 1000;
     // The photo function signs them (it checks which comps you're in). Storage itself is the backup.
+    var why = '';
     try {
       var f = await sb.functions.invoke('photo', { body: { paths: ids } });
+      if (f && f.error) {
+        why = 'link service ' + (f.error.message || 'error');
+        try { var j = await f.error.context.json(); if (j && j.code) why = 'link service: ' + j.code; } catch (x) {}
+      }
       var u = (f && f.data && f.data.urls) || {};
       Object.keys(u).forEach(function (k) { if (u[k]) { got[k] = 1; SIGNED[k] = { url: u[k], exp: exp }; } });
-    } catch (e) {}
+      if (f && f.data && !f.error) ids.forEach(function (id) { if (!u[id]) BLOB_WHY[id] = 'not found in the photo store, or not in your comp'; });
+    } catch (e) { why = 'link service unreachable'; }
     var rest = ids.filter(function (id) { return !got[id]; });
     if (rest.length) {
       var r = null;
       try { r = await sb.storage.from(BUCKET).createSignedUrls(rest, SIGN_TTL); } catch (e) { r = null; }
       ((r && r.data) || []).forEach(function (x) {
         if (x && x.path && x.signedUrl) { got[x.path] = 1; SIGNED[x.path] = { url: x.signedUrl, exp: exp }; }
+        else if (x && x.path && x.error && !BLOB_WHY[x.path]) BLOB_WHY[x.path] = String(x.error);
       });
+      if (r && r.error) rest.forEach(function (id) { if (!BLOB_WHY[id]) BLOB_WHY[id] = why || String(r.error.message || r.error); });
     }
     // Not signed (say, before the photos were made private): fall back to the old public link for now.
     ids.forEach(function (id) { if (!got[id]) SIGNED[id] = { url: publicUrl(id), exp: Date.now() + 10 * 60000, tmp: 1 }; });
