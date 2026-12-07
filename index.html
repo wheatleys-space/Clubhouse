@@ -3527,7 +3527,7 @@ VIEWS.settings=()=>{
   const TABS=[['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
   const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>myRoles().includes({admintab:'admin',golf:'logistics',betting:'bookie',money:'finance'}[k]||k))||TABS[0])[0];
-  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['players','👥 Players'],['rounds','⛳ Rounds'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
+  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['rounds','⛳ Rounds'],['players','👥 Players'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
 };
 /* Settings tabs and the role that changes them. Everyone else sees them read only. */
 const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',money:'finance'};
