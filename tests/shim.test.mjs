@@ -835,8 +835,8 @@ async function page(live, noSession) {
     B = { ...B, passes: {} }; window.firstTripId = () => t.id; const ff = passState(t);
     IS_OWNER = true; const oh = ownerChargesHtml(); IS_OWNER = io;
     window.billOf = ob; window.firstTripId = of; t.start = os; t.passClaim = oc;
-    return main === 'free' && far[0] === 'due' && !far[1] && near[1] && blocked && amt === Math.min(60, 5 * tripPlayers(t).length) && /I've paid/.test(card) && /Trip pass needed/.test(ban)
-      && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /data-form="billPay"/.test(oh) && /First trip free/.test(oh); }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
+    return main === 'free' && far[0] === 'due' && !far[1] && near[1] && blocked && amt === Math.min(60, 5 * tripPlayers(t).length) && /data-act="passPay"/.test(card) && /Pay \$\d/.test(card) && !/PayID/.test(card) && /Trip pass needed/.test(ban) && /Pay by card/.test(passBanner(t)||ban)
+      && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /Card payments/.test(oh) && !/data-form="billPay"/.test(oh) && /First trip free/.test(oh); }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
 
   ok(await pg.evaluate(() => { const ob = window.billOf; const t = curTrip(); const oc = t.claudeCharge; const pl = tripPlayers(t)[0];
     window.billOf = () => ({ plan: 'free', claudePayer: pl, passes: {} }); delete t.claudeCharge; const a = chargeCfg(t);
@@ -883,6 +883,13 @@ async function page(live, noSession) {
     const u = window.CLUBHOUSE_BLOB_URL ? window.CLUBHOUSE_BLOB_URL('https://x.test/a.jpg') : 'https://x.test/a.jpg';
     return a === 'k2x9' && u === 'https://x.test/a.jpg' && typeof ACT.inviteReset === 'function' && typeof ACT.accMain === 'function'; }), 'Invite links use the current code after a reset');
 
+  ok(await pg.evaluate(async () => { const ob = window.billOf, of = window.firstTripId, ot = window.toast, sb = window.ClubhouseSupabase; const t = curTrip();
+    window.billOf = () => ({ plan: 'paid', pp: 5, cap: 60, firstFree: false, passes: {} }); window.firstTripId = () => 'other';
+    let sent = null, msg = ''; window.toast = m => { msg = m };
+    window.ClubhouseSupabase = { ...sb, functions: { invoke: async (n, o) => { sent = [n, o.body]; return { data: null, error: { context: { json: async () => ({ code: 'not_set_up' }) } } } } } };
+    await ACT.passPay(); const after = PASS_PAYING;
+    window.ClubhouseSupabase = sb; window.billOf = ob; window.firstTripId = of; window.toast = ot;
+    return sent && sent[0] === 'checkout' && sent[1].trip === t.id && sent[1].prefix === CP && /switched on/.test(msg) && after === false; }), 'Trip passes: Pay by card asks the checkout function for a Stripe page and explains when it can\'t');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -578,6 +578,7 @@ let JOIN_DONE=false;
 function joinPending(){if(JOIN_DONE||MODE!=='live'||!uid||TEST)return;let code=null;try{code=localStorage.getItem('clubhouse-join')}catch(e){}
   /* Approved for a comp but signed in on another device (no link saved here): use the comp their request was for. */
   const inv=window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.invited;if(!code&&inv&&COMPS_LOADED&&!((COMPS[inv]||{}).members||{})[uid]&&(COMPS[inv]||{}).createdBy!==uid)code=inv;
+  passReturn();
   if(!code){welcomeCheck();if(mainLocked()&&COMP==='main'&&COMPS_LOADED){const o=myComps()[0];if(o){JOIN_DONE=true;compSwitch(o)}}return}
   const drop=()=>{JOIN_DONE=true;try{localStorage.removeItem('clubhouse-join');localStorage.removeItem('clubhouse-newgroup')}catch(e){}};
   const all=COMPS;let id=Object.keys(all).find(k=>(all[k].code||k)===code);if(!id&&code==='main'&&!(all.main&&all.main.code))id='main';
@@ -2069,17 +2070,16 @@ function passLockMsg(t){return passState(t)==='claimed'?'Waiting for the trip pa
 /* Banner at the top of the app when a pass is needed */
 function passBanner(t){if(!t)return '';const st=passState(t);if(st!=='due'&&st!=='claimed')return '';const d=passDaysLeft(t);const lk=passLocked(t);
   if(!lk&&!passOrg())return '';if(!lk&&!['board','settings','score','bets'].includes(UI.tab))return '';
-  return `<div class="banner" style="${lk?'border-color:var(--red)':''}">🎟️ <b>${st==='claimed'?'Trip pass: waiting for confirmation':lk?'Trip pass needed':'Trip pass due'}</b> ${st==='claimed'?'The owner has been told you\'ve paid. Everything unlocks once they confirm.':lk?(passOrg()?'Live scoring, betting and the Calcutta are locked until it\'s paid.':esc(passLockMsg(t))):`Live scoring, betting and the Calcutta lock ${d>PASS_GRACE_DAYS?esc(fmtDate(ymdOf(new Date(new Date(t.start+'T00:00:00')-PASS_GRACE_DAYS*864e5))))+' (a week before the trip)':'soon'} until it's paid.`}${passOrg()&&st==='due'?` <a href="#" data-act="passOpen">Buy the pass</a>`:''}</div>`}
+  return `<div class="banner" style="${lk?'border-color:var(--red)':''}">🎟️ <b>${st==='claimed'?'Trip pass: waiting for confirmation':lk?'Trip pass needed':'Trip pass due'}</b> ${st==='claimed'?'The owner has been told about the bank transfer. Everything unlocks once they confirm, or pay by card to unlock it now.':lk?(passOrg()?'Live scoring, betting and the Calcutta are locked until it\'s paid.':esc(passLockMsg(t))):`Live scoring, betting and the Calcutta lock ${d>PASS_GRACE_DAYS?esc(fmtDate(ymdOf(new Date(new Date(t.start+'T00:00:00')-PASS_GRACE_DAYS*864e5))))+' (a week before the trip)':'soon'} until it's paid.`}${passOrg()?` <a href="#" data-act="passOpen">Pay by card</a>`:''}</div>`}
 /* The organiser's card (Settings › Admin) */
-function passCard(t){if(!t)return '';const st=passState(t);if(st==='free')return '';const b=billOf();const n=tripPlayers(t).length;const amt=passAmount(t);const pay=billPay();
+function passCard(t){if(!t)return '';const st=passState(t);if(st==='free')return '';const b=billOf();const n=tripPlayers(t).length;const amt=passAmount(t);
   if(st==='first')return `<div class="card"><h3>🎟️ Trip pass</h3><p class="small" style="margin:0">Your first trip is on us. Live scoring, betting and the Calcutta are all unlocked.</p></div>`;
-  if(st==='paid'){const x=b.passes[t.id];return `<div class="card"><h3>🎟️ Trip pass</h3><p class="small" style="margin:0">✅ Paid${x.amount?' ('+money(x.amount)+')':''}. Everything's unlocked for ${esc(t.name)}.</p></div>`}
+  if(st==='paid'){const x=b.passes[t.id];return `<div class="card"><h3>🎟️ Trip pass</h3><p class="small" style="margin:0">✅ Paid${x.amount?' ('+money(x.amount)+')':''}${x.method==='card'?' by card':''}${x.paidBy&&S.players[x.paidBy]?' by '+esc(pname(x.paidBy)):''}. Everything's unlocked for ${esc(t.name)}.</p></div>`}
   const calc=`${money(b.pp)} a golfer × ${n}${b.cap>0&&b.pp*n>b.cap?`, capped at ${money(b.cap)}`:''}`;
-  return `<div class="card" id="passCard"><h3>🎟️ Trip pass for ${esc(t.name)}</h3><p class="small" style="margin:4px 0 10px"><b>${money(amt)}</b> (${calc}). It unlocks live scoring, betting and the Calcutta, and covers Claude for the roasts, help desk and scorecard scans. Once it's confirmed, it's added to the trip's expenses so everyone chips in.</p>
-  ${st==='claimed'?`<p class="small" style="margin:0">⏳ You said you paid ${money(t.passClaim.amount||amt)} ${t.passClaim.ts?esc(stamp(t.passClaim.ts)):''}. Waiting for the owner to confirm.</p>`:
-  `<div class="banner" style="margin:0 0 10px">⚠️ <b>The Clubhouse doesn't take payments.</b> That's what your bank is for. Pay by PayID, then tap <b>I've paid</b>.</div>
-  ${pay.payId?`<div class="card flush list" style="margin-bottom:10px">${[['PayID',pay.payId],['Name',pay.name],['Amount',amt.toFixed(2)],['Reference',('Clubhouse pass '+t.name).replace(/[^A-Za-z0-9 ]/g,'').slice(0,36)]].filter(x=>x[1]).map(([l,v])=>`<div class="item"><div class="grow"><div class="tiny muted">${l}</div><div class="name">${l==='Amount'?money(amt):esc(v)}</div></div><button type="button" class="btn sm sec" data-act="copyTxt" data-v="${esc(v)}">Copy</button></div>`).join('')}</div>`:'<p class="small muted">The owner hasn\'t added their PayID yet. Ask them how to pay.</p>'}
-  <button class="btn gold block" data-act="passClaim">✓ I've paid ${money(amt)}</button>`}</div>`}
+  return `<div class="card" id="passCard"><h3>🎟️ Trip pass for ${esc(t.name)}</h3><p class="small" style="margin:4px 0 10px"><b>${money(amt)}</b> (${calc}). It unlocks live scoring, betting and the Calcutta, and covers Claude for the roasts, help desk and scorecard scans. Once it's paid, it's added to the trip's expenses as paid by you, so everyone chips in.</p>
+  ${st==='claimed'?`<p class="small" style="margin:0 0 10px">⏳ ${esc(t.passClaim.name||'Someone')} said they paid ${money(t.passClaim.amount||amt)} by bank transfer ${t.passClaim.ts?esc(stamp(t.passClaim.ts)):''}. Waiting for the owner to confirm. You can pay by card instead if you'd rather not wait.</p>`:''}
+  <button class="btn gold block" data-act="passPay" ${PASS_PAYING?'disabled':''}>${PASS_PAYING?'Opening the payment page…':`💳 Pay ${money(amt)} by card`}</button>
+  <p class="tiny muted" style="margin:8px 0 0">Secure checkout by Stripe. Card, Apple Pay or Google Pay. The Clubhouse never sees your card details.</p></div>`}
 /* After an owner marks a pass paid: one expense on the trip, paid by whoever paid for the pass, shared equally. */
 const passExpId=t=>'pass_'+t.id;
 let passBusy=false;
@@ -2091,8 +2091,8 @@ async function passRecoverSync(){if(passBusy||MODE!=='live'||TEST)return;passBus
     await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🎟️ Clubhouse trip pass',amount:x.amount,paidBy:x.paidBy,split,shares:null,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'pass'})}}
   catch(e){}finally{passBusy=false}}
 /* Owners › Charges */
-function ownerChargesHtml(){const pay=billPay();const keys=['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&/^[a-z0-9]{1,40}$/.test(k))];
-  let h=`<div class="card"><h3>💳 Where groups pay you</h3><form data-form="billPay"><div class="grid2"><label class="f"><span>Name</span><input type="text" name="name" value="${esc(pay.name)}" placeholder="e.g. Mel Wheatley"></label><label class="f"><span>PayID</span><input type="text" name="payId" value="${esc(pay.payId)}" placeholder="Mobile or email"></label></div><button class="btn sec block" type="submit">Save</button></form><p class="tiny muted" style="margin:8px 0 0">Shown to organisers when they buy a trip pass.</p></div>`;
+function ownerChargesHtml(){const keys=['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&/^[a-z0-9]{1,40}$/.test(k))];
+  let h=`<div class="card"><h3>💳 Card payments</h3><p class="small" style="margin:0">Organisers pay for trip passes by card through Stripe. Payments land in your Stripe account, and passes unlock by themselves once Stripe confirms. You can still mark a pass paid here if someone pays another way.</p></div>`;
   h+=`<div class="sec-title">Plans</div><div class="card small muted" style="padding:10px 14px">Free comps never pay. Paid comps buy a pass for each trip before it starts: live scoring, betting and the Calcutta lock from a week before the trip until it's paid. New comps start on Paid.</div>`;
   h+=keys.map(k=>{const b=billOf(k);return `<div class="card"><form data-form="billPlan" data-k="${esc(k)}"><div class="spread"><h3 style="margin:0">${esc(compName(k))}</h3><span class="badge ${b.plan==='paid'?'warn':'live'}">${b.plan==='paid'?'Paid':'Free'}</span></div>
     <div class="chips" style="margin:10px 0">${[['free','Free'],['paid','Paid']].map(([v,l])=>`<label class="chip ${b.plan===v?'on':''}" style="cursor:pointer"><input type="radio" name="plan" value="${v}" ${b.plan===v?'checked':''} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`).join('')}</div>
@@ -2105,9 +2105,9 @@ function ownerChargesHtml(){const pay=billPay();const keys=['main',...Object.key
   if(b.plan!=='paid')h+=`<div class="card small muted">${esc(compName(COMP))} is on the Free plan.</div>`;
   else if(!ts.length)h+=`<div class="card small muted">No trips yet.</div>`;
   else h+=`<div class="card flush list">${ts.map(t=>{const st=passState(t);const x=b.passes[t.id];const c=t.passClaim;
-    return `<div class="item"><div class="grow"><div class="name">${esc(t.name)}</div><div class="tiny muted">${t.start?esc(fmtDate(t.start))+' · ':''}${st==='paid'?`✅ Paid ${money(x.amount||0)}${S.players[x.paidBy]?' by '+esc(short(x.paidBy)):''}`:st==='first'?'🎁 First trip free':st==='claimed'?`⏳ ${esc(c.name||'The organiser')} says they paid ${money(c.amount||0)}`:`Due: ${money(passAmount(t))}`}</div></div>
+    return `<div class="item"><div class="grow"><div class="name">${esc(t.name)}</div><div class="tiny muted">${t.start?esc(fmtDate(t.start))+' · ':''}${st==='paid'?`✅ Paid ${money(x.amount||0)}${x.method==='card'?' by card':''}${S.players[x.paidBy]?' by '+esc(short(x.paidBy)):x.email&&x.method==='card'?' ('+esc(x.email)+')':''}`:st==='first'?'🎁 First trip free':st==='claimed'?`⏳ ${esc(c.name||'The organiser')} says they paid ${money(c.amount||0)}`:`Due: ${money(passAmount(t))}`}</div></div>
     ${st==='paid'?`<button class="btn sm ghost" data-act="passUndo" data-v="${t.id}">Undo</button>`:st==='first'?'':`<button class="btn sm ${st==='claimed'?'':'sec'}" data-act="passMark" data-v="${t.id}">Mark paid</button>`}</div>`}).join('')}</div>`;
-  return h+`<p class="tiny muted" style="margin:6px 4px 0">To see another comp's trips, switch to that comp. You'll get a notification when an organiser says they've paid.</p>`}
+  return h+`<p class="tiny muted" style="margin:6px 4px 0">To see another comp's trips, switch to that comp. You'll get a notification when a pass is paid by card. Card payments unlock the trip by themselves. If one was paid but has no golfer, tap Undo and mark it paid to pick who paid.</p>`}
 
 function chatAdminSec(){const A=isAdmin();return subBtns(`<div class="spread" style="margin-bottom:10px"><h2>Chat</h2></div><!--G:roast-->
   <div class="card"><h3>🎤 Roast bot</h3><p class="small muted">Claude posts roasts in the chat after each round, every bet, Calcutta sale and handicap change, plus round reports and profile roasts. Edgy but clean, aimed at golf, bets and handicaps only. Roasts happen by themselves while anyone has the app open, and each one is only posted once. Roasts come from Dave's wife's monthly Claude budget, which she may bill you for if your level of golf causes that much roasting.</p>
@@ -4930,6 +4930,21 @@ FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change
   const d={...cur,plan:fd.get('plan')==='paid'?'paid':'free',pp:Math.max(0,Number(fd.get('pp'))||0),cap:Math.max(0,Number(fd.get('cap'))||0),firstFree:!!fd.get('firstFree'),...(fd.has('claudePayer')?{claudePayer:String(fd.get('claudePayer')||'')}:{})};
   try{await billPut(k,d);toast(`${compName(k)}: ${d.plan==='paid'?'Paid, '+money(d.pp)+' a golfer':'Free'+(d.claudePayer?', Claude split across each trip':'')}`);if(k===COMP)setTimeout(()=>{chargeAt={};chargeSync(curTrip(),true)},800)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.passOpen=()=>{UI.tab='settings';if(isAdmin()||IS_OWNER)UI.setTab='admintab';else{UI.setTab='golf';UI.tmView='details'}render();setTimeout(()=>{const c=document.getElementById('passCard');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},200)};
+let PASS_PAYING=false;
+ACT.passPay=async()=>{const t=curTrip();if(!t||PASS_PAYING)return;if(MODE!=='live')return toast('Card payments work in the live app');
+  PASS_PAYING=true;render();let why='';
+  try{const r=await window.ClubhouseSupabase.functions.invoke('checkout',{body:{prefix:CP,trip:t.id}});
+    if(r&&r.data&&r.data.url){try{localStorage.setItem('clubhouse-paying',JSON.stringify({c:COMP,t:t.id,ts:Date.now()}))}catch(e){}location.href=r.data.url;return}
+    let code='';try{const j=r&&r.error&&r.error.context&&await r.error.context.json();code=j&&j.code||''}catch(e){}
+    why={not_set_up:'Card payments aren\'t switched on yet. Ask the owner',already_paid:'This trip is already paid',free_plan:'This comp is on the Free plan, so there\'s nothing to pay',not_your_comp:'Only members of this comp can pay for it',too_small:'The amount is too small for a card payment',signin:'Sign in again, then try'}[code]||'The payment page didn\'t open. Try again in a minute'}
+  catch(e){why='The payment page didn\'t open. Try again in a minute'}
+  PASS_PAYING=false;render();toast(why)};
+/* Back from Stripe's page */
+const PASS_RET=(()=>{try{const u=new URL(location.href);const v=u.searchParams.get('pass');if(v){u.searchParams.delete('pass');history.replaceState(null,'',u.pathname+u.search+u.hash)}return v}catch(e){return null}})();
+let PASS_RET_DONE=false;
+function passReturn(){if(PASS_RET_DONE||!PASS_RET||MODE!=='live')return;PASS_RET_DONE=true;try{localStorage.removeItem('clubhouse-paying')}catch(e){}
+  if(PASS_RET==='ok'){openModal(mHead('🎉 Thanks, you\'re paid')+`<p class="small" style="margin-top:0">Stripe has your payment. The trip unlocks in a few seconds, and the pass is added to the trip's expenses so everyone chips in.</p><p class="tiny muted">Your receipt is on its way by email.</p><button class="btn block" data-act="close">Great</button>`)}
+  else toast('Payment cancelled. Nothing was charged')}
 ACT.passClaim=()=>{const t=curTrip();if(!t||!passOrg())return;const amt=passAmount(t);askYes(`Have you paid ${money(amt)} for the ${t.name} trip pass?`,async()=>{
   await saveTrip(t,{passClaim:{uid:uid||null,by:UI.me||null,name:UI.me&&S.players[UI.me]?pname(UI.me):'',amount:amt,ts:Date.now()}});toast('Thanks. The owner has been told');
   try{if(MODE==='live')window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'pass',prefix:CP,trip:t.id,event:'claim'}}).catch(()=>{})}catch(e){}},'I\'ve paid')};
