@@ -12,7 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { formEncode, passAmount, planOf } from "../_shared/stripe.ts";
 
-const APP = "https://wheatleys-space.github.io/Clubhouse/";
+const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
 const TRIP = /^[A-Za-z0-9_-]{1,80}$/;
 

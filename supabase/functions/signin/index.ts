@@ -26,7 +26,7 @@ import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_share
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
-const APP = "https://wheatleys-space.github.io/Clubhouse/";
+const APP = "https://theclubhousegolfweekend.com/";
 const CODE = /^[a-z0-9]{1,24}$/;
 const WHERE = "Settings › Admin › Roles › Access";
 

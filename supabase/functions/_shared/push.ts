@@ -3,7 +3,7 @@
 // handle them.
 import webpush from "npm:web-push@3.6.7";
 
-const SUBJECT = "https://wheatleys-space.github.io/Clubhouse/";
+const SUBJECT = "https://theclubhousegolfweekend.com/";
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;

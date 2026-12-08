@@ -16,7 +16,7 @@ import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { claim, ownerUids, prefsFor, sendTo, vapidKeys } from "../_shared/push.ts";
 import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_shared/email.ts";
 
-const APP = "https://wheatleys-space.github.io/Clubhouse/";
+const APP = "https://theclubhousegolfweekend.com/";
 // What people get unless they change it in the app.
 const DEFAULTS: Record<string, boolean> = { todos: true, alerts: true, news: true, roasts: true, chat: false };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
