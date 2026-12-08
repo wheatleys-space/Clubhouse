@@ -368,7 +368,7 @@ let seenTimer=null;const seenPend={};
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
   if(SYNCED_KEYS.has(k)&&typeof UI!=='undefined'&&UI.me&&S.players&&S.players[UI.me]){const me=UI.me;const doc=(S.seen||{})[me]||{};S.seen=S.seen||{};S.seen[me]={...doc,p:{...(doc.p||{}),[k]:v}};seenPend[me]=1;
     clearTimeout(seenTimer);seenTimer=setTimeout(()=>{Object.keys(seenPend).forEach(pid=>{delete seenPend[pid];const d=S.seen[pid];if(d)put('seen',pid,{...d,ts:Date.now()})})},600)}}
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2800)}
+function toast(m,ms){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',ms||2800)}
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtDate=d=>{if(!d)return '';const x=new Date(d+'T00:00');return x.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})};
 const fmtDateY=d=>{if(!d)return '';const x=new Date(d+'T00:00');return x.toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})};
@@ -4935,10 +4935,10 @@ ACT.passPay=async()=>{const t=curTrip();if(!t||PASS_PAYING)return;if(MODE!=='liv
   PASS_PAYING=true;render();let why='';
   try{const r=await window.ClubhouseSupabase.functions.invoke('checkout',{body:{prefix:CP,trip:t.id}});
     if(r&&r.data&&r.data.url){try{localStorage.setItem('clubhouse-paying',JSON.stringify({c:COMP,t:t.id,ts:Date.now()}))}catch(e){}location.href=r.data.url;return}
-    let code='';try{const j=r&&r.error&&r.error.context&&await r.error.context.json();code=j&&j.code||''}catch(e){}
-    why={not_set_up:'Card payments aren\'t switched on yet. Ask the owner',already_paid:'This trip is already paid',free_plan:'This comp is on the Free plan, so there\'s nothing to pay',not_your_comp:'Only members of this comp can pay for it',too_small:'The amount is too small for a card payment',signin:'Sign in again, then try'}[code]||'The payment page didn\'t open. Try again in a minute'}
-  catch(e){why='The payment page didn\'t open. Try again in a minute'}
-  PASS_PAYING=false;render();toast(why)};
+    let code='',det='';try{const j=r&&r.error&&r.error.context&&await r.error.context.json();code=j&&j.code||'';det=j&&j.detail||''}catch(e){det=String(r&&r.error&&r.error.message||'').slice(0,120)}
+    why={not_set_up:'Card payments aren\'t switched on yet. Ask the owner',already_paid:'This trip is already paid',free_plan:'This comp is on the Free plan, so there\'s nothing to pay',not_your_comp:'Only members of this comp can pay for it',too_small:'The amount is too small for a card payment',signin:'Sign in again, then try'}[code]||('The payment page didn\'t open ('+(code||'no reply')+(det?': '+det:'')+')')}
+  catch(e){why='The payment page didn\'t open ('+String(e&&e.message||e).slice(0,120)+')'}
+  PASS_PAYING=false;render();toast(why,9000)};
 /* Back from Stripe's page */
 const PASS_RET=(()=>{try{const u=new URL(location.href);const v=u.searchParams.get('pass');if(v){u.searchParams.delete('pass');history.replaceState(null,'',u.pathname+u.search+u.hash)}return v}catch(e){return null}})();
 let PASS_RET_DONE=false;
