@@ -877,7 +877,7 @@ async function page(live, noSession) {
     cs.querySelector('input').value = 'zzqx'; csRender(cs); const miss = /No match yet/.test(cs.innerHTML);
     CS_CACHE['bonv'] = [{ name: 'Bonville Library Test', rating: 72, slope: 130, par: [4, 4, 3], si: [1, 2, 3] }]; cs.querySelector('input').value = 'bonv'; csRender(cs); const lib = /From the Clubhouse course library/.test(cs.innerHTML) && /<b>Bonv<\/b>/.test(cs.innerHTML);
     f.remove(); if (hadC) S.courses.zz_cs = hadC; else delete S.courses.zz_cs;
-    return /Get .* going/.test(card) && st.length === 6 && /data-act="setupHide"/.test(card) && !!hit && miss && lib && csHit('The Lakes Golf Club', ['golf', 'lakes']) && !csHit('The Lakes', ['bonv']); }), 'New comp checklist, and course search: any case, words in any order, plus the course library');
+    return /Get .* going/.test(card) && st.filter(x => !x[4]).length === 6 && /data-act="setupHide"/.test(card) && !!hit && miss && lib && csHit('The Lakes Golf Club', ['golf', 'lakes']) && !csHit('The Lakes', ['bonv']); }), 'New comp checklist, and course search: any case, words in any order, plus the course library');
 
   ok(await pg.evaluate(() => { const was = COMPS; const c0 = compsAll().main; COMPS = { ...COMPS, main: { name: 'Manly Masters', code: 'k2x9' } }; const a = inviteCode('main'); COMPS = was;
     const u = window.CLUBHOUSE_BLOB_URL ? window.CLUBHOUSE_BLOB_URL('https://x.test/a.jpg') : 'https://x.test/a.jpg';
@@ -892,6 +892,8 @@ async function page(live, noSession) {
     return sent && sent[0] === 'checkout' && sent[1].trip === t.id && sent[1].prefix === CP && /switched on/.test(msg) && after === false; }), 'Trip passes: Pay by card asks the checkout function for a Stripe page and explains when it can\'t');
   ok(await pg.evaluate(() => { const om = window.isMgr; window.isMgr = () => true; const h = adminSec(); window.isMgr = () => false; const h2 = adminSec(); window.isMgr = om;
     return /data-act="newTrip"[^>]*><span class="ic">⛳<\/span><span>New weekend/.test(h) && !/data-act="newTrip"/.test(h2); }), 'Settings › Admin has a New weekend button for organisers');
+  ok(await pg.evaluate(() => { const st = setupSteps(); const im = st.find(x => x[0] === 'import'); const h = setupCard(true);
+    return im && im[4] === true && /Load your past results/.test(h) && /Optional/.test(h) && /of 6 done/.test(h); }), 'New comp checklist: loading past results is an optional step that does not count towards done');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
