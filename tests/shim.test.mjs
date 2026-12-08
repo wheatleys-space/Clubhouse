@@ -890,6 +890,8 @@ async function page(live, noSession) {
     await ACT.passPay(); const after = PASS_PAYING;
     window.ClubhouseSupabase = sb; window.billOf = ob; window.firstTripId = of; window.toast = ot;
     return sent && sent[0] === 'checkout' && sent[1].trip === t.id && sent[1].prefix === CP && /switched on/.test(msg) && after === false; }), 'Trip passes: Pay by card asks the checkout function for a Stripe page and explains when it can\'t');
+  ok(await pg.evaluate(() => { const om = window.isMgr; window.isMgr = () => true; const h = adminSec(); window.isMgr = () => false; const h2 = adminSec(); window.isMgr = om;
+    return /data-act="newTrip"[^>]*><span class="ic">⛳<\/span><span>New weekend/.test(h) && !/data-act="newTrip"/.test(h2); }), 'Settings › Admin has a New weekend button for organisers');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
