@@ -3255,6 +3255,17 @@ function lastRoundHtml(pid){let best=null;
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[[x.ags,'adj. gross'],...(par?[[cnt.e,'eagles+'],[cnt.b,'birdies'],[cnt.p,'pars'],[cnt.bo,'bogeys'],[cnt.d,'doubles+']]:[]),[r1(x.rating)+' / '+x.slope,'rating / slope']].map(([v,l])=>tile(v,l)).join('')}</div>
     ${hs?`<div style="overflow-x:auto;margin-top:10px"><table style="font-size:12px"><tbody>${[[0,9],[9,18]].map(([a,b])=>`<tr><td class="muted">Hole</td>${x.holes.slice(a,b).map((_,i)=>`<td class="num">${a+i+1}</td>`).join('')}</tr>${par?`<tr><td class="muted">Par</td>${par.slice(a,b).map(v=>`<td class="num muted">${v}</td>`).join('')}</tr>`:''}<tr><td><b>Score</b></td>${x.holes.slice(a,b).map((v,i)=>`<td class="num"><b>${v}</b></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}<p class="tiny muted" style="margin:6px 0 0">${hs?'From a historic round, so there are no putts, fairways or greens.':'Only the total was entered for this historic round, so there\'s no card.'}</p></div>`;
   return h}
+/* A golfer's trip finishes, newest first. Real trips use the final leaderboard; trips with only
+   recorded results (Hall of Fame) count when they were champion, runner-up or last. */
+function lastFinishes(pid,n){const out=[];
+  try{tripsSorted().filter(tt=>tripComplete(tt)&&rounds(tt).length&&tripPlayers(tt).includes(pid)).forEach(tt=>{const lb=leaderboard(tt,rounds(tt).map(x=>x.id));const q=lb.filter(x=>!x.dnq&&x.holes);const r=q.find(x=>x.pid===pid);
+      if(r)out.push({pos:r.pos,n:q.length,name:tt.name,start:tt.start||'',id:tt.id})})}catch(e){}
+  try{pastOnlyTrips().forEach(vt=>{const h=vt.h||{};const fld=new Set(Object.values(S.hrounds||{}).filter(x=>{const q=hrTripOf(x);return q&&q.id===vt.id}).map(x=>x.pid));const nn=fld.size>=3?fld.size:0;
+      const pos=pidByName(h.champion)===pid?1:pidByName(h.runnerUp)===pid?2:pidByName(h.loser)===pid?(nn||'last'):null;if(pos)out.push({pos,n:nn,name:vt.name,start:vt.start,id:vt.id})})}catch(e){}
+  return out.sort((a,b)=>b.start.localeCompare(a.start)).slice(0,n||5)}
+function finishesCard(pid){const fs=lastFinishes(pid,5);if(!fs.length)return '';
+  const lbl=f=>f.pos==='last'?'Last':`${ord(f.pos)}${f.n?'/'+f.n:''}`;const nm=f=>{const y=String(f.start).slice(0,4);return esc(f.name)+(y&&!String(f.name).includes(y)?' '+esc(monYr(f.start)):'')};
+  return `<div class="card"><h3>Last ${fs.length} finish${fs.length===1?'':'es'}</h3><div class="list">${fs.map(f=>`<div class="item" style="padding:6px 0"><b style="width:84px;flex:none;white-space:nowrap;${f.pos===1?'color:var(--gold,#b8860b)':''}">${f.pos===1?'🏆 ':''}${lbl(f)}</b><div class="grow small">${nm(f)}</div></div>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Newest first. Position / number of golfers.</p></div>`}
 function profileBody(pid){
   const t=curTrip();
   const recs=roundRecords(pid);const x=t?hiFor(pid,t):{};const ser=indexSeries(pid);
@@ -3268,6 +3279,7 @@ function profileBody(pid){
   h+=`<div class="stat"><div><b>${fm??'–'}</b><span>Form (last 5)</span></div><div><b>${trend==null?'–':(trend>0?'+':'')+trend}</b><span>vs career</span></div><div title="${cons==null?'Needs 5 rounds with points':nIn+' of '+ptsL.length+' rounds within 4 points of their average'}"><b>${cons==null?'–':cons+'%'}</b><span>Consistency</span></div></div>`;
   h+=`<p class="tiny muted" style="margin:-4px 4px 10px">Consistency: ${cons==null?`the share of rounds within 4 points of their average, once they have 5 rounds with points (${ptsL.length} so far)`:`<b>${nIn} of ${ptsL.length}</b> rounds within 4 points of their ${r1(mean)} average`}. Higher means steadier.</p>`;
   h+=profileRoastCard(pid);
+  h+=finishesCard(pid);
   h+=`<!--G:hcp--><div class="card"><h3>Handicap history</h3><p class="tiny muted" style="margin-top:0">Trip index calculated WHS-style after each round, and each round's score differential. Lower is better.</p>`+
     lineChart([{name:'Trip index',color:C1,line:true,pts:ser.map(s=>({x:new Date(s.date+'T00:00').getTime(),y:s.v,tip:fmtDateY(s.date)+': index '+fHI(s.v)}))},
       {name:'Round differential',color:C2,line:false,pts:recs.filter(r=>r.date).map(r=>({x:new Date(r.date+'T00:00').getTime(),y:r.d,tip:fmtDateY(r.date)+' · '+r.src+': differential '+r.d}))}],{label:'Handicap history'})+`</div>`;

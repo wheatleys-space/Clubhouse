@@ -905,6 +905,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const c = cfg(); const ps = Object.keys(S.players); const old = c.roles; c.roles = { ...(old || {}), poker: [ps[0]], admin: [ps[1] || ps[0]] };
     const h = contactStrip(['poker']); const none = contactStrip(['nosuchrole']); const two = contactStrip(['admin', 'poker']); c.roles = old;
     return /Poker manager:/.test(h) && h.includes(pname(ps[0])) && /data-act="profile"/.test(h) && none === '' && /Admin/.test(two) && /Poker manager/.test(two); }), 'Key contacts: each page shows who holds the role that runs it');
+  ok(await pg.evaluate(() => { const lf = window.lastFinishes; window.lastFinishes = () => [{ pos: 5, n: 12, name: 'Mornington', start: '2025-03-14' }, { pos: 4, n: 11, name: 'Port Stephens Aug 2024', start: '2024-08-09' }, { pos: 'last', n: 0, name: 'Bonville Mar 2016', start: '2016-03-18' }];
+    const h = finishesCard(Object.keys(S.players)[0]); window.lastFinishes = lf; const real = lastFinishes(Object.keys(S.players)[0], 5);
+    return /Last 3 finishes/.test(h) && /5th\/12/.test(h) && /Mornington Mar 2025/.test(h) && /4th\/11/.test(h) && !/Aug 2024 Aug 2024/.test(h) && />Last</.test(h) && h.indexOf('Mornington') < h.indexOf('Port Stephens') && Array.isArray(real) && real.length <= 5; }), 'Form guide: last 5 finishes, newest first, as position/field');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
