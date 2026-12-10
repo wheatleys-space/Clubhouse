@@ -759,7 +759,7 @@ function isCommittee(){if(PEEK)return true;const l=roleList('committee');return 
 function isGolfPro(){if(PEEK)return true;const l=roleList('golfpro');return l.length?(!!UI.me&&l.includes(UI.me)):isGTM()}
 function isMgr(){if(PEEK)return true;return isAdmin()||(!!UI.me&&roleList('logistics').includes(UI.me))}
 /* Role powers belong to the role holders only. An unfilled role is open to everyone; admins don't get a back door into filled ones. */
-function can(r){if(r==='admin')return isAdmin();if(PEEK)return true;const l=roleList(r);if(l.length)return !!UI.me&&l.includes(UI.me);return true}
+function can(r){if(r==='admin')return isAdmin();if(PEEK)return true;if(r==='logistics'&&isGTM())return true;const l=roleList(r);if(l.length)return !!UI.me&&l.includes(UI.me);return true}
 function myRoles(){return Object.keys(ROLES).filter(r=>roleList(r).includes(UI.me))}
 /* Permanent roles only (ignores short-term cover), used for the you've-got-a-new-role pop-up. */
 function myPermRoles(){return Object.keys(ROLES).filter(r=>(((cfg().roles||{})[r])||[]).includes(UI.me))}
