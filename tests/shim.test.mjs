@@ -894,6 +894,14 @@ async function page(live, noSession) {
     return /data-act="newTrip"[^>]*><span class="ic">⛳<\/span><span>New weekend/.test(h) && !/data-act="newTrip"/.test(h2); }), 'Settings › Admin has a New weekend button for organisers');
   ok(await pg.evaluate(() => { const st = setupSteps(); const im = st.find(x => x[0] === 'import'); const h = setupCard(true);
     return im && im[4] === true && /Load your past results/.test(h) && /Optional/.test(h) && /of 6 done/.test(h); }), 'New comp checklist: loading past results is an optional step that does not count towards done');
+  ok(await pg.evaluate(() => { const ct = window.curTrip, tp = window.tripPlayers, bs = window.betSplit, ps = window.pokerSplit, cs = window.compSplit, me = UI.me, bv = UI.betView;
+    const pid = Object.keys(S.players)[0]; const t = { id: 'zzbt', name: 'Zed', players: [pid] }; window.curTrip = () => t; UI.me = pid;
+    window.betSplit = () => ({ bets: -12, pBets: 30, calc: 5, pCalc: 7, net: -7, pNet: 37, n: 2, staked: 20, won: 1 }); window.pokerSplit = () => ({ set: 4, proj: 6 }); window.compSplit = () => ({ set: 0, proj: 0 });
+    UI.betView = null; const sum = VIEWS.betting(); UI.betView = 'bets'; const bets = VIEWS.betting(); UI.betView = 'poker'; const pk = VIEWS.betting();
+    window.curTrip = ct; window.betSplit = bs; window.pokerSplit = ps; window.compSplit = cs; UI.me = me; UI.betView = bv;
+    const chips = sum.slice(0, sum.indexOf('</div>'));
+    return chips.indexOf('Summary') > -1 && chips.indexOf('Summary') < chips.indexOf('Calcutta') && /data-v="summary"/.test(chips) && /Total/.test(sum) && /Projected/.test(sum) && !/betBanHide/.test(sum)
+      && /My bets/.test(bets) && /2 bets/.test(bets) && !/>Total</.test(bets) && /My poker/.test(pk) && !/My bets/.test(pk); }), 'Betting: a Summary tab first with all my balances, and each tab shows just its own');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
