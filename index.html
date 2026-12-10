@@ -751,8 +751,8 @@ function isAdmin(){if(TODO_AS)return roleList('admin').includes(UI.me)||(TODO_AS
 /* Trip manager runs the trip. Admins keep override access; with no manager appointed, admins cover it. */
 /* Only the trip manager draws and edits groups. If none is appointed, admins cover it. */
 var PEEK=false,PEEK_BUILD=false;
-/* The trip manager, or an admin/owner (they can always step in, e.g. to fix an old trip's dates). */
-function isGTM(){if(PEEK||isAdmin())return true;const l=roleList('logistics');return !!UI.me&&l.includes(UI.me)}
+/* The trip manager, or an admin (who can always step in, e.g. to fix an old trip's dates). Owners only if they hold the admin role. */
+function isGTM(){if(PEEK||MODE==='local'||isCompCreator()||(!!UI.me&&roleList('admin').includes(UI.me)))return true;const l=roleList('logistics');return !!UI.me&&l.includes(UI.me)}
 /* Committee votes: only appointed committee members. With no committee, the trip manager or an admin decides. */
 function isCommittee(){if(PEEK)return true;const l=roleList('committee');return l.length?(!!UI.me&&l.includes(UI.me)):isMgr()}
 /* Golf pro: trip format, round formats, prizes, rounds not played. With no golf pro appointed, the trip manager covers it. */
