@@ -907,7 +907,11 @@ async function page(live, noSession) {
     return /Poker manager:/.test(h) && h.includes(pname(ps[0])) && /data-act="profile"/.test(h) && none === '' && /Admin/.test(two) && /Poker manager/.test(two); }), 'Key contacts: each page shows who holds the role that runs it');
   ok(await pg.evaluate(() => { const lf = window.lastFinishes; window.lastFinishes = () => [{ pos: 5, n: 12, name: 'Mornington', start: '2025-03-14' }, { pos: 4, n: 11, name: 'Port Stephens Aug 2024', start: '2024-08-09' }, { pos: 'last', n: 0, name: 'Bonville Mar 2016', start: '2016-03-18' }];
     const h = finishesCard(Object.keys(S.players)[0]); window.lastFinishes = lf; const real = lastFinishes(Object.keys(S.players)[0], 5);
-    return /Last 3 finishes/.test(h) && /5th\/12/.test(h) && /Mornington Mar 2025/.test(h) && /4th\/11/.test(h) && !/Aug 2024 Aug 2024/.test(h) && />Last</.test(h) && h.indexOf('Mornington') < h.indexOf('Port Stephens') && Array.isArray(real) && real.length <= 5; }), 'Form guide: last 5 finishes, newest first, as position/field');
+    return /Last 3 finishes/.test(h) && /5th <span[^>]*>out of 12/.test(h) && /Mornington Mar 2025/.test(h) && /4th <span[^>]*>out of 11/.test(h) && !/Aug 2024 Aug 2024/.test(h) && />Last</.test(h) && h.indexOf('Mornington') < h.indexOf('Port Stephens') && Array.isArray(real) && real.length <= 5; }), 'Form guide: last 5 finishes, newest first, as position/field');
+  ok(await pg.evaluate(() => { const pid = Object.keys(S.players)[0]; const had = S.social.zzsf; const sig0 = roastSig(pid);
+    S.social.zzsf = { pid, course: 'Long Reef', date: '2026-11-02', gross: 82, rating: 70, slope: 120, par: 72, pts: 41, ts: Date.now() };
+    const f = playerFacts(pid, curTrip()); const sig1 = roastSig(pid); const adv = advicePrompt(curTrip(), pid); if (had) S.social.zzsf = had; else delete S.social.zzsf;
+    return /Social rounds away from the trips/.test(f) && /Long Reef Nov 2026: 41 pts/.test(f) && sig0 !== sig1 && /Long Reef/.test(adv); }), 'Roasts and pre-trip tips include social rounds, and refresh when one is added');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

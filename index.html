@@ -1914,10 +1914,15 @@ function roundStats(t,rid){const out=[];const rows=tripPlayers(t).map(pid=>({pid
     if(ph>=20&&b)sur.push(`${nk(x.pid)} went under par ${b.v} time${b.v>1?'s':''} off a ${ph}`)});
   if(sur.length)out.push('surprising for their handicap: '+sur.join('; '));
   return out.length?'Stats: '+out.join('; ')+'.':''}
+/* Social rounds (played outside trips) for roasts and tips: the latest few, and how their social index compares. */
+function socialFacts(pid,t){let rs=[];try{rs=socialRecords(pid)}catch(e){}if(!rs.length)return '';
+  const pts=rs.slice(0,5).map(r=>{const p=socialPts(pid,r).pts;const fl=socialFlag(p);return `${r.src} ${monYr(r.date)||''}: ${p!=null?p+' pts':'gross '+r.gross}${fl?' ('+fl[1].toLowerCase()+')':''}`.replace(/\s+:/,':')});
+  let cmp='';try{const si=socialIndex(pid).hi;const cur=t?hiFor(pid,t).hi:null;if(si!=null&&cur!=null){const d=r1(si-cur);cmp=` Index from all rounds incl. social: ${fHI(si)} vs trip handicap ${fHI(cur)}${Math.abs(d)>=1?` (${d<0?'playing better than their handicap off the trip, a sandbagging suspect':'playing worse socially'})`:''}.`}}catch(e){}
+  return ` Social rounds away from the trips (${rs.length}, newest first): ${pts.join('; ')}.${cmp}`}
 function playerFacts(pid,t){const f=formOf(pid);const recs=roundRecords(pid).filter(r=>r.pts!=null);const x=t?hiFor(pid,t):{};const wins=Object.values(S.honours).filter(h=>pidByName(h.champion)===pid).length+tripsSorted().filter(tt=>tripComplete(tt)&&rounds(tt).length&&leaderboard(tt,rounds(tt).map(r=>r.id))[0]?.pid===pid).length;
   const lp=tripsSorted().filter(tt=>tripComplete(tt)&&lastPlace(tt)?.pid===pid).length+Object.values(S.honours).filter(h=>pidByName(h.loser)===pid).length;
   const best=recs.length?Math.max(...recs.map(r=>r.pts)):null,worst=recs.length?Math.min(...recs.map(r=>r.pts)):null;
-  return `${nk(pid)}: handicap ${fHI(x.hi)}, ${recs.length} rounds on record, form ${f??'n/a'} pts (last 5), best ${best??'n/a'}, worst ${worst??'n/a'}, titles ${wins}, wooden spoons ${lp}.`}
+  return `${nk(pid)}: handicap ${fHI(x.hi)}, ${recs.length} rounds on record, form ${f??'n/a'} pts (last 5), best ${best??'n/a'}, worst ${worst??'n/a'}, titles ${wins}, wooden spoons ${lp}.`+socialFacts(pid,t)}
 function roastEvents(t){
   const ev=[];if(!t)return ev;
   rounds(t).forEach(rd=>{if(roundComplete(t,rd.id))ev.push({key:'round_'+t.id+'_'+rd.id,what:`${rd.name} at ${rd.courseName||'the course'} has just finished.`,facts:[lbFacts(t,[rd.id],rd.name),roundStats(t,rd.id),rounds(t).length>1?lbFacts(t,rounds(t).map(r=>r.id),'Trip so far'):''].filter(Boolean).join(' ')})});
@@ -3133,7 +3138,7 @@ VIEWS.analysis=()=>{
 };
 
 /* ---------- Player roast on the form page (refreshes when new rounds land) ---------- */
-function roastSig(pid){const hs=holeStats(pid).hr;const r=roundRecords(pid).filter(x=>x.pts!=null).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const c=careerWS(pid);return hs+'|'+r.length+'|'+(r.length?r[r.length-1].date+':'+r[r.length-1].pts:'')+'|'+c.wins+'|'+c.spoons}
+function roastSig(pid){const hs=holeStats(pid).hr;const r=roundRecords(pid).filter(x=>x.pts!=null).sort((a,b)=>(a.date||'').localeCompare(b.date||''));const c=careerWS(pid);let so='';try{const sr=socialRecords(pid);so=sr.length?'|s'+sr.length+':'+(sr[0].date||'')+':'+sr[0].gross:''}catch(e){}return hs+'|'+r.length+'|'+(r.length?r[r.length-1].date+':'+r[r.length-1].pts:'')+'|'+c.wins+'|'+c.spoons+so}
 const proastBusy=new Set();
 async function ensureProfileRoast(pid){
   if(!SAMPLE||cfg().roastOff===true||proastBusy.has(pid))return;const sig=roastSig(pid);const cur=S.proasts[pid];
@@ -3171,7 +3176,8 @@ function adviceSig(t,pid){const done=rounds(t).filter(r=>roundComplete(t,r.id)).
 function advicePrompt(t,pid){
   const recs=roundRecords(pid).filter(x=>x.pts!=null).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rs=rounds(t);const left=rs.filter(r=>!roundComplete(t,r.id));
-  const atCourse=r=>{const k=String(r.courseName||'').toLowerCase().split(/[\s(–-]/)[0];const a=recs.filter(x=>k&&String(x.src).toLowerCase().includes(k));return a.length?` (has played there ${a.length}x, avg ${r1(sum(a.map(x=>x.pts))/a.length)} pts)`:' (never played there)'};
+  let soc=[];try{soc=socialRecords(pid).map(x=>({src:x.src,pts:socialPts(pid,x).pts})).filter(x=>x.pts!=null)}catch(e){}
+  const atCourse=r=>{const k=String(r.courseName||'').toLowerCase().split(/[\s(–-]/)[0];const a=[...recs,...soc].filter(x=>k&&String(x.src).toLowerCase().includes(k));return a.length?` (has played there ${a.length}x, avg ${r1(sum(a.map(x=>x.pts))/a.length)} pts)`:' (never played there)'};
   let pos='';const lb=leaderboard(t,rs.map(r=>r.id));const me=lb.find(z=>z.pid===pid);if(me&&me.holes)pos=` Currently ${me.tied?'T':''}${ord(me.pos)} of ${lb.length} on ${me.tot} pts.`;
   const facts=playerFacts(pid,t)+(recs.length?` Last rounds: ${recs.slice(-5).map(r=>r.src+' '+r.pts+' pts').join('; ')}.`:'')+statFacts(pid)+pos+(left.length?` Still to play: ${left.map(r=>(r.courseName||r.name)+atCourse(r)).join('; ')}.`:'');
   return ROAST_RULES.replace('Write ONE chat message (1 or 2 sentences, under 230 characters) roasting the event below.','Write roast-style "advice" for this golfer for the trip ahead, 2 or 3 sentences, under 320 characters. Mock their weaknesses with tongue-in-cheek tips. If hole-by-hole data is given (wipes, bunkers, lost balls, putts), use it.')+`\n\nTrip: ${t.name||''}\nGolfer: ${nk(pid)}\nFacts: ${facts}`+chatContext()}
@@ -3264,8 +3270,8 @@ function lastFinishes(pid,n){const out=[];
       const pos=pidByName(h.champion)===pid?1:pidByName(h.runnerUp)===pid?2:pidByName(h.loser)===pid?(nn||'last'):null;if(pos)out.push({pos,n:nn,name:vt.name,start:vt.start,id:vt.id})})}catch(e){}
   return out.sort((a,b)=>b.start.localeCompare(a.start)).slice(0,n||5)}
 function finishesCard(pid){const fs=lastFinishes(pid,5);if(!fs.length)return '';
-  const lbl=f=>f.pos==='last'?'Last':`${ord(f.pos)}${f.n?'/'+f.n:''}`;const nm=f=>{const y=String(f.start).slice(0,4);return esc(f.name)+(y&&!String(f.name).includes(y)?' '+esc(monYr(f.start)):'')};
-  return `<div class="card"><h3>Last ${fs.length} finish${fs.length===1?'':'es'}</h3><div class="list">${fs.map(f=>`<div class="item" style="padding:6px 0"><b style="width:84px;flex:none;white-space:nowrap;${f.pos===1?'color:var(--gold,#b8860b)':''}">${f.pos===1?'🏆 ':''}${lbl(f)}</b><div class="grow small">${nm(f)}</div></div>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Newest first. Position / number of golfers.</p></div>`}
+  const lbl=f=>f.pos==='last'?'Last':`${ord(f.pos)}${f.n?' <span style="font-weight:500">out of '+f.n+'</span>':''}`;const nm=f=>{const y=String(f.start).slice(0,4);return esc(f.name)+(y&&!String(f.name).includes(y)?' '+esc(monYr(f.start)):'')};
+  return `<div class="card"><h3>Last ${fs.length} finish${fs.length===1?'':'es'}</h3><div class="list">${fs.map(f=>`<div class="item" style="padding:6px 0"><b style="width:110px;flex:none;white-space:nowrap;${f.pos===1?'color:var(--gold,#b8860b)':''}">${f.pos===1?'🏆 ':''}${lbl(f)}</b><div class="grow small">${nm(f)}</div></div>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Newest first.</p></div>`}
 function profileBody(pid){
   const t=curTrip();
   const recs=roundRecords(pid);const x=t?hiFor(pid,t):{};const ser=indexSeries(pid);
