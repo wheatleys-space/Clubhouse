@@ -902,6 +902,9 @@ async function page(live, noSession) {
     const chips = sum.slice(0, sum.indexOf('</div>'));
     return chips.indexOf('Summary') > -1 && chips.indexOf('Summary') < chips.indexOf('Calcutta') && /data-v="summary"/.test(chips) && /Total/.test(sum) && /Projected/.test(sum) && !/betBanHide/.test(sum)
       && /My bets/.test(bets) && /2 bets/.test(bets) && /YOU LOSE MORE/.test(bets) && /YOU LOSE MORE/.test(pk) && !/>Total</.test(bets) && /My poker/.test(pk) && !/My bets/.test(pk); }), 'Betting: a Summary tab first with all my balances, and each tab shows just its own');
+  ok(await pg.evaluate(() => { const c = cfg(); const ps = Object.keys(S.players); const old = c.roles; c.roles = { ...(old || {}), poker: [ps[0]], admin: [ps[1] || ps[0]] };
+    const h = contactStrip(['poker']); const none = contactStrip(['nosuchrole']); const two = contactStrip(['admin', 'poker']); c.roles = old;
+    return /Poker manager:/.test(h) && h.includes(pname(ps[0])) && /data-act="profile"/.test(h) && none === '' && /Admin/.test(two) && /Poker manager/.test(two); }), 'Key contacts: each page shows who holds the role that runs it');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

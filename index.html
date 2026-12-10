@@ -1879,7 +1879,7 @@ VIEWS.betSummary=()=>{const t=curTrip();if(!t)return noTrip();const b=myBetBanne
 VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'calcutta'),bets:feat(t,'bets'),poker:true,comps:feat(t,'ntp')||feat(t,'ld'),kitty:feat(t,'kitty'),board:true};
   let v=['summary','calcutta','board','poker','comps','kitty','bets'].includes(UI.betView)?UI.betView:'summary';if(!on[v])v='summary';
   const c=(k,l)=>on[k]?`<button class="chip ${v===k?'on':''}" data-act="betView" data-v="${k}">${l}</button>`:'';
-  return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Kitty')}${c('board','📊 Leaders')}</div>`+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
+  return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Kitty')}${c('board','📊 Leaders')}</div>`+contactStrip({calcutta:['calcutta'],bets:['bookie'],poker:['poker'],comps:['golfpro'],kitty:['admin']}[v]||[])+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
 /* ---------- Chat ---------- */
 const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts).sort((a,b)=>a.ts-b.ts);
 function lastRead(){return lsGet('clubhouse-read',0)}
@@ -2333,7 +2333,11 @@ VIEWS.leaderboard=()=>{
 /* ---------- Me (personal home) ---------- */
 function meNextRound(t){if(!t||tripComplete(t))return null;const me=UI.me;return rounds(t).find(r=>!roundComplete(t,r.id)&&!notPlayed(t,r.id,me))||null}
 function daysUntil(d){if(!d)return null;const a=new Date(todayStr()+'T00:00'),b=new Date(d+'T00:00');return Math.round((b-a)/864e5)}
-VIEWS.board=()=>compBar()+boardInner();
+/* Who to ask on this page: the people holding the role(s) that run it. Tap a name for their profile. */
+function contactStrip(roles){if(!curTrip())return '';const rows=roles.map(r=>{const ps=roleList(r);if(!ps.length||!ROLES[r])return '';
+    const cov=roleCover(r);return `<span style="white-space:nowrap"><span class="muted">${esc(ROLES[r].name)}${ps.length>1&&!cov?'s':''}:</span> <b>${ps.map(p=>pLink(p,esc(pname(p)))).join(', ')}</b>${cov?' <span class="tiny muted">(covering)</span>':''}</span>`}).filter(Boolean);
+  return rows.length?`<div class="card small" style="padding:8px 12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline"><span title="Key contacts">📞</span>${rows.join('')}</div>`:''}
+VIEWS.board=()=>compBar()+(UI.tab==='board'?contactStrip(['admin','logistics']):'')+boardInner();
 function meHideBar(k,label,link){const hid=!!lsGet('clubhouse-hide-'+k,false);return `<div class="sec-title spread" style="display:flex;align-items:center"><span>${label}</span><span style="text-transform:none;letter-spacing:0;font-weight:600">${!hid&&link?`<a href="#" data-act="goMore" data-v="${link}" class="small" style="margin-right:12px">See all ›</a>`:''}<a href="#" data-act="meHide" data-v="${k}" class="small muted">${hid?'Show':'Hide'}</a></span></div>`}
 function meWxCard(t){const hid=!!lsGet('clubhouse-hide-wx',false);let h=meHideBar('wx','Weather','weather');if(hid)return h;const w=wxCard(t,true);
   return h+(w||`<a href="#" data-act="goMore" data-v="weather" class="card" style="display:block;text-decoration:none;text-align:center;color:#3b2a00;background:linear-gradient(180deg,#8fd0ff 0%,#bfe6ff 60%,#ffeab0 100%);border:0;padding:16px 12px"><div style="font-size:30px;line-height:1">☀️</div><div style="font-weight:900;font-size:16px;margin-top:6px">Weather for ${esc(wxPlaceName(t))} will be available from a week out</div><div style="font-family:Georgia,serif;font-weight:700;font-size:15px;margin-top:4px">but the sun always shines at the ${esc(compName(COMP))}</div></a>`)}
@@ -2729,14 +2733,14 @@ VIEWS.score=()=>{
   const t=curTrip();if(!t)return noTrip();
   const gv=['groups','hcp','leaderboard','analysis','records','social','gaids'].includes(UI.golfView)?UI.golfView:'scores';const gc=(k,l,x)=>`<button class="chip ${gv===k?'on':''}" data-act="golfView" data-v="${k}">${l}${x||''}</button>`;
   const gtab=`<div class="golfnav g4">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}</div>`;
-  if(UI.golfView==='groups')return gtab+VIEWS.groups();
-  if(UI.golfView==='hcp')return gtab+VIEWS.handicaps();
-  if(UI.golfView==='leaderboard')return gtab+VIEWS.leaderboard();
+  if(UI.golfView==='groups')return gtab+contactStrip(['logistics'])+VIEWS.groups();
+  if(UI.golfView==='hcp')return gtab+contactStrip(['committee'])+VIEWS.handicaps();
+  if(UI.golfView==='leaderboard')return gtab+contactStrip(['golfpro'])+VIEWS.leaderboard();
   if(UI.golfView==='social')return gtab+VIEWS.social();
   if(UI.golfView==='gaids')return gtab+gaIdList(t);
   if(UI.golfView==='analysis')return gtab+VIEWS.analysis();
   if(UI.golfView==='records')return gtab+VIEWS.records();
-  return gtab+scoreInner(t)};
+  return gtab+contactStrip(['golfpro'])+scoreInner(t)};
 /* ---------- Round stats: the whole field for one round ----------
    Uses what's on the cards: scores, putts, fairways, bunkers and lost balls. A pick-up counts as a double bogey or worse. */
 /* One golfer's stats for one round (null if no hole-by-hole scores). */
@@ -2995,7 +2999,7 @@ VIEWS.money=()=>{
   const {b,parts,calcFinal}=balances(t,false);const withPending=balances(t,true).b;const tr=settle(withPending);
   const ex=expensesFor(t);const pays=paymentsFor(t);const finFilled=roleList('finance').length>0;
   const pendPays=pays.filter(p=>payStatus(p)==='pending');const pendEx=ex.filter(e=>expStatus(e)==='pending');
-  let h=`<div class="row" style="margin-bottom:12px"><button class="btn grow" data-act="addExpense">＋ Add expense</button></div>`;
+  let h=contactStrip(['finance'])+`<div class="row" style="margin-bottom:12px"><button class="btn grow" data-act="addExpense">＋ Add expense</button></div>`;
   if(pendPays.length&&!booksLocked(t)){h+=`<!--G:settle--><div class="sec-title">Awaiting confirmation</div><div class="card flush list">`+pendPays.map(p=>{const canConfirm=p.to===UI.me||can('finance')&&finFilled||isMgr();return `<div class="item"><div class="grow"><b>${esc(short(p.from))}</b> says they paid <b>${esc(short(p.to))}</b><div class="tiny muted">${p.ts?esc(stamp(p.ts))+' · ':''}${p.to===UI.me?'Did you receive it?':'Waiting for '+esc(short(p.to))+' to confirm'}</div></div><div class="amt">${money(p.amount)}</div>${canConfirm?`<div class="row" style="flex-direction:column;gap:4px"><button class="btn sm" data-act="confirmPay" data-v="${p.id}">Received</button><button class="btn sm sec" data-act="disputePay" data-v="${p.id}">Not yet</button></div>`:''}</div>`}).join('')+`</div>`}
   if(pendEx.length){const ok=can('finance');h+=`<!--G:exp--><div class="sec-title">Expenses awaiting approval</div><div class="card flush list">`+pendEx.map(e=>`<div class="item"><div class="grow"><div class="name">${expEmoji(e)} ${esc(e.desc||'Expense')}</div><div class="tiny muted">${esc(expDayLabel(e))} · ${esc(short(e.paidBy))} paid · split ${expSplitLabel(e,t)}${e.ts?' · added '+esc(stamp(e.ts)):''}${ok?'':' · waiting for the financial controller'}</div></div><div class="amt">${money(e.amount)}</div>${ok?`<div class="row" style="flex-direction:column;gap:4px"><button class="btn sm" data-act="approveExp" data-v="${e.id}">Approve</button><button class="btn sm sec" data-act="rejectExp" data-v="${e.id}">Reject</button></div>`:''}</div>`).join('')+`</div>`}
   {const dis=ex.filter(e=>expDisputed(e));if(dis.length)h+=`<!--G:exp--><div class="sec-title">⚠️ Challenged expenses</div><div class="card flush list">`+dis.map(e=>`<div class="item click" data-act="viewExpense" data-v="${e.id}"><div class="grow"><div class="name">${expEmoji(e)} ${esc(e.desc||'Expense')} · ${money(e.amount)}</div><div class="tiny muted">${expChallenges(e).map(([p,c])=>esc(short(p))+': '+esc(c.reason)).join(' · ')}</div></div><span class="muted">›</span></div>`).join('')+`</div>`}
