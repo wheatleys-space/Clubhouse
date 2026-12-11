@@ -956,6 +956,9 @@ async function page(live, noSession) {
     const cs = puttCourses(t); let once = true; if (cs.length) { S.poker.pt_c1 = { type: 'putt', tripId: t.id, name: cs[0].name, course: cs[0].name, courseKey: cs[0].key, stake: 10, entries: [], rounds: [{ players: [], res: {} }], status: 'open', ts: 2 }; const fd = new FormData(); fd.set('course', cs[0].key); fd.set('stake', '10'); ps.forEach(p => fd.append('p', p)); const n0 = puttComps(t).length; FORMS.puttNew(fd); once = puttComps(t).length === n0; delete S.poker.pt_c1; closeModal(); } UI.betView = 'summary'; UI.ptSess = null;
     return (tab && r2 && bb && choice && again && won && led && once) || JSON.stringify({ tab, r2, bb, choice, again, won, led, once }); }); if (r !== true) console.log(r); ok(r === true, 'Putting comp: stake, sunk or missed, buy-backs that go up, putt again when all miss, winner takes the pot; one comp per course; winners in the Hall of Fame; Putting line in Money'); }
   ok(await pg.evaluate(() => ROLES.putting && /Putting comp manager/.test(ROLES.putting.name) && ROLE_DUTIES.putting && ROLE_ROAST.putting), 'There is a putting comp manager role');
+  ok(await pg.evaluate(() => { const real = S.trips.tc; const me = tripPlayers(real)[0]; const soc = S.social; S.social = {}; const has = d => { S.trips.tc = { ...real, start: addDays(todayStr(), d) }; return personalTodos(curTrip(), me).some(x => x[2] === 'socialNew'); };
+    const far = has(20), five = has(5), four = has(4); S.social = { zz: { pid: me, date: todayStr() } }; const after = has(20); S.social = soc; S.trips.tc = real;
+    return far && five && !four && !after; }), 'To-do: add a social round, up until 5 days before the trip (quiet for a fortnight after adding one)');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
