@@ -373,15 +373,16 @@
     gpsAtBall: function () {
       var m = G.mark; if (!m || !G.pos) return;
       var d = m0(dist(m, G.pos)); G.mark = null;
+      var dl = typeof fmtD === 'function' ? fmtD('ld', d) : d + ' m';
       var t = typeof curTrip === 'function' && curTrip(), rd = t && typeof roundOf === 'function' && roundOf(t, m.roundId);
       var isLd = t && rd && t.id === m.tripId && typeof feat === 'function' && feat(t, 'ld') && compHole(t, rd, 'ld') === m.n - 1;
       if (isLd && m.fromTee && UI.me && typeof saveComp === 'function') {
         saveComp(rd.id, UI.me, 'ld', d);
-        toast('🚀 ' + d + ' m saved as your longest drive on the ' + ordinal(m.n) + '. Change it on the scorecard if it\'s not right.');
+        toast('🚀 ' + dl + ' saved as your longest drive on the ' + ordinal(m.n) + '. Change it on the scorecard if it\'s not right.');
       } else if (isLd && !m.fromTee) {
-        toast('That shot went ' + d + ' m. Not saved as your drive, because it wasn\'t hit from the tee.');
+        toast('That shot went ' + dl + '. Not saved as your drive, because it wasn\'t hit from the tee.');
       } else {
-        toast('That shot went ' + d + ' m');
+        toast('That shot went ' + dl);
       }
       schedule();
     },
