@@ -924,6 +924,13 @@ async function page(live, noSession) {
     S.shots.zzu1 = { kind: 'ntp', pid: ids[0], v: 6.5, tripId: t.id, course: 'X', hole: 3 }; const h = VIEWS.history(); UI.fameView = 'ld';
     S.shots.zzu2 = { kind: 'ld', pid: ids[0], v: 400, tripId: t.id, course: 'X', hole: 5 }; const h2 = VIEWS.history(); S.shots = old; UI.fameView = null;
     return /6.5 ft/.test(h) && /1.98 m/.test(h) && /Holes in one are on the Aces list/.test(h) && !/>0 ft</.test(h) && /400 m/.test(h2) && /437 yd/.test(h2); }), 'Hall: nearest the pin and longest drive show both units, and holes in one are left off');
+  ok(await pg.evaluate(async () => { const cid = 'zzsc'; S.courses.zzsc = { name: 'Zed Social GC', par: Array(18).fill(4), si: [...Array(18).keys()].map(i => i + 1), rating: 70, slope: 120 }; modalSocial({}); const f = document.querySelector('#sheet form[data-form=socialAdd]');
+    const quick = !!f.querySelector('[data-act=socNewCourse]') && /Course not in the list/.test(f.innerHTML) && /Quick add/.test(f.innerHTML);
+    const r = f.querySelector('input[name=mode][value=pts]'); r.checked = true; socMode(r); const sw = f.gross.required === false && f.pts2.required && f.ch.required && f.querySelector('[data-sm=pts]').style.display === '';
+    f.courseId.value = cid; f.pts2.value = 30; f.ch.value = 18; const before = new Set(Object.keys(S.social)); FORMS.socialAdd(new FormData(f));
+    const id = Object.keys(S.social).find(k => !before.has(k)); const x = id && S.social[id]; const c = S.courses[cid]; const par = Array.isArray(c.par) && c.par.length ? c.par.reduce((a, b) => a + b, 0) : 72;
+    if (id) delete S.social[id]; delete S.courses.zzsc; closeModal();
+    return quick && sw && x && x.pts === 30 && x.ch === 18 && x.gross === par + 18 + 6; }), 'Social rounds: enter gross, or points with course handicap; clear buttons to add a new course');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
