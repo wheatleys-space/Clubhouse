@@ -2276,7 +2276,7 @@ function roastTarget(v){const t=curTrip();
 }
 VIEWS.chat=()=>{const room=['help','ideas'].includes(UI.room)?UI.room:'club';const nI=IS_OWNER?ideasOpen().length:0;
   const b=(k,l)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:13px;line-height:1.2">${l}</button>`;
-  const tabs=`<div style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin:0 -6px 10px;padding:6px 6px 0;background:var(--paper)"><div style="text-align:center;font-weight:700;font-size:17px;margin:0 0 6px">🍻 Welcome to the 19th hole 🍻</div><div class="seg2" style="grid-template-columns:1fr 1fr 1fr;margin:0;box-shadow:0 0 0 6px var(--paper)">${b('club','💬 Clubhouse Chat')}${b('help','🙋 How do I...?')}${b('ideas','💡 Suggestions'+(nI?` <span class="dotbadge">${nI}</span>`:''))}</div></div>`;
+  const tabs=`<div style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin:0 -6px 10px;padding:6px 6px 0;background:var(--paper)"><div style="text-align:center;font-weight:800;font-size:clamp(18px,6vw,30px);line-height:1.2;white-space:nowrap;margin:0 0 6px">🍻 Welcome to the 19th hole 🍻</div><div class="seg2" style="grid-template-columns:1fr 1fr 1fr;margin:0;box-shadow:0 0 0 6px var(--paper)">${b('club','💬 Clubhouse Chat')}${b('help','🙋 How do I...?')}${b('ideas','💡 Suggestions'+(nI?` <span class="dotbadge">${nI}</span>`:''))}</div></div>`;
   return tabs+(room==='help'?helpView():room==='ideas'?ideasView():clubChat())};
 /* ---------- Suggestion box ----------
    Anyone suggests and +1s. The owners are notified, and mark each one Done, Won't do or Can't do (with a note);
