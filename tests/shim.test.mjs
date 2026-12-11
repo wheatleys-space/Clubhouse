@@ -948,9 +948,13 @@ async function page(live, noSession) {
     // Round 3: only b sinks, b wins 45
     ACT.puttRes(el({ p: a, r: 'miss' })); await tick(); ACT.puttRes(el({ p: b, r: 'sunk' })); await tick(); ACT.puttRes(el({ p: c, r: 'miss' })); await tick(); ACT.puttEnd(el({})); await tick();
     const n = puttNets(S.poker[id]); const won = S.poker[id].status === 'done' && n[b] === 35 && n[a] === -10 && n[c] === -25 && puttSplit(t, b).set === 35 && Math.abs(compSplit(t, c).set - compSplit(t, c).set) === 0;
-    const withIt = balances(t, false).parts.comps[b] || 0;
-    delete S.poker[id]; const led = Math.abs(withIt - (balances(t, false).parts.comps[b] || 0) - 35) < 0.001; UI.betView = 'summary'; UI.ptSess = null;
-    return (tab && r2 && bb && choice && again && won && led) || JSON.stringify({ tab, r2, bb, choice, again, won, led }); }); if (r !== true) console.log(r); ok(r === true, 'Putting comp: stake, sunk or missed, buy-backs that go up, putt again when all miss, winner takes the pot into Comps'); }
+    const withIt = balances(t, false).parts.putt[b] || 0;
+    const hall = (UI.hof = 'fame', UI.fameView = 'putt', VIEWS.history()); const inHall = /Most wins/.test(hall) && hall.includes(short(b)) && /\$45/.test(hall);
+    const mny = VIEWS.money.toString().includes("['putt','⛳ Putting']");
+    delete S.poker[id]; const led = Math.abs(withIt - (balances(t, false).parts.putt[b] || 0) - 35) < 0.001 && inHall && mny;
+    // One comp per course
+    const cs = puttCourses(t); let once = true; if (cs.length) { S.poker.pt_c1 = { type: 'putt', tripId: t.id, name: cs[0].name, course: cs[0].name, courseKey: cs[0].key, stake: 10, entries: [], rounds: [{ players: [], res: {} }], status: 'open', ts: 2 }; const fd = new FormData(); fd.set('course', cs[0].key); fd.set('stake', '10'); ps.forEach(p => fd.append('p', p)); const n0 = puttComps(t).length; FORMS.puttNew(fd); once = puttComps(t).length === n0; delete S.poker.pt_c1; closeModal(); } UI.betView = 'summary'; UI.ptSess = null;
+    return (tab && r2 && bb && choice && again && won && led && once) || JSON.stringify({ tab, r2, bb, choice, again, won, led, once }); }); if (r !== true) console.log(r); ok(r === true, 'Putting comp: stake, sunk or missed, buy-backs that go up, putt again when all miss, winner takes the pot; one comp per course; winners in the Hall of Fame; Putting line in Money'); }
   ok(await pg.evaluate(() => ROLES.putting && /Putting comp manager/.test(ROLES.putting.name) && ROLE_DUTIES.putting && ROLE_ROAST.putting), 'There is a putting comp manager role');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
