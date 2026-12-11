@@ -931,6 +931,27 @@ async function page(live, noSession) {
     const id = Object.keys(S.social).find(k => !before.has(k)); const x = id && S.social[id]; const c = S.courses[cid]; const par = Array.isArray(c.par) && c.par.length ? c.par.reduce((a, b) => a + b, 0) : 72;
     if (id) delete S.social[id]; delete S.courses.zzsc; closeModal();
     return quick && sw && x && x.pts === 30 && x.ch === 18 && x.gross === par + 18 + 6; }), 'Social rounds: enter gross, or points with course handicap; clear buttons to add a new course');
+  // Putting comp
+  { const r = await pg.evaluate(async () => { const t = curTrip(); const ps = tripPlayers(t).slice(0, 3); if (ps.length < 3) return 'need 3 players'; const [a, b, c] = ps; const id = 'pt_zz';
+    const tick = () => new Promise(r => setTimeout(r, 30)); const el = (o) => ({ dataset: { v: id, ...o } });
+    S.poker[id] = { type: 'putt', tripId: t.id, name: 'Test putt', stake: 10, buyback: true, step: 5, entries: ps.map(p => ({ pid: p, amount: 10, round: 1 })), rounds: [{ players: ps, res: {} }], status: 'open', ts: 1 };
+    UI.betView = 'putting'; UI.ptSess = id;
+    const v0 = VIEWS.betting(); const tab = /⛳ Putting/.test(v0) && /data-act="puttRes"/.test(v0) && /YOU WIN SOME/.test(v0);
+    // Round 1: a sinks, b sinks, c misses
+    ACT.puttRes(el({ p: a, r: 'sunk' })); await tick(); ACT.puttRes(el({ p: b, r: 'sunk' })); await tick(); ACT.puttRes(el({ p: c, r: 'miss' })); await tick();
+    ACT.puttEnd(el({})); await tick(); let s = puttState(S.poker[id]); const r2 = s.rs.length === 2 && s.pl.length === 2 && s.bbPrice === 15 && s.canBuy;
+    // c buys back for 15
+    ACT.puttBuy(el({ p: c })); await tick(); s = puttState(S.poker[id]); const bb = s.pl.includes(c) && s.pot === 45;
+    // Round 2: everyone misses, putt again
+    ps.forEach(p => ACT.puttRes(el({ p, r: 'miss' }))); await tick(); const h = VIEWS.putting(); const choice = /Putt again/.test(h) && /Split the pot/.test(h);
+    ACT.puttAgain(el({})); await tick(); s = puttState(S.poker[id]); const again = s.rs.length === 3 && s.pl.length === 3 && s.bbPrice === 20 && !s.done;
+    // Round 3: only b sinks, b wins 45
+    ACT.puttRes(el({ p: a, r: 'miss' })); await tick(); ACT.puttRes(el({ p: b, r: 'sunk' })); await tick(); ACT.puttRes(el({ p: c, r: 'miss' })); await tick(); ACT.puttEnd(el({})); await tick();
+    const n = puttNets(S.poker[id]); const won = S.poker[id].status === 'done' && n[b] === 35 && n[a] === -10 && n[c] === -25 && puttSplit(t, b).set === 35 && Math.abs(compSplit(t, c).set - compSplit(t, c).set) === 0;
+    const withIt = balances(t, false).parts.comps[b] || 0;
+    delete S.poker[id]; const led = Math.abs(withIt - (balances(t, false).parts.comps[b] || 0) - 35) < 0.001; UI.betView = 'summary'; UI.ptSess = null;
+    return (tab && r2 && bb && choice && again && won && led) || JSON.stringify({ tab, r2, bb, choice, again, won, led }); }); if (r !== true) console.log(r); ok(r === true, 'Putting comp: stake, sunk or missed, buy-backs that go up, putt again when all miss, winner takes the pot into Comps'); }
+  ok(await pg.evaluate(() => ROLES.putting && /Putting comp manager/.test(ROLES.putting.name) && ROLE_DUTIES.putting && ROLE_ROAST.putting), 'There is a putting comp manager role');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
