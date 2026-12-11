@@ -2454,7 +2454,7 @@ function boardInner(){
   else if(comp)status=mine?(mine.dnq?'Finished DNQ':`Finished ${mine.tied?'T':''}${ord(mine.pos)}${mine.pos===1?' 🏆':''} · ${fPar(mine.toPar)}`):'Trip complete';
   else if(started&&mine)status=`${lr?esc(lr.name)+' in progress · ':''}You're ${mine.dnq?'DNQ':(mine.tied?'T':'')+ord(mine.pos)} · ${mine.holes?fPar(mine.toPar):'not started'}`;
   else{const d=daysUntil(t.start);status=d==null?esc(t.name):d>1?`${d} days to ${esc(t.venue||t.name)}`:d===1?`${esc(t.venue||t.name)} tomorrow`:d===0?'Game day':esc(t.name)}
-  let h=`<div class="card banner-photo mehero" style="color:#fff;border:0"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${hello}, ${esc(first)}</div><h2 style="color:#fff;margin:4px 0 2px">${status}</h2><div class="small" style="opacity:.85">${esc(t.name)}</div></div>`;
+  let h=`<div class="card banner-photo mehero" style="color:#fff;border:0;padding:11px 14px"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${hello}, ${esc(first)}</div><h2 style="color:#fff;margin:2px 0 1px;font-size:19px;line-height:1.25">${status}</h2><div class="small" style="opacity:.85">${esc(t.name)}</div></div>`;
   h+='<!--G:todo-->';
   // to-dos
   const todo=personalTodos(t,me);
