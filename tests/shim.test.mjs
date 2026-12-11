@@ -966,6 +966,11 @@ async function page(live, noSession) {
     const far = has(20), five = has(5), four = has(4); S.social = { zz: { pid: me, date: todayStr() } }; const after = has(20); S.social = soc; S.trips.tc = real;
     return far && five && !four && after; }), 'To-do: add a social round stays on the list until 5 days before the trip, even after adding one');
   ok(await pg.evaluate(() => { const me = tripPlayers(curTrip())[0]; const was = UI.me; UI.me = me; const h = VIEWS.board ? VIEWS.board() : ''; const has = /data-form="meChat"/.test(h); const n0 = Object.keys(S.messages).length; const fd = new FormData(); fd.set('txt', 'zz hello from Me'); FORMS.meChat(fd, null); const id = Object.keys(S.messages).find(k => S.messages[k].text === 'zz hello from Me'); const okp = !!id && S.messages[id].pid === me && Object.keys(S.messages).length === n0 + 1; if (id) delete S.messages[id]; UI.me = was; return has && okp; }), 'Me page: post to the 19th Hole chat from a box under the trip banner');
+  ok(await pg.evaluate(() => { const h = VIEWS.betAll(); if (/No betting or poker history/.test(h)) return 'no data'; const tot = /<th class="num">Total<\/th>/.test(h) && !/<th class="num">Calcutta<\/th>/.test(h); const parts = /🎲 Bets|🔨 Calcutta|🃏 Poker|🎯 Comps|⛳ Putting/.test(h);
+    const nums = html => [...html.matchAll(/<td class="num"><b style="color:[^"]*">([+\-]?)\$([\d,.]+)/g)].map(m => (m[1] === '-' ? -1 : 1) * parseFloat(m[2].replace(/,/g, '')));
+    UI.painSort = 'down'; const d = nums(VIEWS.betAll()); UI.painSort = 'up'; const u = nums(VIEWS.betAll()); UI.painSort = null;
+    const sortedDown = d.every((v, i) => !i || d[i - 1] >= v - 0.001), sortedUp = u.every((v, i) => !i || u[i - 1] <= v + 0.001);
+    return (tot && parts && /painSort/.test(h) && d.length > 1 && sortedDown && sortedUp) || JSON.stringify({ tot, parts, n: d.length, sortedDown, sortedUp }); }) === true, 'Hall of Pain: one total per golfer, how it was won or lost underneath, sorts both ways');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

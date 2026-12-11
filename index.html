@@ -1611,15 +1611,21 @@ VIEWS.betBoard=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick
   <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Now</th><th class="num">Projected</th></tr></thead><tbody>
   ${rows.map((r,i)=>{const [v,pv]=val(r);const sb=sub(r);return `<tr${r.pid===UI.me?' class="me"':''}><td class="pos">${i+1}</td><td class="nm">${pLink(r.pid,esc(short(r.pid)))}${sb?`<div class="tiny muted">${sb}</div>`:''}</td><td class="num">${sgn(v)}</td><td class="num">${sgn(pv)}</td></tr>`}).join('')}
   </tbody></table><p class="tiny muted" style="margin-top:8px">${note} Projected = if everything finished as it stands now. Ranked by projected.</p></div>`};
-VIEWS.betAll=()=>{const ts=tripsSorted().filter(t=>betsFor(t).length||tradesFor(t).length||pokerSessions(t).some(x=>x.locked));const tot={};
-  ts.forEach(t=>{const pk={};pokerSessions(t).filter(z=>z.locked).forEach(z=>{const n=pokerNets(z);for(const p in n)pk[p]=(pk[p]||0)+n[p]});tripPlayers(t).forEach(pid=>{const x=betSplit(t,pid);const cpx=compSplit(t,pid);const ptx=puttSplit(t,pid).set;const pv=pk[pid]||0;x.net+=pv+cpx.set+ptx;x.pNet+=pv+cpx.proj+ptx;if(!x.n&&Math.abs(x.calc)<0.005&&Math.abs(x.bets)<0.005&&Math.abs(pv)<0.005)return;const o=tot[pid]=tot[pid]||{pid,poker:0,pNet:0,pBets:0,pCalc:0,net:0,bets:0,calc:0,n:0,won:0,settled:0,trips:0,best:null};
-    o.poker+=pv;o.net+=x.net;o.bets+=x.bets;o.calc+=x.calc;o.pNet+=x.pNet;o.pBets+=x.pBets;o.pCalc+=x.pCalc;o.n+=x.n;o.won+=x.won;o.settled+=x.settled;o.trips++;if(o.best==null||x.net>o.best.v)o.best={v:x.net,t:t.name}})});
-  const rows=Object.values(tot).sort((a,b)=>b.pNet-a.pNet||b.net-a.net);
+VIEWS.betAll=()=>{const ts=tripsSorted().filter(t=>betsFor(t).length||tradesFor(t).length||pokerSessions(t).some(x=>x.locked)||puttComps(t).some(c=>c.status==='done')||rounds(t).length);const tot={};const used=new Set();
+  ts.forEach(t=>{const pk={};pokerSessions(t).filter(z=>z.locked).forEach(z=>{const n=pokerNets(z);for(const p in n)pk[p]=(pk[p]||0)+n[p]});tripPlayers(t).forEach(pid=>{const x=betSplit(t,pid);const cpx=compSplit(t,pid);const ptx=puttSplit(t,pid).set;const pv=pk[pid]||0;
+    const net=x.net+pv+cpx.set+ptx,pNet=x.pNet+pv+cpx.proj+ptx;if(!x.n&&[x.calc,x.bets,pv,cpx.set,cpx.proj,ptx].every(v=>Math.abs(v)<0.005))return;
+    const o=tot[pid]=tot[pid]||{pid,bets:0,pBets:0,calc:0,pCalc:0,poker:0,putt:0,comps:0,pComps:0,net:0,pNet:0,n:0,won:0,settled:0,trips:0};
+    o.bets+=x.bets;o.pBets+=x.pBets;o.calc+=x.calc;o.pCalc+=x.pCalc;o.poker+=pv;o.putt+=ptx;o.comps+=cpx.set;o.pComps+=cpx.proj;o.net+=net;o.pNet+=pNet;o.n+=x.n;o.won+=x.won;o.settled+=x.settled;o.trips++;used.add(t.id)})});
+  const up=UI.painSort==='up';const rows=Object.values(tot).sort((a,b)=>up?(a.pNet-b.pNet||a.net-b.net):(b.pNet-a.pNet||b.net-a.net));
   if(!rows.length)return '<div class="card muted">No betting or poker history yet. This builds from trips run in the app.</div>';
-  return `<div class="card"><div class="spread"><h3>All-time winnings & losses</h3><span class="tiny muted">${ts.length} trip${ts.length>1?'s':''}</span></div>
-  <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Bets</th><th class="num">Calcutta</th><th class="num">Poker</th><th class="num">Net</th></tr></thead><tbody>
-  ${rows.map((r,i)=>`<tr${r.pid===UI.me?' class="me"':''}><td class="pos">${i+1}</td><td class="nm">${pLink(r.pid,esc(short(r.pid)))}<div class="tiny muted">${r.trips} wknd${r.trips>1?'s':''} · ${r.n} bet${r.n===1?'':'s'}${r.settled?` · ${Math.round(100*r.won/r.settled)}% won`:''}</div></td><td class="num">${pc(r.bets,r.pBets)}</td><td class="num">${pc(r.calc,r.pCalc)}</td><td class="num">${sgn(r.poker)}</td><td class="num">${pc(r.net,r.pNet)}</td></tr>`).join('')}
-  </tbody></table></div>`};
+  const part=(l,v)=>Math.abs(v)<0.005?'':`<span style="white-space:nowrap">${l} <b class="${v>0?'pos-amt':'neg-amt'}">${v>0?'+':'−'}${money(Math.abs(v))}</b></span>`;
+  const how=r=>[part('🎲 Bets',r.bets),part('🔨 Calcutta',r.calc),part('🃏 Poker',r.poker),part('⛳ Putting',r.putt),part('🎯 Comps',r.comps)].filter(Boolean).join(' · ');
+  const c=(k,l)=>`<button class="chip ${(k==='up')===up?'on':''}" data-act="painSort" data-v="${k}">${l}</button>`;
+  return `<div class="chips tight" style="margin-bottom:10px">${c('down','⬇️ Biggest winners first')}${c('up','⬆️ Biggest losers first')}</div>
+  <div class="card"><div class="spread"><h3>All-time winnings & losses</h3><span class="tiny muted">${used.size} trip${used.size>1?'s':''}</span></div>
+  <table class="lb money"><thead><tr><th>#</th><th>Golfer</th><th class="num">Total</th></tr></thead><tbody>
+  ${rows.map((r,i)=>`<tr${r.pid===UI.me?' class="me"':''}><td class="pos">${i+1}</td><td class="nm">${pLink(r.pid,esc(short(r.pid)))}<div class="tiny muted" style="line-height:1.5">${how(r)||'All square'}</div><div class="tiny muted">${r.trips} wknd${r.trips>1?'s':''} · ${r.n} bet${r.n===1?'':'s'}${r.settled?` · ${Math.round(100*r.won/r.settled)}% of bets won`:''}</div></td><td class="num">${pc(r.net,r.pNet)}</td></tr>`).join('')}
+  </tbody></table><p class="tiny muted" style="margin:8px 0 0">Total = bets, Calcutta, signed-off poker, putting comps and comps (nearest the pin, longest drive and the kitty), across every trip run in the app. "proj" includes trips still in progress.</p></div>`};
 
 /* ---------- Poker ---------- */
 
@@ -4437,6 +4443,7 @@ const ACT={
   compEdit:(el)=>modalCompEdit(el.dataset.k,el.dataset.r,el.dataset.p),
   compMiss:(el)=>{const d=el.dataset;const t=curTrip();const cur=compEntry(t,roundOf(t,d.r),d.p,d.k);const m=d.k==='ntp'?'miss':'na';saveComp(d.r,d.p,d.k,cur===m?null:m)},
   lbMode:(el)=>{UI.lbMode=el.dataset.v;render()},
+  painSort:(el)=>{UI.painSort=el.dataset.v;saveNav();render()},
   balMode:(el)=>{UI.balMode=el.dataset.v;render()},
   repRound:(el)=>{UI.repRound=el.dataset.v;render()},
   betView:(el)=>{UI.betView=el.dataset.v;render()},
