@@ -958,7 +958,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => ROLES.putting && /Putting comp manager/.test(ROLES.putting.name) && ROLE_DUTIES.putting && ROLE_ROAST.putting), 'There is a putting comp manager role');
   ok(await pg.evaluate(() => { const real = S.trips.tc; const me = tripPlayers(real)[0]; const soc = S.social; S.social = {}; const has = d => { S.trips.tc = { ...real, start: addDays(todayStr(), d) }; return personalTodos(curTrip(), me).some(x => x[2] === 'socialNew'); };
     const far = has(20), five = has(5), four = has(4); S.social = { zz: { pid: me, date: todayStr() } }; const after = has(20); S.social = soc; S.trips.tc = real;
-    return far && five && !four && !after; }), 'To-do: add a social round, up until 5 days before the trip (quiet for a fortnight after adding one)');
+    return far && five && !four && after; }), 'To-do: add a social round stays on the list until 5 days before the trip, even after adding one');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
