@@ -72,6 +72,10 @@
   function xy(p, o) { return { x: (p.lon - o.lon) * rad * R * Math.cos(o.lat * rad), y: (p.lat - o.lat) * rad * R }; }
   function unxy(v, o) { return { lat: o.lat + v.y / (rad * R), lon: o.lon + v.x / (rad * R * Math.cos(o.lat * rad)) }; }
   var m0 = function (n) { return Math.round(n); };
+  // Shown in the person's longest-drive unit (More › Your units): metres or yards. Maths stays in metres.
+  var isYd = function () { return typeof myUnit === 'function' && myUnit('ld') === 'yd'; };
+  var du = function (n) { return Math.round(isYd() ? n / 0.9144 : n); };
+  var ul = function () { return isYd() ? 'yd' : 'm'; };
 
   /* ---------------- position ---------------- */
   // GPS wobbles by a few metres from second to second. While you stand still, average the
@@ -275,7 +279,7 @@
     var info = holeInfo(n, POS, DATA, saved);
     G.ctx = { tripId: t && t.id, roundId: rd.id, n: n, tee: info.line ? info.line[0] : null };
     var ldHere = !POS.preview && typeof feat === 'function' && typeof compHole === 'function' && feat(t, 'ld') && compHole(t, rd, 'ld') === n - 1;
-    var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + m0(POS.acc) + ' m)</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + m0(POS.acc) + ' m' + (G.steady ? ' · steady' : '') + '</div>';
+    var weak = POS.preview ? '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">From the tee</div>' : POS.acc > 30 ? '<div class="tiny" style="color:var(--red);padding:6px 10px 0;text-align:right">Weak GPS (±' + du(POS.acc) + ' ' + ul() + ')</div>' : '<div class="tiny muted" style="padding:6px 10px 0;text-align:right">GPS ±' + du(POS.acc) + ' ' + ul() + (G.steady ? ' · steady' : '') + '</div>';
     var canSave = !POS.preview && course && (!info.centre || info.source === 'saved');
     var saveBtn = canSave && G.saving ? '<div class="card small muted" style="margin-top:8px">⏳ Saving the ' + ordinal(n) + ' green: stand still in the middle…</div>' : canSave ? '<button class="btn sec block" data-act="gpsSaveGreen" data-v="' + n + '" data-c="' + esc(rd.courseId) + '" style="margin-top:8px">📍 I\'m on the ' + ordinal(n) + ' green: save it</button>' : '';
 
@@ -286,13 +290,13 @@
     if (far) return head + '<div class="card small muted">You\'re not at the course yet. Live distances appear when you\'re on the ' + ordinal(n) + ' hole.</div>' + checkCard(t, rd, n) + back;
 
     var rows = [];
-    if (info.green) rows.push(['Back', m0(farthestDist(POS, info.green))]);
-    rows.push(['Centre', m0(dist(POS, info.centre)), 1]);
-    if (info.green) rows.push(['Front', m0(Math.min.apply(null, edgePoints(info.green, POS).map(function (p) { return Math.hypot(p.x, p.y); })))]);
-    info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', m0(h.carry)]); rows.push([h.kind, m0(h.reach)]); });
-    var big = m0(dist(POS, info.centre)), bigLbl = 'to the centre';
-    if (G.target && G.target.n === n) { big = m0(dist(POS, G.target)); bigLbl = 'to target · ' + m0(dist(G.target, info.centre)) + ' m on to the green'; }
-    var shot = G.mark && G.mark.n === n && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + m0(dist(G.mark, POS)) + '</div></div>' : '';
+    if (info.green) rows.push(['Back', du(farthestDist(POS, info.green))]);
+    rows.push(['Centre', du(dist(POS, info.centre)), 1]);
+    if (info.green) rows.push(['Front', du(Math.min.apply(null, edgePoints(info.green, POS).map(function (p) { return Math.hypot(p.x, p.y); })))]);
+    info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', du(h.carry)]); rows.push([h.kind, du(h.reach)]); });
+    var big = du(dist(POS, info.centre)), bigLbl = 'to the centre';
+    if (G.target && G.target.n === n) { big = du(dist(POS, G.target)); bigLbl = 'to target · ' + du(dist(G.target, info.centre)) + ' ' + ul() + ' on to the green'; }
+    var shot = G.mark && G.mark.n === n && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + du(dist(G.mark, POS)) + '</div></div>' : '';
     var h = head + '<div class="card flush gpsw"><div class="gpsl">' + shot + rows.map(function (r) { return '<div class="gpsd' + (r[2] ? ' hi' : '') + '"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('') + weak + '</div>' +
       '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, POS, n) + '</svg>' +
       '<div class="gpsbig">' + big + '</div>' +
@@ -307,7 +311,7 @@
   function shotButtons(n, ldHere) {
     var ld = ldHere ? '<div class="tiny" style="margin:0 2px 6px;color:var(--gold);font-weight:600">🚀 Longest drive hole: your drive is saved automatically when you tap At my ball.</div>' : '';
     if (G.mark && G.mark.n === n) {
-      return '<div class="card" style="padding:10px 12px">' + ld + '<div class="small" style="margin-bottom:8px">Shot so far: <b>' + m0(dist(G.mark, G.pos)) + ' m</b>. Walk to your ball, then tap At my ball.</div>' +
+      return '<div class="card" style="padding:10px 12px">' + ld + '<div class="small" style="margin-bottom:8px">Shot so far: <b>' + du(dist(G.mark, G.pos)) + ' ' + ul() + '</b>. Walk to your ball, then tap At my ball.</div>' +
         '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="gpsAtBall" style="flex:1;min-width:150px">📍 At my ball</button><button class="btn ghost" data-act="gpsCancelShot">Cancel</button></div></div>';
     }
     return '<div class="card" style="padding:10px 12px">' + ld + '<button class="btn sec block" data-act="gpsHit">🏌️ Hit shot</button><div class="tiny muted" style="margin-top:6px">Tap when you hit, then At my ball when you reach it.</div></div>';
@@ -399,7 +403,7 @@
         if (fx.length < 2) { toast('GPS was too rough to save the green. Try again in a moment.'); schedule(); return; }
         var m = weightedMean(fx), cur = S.courses[cid] || c;
         put('courses', cid, Object.assign({}, cur, { greens: Object.assign({}, cur.greens || {}, (function (o) { o[n] = { lat: +m.lat.toFixed(6), lon: +m.lon.toFixed(6), acc: Math.round(m.acc), by: UI.me || null, ts: Date.now() }; return o; })({})) }));
-        toast('Saved the ' + ordinal(n) + ' green for everyone (±' + m0(m.acc) + ' m)');
+        toast('Saved the ' + ordinal(n) + ' green for everyone (±' + du(m.acc) + ' ' + ul() + ')');
         schedule();
       }, G.saveMs);
     },
