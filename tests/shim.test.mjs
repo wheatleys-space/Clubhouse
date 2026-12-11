@@ -959,6 +959,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const real = S.trips.tc; const me = tripPlayers(real)[0]; const soc = S.social; S.social = {}; const has = d => { S.trips.tc = { ...real, start: addDays(todayStr(), d) }; return personalTodos(curTrip(), me).some(x => x[2] === 'socialNew'); };
     const far = has(20), five = has(5), four = has(4); S.social = { zz: { pid: me, date: todayStr() } }; const after = has(20); S.social = soc; S.trips.tc = real;
     return far && five && !four && after; }), 'To-do: add a social round stays on the list until 5 days before the trip, even after adding one');
+  ok(await pg.evaluate(() => { const me = tripPlayers(curTrip())[0]; const was = UI.me; UI.me = me; const h = VIEWS.board ? VIEWS.board() : ''; const has = /data-form="meChat"/.test(h); const n0 = Object.keys(S.messages).length; const fd = new FormData(); fd.set('txt', 'zz hello from Me'); FORMS.meChat(fd, null); const id = Object.keys(S.messages).find(k => S.messages[k].text === 'zz hello from Me'); const okp = !!id && S.messages[id].pid === me && Object.keys(S.messages).length === n0 + 1; if (id) delete S.messages[id]; UI.me = was; return has && okp; }), 'Me page: post to the 19th Hole chat from a box under the trip banner');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
