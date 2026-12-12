@@ -975,11 +975,11 @@ async function page(live, noSession) {
     const t = curTrip(); const r0 = rounds(t)[0]; const ty = r0 ? rdType(t, r0) : 'stableford'; UI.rdType = ty; const h2 = VIEWS.history(); UI.rdType = null;
     return has && RD_TYPES[ty] && (/data-change="rdType"/.test(h) ? h2.includes('completed ' + RD_TYPES[ty]) : true); }), 'Hall of Fame best rounds: pick the type of round (stableford, 4BBB, Ambrose…) from a drop-down');
   ok(await pg.evaluate(() => { const was = [UI.tab, UI.more, UI.golfView, UI.setTab];
-    const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,chat,more';
-    UI.tab = 'hall'; render(); const hall = UI.tab === 'score' && UI.golfView === 'hall' && /Hall of Fame/.test(document.querySelector('#view').innerHTML) && /data-v="hall"/.test(document.querySelector('#view').innerHTML);
+    const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,hall,chat,more';
+    UI.tab = 'score'; UI.golfView = 'hall'; render(); const hall = UI.tab === 'hall' && /Hall of Fame/.test(document.querySelector('#view').innerHTML);
     UI.tab = 'settings'; UI.setTab = 'mine'; render(); const v = document.querySelector('#view').innerHTML; const set = UI.tab === 'more' && UI.more === 'settings' && /My settings/.test(v) && /Show players by/.test(v) && /Your units/.test(v) && /🔔 Alerts/.test(v) && /alertToggle/.test(v);
-    UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /My settings/.test(m) && NAV[5][2] === 'Settings';
-    [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons ending in Settings; Hall is in Golf; Settings has My settings (names, units, alerts)');
+    UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /My settings/.test(m) && NAV[NAV.length - 1][2] === 'Settings';
+    [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 7 buttons with Hall and Settings; old Golf › Hall links open Hall; Settings has My settings (names, units, alerts)');
   ok(await pg.evaluate(() => { const was = [UI.tab, UI.meView]; UI.tab = 'board'; UI.meView = 'todo'; render(); const v = document.querySelector('#view').innerHTML;
     const chips = /data-k="meView" data-v="cal"/.test(v) && /🗓️ Calendar/.test(v) && /data-k="meView" data-v="mine"/.test(v) && !/Coming up<\/button>/.test(v) && /menu4/.test(v);
     UI.meView = 'cal'; render(); const cal = /<h2[^>]*>Calendar|Calendar<\/h2>/.test(document.querySelector('#view').innerHTML) || /data-v="cal"/.test(document.querySelector('#view').innerHTML);

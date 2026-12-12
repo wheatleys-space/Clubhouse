@@ -137,9 +137,9 @@ input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{back
 .gpstag{position:absolute;left:24px;bottom:34px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px}
 .item.meRow{background:#eef6ef}
 #dock{position:sticky;bottom:0;z-index:30;width:100%}
-nav.bottom{position:relative;width:100%;box-sizing:border-box;padding-left:max(env(safe-area-inset-left),8px);padding-right:max(env(safe-area-inset-right),8px);background:var(--paper);border-top:1px solid var(--line);z-index:30;padding-bottom:max(calc(env(safe-area-inset-bottom) + 2px),20px)}
-nav.bottom .wrap{display:flex;padding:0 2px}
-nav.bottom button{position:relative;flex:1;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:12px;letter-spacing:-.1px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.bottom{position:relative;width:100%;box-sizing:border-box;padding-left:max(env(safe-area-inset-left),3px);padding-right:max(env(safe-area-inset-right),3px);background:var(--paper);border-top:1px solid var(--line);z-index:30;padding-bottom:max(calc(env(safe-area-inset-bottom) + 2px),20px)}
+nav.bottom .wrap{display:flex;padding:0}
+nav.bottom button{position:relative;flex:1;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:12px;letter-spacing:-.3px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
 nav.bottom button .ic{font-size:25px;line-height:1.1}
 nav.bottom button.on{color:var(--green)}
 nav.bottom button.on .ic{transform:scale(1.08)}
@@ -1462,9 +1462,9 @@ function lineChart(series,opt={}){
 /* =========================================================
    Rendering
    ========================================================= */
-const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['more','⚙️','Settings']];
+const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['hall','🏅','Hall'],['chat','💬','19th Hole'],['more','⚙️','Settings']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
-function normTab(){if(UI.tab==='more'&&UI.more==='owners'){UI.more='settings';UI.setTab='owners'}if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
+function normTab(){if(UI.tab==='more'&&UI.more==='owners'){UI.more='settings';UI.setTab='owners'}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -2853,7 +2853,7 @@ document.addEventListener('click',e=>{const gb=e.target.closest&&e.target.closes
 VIEWS.score=()=>{
   const t=curTrip();if(!t)return noTrip();
   const gv=['groups','hcp','leaderboard','analysis','records','social','gaids','hall'].includes(UI.golfView)?UI.golfView:'scores';const gc=(k,l,x)=>`<button class="chip ${gv===k?'on':''}" data-act="golfView" data-v="${k}">${l}${x||''}</button>`;
-  const gtab=`<div class="golfnav">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}${gc('hall','🏅 Hall')}</div>`;
+  const gtab=`<div class="golfnav">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}</div>`;
   if(UI.golfView==='hall')return gtab+VIEWS.history();
   if(UI.golfView==='groups')return gtab+contactStrip(['logistics'])+VIEWS.groups();
   if(UI.golfView==='hcp')return gtab+contactStrip(['committee'])+VIEWS.handicaps();
