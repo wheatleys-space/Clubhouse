@@ -1012,6 +1012,14 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const h = VIEWS.merch(); const b = VIEWS.board(); UI.merch = { capC: 'Navy' }; const h2 = VIEWS.merch(); UI.merch = null;
     const r = { btn: /data-v="merch"/.test(b), soon: /coming soon/i.test(h), items: /cap/.test(h) && /golf polo/.test(h) && /jug/.test(h) && /green jacket/.test(h), sizes: /data-k="shirtS"/.test(h) && /data-k="jacketS"/.test(h), colours: /data-k="capC"/.test(h) && /data-k="shirtC"/.test(h) && /#1f2d4d/.test(h2) };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: a Me page button opens a coming-soon page with caps and polos (colours), polo and jacket sizes, the jug and the jacket');
+  ok(await pg.evaluate(async () => { const me = UI.me, io = IS_OWNER; const pid = Object.keys(S.players)[0]; UI.me = pid; UI.merch = { shirtC: 'Navy', shirtS: 'L' };
+    ACT.merchWant({ dataset: { v: 'shirt' } }); ACT.merchWant({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50));
+    const o = S.merch[pid]; const view = VIEWS.merch();
+    const r = { saved: !!o && o.items.shirt && o.items.shirt.c === 'Navy' && o.items.shirt.s === 'L' && !!o.items.cap, price: /\$85/.test(view), back: /theclubhousegolfweekend\.com/.test(view),
+      tally: (isAdmin() || can('logistics')) ? /Orders so far/.test(view) && /1 × Navy, L/.test(view) : true };
+    ACT.merchDrop({ dataset: { v: 'shirt' } }); ACT.merchDrop({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); r.dropped = !Object.keys((S.merch[pid] || {}).items || {}).length;
+    UI.merch = null; UI.me = me; IS_OWNER = io;
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: golfers pick items (colour, size), prices show for all, admins and trip manager see the tally and total; cap back has the web address');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
