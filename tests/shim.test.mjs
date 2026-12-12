@@ -349,7 +349,7 @@ async function page(live, noSession) {
 
   // Retire from Tour / Come out of Retirement
   ok(await pg.evaluate(() => { modalPlayer('pb'); const h = document.getElementById('sheet').innerHTML; closeModal(); return /🏖️ Retire from Tour/.test(h); }), 'an admin sees "Retire from Tour" on a player profile');
-  ok(await pg.evaluate(() => { const was = IS_OWNER, cfg = S.config.main; IS_OWNER = false; S.config.main = { ...cfg, roles: { admin: ['pb'] } }; UI.me = 'pc'; modalPlayer('pc'); const mine = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); modalPlayer('pa'); const other = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); const more = /Retire from Tour/.test(VIEWS.more()); UI.me = 'pa'; IS_OWNER = was; S.config.main = cfg; return mine && !other && more; }), 'golfers can retire themselves (on their profile and in More), but not anyone else');
+  ok(await pg.evaluate(() => { const was = IS_OWNER, cfg = S.config.main; IS_OWNER = false; S.config.main = { ...cfg, roles: { admin: ['pb'] } }; UI.me = 'pc'; modalPlayer('pc'); const mine = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); modalPlayer('pa'); const other = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); const more = /Retire from Tour/.test(VIEWS.board()); UI.me = 'pa'; IS_OWNER = was; S.config.main = cfg; return mine && !other && more; }), 'golfers can retire themselves (on their profile and on the Me page), but not anyone else');
   await pg.evaluate(() => ACT.retire({ dataset: { v: 'pb' } }));
   await pg.waitForFunction(() => typeof YES === 'function');
   await pg.evaluate(() => YES());
@@ -978,8 +978,8 @@ async function page(live, noSession) {
     const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,chat,more';
     UI.tab = 'hall'; render(); const hall = UI.tab === 'score' && UI.golfView === 'hall' && /Hall of Fame/.test(document.querySelector('#view').innerHTML) && /data-v="hall"/.test(document.querySelector('#view').innerHTML);
     UI.tab = 'settings'; UI.setTab = 'mine'; render(); const v = document.querySelector('#view').innerHTML; const set = UI.tab === 'more' && UI.more === 'settings' && /My settings/.test(v) && /Show players by/.test(v) && /Your units/.test(v) && /🔔 Alerts/.test(v) && /alertToggle/.test(v);
-    UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /data-v="settings"/.test(m) && !/Show players by/.test(m) && !/data-v="alerts"/.test(m);
-    [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons; Hall is in Golf; Settings is in More with My settings (names, units, alerts)');
+    UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /My settings/.test(m) && NAV[5][2] === 'Settings';
+    [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons ending in Settings; Hall is in Golf; Settings has My settings (names, units, alerts)');
   ok(await pg.evaluate(() => { const was = [UI.tab, UI.meView]; UI.tab = 'board'; UI.meView = 'todo'; render(); const v = document.querySelector('#view').innerHTML;
     const chips = /data-k="meView" data-v="cal"/.test(v) && /🗓️ Calendar/.test(v) && /data-k="meView" data-v="mine"/.test(v) && !/Coming up<\/button>/.test(v) && /menu4/.test(v);
     UI.meView = 'cal'; render(); const cal = /<h2[^>]*>Calendar|Calendar<\/h2>/.test(document.querySelector('#view').innerHTML) || /data-v="cal"/.test(document.querySelector('#view').innerHTML);
@@ -999,10 +999,10 @@ async function page(live, noSession) {
     return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf (golf pro + handicap committee) and Betting (bookmaker, Calcutta, poker, putting) tabs; putting defaults feed new comps');
   ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
     const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
-    const r = { moreClean: !/Start something new|Invite people to|data-v="owners"/.test(m), meBtn: /data-act="compNew"/.test(b),
+    const r = { moreClean: !/Start something new|data-act="invite"|data-act="testEnter"|data-act="retire"/.test(m) && /data-act="retire"/.test(b), meBtn: /data-act="compNew"/.test(b),
       invite: !can('logistics') || tripComplete(t) || ra.some(a => a.go === 'invite'),
       redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.more === 'settings' && UI.setTab === 'owners'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
-    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp on the Me page');
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp and retire on the Me page');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
