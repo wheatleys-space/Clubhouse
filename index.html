@@ -396,7 +396,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','balMode','moneyView','profile','compRound','repRound','prevTab','rdType','painSort'];
+const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','balMode','moneyView','profile','compRound','repRound','prevTab','rdType','painSort','setGolf','setBet'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1825,6 +1825,7 @@ function pokerSplit(t,pid){let set=0,proj=0;pokerSessions(t).forEach(ss=>{const 
    Everyone pays the stake and takes the same putt. Sink it and you go through; miss and you're out.
    One left wins the pot. If everyone left misses, the manager picks putt again or split the pot.
    Buy-backs (optional) between rounds cost the stake plus the step for each round played. */
+function puttCfg(t){const c=(t&&t.puttCfg)||{};return {stake:num(c.stake)>0?num(c.stake):10,buyback:c.buyback!==false,step:num(c.step)??5,allMiss:c.allMiss==='split'?'split':'again'}}
 function puttComps(t){return Object.entries(S.poker).map(([id,x])=>({...x,id})).filter(x=>x.type==='putt'&&x.tripId===t.id).sort((a,b)=>(a.ts||0)-(b.ts||0))}
 const ptMgr=()=>can('putting');
 /* The trip's courses, one entry each (a course played twice is still one course). */
@@ -1879,10 +1880,10 @@ function puttHall(){const cs=Object.entries(S.poker).map(([id,x])=>({...x,id})).
 function modalPuttNew(){const t=curTrip();if(!t)return;const used=new Set(puttComps(t).map(puttKey));const cs=puttCourses(t);const free=cs.filter(c=>!used.has(c.key));
   if(cs.length&&!free.length)return toast('Every course on this trip already has a putting comp');
   openModal(mHead('⛳ New putting comp')+`<form data-form="puttNew">${cs.length?`<label class="f"><span>Course</span><select name="course" required>${free.map(c=>`<option value="${esc(c.key)}">${esc(c.name)}${c.date?' · '+esc(fmtDate(c.date)):''}</option>`).join('')}</select></label><p class="tiny muted" style="margin-top:-6px">One putting comp per course.${used.size?' Courses that already have one aren\'t listed.':''}</p>`:`<label class="f"><span>Where</span><input name="where" placeholder="e.g. the practice green" required></label>`}
-  <label class="f"><span>Stake per player</span><input type="number" name="stake" min="1" step="1" value="10" inputmode="decimal" required></label>
-  <label class="row" style="gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="bb" checked onchange="this.form.querySelector('[data-bb]').style.display=this.checked?'':'none'"> <span>Allow buy-backs between rounds</span></label>
-  <div data-bb><label class="f"><span>Buy-back goes up by this much each round</span><input type="number" name="step" min="0" step="1" value="5" inputmode="decimal"></label><p class="tiny muted" style="margin-top:-6px">With a $10 stake and $5 steps: buying back after round 1 costs $15, after round 2 $20, and so on.</p></div>
-  <div class="f"><span>If everyone left misses</span><div class="row" style="gap:6px"><label class="chip on" style="flex:1;justify-content:center;cursor:pointer"><input type="radio" name="miss" value="again" checked style="display:none" onchange="[...this.closest('.row').children].forEach(l=>l.classList.toggle('on',l.contains(this)))">🔁 Putt again</label><label class="chip" style="flex:1;justify-content:center;cursor:pointer"><input type="radio" name="miss" value="split" style="display:none" onchange="[...this.closest('.row').children].forEach(l=>l.classList.toggle('on',l.contains(this)))">🤝 Split the pot</label></div><p class="tiny muted" style="margin:4px 0 0">Decided now, before the first putt, so nobody argues about it later.</p></div>
+  <label class="f"><span>Stake per player</span><input type="number" name="stake" min="1" step="1" value="${puttCfg(t).stake}" inputmode="decimal" required></label>
+  <label class="row" style="gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="bb" ${puttCfg(t).buyback?'checked':''} onchange="this.form.querySelector('[data-bb]').style.display=this.checked?'':'none'"> <span>Allow buy-backs between rounds</span></label>
+  <div data-bb ${puttCfg(t).buyback?'':'style="display:none"'}><label class="f"><span>Buy-back goes up by this much each round</span><input type="number" name="step" min="0" step="1" value="${puttCfg(t).step}" inputmode="decimal"></label><p class="tiny muted" style="margin-top:-6px">With a $10 stake and $5 steps: buying back after round 1 costs $15, after round 2 $20, and so on.</p></div>
+  <div class="f"><span>If everyone left misses</span><div class="row" style="gap:6px"><label class="chip ${puttCfg(t).allMiss==='again'?'on':''}" style="flex:1;justify-content:center;cursor:pointer"><input type="radio" name="miss" value="again" ${puttCfg(t).allMiss==='again'?'checked':''} style="display:none" onchange="[...this.closest('.row').children].forEach(l=>l.classList.toggle('on',l.contains(this)))">🔁 Putt again</label><label class="chip ${puttCfg(t).allMiss==='split'?'on':''}" style="flex:1;justify-content:center;cursor:pointer"><input type="radio" name="miss" value="split" ${puttCfg(t).allMiss==='split'?'checked':''} style="display:none" onchange="[...this.closest('.row').children].forEach(l=>l.classList.toggle('on',l.contains(this)))">🤝 Split the pot</label></div><p class="tiny muted" style="margin:4px 0 0">Decided now, before the first putt, so nobody argues about it later.</p></div>
   <div class="f"><span>Who's in</span><div class="small">${tripPlayers(t).map(p=>`<label class="row" style="gap:8px;align-items:center;padding:4px 0"><input type="checkbox" name="p" value="${p}" checked> ${esc(nameOf(p))}</label>`).join('')}</div></div>
   <p class="tiny muted">Collect the stakes before the first putt. You can add latecomers until the first putt is in.</p><button class="btn block" type="submit">Start</button></form>`)}
 
@@ -3632,6 +3633,12 @@ VIEWS.settings=()=>{
     <p class="tiny muted" style="margin:-4px 0 10px">The spoon payout goes entirely to the buyer, nothing to the golfer.</p>
     <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="session2" ${c.session2?'checked':''}> Allow a second session (post Day 2)</label>
     <button class="btn block" type="submit">Save Calcutta</button></div></form>`;
+  h+='<!--S:putting-->';if(!ptMgr())h+=roleNote('putting','⛳ Putting');if(ptMgr()){const pc=puttCfg(t);h+=`<form data-form="puttCfg"><div class="card"><h3>Putting comp</h3><p class="tiny muted" style="margin:0 0 10px">The starting settings for each new putting comp on this trip. You can still change them when you start one.</p>
+    <label class="f"><span>Stake per player $</span><input type="number" name="stake" min="1" step="1" inputmode="decimal" value="${pc.stake}"></label>
+    <label class="row small" style="gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="bb" ${pc.buyback?'checked':''}> Allow buy-backs between rounds</label>
+    <label class="f"><span>Buy-back goes up by $ each round</span><input type="number" name="step" min="0" step="1" inputmode="decimal" value="${pc.step}"></label>
+    <label class="f"><span>If everyone left misses</span><select name="miss"><option value="again" ${pc.allMiss==='again'?'selected':''}>🔁 Putt again</option><option value="split" ${pc.allMiss==='split'?'selected':''}>🤝 Split the pot</option></select></label>
+    <button class="btn block" type="submit">Save putting comp</button></div></form>`}
   h+='<!--S:poker-->';if(!pkMgr())h+=roleNote('poker','🃏 Poker');if(pkMgr())h+=`<form data-form="tripPoker"><div class="card"><h3>Poker</h3><label class="f"><span>Quick buy-in / top-up amounts $ (comma separated)</span><input type="text" name="amounts" value="${pokerCfg(t).amounts.join(', ')}"></label><button class="btn block" type="submit">Save poker</button></div></form>`;
   h+='<!--S:betting-->'+featCard(t,'bets');if(!BK&&!canFeat('bets'))h+=roleNote('bookie','🎲 Betting');if(BK&&feat(t,'bets'))h+=`<form data-form="tripBetting"><div class="card"><h3>Betting market</h3>
     <label class="row small" style="margin-bottom:10px"><input type="checkbox" name="betOpen" ${bc.open?'checked':''}> Book is open</label>
@@ -3663,14 +3670,23 @@ VIEWS.settings=()=>{
   {const miss=Object.keys(SET_ROLES).filter(k=>!holdsSet(k));if(miss.length){let ph='';PEEK=true;PEEK_BUILD=true;try{ph=VIEWS.settings()}catch(e){ph=''}finally{PEEK=false;PEEK_BUILD=false}
     const pp=ph.split(/<!--S:(\w+)-->/);const ps={};for(let k=1;k<pp.length;k+=2)ps[pp[k]]=(ps[pp[k]]||'')+pp[k+1];
     miss.forEach(k=>{if((ps[k]||'').trim())sec[k]=roBanner(k)+readOnlyHtml(ps[k])})}}
-  const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
+  /* Golf = golf pro + handicap committee; Betting = bookmaker, Calcutta, poker and putting. */
+  const GROUPS={golfx:[['golfpro','🏌️ Golf pro'],['committee','📐 Handicap committee']],betx:[['betting','🎲 Bets'],['calcutta','🔨 Calcutta'],['poker','🃏 Poker'],['putting','⛳ Putting']]};
+  const IN={golfpro:'golfx',committee:'golfx',betting:'betx',calcutta:'betx',poker:'betx',putting:'betx'};
+  if(IN[UI.setTab]){const g=IN[UI.setTab];UI[g==='golfx'?'setGolf':'setBet']=UI.setTab;UI.setTab=g}
+  const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfx','⛳ Golf'],['betx','🎲 Betting'],['money','💼 Money']].filter(([k])=>GROUPS[k]?GROUPS[k].some(([s])=>(sec[s]||'').trim()):(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
-  const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>myRoles().includes({admintab:'admin',golf:'logistics',betting:'bookie',money:'finance'}[k]||k))||TABS[0])[0];
-  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['rounds','⛳ Rounds'],['players','👥 Players'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
+  const R2T={admin:'admintab',logistics:'golf',golfpro:'golfx',committee:'golfx',bookie:'betx',calcutta:'betx',poker:'betx',putting:'betx',finance:'money'};
+  const mineT=myRoles().map(r=>R2T[r]).filter(Boolean);
+  const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>mineT.includes(k))||TABS[0])[0];
+  const inner=g=>{const key=g==='golfx'?'setGolf':'setBet';const L=GROUPS[g].filter(([s])=>(sec[s]||'').trim());const R2S={golfpro:'golfpro',committee:'committee',bookie:'betting',calcutta:'calcutta',poker:'poker',putting:'putting'};const own=myRoles().map(r=>R2S[r]).find(x=>L.some(([s])=>s===x));
+    const v=L.some(([s])=>s===UI[key])?UI[key]:(own||L[0][0]);
+    return `<div class="${g==='betx'&&L.length>2?'golfnav g4 menu4':'chips tight'}" style="margin:0 0 12px">${L.map(([s,l])=>`<button class="chip ${s===v?'on':''}" data-act="setSub" data-k="${key}" data-v="${s}">${l}</button>`).join('')}</div>`+(v==='golfpro'?gpSubs(sec[v]):sec[v])};
+  return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(GROUPS[tab]?inner(tab):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['rounds','⛳ Rounds'],['players','👥 Players'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
 };
 /* Settings tabs and the role that changes them. Everyone else sees them read only. */
-const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',money:'finance'};
-function holdsSet(k){return k==='golf'?isGTM():k==='golfpro'?isGolfPro():k==='committee'?isCommittee():k==='calcutta'?can('calcutta'):k==='betting'?can('bookie'):k==='poker'?pkMgr():k==='money'?isFinance():true}
+const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',putting:'putting',money:'finance'};
+function holdsSet(k){return k==='golf'?isGTM():k==='golfpro'?isGolfPro():k==='committee'?isCommittee():k==='calcutta'?can('calcutta'):k==='betting'?can('bookie'):k==='poker'?pkMgr():k==='putting'?ptMgr():k==='money'?isFinance():true}
 function roBanner(k){const r=SET_ROLES[k];const who=(r==='golfpro'&&!roleList(r).length?roleList('logistics'):roleList(r)).filter(p=>S.players[p]);const nm=(ROLES[r]&&ROLES[r].name)||'role holder';
   return `<div class="banner" style="margin-bottom:10px">👀 <b>Read only.</b> ${who.length?'Only '+who.map(p=>esc(short(p))).join(' and ')+` (${esc(nm.toLowerCase())}) can change these.`:`Only the ${esc(nm.toLowerCase())} can change these. No one holds the role yet, so ask an admin.`}</div>`}
 /* Lock a copy of a settings section: nothing can be typed, ticked, tapped or saved. Section buttons added afterwards still work. */
@@ -4471,6 +4487,7 @@ const ACT={
     if(a==='settings'){UI.tab='settings';UI.setTab=b}else if(a==='hcp'){UI.tab='score';UI.golfView='hcp'}else if(a==='money'){UI.tab='money'}else if(a==='betting'){UI.tab='betting';UI.betView=b}else if(a==='more'){UI.tab='more';UI.more=b}
     saveUI();window.scrollTo(0,0);render()},
   setTab:(el)=>{UI.setTab=el.dataset.v;render()},
+  setSub:(el)=>{const k=el.dataset.k;if(k==='setGolf'||k==='setBet'){UI[k]=el.dataset.v;saveNav();render()}},
   adminView:(el)=>{UI.adminView=el.dataset.v;render()},
   meHide:(el)=>{const k='clubhouse-hide-'+el.dataset.v;lsSet(k,!lsGet(k,false));render()},
   hofNote:(el)=>{if(!isAdmin())return;const [k,id]=el.dataset.v.split(/:(.+)/);const sp=k.endsWith('s');const doc=k[0]==='t'?S.trips[id]:S.honours[id];if(!doc)return;const fld=sp?'hofSpoonNote':'hofNote';const who=k[0]==='t'?(()=>{const t=S.trips[id];if(sp){const l=lastPlace(t);return l?pname(l.pid):''}return pname(tripChamp(t))})():honName(sp?doc.loser:doc.champion);
@@ -4666,6 +4683,7 @@ const FORMS={
   compUnits:(fd)=>{if(!isGolfPro()&&!isAdmin())return toast('Only the golf pro or an admin can change this');const ld=fd.get('ld')==='yd'?'yd':'m',ntp=fd.get('ntp')==='m'?'m':'ft';saveCfg({units:{ld,ntp}});toast('Saved')},
   compFees:(fd)=>{const t=curTrip();if(!isGolfPro())return toast('Only the golf pro can change the entry fees');saveTrip(t,{comps:{...(t.comps||{}),ntpFee:Math.max(0,num(fd.get('ntpFee'))||0),ldFee:Math.max(0,num(fd.get('ldFee'))||0),aceFee:Math.max(0,num(fd.get('aceFee'))||0),aceVer:2}});toast('Fees saved')},
   compEdit:(fd,f)=>{const d=f.dataset;const v=String(fd.get('v')||'').trim();saveComp(d.r,d.p,d.k,fd.get('miss')?(d.k==='ntp'?'miss':'na'):v===''?null:fromU(d.k,Math.max(0,+v)));closeModal()},
+  puttCfg:(fd)=>{const t=curTrip();if(!ptMgr())return toast('Only the putting comp manager can change this');const stake=num(fd.get('stake'));if(!(stake>0))return toast('Enter the stake');saveTrip(t,{puttCfg:{stake,buyback:fd.get('bb')==='on',step:Math.max(0,num(fd.get('step'))||0),allMiss:fd.get('miss')==='split'?'split':'again'}});toast('Putting comp saved')},
   tripPoker:(fd)=>{const t=curTrip();if(!pkMgr())return toast('Only the poker manager can change this');const a=String(fd.get('amounts')||'').split(/[,\s]+/).map(Number).filter(x=>x>0).slice(0,6);if(!a.length)return toast('Enter at least one amount');saveTrip(t,{poker:{...(t.poker||{}),amounts:a}});toast('Poker saved')},
   tripBetting:(fd)=>{const t=curTrip();const wasOpen=betCfg(t).open;if(wasOpen!==!!fd.get('betOpen'))decree('bet',pick(fd.get('betOpen')?RULE.open:RULE.closed));saveTrip(t,{betting:{open:!!fd.get('betOpen'),maxStake:num(fd.get('maxStake'))||20,maxPerPerson:num(fd.get('maxPerPerson'))||60,margin:Math.min(25,Math.max(0,num(fd.get('margin'))??10)),maxOdds:num(fd.get('maxOdds'))||41,perBookie:num(fd.get('perBookie'))||10,confirmOver:Math.max(0,num(fd.get('confirmOver'))??100),bankPerGolfer:Math.max(0,num(fd.get('bankPerGolfer'))??30),shortenAt:Math.min(100,Math.max(0,num(fd.get('shortenAt'))??50)),hardCap:!!fd.get('hardCap'),lockLive:!!fd.get('lockLive')}});toast('Betting saved')},
   hcpRules:(fd)=>{const t=curTrip();if(!isCommittee())return toast('Only the handicap committee can change this');saveTrip(t,{hcpMethod:fd.get('hcpMethod'),allowance:num(fd.get('allowance'))??93,winnerCut:!!fd.get('winnerCut')});closeModal();toast('Saved')},
