@@ -1020,6 +1020,12 @@ async function page(live, noSession) {
     ACT.merchDrop({ dataset: { v: 'shirt' } }); ACT.merchDrop({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); r.dropped = !Object.keys((S.merch[pid] || {}).items || {}).length;
     UI.merch = null; UI.me = me; IS_OWNER = io;
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: golfers pick items (colour, size), prices show for all, admins and trip manager see the tally and total; cap back has the web address');
+  ok(await pg.evaluate(async () => { const me = UI.me; const pid = Object.keys(S.players)[0]; UI.me = pid;
+    put('merch', '_settings', { colour: { cap: 'Stone' }, ts: 1 }); await new Promise(r => setTimeout(r, 50));
+    UI.merch = { capC: 'Navy' }; ACT.merchWant({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); const v = VIEWS.merch();
+    const r = { fixed: merchFixed('cap') === 'Stone' && merchFixed('shirt') === null, noSwatch: !/data-k="capC"/.test(v) && /data-k="shirtC"/.test(v), note: /chosen this for everyone/.test(v), desc: merchDesc('cap', S.merch[pid].items.cap) === 'Stone', form: !(isAdmin() || can('logistics')) || /data-form="merchSet"/.test(v), notOrder: !merchOrders().some(o => o.pid === undefined) };
+    del('merch', '_settings'); ACT.merchDrop({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); UI.merch = null; UI.me = me;
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: the trip manager can set one cap or polo colour for everyone, or let golfers pick');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
