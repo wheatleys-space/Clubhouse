@@ -78,6 +78,12 @@ async function merchPaid(s: any, m: any) {
   const data = { ...cur, pid, items: { ...(cur.items || {}), [item]: { ...it, paid } }, ts: Date.now() };
   const { error } = await admin.from("docs").upsert({ collection: prefix + "merch", id: pid, data, updated_at: new Date().toISOString() });
   if (error) { console.error("merch", error.message); return reply(500, { code: "save" }); }
+  // The person everything is delivered to: keep their address for the merch manager and the owner.
+  if (m.deliver === "1" && address) {
+    const { data: sr } = await admin.from("docs").select("data").eq("collection", prefix + "merch").eq("id", "_settings").maybeSingle();
+    const st = sr?.data || {};
+    if (!st.deliverAddr) await admin.from("docs").upsert({ collection: prefix + "merch", id: "_settings", data: { ...st, deliverAddr: address, ts: Date.now() }, updated_at: new Date().toISOString() });
+  }
   try {
     if (await claim(admin, `stripe:${s.id}`)) {
       const name = item === "cap" ? "cap" : "golf polo";

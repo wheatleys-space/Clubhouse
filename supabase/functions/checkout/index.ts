@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
 
 // Merch: { prefix, merch: "cap" | "shirt" } -> { url }. Only when the owner has switched that item and
 // card payments on, before the closing date, for an item this golfer has picked and not yet paid.
-// Everything is delivered to the trip manager and handed out on the trip, so no address is collected.
+// Everything is delivered to one person and handed out on the trip.
 // The price comes from the comp's settings.
 // deno-lint-ignore no-explicit-any
 async function merchCheckout(admin: any, get: (c: string, id: string) => Promise<any>, stripeKey: string, prefix: string, key: string, item: string, uid: string, email: string) {
@@ -109,13 +109,19 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   const size = String(o.s || "").slice(0, 6);
   const compName = key === "main" ? "Manly Masters" : String((await get("comps", key))?.name || "").slice(0, 60);
   const what = `${compName ? compName + " " : ""}${MERCH_NAME[item]}`;
-  const meta = { kind: "merch", prefix, item, pid, uid, amount: amount.toFixed(2) };
+  // Everything goes to one person (the merch manager picks who, else the merch or trip manager) and is handed
+  // out on the trip. When that person pays, Stripe collects their delivery address (Apple Pay fills it in).
+  const roles = cfg?.roles || {};
+  const deliverTo = String(st?.deliverTo || (roles.merch || [])[0] || (roles.logistics || [])[0] || "");
+  const ship = pid === deliverTo && !st?.deliverAddr;
+  const meta = { kind: "merch", prefix, item, pid, uid, amount: amount.toFixed(2), deliver: ship ? "1" : "" };
   const params = {
     mode: "payment",
     success_url: `${APP}?merch=ok`,
     cancel_url: `${APP}?merch=cancel`,
     client_reference_id: uid,
     customer_email: email || undefined,
+    shipping_address_collection: ship ? { allowed_countries: { 0: "AU", 1: "NZ" } } : undefined,
     line_items: { 0: { quantity: 1, price_data: { currency: "aud", unit_amount: Math.round(amount * 100), product_data: { name: what, description: [colour, size].filter(Boolean).join(", ") || undefined } } } },
     metadata: meta,
     payment_intent_data: { description: what, metadata: meta },

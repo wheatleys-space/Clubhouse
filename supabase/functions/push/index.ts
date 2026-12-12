@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
     return reply(400, { code: "bad_request" });
   }
 
-  // ------------------------------- the owner switched a merch item on (to every comp's admins and trip managers)
+  // ------------------------------- the owner switched a merch item on (to every comp's admins, trip managers and merch managers)
   if (body.kind === "merch") {
     const item = String(body.item || "");
     const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", jug: "The champion's jug", jacket: "The green jacket", pay: "Card payments for merch" };
@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
     for (const prefix of prefixes) {
       const { data: c } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
       const roles = c?.data?.roles || {};
-      const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || [])].map(String));
+      const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || []), ...(roles.merch || [])].map(String));
       if (!want.size) continue;
       const mem = await members(admin, prefix);
       for (const [u, pid] of Object.entries(mem)) if (want.has(pid) && u !== uid) to.add(u);

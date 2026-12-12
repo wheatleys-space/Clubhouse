@@ -1023,7 +1023,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const me = UI.me; const pid = Object.keys(S.players)[0]; UI.me = pid;
     put('merch', '_settings', { colour: { cap: 'Stone' }, ts: 1 }); await new Promise(r => setTimeout(r, 50));
     UI.merch = { capC: 'Navy' }; ACT.merchWant({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); const v = VIEWS.merch();
-    const r = { fixed: merchFixed('cap') === 'Stone' && merchFixed('shirt') === null, noSwatch: !/data-k="capC"/.test(v) && /data-k="shirtC"/.test(v), note: /chosen this for everyone/.test(v), desc: merchDesc('cap', S.merch[pid].items.cap) === 'Stone', form: !(isAdmin() || can('logistics')) || /data-change="merchMode"/.test(v) && /data-act="merchTmCol"/.test(v), notOrder: !merchOrders().some(o => o.pid === undefined) };
+    const r = { fixed: merchFixed('cap') === 'Stone' && merchFixed('shirt') === null, noSwatch: !/data-k="capC"/.test(v) && /data-k="shirtC"/.test(v), note: /chosen this for everyone/.test(v), desc: merchDesc('cap', S.merch[pid].items.cap) === 'Stone', form: !merchTM() || /data-change="merchMode"/.test(merchSetupHtml()) && /data-act="merchTmCol"/.test(merchSetupHtml()) && /data-act="merchSetupGo"/.test(v), notOrder: !merchOrders().some(o => o.pid === undefined) };
     del('merch', '_settings'); ACT.merchDrop({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); UI.merch = null; UI.me = me;
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: the trip manager can set one cap or polo colour for everyone, or let golfers pick');
   ok(await pg.evaluate(async () => { const tm = isAdmin() || can('logistics');
@@ -1036,7 +1036,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const me = UI.me, io = IS_OWNER; const t = merchTrip(); if (!t) return 'no trip';
     const pl = tripPlayers(t); const pid = pl[0]; UI.me = pid; IS_OWNER = true; const sw0 = merchSw();
     const off = VIEWS.merch(); UI.merch = { capC: 'Black' }; ACT.merchWant({ dataset: { v: 'cap' } }); await wait(120);
-    const r = { soon: /Payment: coming soon/.test(off), ownerCard: /Merch settings/.test(off) && /data-act="merchSw"/.test(off), noExpOff: !S.expenses['merch_' + t.id + '_cap'] };
+    const r = { soon: /Payment: coming soon/.test(off), ownerCard: !/data-act="merchSw"/.test(off) && /data-act="merchSw"/.test(ownerMerchHtml()) && /ownerMerchHtml\(\)/.test(String(VIEWS.owners)),
+      role: ROLES.merch && ROLES.merch.name === 'Merch manager' && JSON.stringify(merchMgrs()) === JSON.stringify(roleList('merch').length ? roleList('merch') : roleList('logistics')), setTab: /🛍️ Merch/.test(VIEWS.settings()) && /Delivered to/.test(merchSetupHtml()) && /data-form="merchDeliverAddr"/.test(merchSetupHtml()), noExpOff: !S.expenses['merch_' + t.id + '_cap'] };
     await billPut('_merch', { cap: true, jug: true, at: { cap: Date.now(), jug: Date.now() } }); merchSave({ group: { jug: true } }); await wait(200); merchSync(); await wait(120);
     const ce = S.expenses['merch_' + t.id + '_cap'], je = S.expenses['merch_' + t.id + '_jug'];
     r.capExp = !!ce && ce.amount === merchPrice('cap') && ce.split.join() === pid && ce.paidBy === merchPayer('cap') && ce.auto === 'merch';
