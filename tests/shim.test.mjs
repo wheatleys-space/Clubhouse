@@ -1006,6 +1006,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const src = String(FORMS.tripFormat); const set = VIEWS.settings();
     const r = { save: /fd\.get\('done'\)\?'complete':'upcoming'/.test(src), noSelect: !/<select name="status">/.test(set) };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Trip format: a "Mark trip as finished" switch replaces the Status drop-down');
+  ok(await pg.evaluate(() => { const t = curTrip(); const K = kittyLedger()[t.id]; const sum = VIEWS.betSummary(); const kv = VIEWS.kitty();
+    const r = { slim: !K || K.off || /padding:10px 14px/.test(kv.split('How the kitty works')[0]) && !/font-size:34px/.test(kv), sum: !feat(t, 'kitty') || !K || K.off || /Hole-in-one kitty/.test(sum) && /data-v="kitty"/.test(sum) };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Kitty banner is slim like Comps, and Betting › Summary shows the hole-in-one kitty');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
