@@ -1009,6 +1009,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip(); const K = kittyLedger()[t.id]; const sum = VIEWS.betSummary(); const kv = VIEWS.kitty();
     const r = { slim: !K || K.off || /padding:10px 14px/.test(kv.split('How the kitty works')[0]) && !/font-size:34px/.test(kv), sum: !feat(t, "kitty") || !K || K.off || /Hole-in-One kitty/.test(sum) && /data-v="kitty"/.test(sum) && (sum.match(/Hole-in-One kitty/g) || []).length === 1 };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Kitty banner is slim like Comps, and Betting › Summary shows the hole-in-one kitty');
+  ok(await pg.evaluate(() => { const h = VIEWS.merch(); const b = VIEWS.board(); UI.merch = { capC: 'Navy' }; const h2 = VIEWS.merch(); UI.merch = null;
+    const r = { btn: /data-v="merch"/.test(b), soon: /coming soon/i.test(h), items: /cap/.test(h) && /golf polo/.test(h) && /jug/.test(h) && /green jacket/.test(h), sizes: /data-k="shirtS"/.test(h) && /data-k="jacketS"/.test(h), colours: /data-k="capC"/.test(h) && /data-k="shirtC"/.test(h) && /#1f2d4d/.test(h2) };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: a Me page button opens a coming-soon page with caps and polos (colours), polo and jacket sizes, the jug and the jacket');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
