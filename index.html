@@ -1464,7 +1464,7 @@ function lineChart(series,opt={}){
    ========================================================= */
 const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['more','☰','More']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
-function normTab(){if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
+function normTab(){if(UI.tab==='more'&&UI.more==='owners'){UI.more='settings';UI.setTab='owners'}if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -2446,7 +2446,7 @@ function contactStrip(roles,bare){if(!curTrip())return '';const rows=roles.map(r
     const cov=roleCover(r);return `<div style="line-height:1.5"><span class="muted">${esc(ROLES[r].name)}${ps.length>1&&!cov&&r!=='committee'?'s':''}:</span> <b>${ps.map(p=>`<span style="white-space:nowrap">${pLink(p,esc(pname(p)))}</span>`).join(', ')}</b>${cov?' <span class="tiny muted">(covering)</span>':''}</div>`}).filter(Boolean);
   const inner=`<span title="Key contacts" style="flex:none;line-height:1.5">📞</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;overflow-wrap:anywhere">${rows.join('')}</div>`;
   return !rows.length?'':bare?`<div class="small" style="display:flex;gap:10px;align-items:flex-start">${inner}</div>`:`<div class="card small" style="padding:8px 12px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start">${inner}</div>`}
-VIEWS.board=()=>compBar(UI.tab==='board'?contactStrip(['admin','logistics'],true):'')+boardInner();
+VIEWS.board=()=>compBar(UI.tab==='board'?contactStrip(['admin','logistics'],true):'')+boardInner()+`<button class="btn sec block" data-act="compNew" style="margin-top:18px">🏆 Start a new comp</button><p class="tiny muted" style="text-align:center;margin:6px 0 0">A different group of golfers, starting fresh.</p>`;
 function meHideBar(k,label,link){const hid=!!lsGet('clubhouse-hide-'+k,false);return `<div class="sec-title spread" style="display:flex;align-items:center"><span>${label}</span><span style="text-transform:none;letter-spacing:0;font-weight:600">${!hid&&link?`<a href="#" data-act="goMore" data-v="${link}" class="small" style="margin-right:12px">See all ›</a>`:''}<a href="#" data-act="meHide" data-v="${k}" class="small muted">${hid?'Show':'Hide'}</a></span></div>`}
 function meWxCard(t){const hid=!!lsGet('clubhouse-hide-wx',false);let h=meHideBar('wx','Weather','weather');if(hid)return h;const w=wxCard(t,true);
   return h+(w||`<a href="#" data-act="goMore" data-v="weather" class="card" style="display:block;text-decoration:none;text-align:center;color:#3b2a00;background:linear-gradient(180deg,#8fd0ff 0%,#bfe6ff 60%,#ffeab0 100%);border:0;padding:16px 12px"><div style="font-size:30px;line-height:1">☀️</div><div style="font-weight:900;font-size:16px;margin-top:6px">Weather for ${esc(wxPlaceName(t))} will be available from a week out</div><div style="font-family:Georgia,serif;font-weight:700;font-size:15px;margin-top:4px">but the sun always shines at the ${esc(compName(COMP))}</div></a>`)}
@@ -2569,6 +2569,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
   return todo}
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+  if(can('logistics')&&!tripComplete(t))A.push({role:'logistics',em:'📨',text:`Invite people to ${compName(COMP)}`,sub:'Send a link. They tap it, sign in, and they\'re in once approved.',go:'invite'});
   if(isAdmin()&&!TEST&&t.start&&!t.testCleared&&!tripComplete(t)){const d=betOpensOn(t),today=todayStr();if(today>=d&&today<t.start){const D=testData(t);const n=D.golf.length+D.bets.length;if(n)A.push({role:'admin',em:'🧹',text:`Clear test scores and bets before ${t.name}`,sub:`${pl(D.golf.length,'scorecard')} · ${pl(D.bets.length,'bet')}. Or keep them`,go:'cleartest'})}}
   if(can('logistics')&&!tripComplete(t)){const rq=joinReqs(t);if(rq.length)A.push({role:'logistics',em:'🙋',text:rq.length===1?`Review ${short(rq[0][0])}'s request for ${t.name}`:`Review ${rq.length} requests for ${t.name}`,sub:rq.slice(0,3).map(([p,r])=>short(p)+(r.as==='out'?': out':r.as==='tbc'?': TBC':': in')).join(', '),go:'tripplayers'})}
   Object.keys(FEAT_GROUPS).forEach(g=>{if(featDue(t,g)&&canFeat(g)){const ks=FEAT_GROUPS[g].keys;A.push({role:FEAT_GROUPS[g].role,em:FEATS[ks[0]][0],text:g==='bets'?`Decide if bets are on for ${t.name}`:g==='calcutta'?`Decide if the Calcutta is on for ${t.name}`:`Decide on the kitty, longest drive and nearest the pin for ${t.name}`,sub:ks.map(k=>FEATS[k][1]+(feat(t,k)?' on':' off')).join(' · ')+' at the moment',go:'feat_'+g})}});
@@ -3174,11 +3175,9 @@ const act_unitPick=(el)=>{const k=el.dataset.k,u=el.dataset.v;if(!DU[k]||!DU[k][
 VIEWS.more=()=>{
   const t=curTrip();const pr=t?requestsFor(t).filter(r=>r.status==='pending').length:0;
   const items=[['settings','⚙️','Settings','My settings, alerts, and the trip and role settings',0]];
-  if(ownersOn())items.push(['owners','👑','Owners','Who has joined, their groups and Claude spending',0]);
   const mine=myRoles();
   return `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
-  <div class="sec-title">Start something new</div>${startNewList()}
-  <div class="card flush list menu"><div class="item click" data-act="invite" data-v="${esc(COMP)}"><span class="ic">📨</span><div class="grow"><div class="name">Invite people to ${esc(compName(COMP))}</div><div class="tiny muted">Send a link. They tap it, sign in, and they're in once approved.</div></div><span class="muted">›</span></div>${fbCanGeneral()?`<div class="item click" data-act="fbOpen"><span class="ic">💬</span><div class="grow"><div class="name">Send feedback</div><div class="tiny muted">What's working, what's not, what you'd love to see</div></div><span class="muted">›</span></div>`:''}</div>
+  <div class="card flush list menu">${fbCanGeneral()?`<div class="item click" data-act="fbOpen"><span class="ic">💬</span><div class="grow"><div class="name">Send feedback</div><div class="tiny muted">What's working, what's not, what you'd love to see</div></div><span class="muted">›</span></div>`:''}</div>
   ${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
   ${UI.me&&S.players[UI.me]?`<div style="margin-top:8px">${retireBtn(UI.me)}</div>`:''}
   <p class="tiny muted" style="text-align:center;margin:18px 0 0">App version ${esc(APP_VERSION)}</p>`;
@@ -3586,7 +3585,7 @@ async function logoData(file){const url=URL.createObjectURL(file);const bmp=awai
 function mySettings(){const mine=myRoles();
   return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span><div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div></div>`+unitsCard()+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+VIEWS.alerts(true)}
 VIEWS.settings=()=>{
-  const t=curTrip();if(!t)return back()+`<h2 style="margin-bottom:10px">Settings</h2><div class="sec-title">👤 My settings</div>`+mySettings()+noTrip()+`<div class="sec-title">Admin</div>`+adminSec();
+  const t=curTrip();if(!t)return back()+`<h2 style="margin-bottom:10px">Settings</h2><div class="sec-title">👤 My settings</div>`+mySettings()+noTrip()+`<div class="sec-title">Admin</div>`+adminSec()+(ownersOn()?VIEWS.owners().replace(back(),''):'');
   const c=calcuttaCfg(t),bc=betCfg(t);const all=Object.entries(S.players).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
   const cur=cfg().currentTripId===t.id;const A=isGTM(),CC=can('calcutta'),BK=can('bookie'),LG=can('logistics');
   let h=back()+`<h2 style="margin-bottom:10px">${esc(t.name||'Trip')}</h2>`;
@@ -3663,6 +3662,7 @@ VIEWS.settings=()=>{
   h+='<!--S:golfpro-->';if(isGolfPro())h+='<!--G:rounds-->'+roundsCard(false,true);
   h+='<!--S:money-->'+(isFinance()?fcSettings(t):roleNote('finance','💼 Money'));
   h+='<!--S:admintab-->'+(isAdmin()||IS_OWNER?passCard(t):'')+adminSec();
+  if(ownersOn())h+='<!--S:owners-->'+VIEWS.owners().replace(back(),'');
   h+='<!--S:golf-->';if(A)h+=`<!--G:danger--><div class="sec-title">Danger zone</div><button class="btn red block" data-act="delTrip">Delete this trip</button>`;
   if(PEEK_BUILD)return h;
   const parts=h.split(/<!--S:(\w+)-->/);const head=parts[0];const sec={};for(let k=1;k<parts.length;k+=2)sec[parts[k]]=(sec[parts[k]]||'')+parts[k+1];
@@ -3674,7 +3674,7 @@ VIEWS.settings=()=>{
   const GROUPS={golfx:[['golfpro','🏌️ Golf pro'],['committee','📐 Handicap committee']],betx:[['betting','🎲 Bets'],['calcutta','🔨 Calcutta'],['poker','🃏 Poker'],['putting','⛳ Putting']]};
   const IN={golfpro:'golfx',committee:'golfx',betting:'betx',calcutta:'betx',poker:'betx',putting:'betx'};
   if(IN[UI.setTab]){const g=IN[UI.setTab];UI[g==='golfx'?'setGolf':'setBet']=UI.setTab;UI.setTab=g}
-  const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfx','⛳ Golf'],['betx','🎲 Betting'],['money','💼 Money']].filter(([k])=>GROUPS[k]?GROUPS[k].some(([s])=>(sec[s]||'').trim()):(sec[k]||'').trim());
+  const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfx','⛳ Golf'],['betx','🎲 Betting'],['money','💼 Money'],['owners','👑 Owners']].filter(([k])=>GROUPS[k]?GROUPS[k].some(([s])=>(sec[s]||'').trim()):(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
   const R2T={admin:'admintab',logistics:'golf',golfpro:'golfx',committee:'golfx',bookie:'betx',calcutta:'betx',poker:'betx',putting:'betx',finance:'money'};
   const mineT=myRoles().map(r=>R2T[r]).filter(Boolean);
@@ -4480,7 +4480,7 @@ const ACT={
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
   meGo:(el)=>{const v=el.dataset.v;UI.more=null;
     if(v==='bets'){UI.tab='betting';UI.betView='bets'}else if(v==='poker'){UI.tab='betting';UI.betView='poker'}else if(v==='money'){UI.tab='money'}
-    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
+    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='invite'){return ACT.invite({dataset:{v:COMP}})}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
     saveUI();window.scrollTo(0,0);try{render()}catch(err){toast('Error: '+(err&&err.message||err))}if(UI.focusFC){setTimeout(()=>{const e=document.getElementById('fcCard');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-(document.querySelector('header').offsetHeight+70),behavior:'smooth'});UI.focusFC=0},150)}},
   roleGo:(el)=>{closeModal();ACT.meRole(el)},
   meRole:(el)=>{const d=ROLE_DUTIES[el.dataset.v];if(!d||!d.go)return;const [a,b]=d.go;UI.more=null;
@@ -4927,7 +4927,7 @@ function spendCard(){if(!accessOn())return '';spendLoad();
   const ms=(SPEND.months||[]).filter(m=>m.month!==SPEND.month);
   if(ms.length)h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 4px">Earlier months</div>`+ms.map(m=>`<div class="spread small" style="padding:3px 0"><span>${esc(new Date(m.month+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long',year:'numeric'}))}</span><span class="muted">${m.calls} · ${usd(m.cost)}</span></div>`).join('');
   h+=`<form data-form="spendCap" class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-end"><label class="f" style="flex:1;min-width:140px;margin:0"><span>Monthly cap (US$)</span><input type="number" name="cap" min="0" max="200" step="1" value="${cap}" inputmode="decimal"></label><button class="btn sec" type="submit">Save cap</button></form>
-    <p class="tiny muted" style="margin:6px 0 0">Spending alerts and the Claude balance are in <a href="#" data-act="goMore" data-v="owners">More › Owners › Settings</a>.</p>
+    <p class="tiny muted" style="margin:6px 0 0">Spending alerts and the Claude balance are in <a href="#" data-act="goMore" data-v="owners">Settings › Owners</a>.</p>
     <p class="tiny muted" style="margin:8px 0 0">These are the Clubhouse's own figures. Anthropic's bill is the official one: <a href="https://platform.claude.com" target="_blank" rel="noopener">check it in the Claude Console</a>. Keep the cap at or below the credit you've loaded.</p></div>`;
   return h}
 FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose an amount between 0 and 200');
@@ -4935,7 +4935,7 @@ FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(
 /* Owners: a pop-up when this month's Claude spending passes another step, checked every 10 minutes while the app is open. */
 async function spendWatch(){if(!accessOn())return;await spendLoad(true);if(!SPEND)return;const step=SPEND.alert_step!=null?Number(SPEND.alert_step):5;if(!(step>0))return;
   const lvl=Math.floor((Number(SPEND.spent)||0)/step);const key='clubhouse-spend-'+SPEND.month+'-'+step;const seen=Number(lsGet(key,0))||0;
-  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in More › Owners.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
+  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in Settings › Owners.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
 /* ---------- Owners area (More › Owners, app owners only) ----------
    Who has joined the app, which groups (comps) each person is linked to, and Claude spending by group.
    Needs step 19 in Supabase. */

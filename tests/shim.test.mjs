@@ -455,7 +455,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => !/Feb\/Mar trips|August trips/.test(profileBody('pa'))), 'player profiles no longer split averages into Feb/Mar and August trips');
   await pg.evaluate(() => spendLoad(true));
   await pg.waitForFunction(() => SPEND && SPEND.spent);
-  ok(await pg.evaluate(() => /More › Owners › Settings/.test(spendCard()) && /data-v="owners"/.test(spendCard())), 'the spending card points to More › Owners for the alerts and balance');
+  ok(await pg.evaluate(() => /Settings › Owners/.test(spendCard()) && /data-v="owners"/.test(spendCard())), 'the spending card points to Settings › Owners for the alerts and balance');
   await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="step" value="1">'; return FORMS.spendAlert(new FormData(f), f); });
   await pg.waitForFunction(() => window.__alertStep === 1 && SPEND.alert_step === 1);
   await pg.evaluate(() => { shownOnce.clear(); alertQ.length = 0; return spendWatch(); });
@@ -657,10 +657,10 @@ async function page(live, noSession) {
     OWN = { people: [ { email: 'mel@x.com', owner: true, added: '2026-01-01T00:00:00Z', last: '2026-12-01T00:00:00Z', name: 'Mel W', groups: [{ prefix: '', player: 'p1', name: 'Mel W' }, { prefix: 'c_abc123_', player: 'p2', name: 'Melly' }] },
                       { email: 'new@x.com', owner: false, added: '2026-11-01T00:00:00Z', last: null, name: 'New Golfer', groups: [] } ],
             spend: [ { month: '2026-11', group: '', cost: 1.5, calls: 3 }, { month: '2026-12', group: 'c_abc123_', cost: 0.25, calls: 1 }, { month: '2026-12', group: null, cost: 0.1, calls: 1 } ] };
-    const menu = VIEWS.more().includes('data-v="owners"');
+    const menu = VIEWS.settings().includes('👑 Owners');
     UI.ownView = 'people'; const ppl = VIEWS.owners();
     UI.ownView = 'spend'; const sp = VIEWS.owners();
-    IS_OWNER = false; const hidden = !VIEWS.more().includes('data-v="owners"');
+    IS_OWNER = false; const hidden = !VIEWS.settings().includes('👑 Owners');
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; COMPS = oc; UI.ownView = null;
     return menu && hidden && ppl.includes('Sunday Social') && ppl.includes('as Melly') && ppl.includes('Not linked to a group yet') && ppl.includes('2 people can sign in')
       && sp.includes('US$1.85') && sp.includes('November 2026') && sp.includes('December 2026') && sp.includes('US$0.35') && sp.includes('Not sure'); }), 'Owners area: shows to owners only, with people and their groups, and spending by group and month');
@@ -849,8 +849,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const more = VIEWS.more(); const url = inviteUrl('main');
     modalComps(); const m = document.querySelector('.modal, #modal') ? document.body.innerHTML : ''; closeModal();
     modalCompNew(true); const fresh = document.body.innerHTML; closeModal(); modalCompNew(); const warn = document.body.innerHTML; closeModal();
-    return /New weekend in /.test(more) && /Start a new comp/.test(more) && /Invite people to /.test(more) && !/＋ New trip/.test(more)
-      && /\?join=main$/.test(url) && /📨 Invite people to/.test(m) && /Set up your group/.test(fresh) && /type="hidden" name="ok1"/.test(fresh) && /Planning another weekend with the same group/.test(warn) && /name="ok1" style/.test(warn); }), 'Invites: More and the comps screen show New weekend, Start a new comp and an invite link, and newcomers get a simple set-up');
+    return /Start a new comp/.test(VIEWS.board()) && !/Invite people to |New weekend in /.test(more)
+      && /\?join=main$/.test(url) && /📨 Invite people to/.test(m) && /Set up your group/.test(fresh) && /type="hidden" name="ok1"/.test(fresh) && /Planning another weekend with the same group/.test(warn) && /name="ok1" style/.test(warn); }), 'Invites: the Me page has Start a new comp, the comps screen has an invite link, and newcomers get a simple set-up');
 
   ok(await pg.evaluate(() => { const ob = window.billOf, io = IS_OWNER; const t = curTrip(); const os = t.status, oe = t.end;
     window.billOf = () => ({ plan: 'free', passes: {} }); IS_OWNER = false;
@@ -997,6 +997,12 @@ async function page(live, noSession) {
     modalPuttNew(); const m = document.querySelector('#sheet').innerHTML; closeModal(); const defs = /name="stake"[^>]*value="25"/.test(m) && /value="split" checked/.test(m);
     await saveTrip(curTrip(), { puttCfg: real || null }); [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet] = was; render();
     return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf (golf pro + handicap committee) and Betting (bookmaker, Calcutta, poker, putting) tabs; putting defaults feed new comps');
+  ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
+    const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
+    const r = { moreClean: !/Start something new|Invite people to|data-v="owners"/.test(m), meBtn: /data-act="compNew"/.test(b),
+      invite: !can('logistics') || tripComplete(t) || ra.some(a => a.go === 'invite'),
+      redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.more === 'settings' && UI.setTab === 'owners'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp on the Me page');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
