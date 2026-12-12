@@ -120,7 +120,7 @@ body.chat #view .btn.sm{font-size:15px}
 .gp.ghost{position:fixed;z-index:99;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(-2deg)}
 input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{background:#f3f1ea;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .golfnav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
-.golfnav.g4{grid-template-columns:repeat(4,1fr)}.golfnav.g4 .chip{font-size:12.5px;letter-spacing:-.2px;padding:7px 2px}
+.golfnav.g4{grid-template-columns:repeat(4,1fr)}.golfnav.menu4 .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:7px 1px}.golfnav.menu4 .chip .badge{padding:0 5px;margin-left:2px}.golfnav.g4 .chip{font-size:12.5px;letter-spacing:-.2px;padding:7px 2px}
 .golfnav .chip{text-align:center;padding:7px 4px;font-size:13.5px;justify-content:center}
 .megrid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px;text-align:center;gap:4px}
 .megrid b{display:block;font-size:17px;min-height:24px;word-break:break-all}.megrid span{font-size:12.5px;color:var(--muted)}
@@ -1464,7 +1464,7 @@ function lineChart(series,opt={}){
    ========================================================= */
 const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['more','☰','More']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
-function normTab(){if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}}
+function normTab(){if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -2505,9 +2505,9 @@ function boardInner(){
     h+=meTripCard(t,me,line);const bc=meBetsCard(t,me)+meCalcCard(t,me);if(bc)h+=`<div class="sec-title">Your bets &amp; Calcutta</div>${bc}`;h+=meBankCard(t,me)}
   h+='<!--G:wx-->';
   // weather
-  if(!comp){try{h+=meWxCard(t)}catch(e){}}
+  if(!comp){try{h+=VIEWS.weather()}catch(e){}}
   h+='<!--G:cal-->';
-  try{h+=meCalCard(t)}catch(e){}
+  try{h+=VIEWS.calendar()}catch(e){}
   h+='<!--G:record-->';
   // career
   {const cw=careerWS(me);const hi=hiFor(me,t).hi;let best=null,bestG=null;try{tripsSorted().forEach(tt=>rounds(tt).forEach(rd=>{const c=S.scores[cid(tt.id,rd.id,me)];if(!c)return;const cc=calcCard(tt,rd.id,me);const pts=cc.pts;if(pts&&(!best||pts>best.pts))best={pts,where:cleanCourse(rd.courseName)||tt.name,yr:(rd.date||tt.start||'').slice(0,4)};if(cc.full&&cc.nH===18&&cc.grossTot&&(!bestG||cc.grossTot<bestG.g))bestG={g:cc.grossTot,where:cleanCourse(rd.courseName)||tt.name,yr:(rd.date||tt.start||'').slice(0,4)}}))}catch(e){}
@@ -2522,7 +2522,7 @@ function boardInner(){
       if(last)h+=`<a href="#" class="item" data-act="tab" data-v="chat" style="text-decoration:none;color:inherit"><span class="em">💬</span><div class="grow small"><b>${esc(short(last.pid)||'Clubhouse bot')}:</b> ${esc(String(last.text||'').slice(0,90))}${String(last.text||'').length>90?'…':''}${un?`<div class="tiny" style="color:var(--green);font-weight:700;margin-top:2px">${un} unread</div>`:''}</div><span class="muted">›</span></a>`;
       h+=`</div>`}}
   h+='<!--G:mine-->'+mySettings();
-  return subBtns(h,[['todo','✅ To do'],['round','⛳ Next round'],['roles','🎖️ Roles'],['board','🏆 Leaderboard'],['money','💰 Money'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['record','📈 My record'],['chat','💬 Clubhouse'],['mine','👤 My settings']],'meView')};
+  return subBtns(h,[['todo','✅ To do'],['round','⛳ Round'],['board','🏆 Leaders'],['roles','🎖️ Roles'],['money','💰 Money'],['record','📈 Record'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['chat','💬 Chat'],['mine','👤 Settings']],'meView',true)};
 /* Chance of each finishing place for the trip (same model as the betting odds) */
 const placeCache={};
 function placeProbs(t,K){
@@ -3171,7 +3171,7 @@ function unitsCard(){const b=(k,u,l)=>`<button class="chip ${myUnit(k)===u?'on':
 const act_unitPick=(el)=>{const k=el.dataset.k,u=el.dataset.v;if(!DU[k]||!DU[k][u])return;let p={};try{p={...(lsGet('clubhouse-units',{})||{})}}catch(e){}p[k]=u;lsSet('clubhouse-units',p);render()};
 VIEWS.more=()=>{
   const t=curTrip();const pr=t?requestsFor(t).filter(r=>r.status==='pending').length:0;
-  const items=[['settings','⚙️','Settings','My settings, alerts, and the trip and role settings',0],['weather','🌤️','Weather','Forecast and pre-round advice',0],['calendar','🗓️','Calendar','Tee times, dinners, travel',0]];
+  const items=[['settings','⚙️','Settings','My settings, alerts, and the trip and role settings',0]];
   if(ownersOn())items.push(['owners','👑','Owners','Who has joined, their groups and Claude spending',0]);
   const mine=myRoles();
   return `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
@@ -3679,11 +3679,11 @@ function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['round
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
 var ME_TODO_N=0;
 let MONEY_N={};
-function subBtns(html,list,key){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
+function subBtns(html,list,key,tight){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
   const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='rolesView'&&k==='access'&&joinOn()?((ACCESS&&ACCESS.pending)||[]).length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
-  return top+`<div class="chips" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
+  return top+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
   let h=back()+`<h2 style="margin-bottom:6px">Roles & members</h2><p class="small muted" style="margin-top:0">${A?'Tap a role to assign people.':'Only an admin can change roles.'} A role with nobody in it is open to everyone. The person who created the app is always an admin.</p>`;

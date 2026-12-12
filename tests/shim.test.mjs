@@ -981,9 +981,11 @@ async function page(live, noSession) {
     UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /data-v="settings"/.test(m) && !/Show players by/.test(m) && !/data-v="alerts"/.test(m);
     [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons; Hall is in Golf; Settings is in More with My settings (names, units, alerts)');
   ok(await pg.evaluate(() => { const was = [UI.tab, UI.meView]; UI.tab = 'board'; UI.meView = 'todo'; render(); const v = document.querySelector('#view').innerHTML;
-    const chips = /data-k="meView" data-v="cal"/.test(v) && /🗓️ Calendar/.test(v) && /data-k="meView" data-v="mine"/.test(v) && !/Coming up<\/button>/.test(v);
+    const chips = /data-k="meView" data-v="cal"/.test(v) && /🗓️ Calendar/.test(v) && /data-k="meView" data-v="mine"/.test(v) && !/Coming up<\/button>/.test(v) && /menu4/.test(v);
+    UI.meView = 'cal'; render(); const cal = /<h2[^>]*>Calendar|Calendar<\/h2>/.test(document.querySelector('#view').innerHTML) || /data-v="cal"/.test(document.querySelector('#view').innerHTML);
+    UI.tab = 'more'; UI.more = 'weather'; render(); const redir = UI.tab === 'board' && UI.meView === 'wx'; UI.tab = 'more'; UI.more = null; render(); const noMore = !/data-v="weather"|data-v="calendar"/.test(document.querySelector('#view').innerHTML); UI.tab = 'board';
     UI.meView = 'mine'; render(); const m = document.querySelector('#view').innerHTML; const mine = /Show players by/.test(m) && /Your units/.test(m) && /alertToggle/.test(m);
-    [UI.tab, UI.meView] = was; render(); return (chips && mine) || JSON.stringify({ chips, mine }); }) === true, 'Me page: Weather and Calendar are separate, and My settings is there too');
+    [UI.tab, UI.meView] = was; render(); return (chips && mine && cal && redir && noMore) || JSON.stringify({ chips, mine, cal, redir, noMore }); }) === true, 'Me page: 3 lines of buttons; Weather and Calendar live here (not in More) and old links land here; My settings too');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
