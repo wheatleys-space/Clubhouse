@@ -2452,7 +2452,7 @@ function calItems(){const items=[];
   Object.entries(S.trips).forEach(([tid,t])=>{if(t.approxDates)return;rounds(t).forEach(r=>{if(r.date)items.push({date:r.date,time:r.tee||'',title:'⛳ '+r.name+(r.courseName?' · '+cleanCourse(r.courseName):''),sub:t.name,trip:tid})})});
   Object.entries(S.events).forEach(([id,e])=>{if(e&&!(e.pend&&e.pend.kind==='add'))items.push({date:e.date,time:e.time||'',end:e.end||'',title:e.title,sub:[e.location,e.notes].filter(Boolean).join(' · '),id})});
   return items.filter(x=>x.date&&x.date>=todayStr()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
-function meCalCard(t){const hid=!!lsGet('clubhouse-hide-cal',false);let h=meHideBar('cal','Coming up','calendar');if(hid)return h;const it=calItems().slice(0,3);
+function meCalCard(t){const hid=!!lsGet('clubhouse-hide-cal',false);let h=meHideBar('cal','Calendar','calendar');if(hid)return h;const it=calItems().slice(0,3);
   return h+`<div class="card flush list">${it.map(x=>`<a href="#" class="item" data-act="goMore" data-v="calendar" style="text-decoration:none;color:inherit"><div style="width:62px" class="tiny muted">${esc(fmtDate(x.date).replace(/^\w+, /,''))}<br>${esc(x.time||'')}${x.end?'–'+esc(x.end):''}</div><div class="grow"><div class="name small">${esc(x.title)}</div>${x.sub?`<div class="tiny muted">${esc(x.sub)}</div>`:''}</div></a>`).join('')||'<div class="item muted small">Nothing coming up yet.</div>'}</div>`}
 function boardInner(){
   const t=curTrip();if(!t)return noTrip();const me=UI.me;
@@ -2506,6 +2506,7 @@ function boardInner(){
   h+='<!--G:wx-->';
   // weather
   if(!comp){try{h+=meWxCard(t)}catch(e){}}
+  h+='<!--G:cal-->';
   try{h+=meCalCard(t)}catch(e){}
   h+='<!--G:record-->';
   // career
@@ -2520,7 +2521,8 @@ function boardInner(){
       ev.forEach(e=>h+=`<div class="item"><span class="em">${e.em}</span><div class="grow small">${esc(e.msg)}</div></div>`);
       if(last)h+=`<a href="#" class="item" data-act="tab" data-v="chat" style="text-decoration:none;color:inherit"><span class="em">💬</span><div class="grow small"><b>${esc(short(last.pid)||'Clubhouse bot')}:</b> ${esc(String(last.text||'').slice(0,90))}${String(last.text||'').length>90?'…':''}${un?`<div class="tiny" style="color:var(--green);font-weight:700;margin-top:2px">${un} unread</div>`:''}</div><span class="muted">›</span></a>`;
       h+=`</div>`}}
-  return subBtns(h,[['todo','✅ To do'],['round','⛳ Next round'],['roles','🎖️ Roles'],['board','🏆 Leaderboard'],['money','💰 Money'],['wx','🌤️ Coming up'],['record','📈 My record'],['chat','💬 Clubhouse']],'meView')};
+  h+='<!--G:mine-->'+mySettings();
+  return subBtns(h,[['todo','✅ To do'],['round','⛳ Next round'],['roles','🎖️ Roles'],['board','🏆 Leaderboard'],['money','💰 Money'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['record','📈 My record'],['chat','💬 Clubhouse'],['mine','👤 My settings']],'meView')};
 /* Chance of each finishing place for the trip (same model as the betting odds) */
 const placeCache={};
 function placeProbs(t,K){

@@ -980,6 +980,10 @@ async function page(live, noSession) {
     UI.tab = 'settings'; UI.setTab = 'mine'; render(); const v = document.querySelector('#view').innerHTML; const set = UI.tab === 'more' && UI.more === 'settings' && /My settings/.test(v) && /Show players by/.test(v) && /Your units/.test(v) && /🔔 Alerts/.test(v) && /alertToggle/.test(v);
     UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /data-v="settings"/.test(m) && !/Show players by/.test(m) && !/data-v="alerts"/.test(m);
     [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons; Hall is in Golf; Settings is in More with My settings (names, units, alerts)');
+  ok(await pg.evaluate(() => { const was = [UI.tab, UI.meView]; UI.tab = 'board'; UI.meView = 'todo'; render(); const v = document.querySelector('#view').innerHTML;
+    const chips = /data-k="meView" data-v="cal"/.test(v) && /🗓️ Calendar/.test(v) && /data-k="meView" data-v="mine"/.test(v) && !/Coming up<\/button>/.test(v);
+    UI.meView = 'mine'; render(); const m = document.querySelector('#view').innerHTML; const mine = /Show players by/.test(m) && /Your units/.test(m) && /alertToggle/.test(m);
+    [UI.tab, UI.meView] = was; render(); return (chips && mine) || JSON.stringify({ chips, mine }); }) === true, 'Me page: Weather and Calendar are separate, and My settings is there too');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
