@@ -2484,7 +2484,7 @@ function boardInner(){
   let ra=[];try{ra=roleActions(t)}catch(e){}
   try{ra=accessActions().concat(ra)}catch(e){}
   ME_TODO_N=todo.length+ra.length;
-  const early=['hcpCheck','pickNow'];const tRow=([em,txt,act])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b></div><span class="muted">›</span></a>`;
+  const early=['hcpCheck','pickNow'];const tRow=([em,txt,act,sub])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b>${sub?`<div class="tiny muted" style="margin-top:2px">${sub}</div>`:''}</div><span class="muted">›</span></a>`;
   h+=`<div class="sec-title">To do</div><div class="card flush list">${todo.filter(x=>early.includes(x[2])).map(tRow).join('')}${ra.map(actRow).join('')}${todo.filter(x=>!early.includes(x[2])).map(tRow).join('')}<a href="#" class="item" data-act="goMore" data-v="alerts" style="text-decoration:none;color:inherit"><span class="em">🔔</span><div class="grow small"><b>My alerts</b><div class="tiny muted">Choose which pop-ups you get</div></div><span class="muted">›</span></a></div>`;
   h+='<!--G:round-->';
   // tonight
@@ -2563,7 +2563,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
   /* Social rounds before the trip help the handicaps and the form guide. Always on the list until 5 days out. */
-  if(inTrip&&upcoming&&t.start&&(daysUntil(t.start)??0)>=5)todo.push(['🏌️',`Add a social round before ${t.venue||t.name}`,'socialNew']);
+  if(inTrip&&upcoming&&t.start&&(daysUntil(t.start)??0)>=5)todo.push(['🏌️','Add a social round score','socialNew','Helps the handicap committee, and sharpens the betting odds.']);
   if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
   if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
   try{expensesFor(t).filter(e=>expDisputed(e)&&canResolveExp(e)).forEach(e=>todo.push(['⚠️',`Sort out the challenge on ${e.desc||'an expense'} (${money(e.amount)})`,'goMoney']))}catch(e){}
