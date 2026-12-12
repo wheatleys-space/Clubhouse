@@ -975,7 +975,7 @@ async function page(live, noSession) {
     const t = curTrip(); const r0 = rounds(t)[0]; const ty = r0 ? rdType(t, r0) : 'stableford'; UI.rdType = ty; const h2 = VIEWS.history(); UI.rdType = null;
     return has && RD_TYPES[ty] && (/data-change="rdType"/.test(h) ? h2.includes('completed ' + RD_TYPES[ty]) : true); }), 'Hall of Fame best rounds: pick the type of round (stableford, 4BBB, Ambrose…) from a drop-down');
   ok(await pg.evaluate(() => { const was = [UI.tab, UI.more, UI.golfView, UI.setTab];
-    const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,hall,chat,more';
+    const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,hall,chat,merch,more';
     UI.tab = 'score'; UI.golfView = 'hall'; render(); const hall = UI.tab === 'hall' && /Hall of Fame/.test(document.querySelector('#view').innerHTML);
     UI.tab = 'settings'; UI.setTab = 'mine'; render(); const v = document.querySelector('#view').innerHTML; const set = UI.tab === 'more' && UI.more === 'settings' && /My settings/.test(v) && /Show players by/.test(v) && /Your units/.test(v) && /🔔 Alerts/.test(v) && /alertToggle/.test(v);
     UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /My settings/.test(m) && NAV[NAV.length - 1][2] === 'Settings';
