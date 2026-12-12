@@ -2488,7 +2488,7 @@ function boardInner(){
   if(nr){const g=myDrawGroup(t,nr.id,me);const gi=g?(t.groups[nr.id]||[]).indexOf(g):-1;const ph=playingHcp(me,t,nr).ph;const isLive=lr&&lr.id===nr.id;const d=daysUntil(nr.date);
     const when=nr.date?(d===0?'Today':d===1?'Tomorrow':fmtDate(nr.date)):'';const tee=g&&nr.tee?teeFor(nr,gi):fmtTime(nr.tee);
     h+=`<div class="sec-title">${isLive?'Your round':'Your next round'}</div><div class="card"><div class="spread"><div><div class="name" style="font-size:17px">${esc(cleanCourse(nr.courseName)||nr.name)}</div><div class="small muted">${esc(nr.name)}${when?' · '+when:''}${tee?' · '+tee:''}</div></div><div style="text-align:center"><div style="font-size:22px;font-weight:800">${ph}</div><div class="tiny muted">your PH</div></div></div>
-    <div class="small" style="margin-top:10px">${g?`<b>Group ${gi+1}:</b> ${g.filter(p=>p!==me).map(p=>esc(short(p))).join(', ')||'just you'}`:'<span class="muted">Groups not drawn yet</span>'}</div>
+    <div class="small" style="margin-top:10px">${g?`<b>Group ${gi+1}:</b> <b>You</b>${g.filter(p=>p!==me).map(p=>', '+esc(short(p))).join('')}`:'<span class="muted">Groups not drawn yet. Yours will show here once the trip manager draws them.</span>'}</div>
     <div class="row" style="gap:8px;margin-top:12px">${isLive||d===0?`<button class="btn" style="flex:1" data-act="meScore" data-v="${nr.id}">⛳ ${isLive?'Keep scoring':'Start scoring'}</button>`:''}<button class="btn sec" style="flex:1" data-act="meDo" data-v="groups">👥 See the groups</button></div></div>`}
   // roast / advice
   if(inTrip&&!comp){try{const a=adviceCard(t);if(a)h+=a}catch(e){}}
