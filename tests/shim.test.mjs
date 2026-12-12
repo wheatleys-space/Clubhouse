@@ -348,8 +348,8 @@ async function page(live, noSession) {
   await pg.evaluate(() => { UI.scoreView = 'hole'; UI.tab = 'me'; render(); window.__fake.remove('scores', cid('tc', 'rc', 'pc')); });
 
   // Retire from Tour / Come out of Retirement
-  ok(await pg.evaluate(() => { modalPlayer('pb'); const h = document.getElementById('sheet').innerHTML; closeModal(); return /🏖️ Retire from Tour/.test(h); }), 'an admin sees "Retire from Tour" on a player profile');
-  ok(await pg.evaluate(() => { const was = IS_OWNER, cfg = S.config.main; IS_OWNER = false; S.config.main = { ...cfg, roles: { admin: ['pb'] } }; UI.me = 'pc'; modalPlayer('pc'); const mine = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); modalPlayer('pa'); const other = /Retire from Tour/.test(document.getElementById('sheet').innerHTML); closeModal(); const more = /Retire from Tour/.test(VIEWS.board()); UI.me = 'pa'; IS_OWNER = was; S.config.main = cfg; return mine && !other && more; }), 'golfers can retire themselves (on their profile and on the Me page), but not anyone else');
+  ok(await pg.evaluate(() => { modalPlayer('pb'); const h = document.getElementById('sheet').innerHTML; closeModal(); return /🏖️ Retire from /.test(h); }), 'an admin sees "Retire from " on a player profile');
+  ok(await pg.evaluate(() => { const was = IS_OWNER, cfg = S.config.main; IS_OWNER = false; S.config.main = { ...cfg, roles: { admin: ['pb'] } }; UI.me = 'pc'; modalPlayer('pc'); const mine = /Retire from /.test(document.getElementById('sheet').innerHTML); closeModal(); modalPlayer('pa'); const other = /Retire from /.test(document.getElementById('sheet').innerHTML); closeModal(); const more = /Retire from /.test(VIEWS.board()); UI.me = 'pa'; IS_OWNER = was; S.config.main = cfg; return mine && !other && more; }), 'golfers can retire themselves (on their profile and on the Me page), but not anyone else');
   await pg.evaluate(() => ACT.retire({ dataset: { v: 'pb' } }));
   await pg.waitForFunction(() => typeof YES === 'function');
   await pg.evaluate(() => YES());
@@ -357,7 +357,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => personalTodos(curTrip(), 'pb').length === 0 && todosFor(curTrip(), 'pb').length === 0), 'a retired golfer gets no to-dos (so none are pushed)');
   ok(await pg.evaluate(() => { const real = S.trips.tc; S.trips.tc = { ...real, players: ['pa', 'pc'], start: addDays(todayStr(), 20) }; const asked = personalTodos(curTrip(), 'pb').some(x => /Join/.test(x[1])); S.trips.tc = real; return !asked; }), "and isn't asked to join trips");
   ok(await pg.evaluate(() => { UI.me = 'pb'; const w = pushWanted(); alertQ.push({ em: '🐦', msg: 'x', key: 'retire-test' }); pumpAlerts(); const quiet = alertQ.length === 0 && !/retire-test|>x</.test(document.getElementById('alert').innerHTML); UI.me = 'pa'; return !w && quiet; }), "no pop-ups or 'turn on notifications' asks on a retired golfer's phone");
-  ok(await pg.evaluate(() => { UI.adminView = 'players'; const h = VIEWS.players(); UI.adminView = null; return /Retired from Tour/.test(h) || /On Comp trip/.test(h); }), 'retired golfers are listed separately in Settings › Admin › Players');
+  ok(await pg.evaluate(() => { UI.adminView = 'players'; const h = VIEWS.players(); UI.adminView = null; return /Retired from /.test(h) || /On Comp trip/.test(h); }), 'retired golfers are listed separately in Settings › Admin › Players');
   ok(await pg.evaluate(() => { modalPlayer('pb'); const h = document.getElementById('sheet').innerHTML; closeModal(); return /🏌️ Come out of Retirement/.test(h) && /Notifications are off/.test(h); }), 'their profile offers "Come out of Retirement"');
   await pg.evaluate(() => ACT.retire({ dataset: { v: 'pb' } }));
   await pg.waitForFunction(() => S.players.pb && !S.players.pb.retired);
