@@ -139,8 +139,8 @@ input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{back
 #dock{position:sticky;bottom:0;z-index:30;width:100%}
 nav.bottom{position:relative;width:100%;box-sizing:border-box;padding-left:max(env(safe-area-inset-left),8px);padding-right:max(env(safe-area-inset-right),8px);background:var(--paper);border-top:1px solid var(--line);z-index:30;padding-bottom:max(calc(env(safe-area-inset-bottom) + 2px),20px)}
 nav.bottom .wrap{display:flex;padding:0 2px}
-nav.bottom button{position:relative;flex:1;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:10px;letter-spacing:-.1px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-nav.bottom button .ic{font-size:18px;line-height:1.1}
+nav.bottom button{position:relative;flex:1;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:12px;letter-spacing:-.1px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.bottom button .ic{font-size:25px;line-height:1.1}
 nav.bottom button.on{color:var(--green)}
 nav.bottom button.on .ic{transform:scale(1.08)}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
@@ -1462,7 +1462,9 @@ function lineChart(series,opt={}){
 /* =========================================================
    Rendering
    ========================================================= */
-const NAV=[['board','👤','Me'],['score','⛳','Golf'],['hall','🏅','Hall'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['settings','⚙️','Settings'],['more','☰','More']];
+const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['chat','💬','19th Hole'],['more','☰','More']];
+/* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
+function normTab(){if(UI.tab==='hall'){UI.tab='score';UI.golfView='hall'}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -1503,7 +1505,7 @@ function renderNext(){const el=$('#nextev');if(!el)return;const x=nextEvent();if
   const rel=days<=0?'Today':days===1?'Tomorrow':days<14?'In '+days+' days':days<60?'In '+Math.round(days/7)+' weeks':'In '+Math.round(days/30.4)+' months';
   el.innerHTML=`<span class="nx-l">Next</span><span class="nx-t">${esc(x.title)} · ${fmtDate(x.date)}${x.time?', '+esc(fmtTime(x.time)):''}</span><span class="nx-w">${rel}</span>`}
 function obPill(){const el=document.getElementById('obPill');if(!el)return;const n=obCount();el.style.display=n?'':'none';if(n)el.textContent=`📵 ${n} change${n===1?'':'s'} waiting to send · tap to retry`}
-function renderChrome(){try{obPill()}catch(e){}
+function renderChrome(){normTab();try{obPill()}catch(e){}
   const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
@@ -1541,7 +1543,7 @@ document.addEventListener('click',()=>{lastHScroll=0;tapRender=Date.now()},true)
 let touchDown=0,touchUp=0,tapRender=0;
 document.addEventListener('pointerdown',()=>{touchDown=Date.now()},{capture:true,passive:true});
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{touchDown=0;touchUp=Date.now()},{capture:true,passive:true}));
-function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
+function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
   saveNav();
   // After a refresh, put you back where you'd scrolled to once everything has loaded (not in the chat, which keeps its own place).
   if(navY!=null&&(MODE==='local'||(MODE==='live'&&loaded.size>=COLS.length))){const y=navY;navY=null;if(UI.tab!=='chat'&&y>0)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)))}
@@ -1561,7 +1563,7 @@ function render(){try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='AUD'}
     if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
     try{h+=passBanner(curTrip())}catch(e){}
     if(UI.tab==='board'||(UI.tab==='more'&&!UI.more))try{h+=setupCard()+fbCard(curTrip())}catch(e){}
-    const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
+    const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings'].includes(UI.tab)&&!(UI.tab==='score'&&UI.golfView==='hall')?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=mainLocked()&&COMP==='main'?noCompHtml():fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
   }
   const keepX=[...v.querySelectorAll('.chips')].map(c=>c.scrollLeft);
@@ -2841,8 +2843,9 @@ document.addEventListener('pointercancel',()=>{if(DRAG&&DRAG.ghost)DRAG.ghost.re
 document.addEventListener('click',e=>{const gb=e.target.closest&&e.target.closest('[data-gb]');if(!gb||e.target.closest('.gp[data-p]')||e.target.closest('button'))return;const s=UI.gsel;if(!s||s.r!==gb.dataset.r)return;UI.gsel=null;grpMove(s.r,{gi:s.gi,p:s.p},{gi:+gb.dataset.gi});render()});
 VIEWS.score=()=>{
   const t=curTrip();if(!t)return noTrip();
-  const gv=['groups','hcp','leaderboard','analysis','records','social','gaids'].includes(UI.golfView)?UI.golfView:'scores';const gc=(k,l,x)=>`<button class="chip ${gv===k?'on':''}" data-act="golfView" data-v="${k}">${l}${x||''}</button>`;
-  const gtab=`<div class="golfnav g4">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}</div>`;
+  const gv=['groups','hcp','leaderboard','analysis','records','social','gaids','hall'].includes(UI.golfView)?UI.golfView:'scores';const gc=(k,l,x)=>`<button class="chip ${gv===k?'on':''}" data-act="golfView" data-v="${k}">${l}${x||''}</button>`;
+  const gtab=`<div class="golfnav">${gc('hcp','Handicaps',hcpPend()?` <span class="dotbadge">${hcpPend()}</span>`:'')}${gc('groups','Groups')}${gc('scores','Scores')}${gc('leaderboard','Leaderboard')}${gc('analysis','Form Guide')}${gc('records','Records')}${gc('social','Social')}${gc('gaids','Golf IDs')}${gc('hall','🏅 Hall')}</div>`;
+  if(UI.golfView==='hall')return gtab+VIEWS.history();
   if(UI.golfView==='groups')return gtab+contactStrip(['logistics'])+VIEWS.groups();
   if(UI.golfView==='hcp')return gtab+contactStrip(['committee'])+VIEWS.handicaps();
   if(UI.golfView==='leaderboard')return gtab+contactStrip(['golfpro'])+VIEWS.leaderboard();
@@ -3166,11 +3169,10 @@ function unitsCard(){const b=(k,u,l)=>`<button class="chip ${myUnit(k)===u?'on':
 const act_unitPick=(el)=>{const k=el.dataset.k,u=el.dataset.v;if(!DU[k]||!DU[k][u])return;let p={};try{p={...(lsGet('clubhouse-units',{})||{})}}catch(e){}p[k]=u;lsSet('clubhouse-units',p);render()};
 VIEWS.more=()=>{
   const t=curTrip();const pr=t?requestsFor(t).filter(r=>r.status==='pending').length:0;
-  const items=[['weather','🌤️','Weather','Forecast and pre-round advice',0],['calendar','🗓️','Calendar','Tee times, dinners, travel',0],['alerts','🔔','Alerts','Birdies, eagles, wipes and more',0]];
+  const items=[['settings','⚙️','Settings','My settings, alerts, and the trip and role settings',0],['weather','🌤️','Weather','Forecast and pre-round advice',0],['calendar','🗓️','Calendar','Tee times, dinners, travel',0]];
   if(ownersOn())items.push(['owners','👑','Owners','Who has joined, their groups and Claude spending',0]);
   const mine=myRoles();
-  return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span>${`<div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div>`}</div>`+unitsCard()+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+
-  `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
+  return `<div class="card flush list menu">`+items.map(([k,ic,l,d,n])=>`<div class="item click" data-act="goMore" data-v="${k}"><span class="ic">${ic}</span><div class="grow"><div class="name">${l}${n?`<span class="dotbadge">${n}</span>`:''}</div><div class="tiny muted">${d}</div></div><span class="muted">›</span></div>`).join('')+`</div>
   <div class="sec-title">Start something new</div>${startNewList()}
   <div class="card flush list menu"><div class="item click" data-act="invite" data-v="${esc(COMP)}"><span class="ic">📨</span><div class="grow"><div class="name">Invite people to ${esc(compName(COMP))}</div><div class="tiny muted">Send a link. They tap it, sign in, and they're in once approved.</div></div><span class="muted">›</span></div>${fbCanGeneral()?`<div class="item click" data-act="fbOpen"><span class="ic">💬</span><div class="grow"><div class="name">Send feedback</div><div class="tiny muted">What's working, what's not, what you'd love to see</div></div><span class="muted">›</span></div>`:''}</div>
   ${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}
@@ -3576,12 +3578,16 @@ async function logoData(file){const url=URL.createObjectURL(file);const bmp=awai
   if(u.length>200000){const w=c.toDataURL('image/webp',0.9);if(w.startsWith('data:image/webp'))u=w}
   if(u.length>200000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);u=c.toDataURL('image/jpeg',0.88)}
   return u}
+/* My settings: things each person sets for themselves (names, units, alerts). */
+function mySettings(){const mine=myRoles();
+  return `<div class="card spread" style="padding:10px 14px"><span class="small">Show players by</span><div class="row" style="gap:6px;align-items:center"><span class="tiny muted">Names:</span><button class="chip ${nickMode()?'':'on'}" data-act="nameMode" data-v="full" style="padding:4px 10px">Full</button><button class="chip ${nickMode()?'on':''}" data-act="nameMode" data-v="nick" style="padding:4px 10px">Nickname</button></div></div>`+unitsCard()+(UI.me?`<div class="card small" style="padding:10px 14px">Signed in as <b>${esc(pname(UI.me))}</b>${mine.length?' · '+mine.map(r=>ROLES[r].name).join(', '):''}${isAdmin()&&!mine.includes('admin')?' · Admin':''}</div>`:'')+VIEWS.alerts(true)}
 VIEWS.settings=()=>{
-  const t=curTrip();if(!t)return `<h2 style="margin-bottom:10px">Settings</h2>`+noTrip()+`<div class="sec-title">Admin</div>`+adminSec();
+  const t=curTrip();if(!t)return back()+`<h2 style="margin-bottom:10px">Settings</h2><div class="sec-title">👤 My settings</div>`+mySettings()+noTrip()+`<div class="sec-title">Admin</div>`+adminSec();
   const c=calcuttaCfg(t),bc=betCfg(t);const all=Object.entries(S.players).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||''));
   const cur=cfg().currentTripId===t.id;const A=isGTM(),CC=can('calcutta'),BK=can('bookie'),LG=can('logistics');
   let h=back()+`<h2 style="margin-bottom:10px">${esc(t.name||'Trip')}</h2>`;
   if(isAdmin()&&linkReqs().length)h+=`<div class="banner" style="margin-bottom:10px">🔗 ${linkReqs().length===1?'Someone has':linkReqs().length+' people have'} asked to be linked to a player. <a href="#" data-act="adminView" data-v="roles">Review in Admin › Roles</a></div>`;
+  h+='<!--S:mine-->'+mySettings();
   h+='<!--S:golf-->';if(A&&!isAdmin()&&!IS_OWNER)h+='<!--G:details-->'+passCard(t);if(A)h+=`<!--G:details--><form data-form="tripDetails"><div class="card"><h3>Details</h3>
     <label class="f"><span>Name</span><input type="text" name="name" value="${esc(t.name||'')}" required></label>
     <label class="f"><span>Venue</span><input type="text" name="venue" value="${esc(t.venue||'')}"></label>
@@ -3654,7 +3660,7 @@ VIEWS.settings=()=>{
   {const miss=Object.keys(SET_ROLES).filter(k=>!holdsSet(k));if(miss.length){let ph='';PEEK=true;PEEK_BUILD=true;try{ph=VIEWS.settings()}catch(e){ph=''}finally{PEEK=false;PEEK_BUILD=false}
     const pp=ph.split(/<!--S:(\w+)-->/);const ps={};for(let k=1;k<pp.length;k+=2)ps[pp[k]]=(ps[pp[k]]||'')+pp[k+1];
     miss.forEach(k=>{if((ps[k]||'').trim())sec[k]=roBanner(k)+readOnlyHtml(ps[k])})}}
-  const TABS=[['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
+  const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Committee'],['calcutta','🔨 Calcutta'],['betting','🎲 Bookmaker'],['poker','🃏 Poker'],['money','💼 Money']].filter(([k])=>(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
   const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>myRoles().includes({admintab:'admin',golf:'logistics',betting:'bookie',money:'finance'}[k]||k))||TABS[0])[0];
   return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['rounds','⛳ Rounds'],['players','👥 Players'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
@@ -3709,8 +3715,8 @@ VIEWS.weather=()=>{
   h+=`<p class="tiny muted" style="margin:4px">Source: ${w.sourceUrl?`<a href="${esc(w.sourceUrl)}" target="_blank" rel="noopener">${esc(w.source||'Bureau of Meteorology')}</a>`:esc(w.source||'Bureau of Meteorology')}${w.issued?' · issued '+esc(w.issued):''}. Updated every few hours from a week before the trip. Advice is posted 2 hours before each round's first tee time.</p>`;
   return h;
 };
-VIEWS.alerts=()=>{
-  let h=back()+`<h2 style="margin-bottom:6px">Alerts</h2><p class="small muted" style="margin-top:0">Pop-ups appear for everyone with the app open as scores come in.</p>`;
+VIEWS.alerts=(embed)=>{
+  let h=(embed?'<div class="sec-title">🔔 Alerts</div>':back()+`<h2 style="margin-bottom:6px">Alerts</h2>`)+`<p class="small muted" style="margin-top:0">Pop-ups appear for everyone with the app open as scores come in.</p>`;
   h+=`<div class="card flush list"><label class="item click"><span style="font-size:20px">👥</span><div class="grow"><div class="name">Skip my own group</div><div class="tiny muted">No pop-ups for players you're playing with. They still show in the chatter feed.</div></div><input type="checkbox" data-act="alertToggle" data-v="ownGroup" ${UI.alerts.ownGroup!==false?'checked':''} style="width:20px;height:20px"></label></div>`;
   h+=`<div class="card flush list"><div class="item"><span style="font-size:20px">🐢</span><div class="grow"><div class="name">Slow-play roasts</div><div class="tiny muted">Always on, for everyone, including the slow group. The front group is held to the ${(()=>{const p=paceMins(curTrip());return Math.floor(p/60)+'h'+String(p%60).padStart(2,'0')})()} pace set by the golf pro (more than 10 minutes behind). Other groups are roasted if they lose more than 10 minutes on the group in front.</div></div><span class="tiny muted">Always on</span></div></div>`;
   h+=`<div class="card flush list">`+Object.entries(ALERTS).map(([k,[em,l]])=>`<label class="item click"><span style="font-size:20px">${em}</span><div class="grow name">${l}</div><input type="checkbox" data-act="alertToggle" data-v="${k}" ${UI.alerts[k]!==false?'checked':''} style="width:20px;height:20px"></label>`).join('')+`</div>`;

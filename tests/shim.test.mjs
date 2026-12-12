@@ -52,7 +52,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { UI.tab = 'settings'; UI.adminView = 'chat'; render(); });
   await pg.reload();
   await pg.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'local');
-  ok(await pg.evaluate(() => UI.tab === 'settings' && UI.adminView === 'chat'), 'a refresh keeps you on the same page (Settings › Admin › Chat)');
+  ok(await pg.evaluate(() => UI.tab === 'more' && UI.more === 'settings' && UI.adminView === 'chat'), 'a refresh keeps you on the same page (More › Settings › Admin › Chat)');
   const fresh = await ctx.newPage();
   await fresh.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await fresh.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.CLUBHOUSE_CONFIG={SUPABASE_URL:'',SUPABASE_ANON_KEY:''};" }));
@@ -974,6 +974,12 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.hof = 'fame'; UI.fameView = 'best'; UI.rdType = null; const h = VIEWS.history(); const has = /data-change="rdType"/.test(h) || !/<select/.test(h);
     const t = curTrip(); const r0 = rounds(t)[0]; const ty = r0 ? rdType(t, r0) : 'stableford'; UI.rdType = ty; const h2 = VIEWS.history(); UI.rdType = null;
     return has && RD_TYPES[ty] && (/data-change="rdType"/.test(h) ? h2.includes('completed ' + RD_TYPES[ty]) : true); }), 'Hall of Fame best rounds: pick the type of round (stableford, 4BBB, Ambrose…) from a drop-down');
+  ok(await pg.evaluate(() => { const was = [UI.tab, UI.more, UI.golfView, UI.setTab];
+    const nav = NAV.map(x => x[0]).join(',') === 'board,score,betting,money,chat,more';
+    UI.tab = 'hall'; render(); const hall = UI.tab === 'score' && UI.golfView === 'hall' && /Hall of Fame/.test(document.querySelector('#view').innerHTML) && /data-v="hall"/.test(document.querySelector('#view').innerHTML);
+    UI.tab = 'settings'; UI.setTab = 'mine'; render(); const v = document.querySelector('#view').innerHTML; const set = UI.tab === 'more' && UI.more === 'settings' && /My settings/.test(v) && /Show players by/.test(v) && /Your units/.test(v) && /🔔 Alerts/.test(v) && /alertToggle/.test(v);
+    UI.tab = 'more'; UI.more = null; render(); const m = document.querySelector('#view').innerHTML; const more = /data-v="settings"/.test(m) && !/Show players by/.test(m) && !/data-v="alerts"/.test(m);
+    [UI.tab, UI.more, UI.golfView, UI.setTab] = was; render(); return (nav && hall && set && more) || JSON.stringify({ nav, hall, set, more }); }) === true, 'Bottom bar: 6 buttons; Hall is in Golf; Settings is in More with My settings (names, units, alerts)');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
