@@ -2521,15 +2521,11 @@ function boardInner(){
     let fin=null;try{tripsSorted().filter(tt=>tripComplete(tt)&&tripPlayers(tt).includes(me)).forEach(tt=>{const r=leaderboard(tt,rounds(tt).map(x=>x.id)).find(x=>x.pid===me);if(r&&!r.dnq&&r.holes&&(!fin||r.pos<fin.pos))fin={pos:r.pos,tied:r.tied,trip:tt.name}})}catch(e){}
     h+=`<div class="sec-title">Your record</div><a href="#" class="card" data-act="meDo" data-v="analysis" style="display:block;text-decoration:none;color:inherit"><div class="megrid"><div><b>${cw.wins?'🏆'.repeat(Math.min(cw.wins,5)):'0'}</b><span>Wins</span></div><div><b>${cw.spoons?'🥄'.repeat(Math.min(cw.spoons,5)):'0'}</b><span>Spoons</span></div><div><b>${hi==null?'–':fHI(hi)}</b><span>Trip index</span></div><div><b>${best?best.pts:'–'}</b><span>Best pts</span></div><div><b>${bestG?bestG.g:'–'}</b><span>Best gross</span></div><div><b>${fin?(fin.tied?'T':'')+ord(fin.pos):'–'}</b><span>Highest finish</span></div></div><p class="small" style="margin:10px 0 0;line-height:1.45">${esc(meCommentary(me,cw))}</p><div class="tiny muted" style="margin-top:8px;text-align:center;line-height:1.5">${best?`Best points: ${best.pts} at ${esc(best.where)}${best.yr?' '+best.yr:''}<br>`:''}${bestG?`Best gross: ${bestG.g} at ${esc(bestG.where)}${bestG.yr?' '+bestG.yr:''}<br>`:''}${fin?`Highest finish: ${(fin.tied?'T':'')+ord(fin.pos)} at ${esc(fin.trip)}<br>`:''}Tap for your full analysis ›</div></a>`}
   try{h+=meHroundsCard(me)}catch(e){}
-  h+='<!--G:chat-->';
-  // chatter
-  {const ev=eventsFor(t).filter(e=>String(e.k||'').split(':')[0].endsWith(me)).slice(0,3);const ms=msgsSorted();const last=ms[ms.length-1];const un=unread();
-    if(ev.length||last){h+=`<div class="sec-title">Around the clubhouse</div><div class="card flush list">`;
-      ev.forEach(e=>h+=`<div class="item"><span class="em">${e.em}</span><div class="grow small">${esc(e.msg)}</div></div>`);
-      if(last)h+=`<a href="#" class="item" data-act="tab" data-v="chat" style="text-decoration:none;color:inherit"><span class="em">💬</span><div class="grow small"><b>${esc(short(last.pid)||'Clubhouse bot')}:</b> ${esc(String(last.text||'').slice(0,90))}${String(last.text||'').length>90?'…':''}${un?`<div class="tiny" style="color:var(--green);font-weight:700;margin-top:2px">${un} unread</div>`:''}</div><span class="muted">›</span></a>`;
-      h+=`</div>`}}
+  // Things about you (bets on you and so on). Chat itself is in the 19th Hole box at the top.
+  {const ev=eventsFor(t).filter(e=>String(e.k||'').split(':')[0].endsWith(me)).slice(0,3);
+    if(ev.length){h+=`<div class="sec-title">Around the clubhouse</div><div class="card flush list">`+ev.map(e=>`<div class="item"><span class="em">${e.em}</span><div class="grow small">${esc(e.msg)}</div></div>`).join('')+`</div>`}}
   h+='<!--G:mine-->'+mySettings();
-  return subBtns(h,[['todo','✅ To do'],['round','⛳ Round'],['board','🏆 Leaders'],['roles','🎖️ Roles'],['money','💰 Money'],['record','📈 Record'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['chat','💬 Chat'],['mine','👤 Settings']],'meView',true)};
+  return subBtns(h,[['todo','✅ To do'],['round','⛳ Round'],['board','🏆 Leaders'],['roles','🎖️ Roles'],['money','💰 Money'],['record','📈 Record'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['mine','👤 Settings']],'meView',true)};
 /* Chance of each finishing place for the trip (same model as the betting odds) */
 const placeCache={};
 function placeProbs(t,K){
