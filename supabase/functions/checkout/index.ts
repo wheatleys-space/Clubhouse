@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
 
 // Merch: { prefix, merch: "cap" | "shirt" } -> { url }. Only when the owner has switched that item and
 // card payments on, before the closing date, for an item this golfer has picked and not yet paid.
-// Stripe collects the delivery address (Apple Pay fills it in). The price comes from the comp's settings.
+// Everything is delivered to the trip manager and handed out on the trip, so no address is collected.
+// The price comes from the comp's settings.
 // deno-lint-ignore no-explicit-any
 async function merchCheckout(admin: any, get: (c: string, id: string) => Promise<any>, stripeKey: string, prefix: string, key: string, item: string, uid: string, email: string) {
   const sw = await get("billing", "_merch");
@@ -115,7 +116,6 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
     cancel_url: `${APP}?merch=cancel`,
     client_reference_id: uid,
     customer_email: email || undefined,
-    shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } },
     line_items: { 0: { quantity: 1, price_data: { currency: "aud", unit_amount: Math.round(amount * 100), product_data: { name: what, description: [colour, size].filter(Boolean).join(", ") || undefined } } } },
     metadata: meta,
     payment_intent_data: { description: what, metadata: meta },

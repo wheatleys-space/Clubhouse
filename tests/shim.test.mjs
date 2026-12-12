@@ -1041,7 +1041,7 @@ async function page(live, noSession) {
     const ce = S.expenses['merch_' + t.id + '_cap'], je = S.expenses['merch_' + t.id + '_jug'];
     r.capExp = !!ce && ce.amount === merchPrice('cap') && ce.split.join() === pid && ce.paidBy === merchPayer('cap') && ce.auto === 'merch';
     r.jugExp = !!je && je.amount === merchPrice('jug') && je.split.length === pl.length;
-    r.expenseLine = /Goes on .*expenses/.test(VIEWS.merch()) && /Delivery address/.test(VIEWS.merch());
+    r.expenseLine = /Goes on .*expenses/.test(VIEWS.merch()) && /Handed out on the trip/.test(VIEWS.merch());
     await billPut('_merch', { cap: true, jug: true, pay: true }); r.payBtn = /Pay \$\d+\.\d\d by card/.test(VIEWS.merch());
     merchSave({ closeWeeks: 520 }); await wait(60); r.closed = merchClosed() === true && /Orders closed/.test(VIEWS.merch());
     await billPut('_merch', sw0 || {}); del('merch', '_settings'); ACT.merchDrop({ dataset: { v: 'cap' } }); await wait(150); merchSync(); await wait(120);
