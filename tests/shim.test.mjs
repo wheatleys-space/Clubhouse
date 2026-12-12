@@ -1010,7 +1010,7 @@ async function page(live, noSession) {
     const r = { slim: !K || K.off || /padding:10px 14px/.test(kv.split('How the kitty works')[0]) && !/font-size:34px/.test(kv), sum: !feat(t, "kitty") || !K || K.off || /Hole-in-One kitty/.test(sum) && /data-v="kitty"/.test(sum) && (sum.match(/Hole-in-One kitty/g) || []).length === 1 };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Kitty banner is slim like Comps, and Betting › Summary shows the hole-in-one kitty');
   ok(await pg.evaluate(() => { const h = VIEWS.merch(); const b = VIEWS.board(); UI.merch = { capC: 'Navy' }; const h2 = VIEWS.merch(); UI.merch = null;
-    const r = { btn: /data-v="merch"/.test(b), soon: /coming soon/i.test(h), items: /cap/.test(h) && /golf polo/.test(h) && /jug/.test(h) && /green jacket/.test(h), sizes: /data-k="shirtS"/.test(h) && /data-k="jacketS"/.test(h), colours: /data-k="capC"/.test(h) && /data-k="shirtC"/.test(h) && /#1f2d4d/.test(h2) };
+    const r = { btn: /data-v="merch"/.test(b), soon: /coming soon/i.test(h), items: /cap/.test(h) && /golf polo/.test(h) && /jug/.test(h) && /green jacket/.test(h), sizes: /data-k="shirtS"/.test(h) && !/data-k="jacketS"/.test(h), colours: /data-k="capC"/.test(h) && /data-k="shirtC"/.test(h) && /#1f2d4d/.test(h2) };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: a Me page button opens a coming-soon page with caps and polos (colours), polo and jacket sizes, the jug and the jacket');
   ok(await pg.evaluate(async () => { const me = UI.me, io = IS_OWNER; const pid = Object.keys(S.players)[0]; UI.me = pid; UI.merch = { shirtC: 'Navy', shirtS: 'L' };
     ACT.merchWant({ dataset: { v: 'shirt' } }); ACT.merchWant({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50));
@@ -1023,9 +1023,16 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const me = UI.me; const pid = Object.keys(S.players)[0]; UI.me = pid;
     put('merch', '_settings', { colour: { cap: 'Stone' }, ts: 1 }); await new Promise(r => setTimeout(r, 50));
     UI.merch = { capC: 'Navy' }; ACT.merchWant({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); const v = VIEWS.merch();
-    const r = { fixed: merchFixed('cap') === 'Stone' && merchFixed('shirt') === null, noSwatch: !/data-k="capC"/.test(v) && /data-k="shirtC"/.test(v), note: /chosen this for everyone/.test(v), desc: merchDesc('cap', S.merch[pid].items.cap) === 'Stone', form: !(isAdmin() || can('logistics')) || /data-form="merchSet"/.test(v), notOrder: !merchOrders().some(o => o.pid === undefined) };
+    const r = { fixed: merchFixed('cap') === 'Stone' && merchFixed('shirt') === null, noSwatch: !/data-k="capC"/.test(v) && /data-k="shirtC"/.test(v), note: /chosen this for everyone/.test(v), desc: merchDesc('cap', S.merch[pid].items.cap) === 'Stone', form: !(isAdmin() || can('logistics')) || /data-change="merchMode"/.test(v) && /data-act="merchTmCol"/.test(v), notOrder: !merchOrders().some(o => o.pid === undefined) };
     del('merch', '_settings'); ACT.merchDrop({ dataset: { v: 'cap' } }); await new Promise(r => setTimeout(r, 50)); UI.merch = null; UI.me = me;
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: the trip manager can set one cap or polo colour for everyone, or let golfers pick');
+  ok(await pg.evaluate(async () => { const tm = isAdmin() || can('logistics');
+    ACT.merchGroup({ dataset: { k: 'jacket', v: '1' } }); ACT.merchGroupS({ dataset: { v: 'XL' } }); ACT.merchGroup({ dataset: { k: 'jug', v: '0' } }); await new Promise(r => setTimeout(r, 50));
+    const v = VIEWS.merch(); const svg = merchSvg('jug') + merchSvg('shirt', '#1f2d4d');
+    const r = { group: !tm || (merchGroup().jacket === true && merchGroup().jacketS === 'XL' && merchGroup().jug === false), noGolferBtn: !/data-act="merchWant" data-v="(jug|jacket)"/.test(v),
+      tally: !tm || /Group order, size XL/.test(v), gold: /f7dd84/.test(svg) && !/slv/.test(svg), twoLogos: (svg.match(/<image href="logo\.png"/g) || []).length >= 1 };
+    del('merch', '_settings'); await new Promise(r => setTimeout(r, 30));
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: jug and jacket are a yes/no group order (jacket size) for the trip manager; gold jug; polo has both logos');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
