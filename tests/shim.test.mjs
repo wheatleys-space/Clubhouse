@@ -1003,6 +1003,9 @@ async function page(live, noSession) {
       invite: !can('logistics') || tripComplete(t) || ra.some(a => a.go === 'invite'),
       redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.more === 'settings' && UI.setTab === 'owners'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp and retire on the Me page');
+  ok(await pg.evaluate(() => { const src = String(FORMS.tripFormat); const set = VIEWS.settings();
+    const r = { save: /fd\.get\('done'\)\?'complete':'upcoming'/.test(src), noSelect: !/<select name="status">/.test(set) };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Trip format: a "Mark trip as finished" switch replaces the Status drop-down');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
