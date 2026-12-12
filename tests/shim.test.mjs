@@ -1033,6 +1033,21 @@ async function page(live, noSession) {
       tally: !tm || /Group order, size XL/.test(v), gold: /f7dd84/.test(svg) && !/slv/.test(svg), twoLogos: (svg.match(/<image href="logo\.png"/g) || []).length >= 1 };
     del('merch', '_settings'); await new Promise(r => setTimeout(r, 30));
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: jug and jacket are a yes/no group order (jacket size) for the trip manager; gold jug; polo has both logos');
+  ok(await pg.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const me = UI.me, io = IS_OWNER; const t = merchTrip(); if (!t) return 'no trip';
+    const pl = tripPlayers(t); const pid = pl[0]; UI.me = pid; IS_OWNER = true; const sw0 = merchSw();
+    const off = VIEWS.merch(); UI.merch = { capC: 'Black' }; ACT.merchWant({ dataset: { v: 'cap' } }); await wait(120);
+    const r = { soon: /Payment: coming soon/.test(off), ownerCard: /Merch settings/.test(off) && /data-act="merchSw"/.test(off), noExpOff: !S.expenses['merch_' + t.id + '_cap'] };
+    await billPut('_merch', { cap: true, jug: true, at: { cap: Date.now(), jug: Date.now() } }); merchSave({ group: { jug: true } }); await wait(200); merchSync(); await wait(120);
+    const ce = S.expenses['merch_' + t.id + '_cap'], je = S.expenses['merch_' + t.id + '_jug'];
+    r.capExp = !!ce && ce.amount === merchPrice('cap') && ce.split.join() === pid && ce.paidBy === merchPayer('cap') && ce.auto === 'merch';
+    r.jugExp = !!je && je.amount === merchPrice('jug') && je.split.length === pl.length;
+    r.expenseLine = /Goes on .*expenses/.test(VIEWS.merch()) && /Delivery address/.test(VIEWS.merch());
+    await billPut('_merch', { cap: true, jug: true, pay: true }); r.payBtn = /Pay \$\d+\.\d\d by card/.test(VIEWS.merch());
+    merchSave({ closeWeeks: 520 }); await wait(60); r.closed = merchClosed() === true && /Orders closed/.test(VIEWS.merch());
+    await billPut('_merch', sw0 || {}); del('merch', '_settings'); ACT.merchDrop({ dataset: { v: 'cap' } }); await wait(150); merchSync(); await wait(120);
+    r.cleaned = !S.expenses['merch_' + t.id + '_cap'] && !S.expenses['merch_' + t.id + '_jug'];
+    UI.merch = null; UI.me = me; IS_OWNER = io;
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: owner switches (all off = coming soon); switched-on items go on the trip expenses (caps per golfer, jug split), card pay button, closing date');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

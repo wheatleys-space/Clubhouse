@@ -256,6 +256,31 @@ Deno.serve(async (req) => {
     return reply(400, { code: "bad_request" });
   }
 
+  // ------------------------------- the owner switched a merch item on (to every comp's admins and trip managers)
+  if (body.kind === "merch") {
+    const item = String(body.item || "");
+    const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", jug: "The champion's jug", jacket: "The green jacket", pay: "Card payments for merch" };
+    if (!NAMES[item]) return reply(400, { code: "bad_request" });
+    if (!(await ownerUids(admin)).includes(uid)) return reply(403, { code: "owner_only" });
+    const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", "_merch").maybeSingle();
+    const sw = b?.data || {};
+    if (!sw[item]) return reply(200, { sent: 0 });
+    if (!(await claim(admin, `merchon:${item}:${sw.at?.[item] || ""}`))) return reply(200, { sent: 0, already: true });
+    const { data: comps } = await admin.from("docs").select("id").eq("collection", "comps");
+    const prefixes = ["", ...(comps || []).map((c: { id: string }) => `c_${c.id}_`).filter((p: string) => PREFIX.test(p))];
+    const to = new Set<string>();
+    for (const prefix of prefixes) {
+      const { data: c } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
+      const roles = c?.data?.roles || {};
+      const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || [])].map(String));
+      if (!want.size) continue;
+      const mem = await members(admin, prefix);
+      for (const [u, pid] of Object.entries(mem)) if (want.has(pid) && u !== uid) to.add(u);
+    }
+    const sent = await sendTo(admin, [...to], { title: "🛍️ Merch is switching on", body: `${NAMES[item]} ${item === "pay" ? "are" : "can now be ordered"} on. Have a look on the Merch page.`, url: APP, tag: `merchon:${item}` });
+    return reply(200, { sent });
+  }
+
   // ------------------------------- someone left feedback (to the owners)
   if (body.kind === "feedback") {
     const id = String(body.id || "");

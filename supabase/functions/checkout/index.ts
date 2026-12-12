@@ -15,6 +15,9 @@ import { formEncode, passAmount, planOf } from "../_shared/stripe.ts";
 const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
 const TRIP = /^[A-Za-z0-9_-]{1,80}$/;
+// Merch golfers pay for themselves (the jug and jacket are group orders on the trip expenses).
+const MERCH_PRICE: Record<string, number> = { cap: 35, shirt: 85 };
+const MERCH_NAME: Record<string, string> = { cap: "cap", shirt: "golf polo" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -25,10 +28,11 @@ Deno.serve(async (req) => {
   const anon = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!token || !anon) return reply(401, { code: "signin" });
 
-  let body: { prefix?: string; trip?: string } = {};
+  let body: { prefix?: string; trip?: string; merch?: string } = {};
   try { body = await req.json(); } catch { /* bad body */ }
   const prefix = String(body.prefix || ""), trip = String(body.trip || "");
-  if (!PREFIX.test(prefix) || !TRIP.test(trip)) return reply(400, { code: "bad_request" });
+  const merch = String(body.merch || "");
+  if (!PREFIX.test(prefix) || (!merch && !TRIP.test(trip)) || (merch && !MERCH_PRICE[merch])) return reply(400, { code: "bad_request" });
   const key = prefix ? prefix.slice(2, -1) : "main";
 
   // Who is this, and are they in this comp? Asked of the database as them.
@@ -42,6 +46,7 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
   const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
+  if (merch) return await merchCheckout(admin, get, stripeKey, prefix, key, merch, uid, email);
   const [t, bill, comp] = await Promise.all([get(prefix + "trips", trip), get("billing", key), key === "main" ? null : get("comps", key)]);
   if (!t || t.imported || t.virtual) return reply(404, { code: "no_trip" });
   if (planOf(key, bill, comp) !== "paid") return reply(409, { code: "free_plan" });
@@ -76,3 +81,51 @@ Deno.serve(async (req) => {
   if (!r.ok || !s.url) { console.error("stripe", r.status, s?.error?.message); return reply(502, { code: "stripe", detail: String(s?.error?.message || r.status).slice(0, 160) }); }
   return reply(200, { url: s.url, amount });
 });
+
+// Merch: { prefix, merch: "cap" | "shirt" } -> { url }. Only when the owner has switched that item and
+// card payments on, before the closing date, for an item this golfer has picked and not yet paid.
+// Stripe collects the delivery address (Apple Pay fills it in). The price comes from the comp's settings.
+// deno-lint-ignore no-explicit-any
+async function merchCheckout(admin: any, get: (c: string, id: string) => Promise<any>, stripeKey: string, prefix: string, key: string, item: string, uid: string, email: string) {
+  const sw = await get("billing", "_merch");
+  if (!sw?.pay || !sw?.[item]) return reply(409, { code: "merch_off" });
+  const [cfg, mem, st] = await Promise.all([get(prefix + "config", "main"), get(prefix + "members", uid), get(prefix + "merch", "_settings")]);
+  const pid = String(mem?.playerId || "");
+  if (!TRIP.test(pid)) return reply(403, { code: "no_player" });
+  const order = await get(prefix + "merch", pid);
+  const o = order?.items?.[item];
+  if (!o) return reply(409, { code: "no_order" });
+  if (o.paid) return reply(409, { code: "already_paid" });
+  const tripId = String(st?.tripId || cfg?.currentTripId || "");
+  const t = TRIP.test(tripId) ? await get(prefix + "trips", tripId) : null;
+  const weeks = Math.max(0, Number(st?.closeWeeks ?? 4) || 0);
+  if (t?.start) { const close = new Date(String(t.start) + "T00:00:00+10:00").getTime() - weeks * 7 * 86400000; if (Date.now() > close) return reply(409, { code: "closed" }); }
+  const pr = Number(cfg?.merchPrices?.[item]);
+  const amount = Number.isFinite(pr) && pr >= 0 ? pr : MERCH_PRICE[item];
+  if (!(amount >= 0.5)) return reply(409, { code: "too_small" });
+  const mode = st?.mode?.[item] || (st?.colour?.[item] ? "tm" : "golfer");
+  const colour = String((mode === "tm" ? st?.colour?.[item] : o.c) || "").slice(0, 30);
+  const size = String(o.s || "").slice(0, 6);
+  const compName = key === "main" ? "Manly Masters" : String((await get("comps", key))?.name || "").slice(0, 60);
+  const what = `${compName ? compName + " " : ""}${MERCH_NAME[item]}`;
+  const meta = { kind: "merch", prefix, item, pid, uid, amount: amount.toFixed(2) };
+  const params = {
+    mode: "payment",
+    success_url: `${APP}?merch=ok`,
+    cancel_url: `${APP}?merch=cancel`,
+    client_reference_id: uid,
+    customer_email: email || undefined,
+    shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } },
+    line_items: { 0: { quantity: 1, price_data: { currency: "aud", unit_amount: Math.round(amount * 100), product_data: { name: what, description: [colour, size].filter(Boolean).join(", ") || undefined } } } },
+    metadata: meta,
+    payment_intent_data: { description: what, metadata: meta },
+  };
+  const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${stripeKey}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: formEncode(params),
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok || !s.url) { console.error("stripe", r.status, s?.error?.message); return reply(502, { code: "stripe", detail: String(s?.error?.message || r.status).slice(0, 160) }); }
+  return reply(200, { url: s.url, amount });
+}

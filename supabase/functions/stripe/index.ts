@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
   const s = ev.data?.object || {};
   if (s.payment_status !== "paid") return reply(200, { waiting: true });
   const m = s.metadata || {};
+  if (m.kind === "merch") return await merchPaid(s, m);
   const prefix = String(m.prefix || ""), trip = String(m.trip || ""), uid = String(m.uid || "");
   if (!PREFIX.test(prefix) || !TRIP.test(trip)) return reply(200, { ignored: "not a trip pass" });
   const key = prefix ? prefix.slice(2, -1) : "main";
@@ -58,3 +59,31 @@ Deno.serve(async (req) => {
   } catch (e) { console.error("push", (e as Error).message); }
   return reply(200, { ok: true });
 });
+
+// A merch payment: mark the item paid on the golfer's order, with the delivery address Stripe collected.
+// deno-lint-ignore no-explicit-any
+async function merchPaid(s: any, m: any) {
+  const prefix = String(m.prefix || ""), item = String(m.item || ""), pid = String(m.pid || ""), uid = String(m.uid || "");
+  if (!PREFIX.test(prefix) || !["cap", "shirt"].includes(item) || !TRIP.test(pid)) return reply(200, { ignored: "bad merch" });
+  const admin = adminClient();
+  const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "merch").eq("id", pid).maybeSingle();
+  const cur = row?.data || { pid, items: {} };
+  const it = cur.items?.[item] || {};
+  if (it.paid?.session === s.id) return reply(200, { already: true });
+  const ship = s.collected_information?.shipping_details || s.shipping_details || {};
+  const a = ship.address || {};
+  const address = [ship.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country].filter(Boolean).map((x: unknown) => String(x).slice(0, 80)).join(", ");
+  const amount = Math.round(Number(s.amount_total || 0)) / 100;
+  const paid = { amount, session: String(s.id || ""), ts: Date.now(), method: "card", address: address || null, email: String(s.customer_details?.email || "").slice(0, 120) || null };
+  const data = { ...cur, pid, items: { ...(cur.items || {}), [item]: { ...it, paid } }, ts: Date.now() };
+  const { error } = await admin.from("docs").upsert({ collection: prefix + "merch", id: pid, data, updated_at: new Date().toISOString() });
+  if (error) { console.error("merch", error.message); return reply(500, { code: "save" }); }
+  try {
+    if (await claim(admin, `stripe:${s.id}`)) {
+      const name = item === "cap" ? "cap" : "golf polo";
+      if (uid) await sendTo(admin, [uid], { title: "✅ Merch paid", body: `Thanks! Your ${name} is ordered.`, url: APP, tag: `merch:${pid}:${item}` });
+      await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🛍️ Merch paid by card", body: `$${amount.toFixed(2)} for a ${name}.`, url: APP, tag: `merch:${pid}:${item}` });
+    }
+  } catch (e) { console.error("push", (e as Error).message); }
+  return reply(200, { ok: true });
+}
