@@ -1030,7 +1030,7 @@ async function page(live, noSession) {
     ACT.merchGroup({ dataset: { k: 'jacket', v: '1' } }); ACT.merchGroupS({ dataset: { v: 'XL' } }); ACT.merchGroup({ dataset: { k: 'jug', v: '0' } }); await new Promise(r => setTimeout(r, 50));
     const v = VIEWS.merch(); const svg = merchSvg('jug') + merchSvg('shirt', '#1f2d4d');
     const r = { group: !tm || (merchGroup().jacket === true && merchGroup().jacketS === 'XL' && merchGroup().jug === false), noGolferBtn: !/data-act="merchWant" data-v="(jug|jacket)"/.test(v),
-      tally: !tm || /Group order, size XL/.test(v), gold: /f7dd84/.test(svg) && !/slv/.test(svg), twoLogos: (svg.match(/<image href="logo\.png"/g) || []).length >= 1 };
+      tally: !tm || /Group order, size XL/.test(v), gold: /f7dd84/.test(svg) && !/slv/.test(svg), twoLogos: (svg.match(/<image href="(data:image|logo\.png)/g) || []).length >= 1 };
     del('merch', '_settings'); await new Promise(r => setTimeout(r, 30));
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: jug and jacket are a yes/no group order (jacket size) for the trip manager; gold jug; polo has both logos');
   ok(await pg.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); const me = UI.me, io = IS_OWNER; const t = merchTrip(); if (!t) return 'no trip';
