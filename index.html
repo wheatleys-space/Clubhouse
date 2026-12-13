@@ -2197,19 +2197,19 @@ VIEWS.animals=(forRid)=>{const t=curTrip();if(!t)return noTrip();const C=aniCfg(
   const rules=`<div class="card"><h3 style="margin:0 0 6px">🐾 The animals</h3><div class="small">${C.live.map(a=>`<div style="display:flex;gap:8px;align-items:baseline;margin:3px 0"><span style="font-size:20px">${esc(a.em||'🐾')}</span><div class="grow"><b>${esc(a.nm)}</b> <span class="muted">${esc(a.why||'')}</span></div><b>${money(num(a.cost)||0)}</b></div>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Whoever last did it holds the animal: tap their name to pass it on. When the round's done, each holder pays every other player in their group.</p></div>`;
   let h=forRid?'':`<div class="chips tight" style="margin:0 0 10px">${rs.map(r=>`<button class="chip ${r.id===rid?'on':''}" data-act="aniRound" data-v="${esc(r.id)}">${esc(r.name||r.course||'Round')}</button>`).join('')}</div>`;
   const drawn=((t.groups||{})[rid]||[]).filter(g=>g&&g.length);const docs=aniDocs(t).filter(d=>d.rid===rid);
-  const groups=drawn.map(g=>g.slice());docs.forEach(d=>{if(!groups.some(g=>aniKey(t,rid,g)===d.id))groups.push((d.players||[]).slice())});
+  const groups=drawn.map(g=>g.filter(p=>!notPlayed(t,rid,p))).filter(g=>g.length);
   groups.sort((a,b)=>(b.includes(me)?1:0)-(a.includes(me)?1:0));
   const settledRound=roundComplete(t,rid)||t.status==='complete';
   groups.forEach((g,gi)=>{const id=aniKey(t,rid,g);const d=S.poker[id]?{...S.poker[id],id}:{id,rid,players:g,hold:{},log:[]};const mine=g.includes(me);const can=(mine||boss)&&!(aniSettled(t,{...d,rid})&&!boss);
     const n=aniNets(t,{...d,rid,players:g},true);const done=aniSettled(t,{...d,rid});
-    h+=`<div class="card"${mine?' style="border-color:var(--accent,#1f6f43)"':''}><div class="spread" style="align-items:baseline"><b>${mine?'Your group':'Group '+(drawn.findIndex(x=>aniKey(t,rid,x)===id)+1||'')}</b><span class="tiny muted">${g.map(p=>esc(short(p))).join(', ')}</span></div>`;
+    h+=`<div class="card"${mine?' style="border-color:var(--accent,#1f6f43)"':''}><div class="spread" style="align-items:baseline"><b>${mine?'Your group':'Group '+(gi+1)}</b><span class="tiny muted">${g.map(p=>esc(short(p))).join(', ')}</span></div>`;
     C.live.forEach(a=>{const hd=(d.hold||{})[a.k];h+=`<div style="margin-top:10px"><div class="small"><span style="font-size:18px">${esc(a.em||'🐾')}</span> <b>${esc(a.nm)}</b> <span class="muted">${hd&&g.includes(hd)?'held by <b>'+esc(short(hd))+'</b>':'nobody yet'}</span></div><div class="chips tight" style="margin-top:4px">${g.map(p=>`<button type="button" class="chip ${hd===p?'on':''}" ${can?`data-act="aniGive" data-id="${esc(id)}" data-rid="${esc(rid)}" data-k="${esc(a.k)}" data-p="${esc(p)}" data-g="${esc(g.join(','))}"`:'disabled'}>${esc(a.em||'')} ${esc(short(p))}</button>`).join('')}</div></div>`});
     const owe=g.filter(p=>Math.abs(n[p]||0)>0.004).map(p=>`${esc(short(p))} <b class="${(n[p]||0)<0?'neg':'pos'}">${(n[p]||0)>0?'+':''}${money(n[p])}</b>`).join(' · ');
     h+=`<div class="tiny muted" style="margin-top:10px">${done?'✅ Settled: ':'If the round ended now: '}${owe||'all square'}</div>`;
     if(can&&(d.log||[]).length)h+=`<button type="button" class="btn ghost sm" style="margin-top:6px" data-act="aniUndo" data-id="${esc(id)}">↩️ Undo last pass</button>`;
     h+=`</div>`});
-  if(!groups.length)h+=`<div class="card small muted">Groups for this round aren't drawn yet.</div>`;
-  if(!settledRound&&me&&tripPlayers(t).includes(me)&&!groups.some(g=>g.includes(me))){h+=`<form class="card" data-form="aniGroup"><b>Start your group</b><p class="tiny muted" style="margin:4px 0 8px">Tick who's playing with you.</p><input type="hidden" name="rid" value="${esc(rid)}"><div class="chips tight">${tripPlayers(t).filter(p=>!notPlayed(t,rid,p)).map(p=>`<label class="chip"><input type="checkbox" name="p" value="${esc(p)}" ${p===me?'checked':''} style="margin-right:4px">${esc(short(p))}</label>`).join('')}</div><button class="btn block" style="margin-top:8px">Start animals for this group</button></form>`}
+  if(!groups.length)h+=`<div class="card small muted">Groups for this round aren't drawn yet. The trip manager draws them in Golf › Groups, and the animals follow those groups.</div>`;
+
   return h+rules};
 
 VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'calcutta'),bets:feat(t,'bets'),poker:true,putting:true,comps:feat(t,'ntp')||feat(t,'ld'),kitty:feat(t,'kitty'),board:true};
@@ -2812,6 +2812,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
   if(can('logistics')&&!tripComplete(t))A.push({role:'logistics',em:'📨',text:`Invite people to ${compName(COMP)}`,sub:'Send a link. They tap it, sign in, and they\'re in once approved.',go:'invite'});
   if(isAdmin()&&!TEST&&t.start&&!t.testCleared&&!tripComplete(t)){const d=betOpensOn(t),today=todayStr();if(today>=d&&today<t.start){const D=testData(t);const n=D.golf.length+D.bets.length;if(n)A.push({role:'admin',em:'🧹',text:`Clear test scores and bets before ${t.name}`,sub:`${pl(D.golf.length,'scorecard')} · ${pl(D.bets.length,'bet')}. Or keep them`,go:'cleartest'})}}
+  if(can('logistics')&&!tripComplete(t))rounds(t).forEach(r=>{const is=grpIssues(t,r.id);if(is.length)A.push({role:'logistics',em:'👥',text:`Redraw the groups for ${r.name}`,sub:`Someone has pulled out. ${is.join('. ')}.`,go:'groups'})});
   if(can('logistics')&&!tripComplete(t)){const rq=joinReqs(t);if(rq.length)A.push({role:'logistics',em:'🙋',text:rq.length===1?`Review ${short(rq[0][0])}'s request for ${t.name}`:`Review ${rq.length} requests for ${t.name}`,sub:rq.slice(0,3).map(([p,r])=>short(p)+(r.as==='out'?': out':r.as==='tbc'?': TBC':': in')).join(', '),go:'tripplayers'})}
   Object.keys(FEAT_GROUPS).forEach(g=>{if(featDue(t,g)&&canFeat(g)){const ks=FEAT_GROUPS[g].keys;A.push({role:FEAT_GROUPS[g].role,em:FEATS[ks[0]][0],text:g==='bets'?`Decide if bets are on for ${t.name}`:g==='calcutta'?`Decide if the Calcutta is on for ${t.name}`:`Decide on the Hole-in-One kitty, longest drive and nearest the pin for ${t.name}`,sub:ks.map(k=>FEATS[k][1]+(feat(t,k)?' on':' off')).join(' · ')+' at the moment',go:'feat_'+g})}});
   if(isAdmin()&&!tripComplete(t))Object.keys(ROLES).forEach(k=>{const off=roleOffTrip(k);if(!off.length)return;const on=((cfg().roles||{})[k]||[]).filter(p=>S.players[p]&&!off.includes(p));A.push({role:'admin',em:'🔁',text:`Find a new ${ROLES[k].name} for ${t.name}`,sub:`${off.map(short).join(' and ')} ${off.length>1?'aren\'t':'isn\'t'} on this trip. ${on.length?on.map(short).join(' and ')+' carr'+(on.length>1?'y':'ies')+' on':'Admin covers it'} until then`,go:'role_'+k})});
@@ -3009,6 +3010,12 @@ function makeDraw(t,mode,onlyRid){
 /* Scoring group: set from the draw for the round (or just you), and kept if picked by hand until the round, draw or you change. */
 /* Golfers score for their group from the draw (or themselves). Only the trip manager and admins can pick a different group. */
 function canPickGroup(){return isMgr()}
+/* After someone pulls out, a drawn round can need redrawing: a group down to two (or fewer), or a smaller group
+   playing after a bigger one (smaller groups always go first). */
+function grpIssues(t,rid){const G=((t.groups||{})[rid]||[]).filter(g=>g&&g.length);if(G.length<2||roundComplete(t,rid))return [];if(!G.some(g=>g.some(p=>notPlayed(t,rid,p))))return [];
+  const sz=G.map(g=>g.filter(p=>!notPlayed(t,rid,p)).length);const out=[];
+  sz.forEach((n,i)=>{if(n<=2)out.push(n===0?`Group ${i+1} has no one left`:`Group ${i+1} is down to ${n===1?'one player':'a 2-ball'}`)});
+  for(let i=1;i<sz.length;i++)if(sz[i]>0&&sz[i]<sz[i-1])out.push(`Group ${i+1} is now a ${sz[i]}-ball after a ${sz[i-1]}-ball (smaller groups go first)`);return out}
 function grpKey(t,rid){const dg=myDrawGroup(t,rid,UI.me);return rid+'|'+(UI.me||'')+'|'+(dg?dg.join(','):'')}
 function autoGroup(t,rid){const dg=myDrawGroup(t,rid,UI.me);UI.group=dg?[...dg]:(UI.me&&tripPlayers(t).includes(UI.me)?[UI.me]:[]);UI.groupKey=grpKey(t,rid);UI.groupAuto=true}
 function myDrawGroup(t,rid,pid){const G=(t.groups||{})[rid];if(!G)return null;return G.find(g=>g.includes(pid))||null}
@@ -3048,6 +3055,7 @@ function groupDraw(t){
     <p class="tiny muted" style="margin:8px 0 0">Rounds before the final use everyone's picks. ${mode==='reverse'?"The final round uses the standings at the time, so redo it once the second-last round is in.":''}${rs.some(r=>isTeamRound(t,r))?' Team rounds (2BBB, 4-ball, Ambrose) ignore picks and standings instead: teams are balanced so their average playing handicaps are close, with a spread of low and high markers in each.':''} Drag a golfer onto another to swap them, or onto a group with a spare spot to move them. You can also tap one golfer, then tap where they should go.</p></div>`}
   if(!Object.keys(G).length)return h+`<div class="card empty"><p class="muted">${M?'No groups yet. Create them above once everyone has made their picks.':"The trip manager hasn't drawn the groups yet."}</p></div>`;
   h+=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="grpRound" data-v="${r.id}">${esc(r.name)}${r.id===lastId?' 🏁':''}</button>`).join('')}</div>`;
+  {const is=grpIssues(t,rd.id);if(is.length)h+=`<div class="card" style="border-color:#c0392b;background:#fdecea"><b>⚠️ Time to redraw ${esc(rd.name)}</b><div class="small" style="margin-top:4px">Someone has pulled out. ${is.map(esc).join('. ')}.${M?' Redraw below, with the smaller groups first.':' The trip manager has been asked to redraw.'}</div></div>`}
   const groups=G[rd.id]||[];const placed=new Set(groups.flat());const loose=roundPlayers(t,rd).filter(p=>!placed.has(p));
   const sc=prefScore(t,G);
   h+=`<div class="spread" style="margin:0 4px 8px"><div class="small muted">${esc(rd.courseName||'')}${isTeamRound(t,rd)?' · '+esc(FMTS[roundFmt(t,rd)])+', balanced teams':rd.id===lastId?' · '+(mode==='random'?'random':'reverse order'):' · based on picks'}</div>${M?`<button class="btn sm sec" data-act="drawOne" data-v="${rd.id}">↻ Redo round</button>`:''}</div>`;
@@ -3212,7 +3220,7 @@ function scoreInner(t){
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="pickRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':''}</button>`).join('')}</div>`;
   {const aOn=aniCfg(t).on;const sv=['card','stats'].includes(UI.scoreView)||(aOn&&UI.scoreView==='animals')?UI.scoreView:'hole';const vc=(k,l)=>`<button class="chip ${sv===k?'on':''}" data-act="scoreViewSet" data-v="${k}">${l}</button>`;
    const me0=UI.me;const meIn0=me0&&tripPlayers(t).includes(me0);const meNP0=meIn0&&notPlayed(t,rd.id,me0);const npBtn=meIn0&&!roundComplete(t,rd.id)&&(meNP0||!calcCard(t,rd.id,me0).holes)?`<button class="chip${meNP0?' on':''}" data-act="notPlay" data-p="${me0}" data-r="${rd.id}">${meNP0?'↩️ I\'m playing':'🚑 Can\'t play'}</button>`:'';
-   h+=`<div class="golfnav" style="margin-bottom:8px;grid-template-columns:repeat(3,1fr)">${vc('hole','⛳ Hole')}${vc('card','📋 Card')}${aOn?vc('animals','🐍 Animals'):''}${vc('stats','📊 Stats')}<button class="chip" data-act="pickGroup">👥 Group (${UI.group.length})</button></div>`}
+   h+=`<div class="golfnav" style="margin-bottom:8px;grid-template-columns:repeat(3,1fr)">${vc('hole','⛳ Hole')}${vc('card','📋 Card')}${aOn?vc('animals','🐍 Animals'):''}${vc('stats','📊 Stats')}</div>`}
   if(!canPickGroup()&&UI.group.length)h+=`<p class="tiny muted" style="margin:-2px 4px 8px">👥 Scoring for ${UI.group.map(p=>esc(short(p))).join(', ')}${myDrawGroup(t,rd.id,UI.me)?', your group in the draw':''}.</p>`;
   {const bits=[rd.courseName||'',rd.date?(t.approxDates?monYr(rd.date):fmtDate(rd.date)):'',rd.tee||''].filter(Boolean);if(bits.length)h+=`<div class="small muted" style="margin:0 4px 10px">${bits.map(esc).join(' · ')}</div>`}
   if(UI.scoreView==='stats')return h+roundStats(t,rd);
@@ -3224,7 +3232,7 @@ function scoreInner(t){
   {const np=tripPlayers(t).filter(p=>notPlayed(t,rd.id,p));const me=UI.me;const meIn=me&&tripPlayers(t).includes(me);const meNP=meIn&&notPlayed(t,rd.id,me);
     if(np.length)h+=`<p class="tiny muted" style="margin:-4px 4px 10px">🚑 Not playing this round: ${np.map(p=>esc(short(p))).join(', ')}</p>`;
     if(meNP)h+=`<div class="card small" style="padding:10px 12px">🚑 You're marked as not playing this round. <a href="#" data-act="notPlay" data-p="${me}" data-r="${rd.id}"><b>Undo: I'm playing after all</b></a></div>`}
-  if(!UI.group.length)return h+`<div class="card empty"><p class="muted">Choose who you're scoring for.</p><button class="btn" data-act="pickGroup">Choose group</button></div>`;
+  if(!UI.group.length)return h+`<div class="card empty"><p class="muted">Groups for this round aren't drawn yet. The trip manager draws them in Golf › Groups.</p><button class="btn" data-act="meGo" data-v="groups">👥 Go to Groups</button></div>`;
   if(UI.scoreView==='card'){
     h+=scoreList(t,rd,UI.group).map(pid=>cardTable(t,rd,pid)).join('');
     if(can('committee'))h+=`<button class="btn sec block" data-act="enterTotals">Enter round totals (past results)</button>`;
@@ -4883,7 +4891,6 @@ const FORMS={
     const item={em,nm,price,desc:String(fd.get('desc')||'').trim().slice(0,200)||null,colours:mList(fd.get('colours')).join(', ')||null,sizes:fd.get('sizes')==='std'?'S, M, L, XL, 2XL, 3XL':(fd.get('sizes')==='own'?mList(fd.get('sizeList')).join(', ')||null:null)};
     const ex=tmCfg().extra||[];const ed=UI.merchExEdit&&ex.find(x=>x.k===UI.merchExEdit);const list=ed?ex.map(x=>x.k===ed.k?{...x,...item}:x):[...ex,{k:'x'+Date.now().toString(36),...item}];
     UI.merchExEdit=null;const o=MS_OVR;MS_OVR='tm';try{merchSave({extra:list})}finally{MS_OVR=o}toast((ed?'Updated ':'Added ')+nm)},
-  aniGroup:(fd)=>{const t=curTrip();if(!t)return;const rid=String(fd.get('rid')||'');const pl=fd.getAll('p').map(String).filter(p=>tripPlayers(t).includes(p));if(pl.length<2)return toast('Pick at least two players');const id=aniKey(t,rid,pl);if(!S.poker[id])put('poker',id,{type:'animals',tripId:t.id,rid,players:pl,hold:{},log:[],ts:Date.now()});toast('Animals are on for your group')},
   aniCfg:(fd)=>{const t=curTrip();if(!isGolfPro())return toast('Only the golf pro can change the animals');const C=aniCfg(t);const list=[];
     const ks=fd.getAll('k');ks.forEach((k,i)=>{const nm=String(fd.getAll('nm')[i]||'').trim().slice(0,24);if(!nm)return;list.push({k:k||('a'+Date.now().toString(36)+i),em:String(fd.getAll('em')[i]||'').trim().slice(0,4)||'🐾',nm,why:String(fd.getAll('why')[i]||'').trim().slice(0,80),cost:Math.max(0,num(fd.getAll('cost')[i])||0),on:fd.get('on_'+(k||'new'))==='on'})});
     saveTrip(t,{animals:{on:fd.get('aniOn')==='on',list}});toast('Animals saved')},

@@ -322,7 +322,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { const g = [4, 5, 2, 7, 5, 4, 0, 3, 4, null, null, null, null, null, null, null, null, null]; const p = [2, 2, 1, 3, 2, 2, null, 2, 2, null, null, null, null, null, null, null, null, null]; const fw = [1, 0, null, 1, 1, 0, null, null, 1, null, null, null, null, null, null, null, null, null]; window.__fake.insert('scores', cid('tc', 'rc', 'pc'), { gross: g, putts: p, fw, bunkers: Array(18).fill(0).map((x, i) => i === 3 ? 1 : 0), lost: Array(18).fill(0), ld: 280, ntp: 6, ts: Date.now() }); });
   await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pc')] && S.scores[cid('tc', 'rc', 'pc')].putts);
   await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'scores'; UI.roundId = 'rc'; UI.scoreView = 'hole'; render(); });
-  ok(await pg.evaluate(() => /<div class="golfnav"[^>]*>(<button class="chip[^"]*" data-act="notPlay"[^>]*>[^<]*<\/button>)?<button class="chip on" data-act="scoreViewSet" data-v="hole">⛳ Hole<\/button><button class="chip " data-act="scoreViewSet" data-v="card">📋 Card<\/button><button class="chip " data-act="scoreViewSet" data-v="stats">📊 Stats<\/button><button class="chip" data-act="pickGroup">👥 Group/.test(document.querySelector('main').innerHTML)), 'Golf has one row of buttons: Hole, Card, Stats and Group');
+  ok(await pg.evaluate(() => /<div class="golfnav"[^>]*>(<button class="chip[^"]*" data-act="notPlay"[^>]*>[^<]*<\/button>)?<button class="chip on" data-act="scoreViewSet" data-v="hole">⛳ Hole<\/button><button class="chip " data-act="scoreViewSet" data-v="card">📋 Card<\/button><button class="chip " data-act="scoreViewSet" data-v="stats">📊 Stats<\/button><\/div>/.test(document.querySelector('main').innerHTML) && !/data-act="pickGroup">👥 Group/.test(document.querySelector('main').innerHTML)), 'Golf has one row of buttons: Hole, Card and Stats (no Group picker)');
   await pg.evaluate(() => ACT.scoreViewSet({ dataset: { v: 'stats' } }));
   const sh = await pg.evaluate(() => document.querySelector('main').innerHTML);
   ok(/Highlights/.test(sh) && /Most birdies/.test(sh) && /Cat Cole/.test(sh), 'Round stats shows highlights (Cat has the most birdies)');
@@ -1086,6 +1086,15 @@ async function page(live, noSession) {
     UI.me = p; const foot = rounds(curTrip()).some(x => !roundComplete(curTrip(), x.id) && !calcCard(curTrip(), x.id, p).holes) ? /data-act="npPick"/.test(meFoot()) : true; UI.me = me;
     const r = { self: out, undo: back, foot, notInGolf: !/data-act="notPlay"[^>]*>🚑 Can't play/.test(VIEWS.score ? '' : '') };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, "Golfers can mark themselves as not playing a round, and undo it");
+  ok(await pg.evaluate(() => { const t = curTrip(); const r = rounds(t).find(x => !roundComplete(t, x.id)); if (!r) return true; const wasG = t.groups, wasN = t.notPlayed;
+    t.groups = { ...(t.groups || {}), [r.id]: [['a1', 'a2', 'a3'], ['b1', 'b2', 'b3', 'b4'], ['c1', 'c2', 'c3', 'c4']] }; t.notPlayed = {};
+    const none = grpIssues(t, r.id).length === 0;
+    t.notPlayed = { c4: [r.id] }; const order = grpIssues(t, r.id).some(x => /3-ball after a 4-ball/.test(x));
+    t.notPlayed = { a3: [r.id] }; const two = grpIssues(t, r.id).some(x => /down to a 2-ball/.test(x));
+    t.notPlayed = { b4: [r.id], c4: [r.id] }; const fine = grpIssues(t, r.id).length === 0;
+    t.notPlayed = { a3: [r.id] }; const was = IS_OWNER; IS_OWNER = true; const todo = roleActions(t).some(x => /Redraw the groups/.test(x.text) && x.go === 'groups'); IS_OWNER = was;
+    t.groups = wasG; t.notPlayed = wasN; return none && order && two && fine && todo; }), 'a pull-out that leaves a 2-ball, or a smaller group after a bigger one, asks the trip manager to redraw');
+  ok(await pg.evaluate(() => !/data-form="aniGroup"/.test(document.documentElement.innerHTML) && !FORMS.aniGroup), 'Animals use the drawn groups only (no player picker)');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
