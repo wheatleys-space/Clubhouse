@@ -2567,7 +2567,7 @@ function contactStrip(roles,bare){if(!curTrip())return '';const rows=roles.map(r
   return !rows.length?'':bare?`<div class="small" style="display:flex;gap:10px;align-items:flex-start">${inner}</div>`:`<div class="card small" style="padding:8px 12px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start">${inner}</div>`}
 VIEWS.board=()=>compBar(UI.tab==='board'?contactStrip(['admin','logistics'],true):'')+boardInner()+meFoot();
 function meFoot(){const fb=fbCanGeneral()?`<div class="card flush list menu"><div class="item click" data-act="fbOpen"><span class="ic">💬</span><div class="grow"><div class="name">Send feedback</div><div class="tiny muted">What's working, what's not, what you'd love to see</div></div><span class="muted">›</span></div></div>`:'';
-  return `<div class="sec-title" style="margin-top:22px">More</div><a href="#" class="card" data-act="tab" data-v="merch" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;padding:12px 14px"><span style="font-size:26px">🛍️</span><div class="grow"><b>Merch</b><div class="tiny muted">Caps, shirts, a trophy and the jacket. Coming soon</div></div><span class="muted">›</span></a>${fb}
+  return `<div class="sec-title" style="margin-top:22px">More</div>${fb}
   ${(()=>{const box=(act,v,em,l,sub)=>`<a href="#" class="card" data-act="${act}"${v?` data-v="${v}"`:''} style="display:block;text-decoration:none;color:inherit;text-align:center;padding:12px 10px;margin:0"><div style="font-size:24px">${em}</div><div class="small" style="font-weight:700;margin-top:4px;line-height:1.25">${l}</div><div class="tiny muted" style="margin-top:3px;line-height:1.3">${sub}</div></a>`;
     const me=UI.me&&S.players[UI.me]?UI.me:null;const r=me&&isRetired(me);
     const bx=[box('compNew','','🏆','Start a new comp','A different group, starting fresh')];
@@ -2647,7 +2647,7 @@ function boardInner(){
   {const ev=eventsFor(t).filter(e=>String(e.k||'').split(':')[0].endsWith(me)).slice(0,3);
     if(ev.length){h+=`<div class="sec-title">Around the clubhouse</div><div class="card flush list">`+ev.map(e=>`<div class="item"><span class="em">${e.em}</span><div class="grow small">${esc(e.msg)}</div></div>`).join('')+`</div>`}}
   h+='<!--G:mine-->'+mySettings();
-  return subBtns(h,[['todo','✅ To do'],['round','⛳ Round'],['board','🏆 Leaders'],['roles','🎖️ Roles'],['money','💰 Money'],['record','📈 Record'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['mine','👤 Settings']],'meView',true)};
+  return subBtns(h,[['todo','✅ To do'],['round','⛳ Round'],['board','🏆 Leaders'],['roles','🎖️ Roles'],['money','💰 Money'],['record','📈 Record'],['wx','🌤️ Weather'],['cal','🗓️ Calendar'],['mine','👤 Settings']],'meView',true,'My Need to Know')};
 /* Chance of each finishing place for the trip (same model as the betting odds) */
 const placeCache={};
 function placeProbs(t,K){
@@ -2686,6 +2686,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
   /* Social rounds before the trip help the handicaps and the form guide. Always on the list until 5 days out. */
+  try{const mt=merchTrip();const mine=S.merch&&S.merch[me]&&S.merch[me].items;if(mt&&tripPlayers(mt).includes(me)&&!merchClosed()&&!(mine&&Object.keys(mine).length))todo.push(['🛍️','Order your merch','merch',`Caps and polos${merchCloseDate()?`. Orders close ${fmtDate(merchCloseDate())}`:''}.`])}catch(e){}
   if(inTrip&&upcoming&&t.start&&(daysUntil(t.start)??0)>=5)todo.push(['🏌️','Add a social round score','socialNew','Helps the handicap committee, and sharpens the betting odds.']);
   if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
   if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
@@ -3812,11 +3813,11 @@ function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['round
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
 var ME_TODO_N=0;
 let MONEY_N={};
-function subBtns(html,list,key,tight){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
+function subBtns(html,list,key,tight,title){const parts=html.split(/<!--G:(\w+)-->/);const top=parts[0];const g={};for(let k=1;k<parts.length;k+=2)g[parts[k]]=(g[parts[k]]||'')+parts[k+1];
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
   const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='rolesView'&&k==='access'&&joinOn()?((ACCESS&&ACCESS.pending)||[]).length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
-  return top+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
+  return top+(title?`<div class="sec-title">${title}</div>`:'')+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
   let h=back()+`<h2 style="margin-bottom:6px">Roles & members</h2><p class="small muted" style="margin-top:0">${A?'Tap a role to assign people.':'Only an admin can change roles.'} A role with nobody in it is open to everyone. The person who created the app is always an admin.</p>`;
@@ -4628,7 +4629,7 @@ const ACT={
     openModal(mHead('Add golfer')+`<p class="small muted" style="margin-top:0">Tap a golfer to add them to ${esc(t.name||'this trip')}.</p><div class="card flush list" style="max-height:50vh;overflow-y:auto">${rest.map(id=>`<div class="item click" data-act="tripAddOne" data-v="${id}"><div class="grow name">${esc(pname(id))}</div><span class="muted">＋</span></div>`).join('')||'<div class="item muted small">Everyone\'s already on this trip.</div>'}</div><button class="btn block" style="margin-top:12px" data-act="tripNewPlayer">＋ New golfer</button>`)},
   tripAddOne:(el)=>{const t=curTrip(),id=el.dataset.v;if(!t)return;if(!isGTM())return toast('Only the trip manager can change the players');if(!(t.players||[]).includes(id))saveTrip(t,{players:[...(t.players||[]),id]});toast(pname(id)+' added');el.remove()},
   tripNewPlayer:()=>{if(!isGTM())return;closeModal();setTimeout(()=>modalPlayer(undefined,true),60)},
-  meDo:(el)=>{const v=el.dataset.v;if(v==='joinTrip')return modalJoinTrip();if(v==='socialNew')return modalSocial();if(v==='hcpHist'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hist';UI.hrMine=true;saveNav();window.scrollTo(0,0);return render()}if(v==='goIdeas'){UI.tab='chat';UI.room='ideas';saveNav();window.scrollTo(0,0);return render()}if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
+  meDo:(el)=>{const v=el.dataset.v;if(v==='merch'){UI.tab='merch';window.scrollTo(0,0);return render()}if(v==='joinTrip')return modalJoinTrip();if(v==='socialNew')return modalSocial();if(v==='hcpHist'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hist';UI.hrMine=true;saveNav();window.scrollTo(0,0);return render()}if(v==='goIdeas'){UI.tab='chat';UI.room='ideas';saveNav();window.scrollTo(0,0);return render()}if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
     if(v==='pickNow'){UI.grpView='picks';return go('score','groups')}if(v==='groups'){UI.grpView='draw';return go('score','groups')}
     if(v==='leaderboard'||v==='analysis')return go('score',v);if(v==='goMoney')return go('money');if(v==='goMore')return go('more');
     if(v==='editMe'){el.dataset.v=UI.me;return ACT.editPlayer(el)}if(v==='hcpCheck')return modalHcpCheck();if(v==='bankAsk')return modalBank()},
