@@ -2992,7 +2992,10 @@ function teamBal(t,rd,g){const f=roundFmt(t,rd);return teamsOfGroup(f,g).map(tm=
 function ambroseHcpPH(t,rd,tm){return Math.round(sum(tm.map(p=>num(playingHcp(p,t,rd).ph)||0))/(2*tm.length))}
 function teamSpread(t,rd){const f=roundFmt(t,rd);const G=(t.groups||{})[rd.id]||[];const av=G.flatMap(g=>teamsOfGroup(f,g)).filter(tm=>tm.length).map(tm=>teamAvgPH(t,rd,tm));return av.length>1?{lo:Math.min(...av),hi:Math.max(...av)}:null}
 function isTeamRound(t,rd){return roundFmt(t,rd)!=='individual'}
-function makeDraw(t,mode,onlyRid){
+/* Smaller groups always tee off first (stable, so the final round's leaderboard order is kept within a size). */
+function smallFirst(G){return (G||[]).map((g,i)=>[g,i]).sort((a,b)=>(a[0].length-b[0].length)||(a[1]-b[1])).map(x=>x[0])}
+function makeDraw(t,mode,onlyRid){const r=makeDraw0(t,mode,onlyRid);if(!r)return r;const out={...r};Object.keys(out).forEach(k=>{if(!onlyRid||k===onlyRid)out[k]=smallFirst(out[k])});return out}
+function makeDraw0(t,mode,onlyRid){
   const rs=rounds(t);const w=prefW(t);const lastId=rs.length>1?rs[rs.length-1].id:null;const cur=t.groups||{};
   if(onlyRid){const rd=roundOf(t,onlyRid);const players=roundPlayers(t,rd);
     if(isTeamRound(t,rd)){const met=new Map();rs.forEach(r=>{if(r.id===onlyRid)return;(cur[r.id]||[]).forEach(g=>{for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const k=pk(g[i],g[j]);met.set(k,(met.get(k)||0)+1)}})});return {...cur,[onlyRid]:balanceTeams(t,rd,players,met)}}
