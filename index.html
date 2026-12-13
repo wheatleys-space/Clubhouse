@@ -1953,11 +1953,44 @@ const MERCH_COLOURS={cap:[['Black','#1d1d1f'],['Navy','#1f2d4d'],['White','#f7f7
 const MERCH_SIZES=['S','M','L','XL','2XL','3XL'];
 /* The Clubhouse logo, held in memory so the drawings don't blink each time the page refreshes. */
 let CH_LOGO='logo.png';try{fetch('logo.png').then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const fr=new FileReader();fr.onload=()=>{CH_LOGO=fr.result;if(UI.tab==='merch')render()};fr.readAsDataURL(b)}).catch(()=>{})}catch(e){}
+let MERCH_SVG_N=0;
 function merchSvg(kind,col){const L=compLogo(),dark=['#1d1d1f','#1f2d4d','#1f4d36','#4a4d52'].includes(col);
   const logo=(x,y,w)=>L?`<image href="${L}" x="${x}" y="${y}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid meet"/>`:`<text x="${x+w/2}" y="${y+w*0.68}" font-size="${w*0.6}" text-anchor="middle">🏆</text>`;
   const ch=(x,y,w)=>`<image href="${CH_LOGO}" x="${x}" y="${y}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid meet"/>`;
-  if(kind==='cap')return `<svg viewBox="0 0 200 140" width="100%" style="max-width:240px"><path d="M30 95 Q30 30 100 28 Q170 30 170 95 Z" fill="${col}" stroke="#0003"/><path d="M100 28 L100 95" stroke="#0002"/><path d="M22 95 Q100 82 190 100 Q160 122 100 116 Q40 112 22 95 Z" fill="${col}" stroke="#0003" filter="brightness(.9)"/><circle cx="100" cy="30" r="4" fill="${col}" stroke="#0003"/>${logo(76,46,48)}</svg>`;
-  if(kind==='capback')return `<svg viewBox="0 0 200 140" width="100%" style="max-width:240px"><path d="M30 100 Q30 30 100 28 Q170 30 170 100 Z" fill="${col}" stroke="#0003"/><path d="M78 100 Q100 84 122 100 Z" fill="#0003"/><rect x="72" y="102" width="56" height="6" rx="3" fill="${dark?'#555':'#999'}"/>${ch(80,38,40)}<text x="100" y="92" font-size="7.4" font-weight="700" text-anchor="middle" textLength="118" lengthAdjust="spacingAndGlyphs" fill="${dark?'#fff':'#1d1d1f'}">theclubhousegolfweekend.com</text></svg>`;
+  if(kind==='cap'||kind==='capback'){const u='cp'+(++MERCH_SVG_N);const st=dark?'#ffffff40':'#00000030';const sn=dark?'#ffffff2e':'#00000024';
+    const defs=`<defs><radialGradient id="${u}s" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient><linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient><linearGradient id="${u}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient><filter id="${u}f"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+    const crown='M42 114 C36 62 72 24 120 22 C168 24 204 62 198 114 C168 106 72 106 42 114 Z';
+    const shade=`<path d="${crown}" fill="url(#${u}s)"/><path d="${crown}" fill="url(#${u}h)"/>`;
+    const eyelet=(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="3.2" ry="2.6" fill="${dark?'#ffffff30':'#00000040'}"/><ellipse cx="${x}" cy="${y}" rx="1.6" ry="1.2" fill="#0007"/>`;
+    const button=`<ellipse cx="120" cy="23" rx="10" ry="4.5" fill="${col}"/><ellipse cx="120" cy="23" rx="10" ry="4.5" fill="url(#${u}s)" stroke="#0003" stroke-width=".6"/><ellipse cx="118" cy="21.6" rx="4" ry="1.4" fill="#fff" opacity=".25"/>`;
+    const ground=`<ellipse cx="120" cy="156" rx="${kind==='cap'?96:84}" ry="9" fill="#000" opacity=".22" filter="url(#${u}f)"/>`;
+    if(kind==='cap')return `<svg viewBox="0 0 240 170" width="100%" style="max-width:260px">${defs}${ground}
+      <path d="M36 113 C66 100 174 100 204 113 C214 120 214 134 200 140 C176 150 64 150 40 140 C26 134 26 120 36 113 Z" fill="${col}"/>
+      <path d="M36 113 C66 100 174 100 204 113 C214 120 214 134 200 140 C176 150 64 150 40 140 C26 134 26 120 36 113 Z" fill="url(#${u}b)" stroke="#0004" stroke-width=".8"/>
+      <path d="M28 126 C28 140 60 152 120 154 C180 152 212 140 212 126 C210 138 186 148 120 150 C54 148 30 138 28 126 Z" fill="#000" opacity=".35"/>
+      <path d="M42 119 C62 136 178 136 198 119" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.4 1.8"/>
+      <path d="M48 123 C68 140 172 140 192 123" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.4 1.8"/>
+      <path d="M55 127 C74 143 166 143 185 127" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.4 1.8"/>
+      <path d="M44 112 C76 104 164 104 196 112 C176 118 64 118 44 112 Z" fill="#000" opacity=".3" filter="url(#${u}f)"/>
+      <path d="${crown}" fill="${col}"/>${shade}
+      <path d="M120 23 C116 50 116 80 119 106" fill="none" stroke="${st}" stroke-width="1.1"/><path d="M123 25 C119.5 50 119.5 80 122 106" fill="none" stroke="${sn}" stroke-width=".8" stroke-dasharray="2 1.6"/><path d="M117 25 C113 50 113 80 116 106" fill="none" stroke="${sn}" stroke-width=".8" stroke-dasharray="2 1.6"/>
+      <path d="M118 23 C88 32 62 62 54 110" fill="none" stroke="${st}" stroke-width="1.1"/><path d="M122 23 C152 32 178 62 186 110" fill="none" stroke="${st}" stroke-width="1.1"/>
+      <path d="M44 110 C74 102 166 102 196 110" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.4 1.8"/>
+      ${eyelet(72,58)}${eyelet(168,58)}${button}
+      <g opacity=".96">${logo(94,42,52)}</g></svg>`;
+    return `<svg viewBox="0 0 240 170" width="100%" style="max-width:260px">${defs}${ground}
+      <path d="M38 132 C34 66 70 24 120 22 C170 24 206 66 202 132 C170 140 70 140 38 132 Z" fill="${col}"/>
+      <path d="M38 132 C34 66 70 24 120 22 C170 24 206 66 202 132 C170 140 70 140 38 132 Z" fill="url(#${u}s)"/>
+      <path d="M38 132 C34 66 70 24 120 22 C170 24 206 66 202 132 C170 140 70 140 38 132 Z" fill="url(#${u}h)" stroke="#0003" stroke-width=".8"/>
+      <path d="M38 132 C70 140 170 140 202 132" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.4 1.8" transform="translate(0 -4)"/>
+      <path d="M120 23 C114 52 112 80 110 100" fill="none" stroke="${st}" stroke-width="1.1"/><path d="M120 23 C126 52 128 80 130 100" fill="none" stroke="${st}" stroke-width="1.1"/>
+      <path d="M118 23 C86 34 60 70 52 128" fill="none" stroke="${st}" stroke-width="1.1"/><path d="M122 23 C154 34 180 70 188 128" fill="none" stroke="${st}" stroke-width="1.1"/>
+      <path d="M90 138 C90 112 102 100 120 100 C138 100 150 112 150 138 Z" fill="#1a1a1a" opacity=".55"/>
+      <path d="M90 138 C90 112 102 100 120 100 C138 100 150 112 150 138" fill="none" stroke="${sn}" stroke-width=".9" stroke-dasharray="2.2 1.6"/>
+      <rect x="82" y="124" width="76" height="9" rx="4.5" fill="${col}" stroke="#0004" stroke-width=".7"/><rect x="82" y="124" width="76" height="9" rx="4.5" fill="url(#${u}b)"/>
+      <rect x="128" y="122" width="14" height="13" rx="2" fill="none" stroke="#c9c9c9" stroke-width="2.2"/><line x1="135" y1="123" x2="135" y2="134" stroke="#a9a9a9" stroke-width="1.6"/>
+      ${eyelet(70,62)}${eyelet(170,62)}${button}
+      ${ch(98,34,44)}<text x="120" y="91" font-size="7.4" font-weight="700" text-anchor="middle" textLength="112" lengthAdjust="spacingAndGlyphs" fill="${dark?'#fff':'#1d1d1f'}" opacity=".92">theclubhousegolfweekend.com</text></svg>`}
   if(kind==='shirt'){const sh=dark?'#ffffff22':'#00000018',ln=dark?'#ffffff40':'#00000030';return `<svg viewBox="0 0 220 200" width="100%" style="max-width:250px"><defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".14"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs>
   <path d="M78 18 Q110 30 142 18 L176 30 Q196 40 206 70 L214 96 L182 108 L172 84 L170 188 Q110 196 50 188 L48 84 L38 108 L6 96 L14 70 Q24 40 44 30 Z" fill="${col}" stroke="#0004" stroke-width="1.2"/>
   <path d="M78 18 Q110 30 142 18 L176 30 Q196 40 206 70 L214 96 L182 108 L172 84 L170 188 Q110 196 50 188 L48 84 L38 108 L6 96 L14 70 Q24 40 44 30 Z" fill="url(#pg)"/>
