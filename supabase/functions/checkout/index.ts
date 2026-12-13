@@ -99,8 +99,10 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   if (o.paid) return reply(409, { code: "already_paid" });
   const tripId = String(st?.tripId || cfg?.currentTripId || "");
   const t = TRIP.test(tripId) ? await get(prefix + "trips", tripId) : null;
-  const weeks = Math.max(0, Number(st?.closeWeeks ?? 4) || 0);
-  if (t?.start) { const close = new Date(String(t.start) + "T00:00:00+10:00").getTime() - weeks * 7 * 86400000; if (Date.now() > close) return reply(409, { code: "closed" }); }
+  // Official merch closes on the deadline the owner set (end of that day, Sydney time).
+  const cd = String(sw?.closeDate || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cd) && Date.now() > new Date(cd + "T23:59:59+10:00").getTime()) return reply(409, { code: "closed" });
+  void t;
   const pr = Number(cfg?.merchPrices?.[item]);
   const amount = Number.isFinite(pr) && pr >= 0 ? pr : MERCH_PRICE[item];
   if (!(amount >= 0.5)) return reply(409, { code: "too_small" });
