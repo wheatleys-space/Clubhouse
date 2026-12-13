@@ -16,8 +16,8 @@ const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
 const TRIP = /^[A-Za-z0-9_-]{1,80}$/;
 // Merch golfers pay for themselves (the jug and jacket are group orders on the trip expenses).
-const MERCH_PRICE: Record<string, number> = { cap: 35, shirt: 85 };
-const MERCH_NAME: Record<string, string> = { cap: "cap", shirt: "golf polo" };
+const MERCH_PRICE: Record<string, number> = { cap: 35, shirt: 85, stubby: 15 };
+const MERCH_NAME: Record<string, string> = { cap: "cap", shirt: "golf polo", stubby: "stubby holder" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
