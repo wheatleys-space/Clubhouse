@@ -322,7 +322,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { const g = [4, 5, 2, 7, 5, 4, 0, 3, 4, null, null, null, null, null, null, null, null, null]; const p = [2, 2, 1, 3, 2, 2, null, 2, 2, null, null, null, null, null, null, null, null, null]; const fw = [1, 0, null, 1, 1, 0, null, null, 1, null, null, null, null, null, null, null, null, null]; window.__fake.insert('scores', cid('tc', 'rc', 'pc'), { gross: g, putts: p, fw, bunkers: Array(18).fill(0).map((x, i) => i === 3 ? 1 : 0), lost: Array(18).fill(0), ld: 280, ntp: 6, ts: Date.now() }); });
   await pg.waitForFunction(() => S.scores[cid('tc', 'rc', 'pc')] && S.scores[cid('tc', 'rc', 'pc')].putts);
   await pg.evaluate(() => { UI.tab = 'score'; UI.golfView = 'scores'; UI.roundId = 'rc'; UI.scoreView = 'hole'; render(); });
-  ok(await pg.evaluate(() => /<div class="golfnav g4"[^>]*><button class="chip on" data-act="scoreViewSet" data-v="hole">⛳ Hole<\/button><button class="chip " data-act="scoreViewSet" data-v="card">📋 Card<\/button><button class="chip " data-act="scoreViewSet" data-v="stats">📊 Stats<\/button><button class="chip" data-act="pickGroup">👥 Group/.test(document.querySelector('main').innerHTML)), 'Golf has one row of buttons: Hole, Card, Stats and Group');
+  ok(await pg.evaluate(() => /<div class="golfnav"[^>]*>(<button class="chip[^"]*" data-act="notPlay"[^>]*>[^<]*<\/button>)?<button class="chip on" data-act="scoreViewSet" data-v="hole">⛳ Hole<\/button><button class="chip " data-act="scoreViewSet" data-v="card">📋 Card<\/button><button class="chip " data-act="scoreViewSet" data-v="stats">📊 Stats<\/button><button class="chip" data-act="pickGroup">👥 Group/.test(document.querySelector('main').innerHTML)), 'Golf has one row of buttons: Hole, Card, Stats and Group');
   await pg.evaluate(() => ACT.scoreViewSet({ dataset: { v: 'stats' } }));
   const sh = await pg.evaluate(() => document.querySelector('main').innerHTML);
   ok(/Highlights/.test(sh) && /Most birdies/.test(sh) && /Cat Cole/.test(sh), 'Round stats shows highlights (Cat has the most birdies)');
@@ -1073,11 +1073,18 @@ async function page(live, noSession) {
     const id = aniKey(curTrip(), rid, pl); const g = pl.join(',');
     ACT.aniGive({ dataset: { id, rid, k: 'snake', p: pl[1], g } }); await wait(60); ACT.aniGive({ dataset: { id, rid, k: 'snake', p: pl[2], g } }); await wait(60); ACT.aniGive({ dataset: { id, rid, k: 'frog', p: pl[1], g } }); await wait(60);
     const T = curTrip(); const d = { ...S.poker[id], id }; const n = aniNets(T, d, true);
-    const r = { hold: d.hold.snake === pl[2] && d.hold.frog === pl[1], nets: Math.abs(n[pl[2]] - 1) < 0.01 && Math.abs(n[pl[1]] + 8) < 0.01 && Math.abs(n[pl[0]] - 7) < 0.01, offIgnored: !aniCfg(T).live.some(a => a.k === 'camel'), tab: /🐍 Animals/.test((UI.tab = 'betting', UI.betView = 'animals', VIEWS.betting())) && /data-act="aniGive"/.test(VIEWS.animals()), setup: /data-form="aniCfg"/.test(VIEWS.settings ? (UI.setTab = 'golfx', UI.setGolf = 'golfpro', UI.gpView = 'animals', VIEWS.settings()) : 'data-form="aniCfg"') };
+    const r = { hold: d.hold.snake === pl[2] && d.hold.frog === pl[1], nets: Math.abs(n[pl[2]] - 1) < 0.01 && Math.abs(n[pl[1]] + 8) < 0.01 && Math.abs(n[pl[0]] - 7) < 0.01, offIgnored: !aniCfg(T).live.some(a => a.k === 'camel'), tab: !/🐍 Animals/.test((UI.tab = 'betting', UI.betView = 'summary', VIEWS.betting())) && /data-act="aniGive"/.test(VIEWS.animals(rid)) && !/data-act="aniRound"/.test(VIEWS.animals(rid)) && String(ACT.scoreViewSet).includes("'animals'"), setup: /data-form="aniCfg"/.test(VIEWS.settings ? (UI.setTab = 'golfx', UI.setGolf = 'golfpro', UI.gpView = 'animals', VIEWS.settings()) : 'data-form="aniCfg"') };
     ACT.aniUndo({ dataset: { id } }); await wait(60); r.undo = S.poker[id].hold.frog == null;
     r.settleOnlyWhenDone = roundComplete(T, rid) || !Object.keys(aniNets(T, { ...S.poker[id], id }, false)).length;
     del('poker', id); await saveTrip(curTrip(), { animals: old || null }); await wait(60); window.isGolfPro = gp; UI.me = me; UI.betView = null; UI.tab = 'board';
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Animals: golf pro picks animals and costs; tap a name to pass an animal; holder pays each other player in the group');
+  ok(await pg.evaluate(async () => { const t = curTrip(); const rs = rounds(t); const p = tripPlayers(t)[0]; if (!rs.length || !p) return true; const wait = ms => new Promise(r => setTimeout(r, ms)); const me = UI.me, gp = window.isGolfPro; window.isGolfPro = () => false; UI.me = p;
+    const r0 = rs.find(r => !notPlayed(t, r.id, p)) || rs[0]; const old = JSON.stringify(t.notPlayed || {});
+    const go = async () => { ACT.notPlay({ dataset: { p, r: r0.id } }); await wait(80); if (typeof YES === 'function' && document.querySelector('[data-act="yesGo"]')) { const f = YES; closeModal(); f(); await wait(80) } };
+    await go(); const out = notPlayed(curTrip(), r0.id, p); await go(); const back = !notPlayed(curTrip(), r0.id, p);
+    const src = String(VIEWS.score || ''); window.isGolfPro = gp; UI.me = me; await saveTrip(curTrip(), { notPlayed: JSON.parse(old) }); await wait(60);
+    const r = { self: out, undo: back };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, "Golfers can mark themselves as not playing a round, and undo it");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
