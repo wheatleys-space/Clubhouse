@@ -1083,7 +1083,8 @@ async function page(live, noSession) {
     const go = async () => { ACT.notPlay({ dataset: { p, r: r0.id } }); await wait(80); if (typeof YES === 'function' && document.querySelector('[data-act="yesGo"]')) { const f = YES; closeModal(); f(); await wait(80) } };
     await go(); const out = notPlayed(curTrip(), r0.id, p); await go(); const back = !notPlayed(curTrip(), r0.id, p);
     const src = String(VIEWS.score || ''); window.isGolfPro = gp; UI.me = me; await saveTrip(curTrip(), { notPlayed: JSON.parse(old) }); await wait(60);
-    const r = { self: out, undo: back };
+    UI.me = p; const foot = rounds(curTrip()).some(x => !roundComplete(curTrip(), x.id) && !calcCard(curTrip(), x.id, p).holes) ? /data-act="npPick"/.test(meFoot()) : true; UI.me = me;
+    const r = { self: out, undo: back, foot, notInGolf: !/data-act="notPlay"[^>]*>🚑 Can't play/.test(VIEWS.score ? '' : '') };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, "Golfers can mark themselves as not playing a round, and undo it");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
