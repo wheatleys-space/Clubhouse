@@ -396,7 +396,7 @@ const UI=Object.assign({tab:'board',more:null,tripId:null,roundId:null,hole:1,gr
 UI.more=null;
 /* Where you were (tab, sub-tab, hole, scroll), kept for this browser tab, so a pull-down refresh
    doesn't send you back to Me. Opening the app fresh still starts on Me. */
-const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','balMode','moneyView','profile','compRound','repRound','prevTab','rdType','painSort','merchView','merchSrc','setGolf','setBet'];
+const NAV_KEYS=['anView','meView','hcpView','fameView','shameView','room','gpView','tmView','tab','more','golfView','hole','holeMode','scoreView','betView','adminView','grpView','setTab','lbMode','balMode','moneyView','profile','compRound','repRound','prevTab','rdType','painSort','merchView','merchSrc','aniRound','setGolf','setBet'];
 let navY=null;
 try{const nv=JSON.parse(sessionStorage.getItem('clubhouse-nav')||'null');if(nv&&typeof nv==='object'){NAV_KEYS.forEach(k=>{if(k in nv)UI[k]=nv[k]});navY=typeof nv.y==='number'?nv.y:null}}catch(e){}
 function saveNav(){try{const o={};NAV_KEYS.forEach(k=>o[k]=UI[k]);o.y=window.scrollY;sessionStorage.setItem('clubhouse-nav',JSON.stringify(o))}catch(e){}}
@@ -1388,6 +1388,7 @@ function balances(t,includePending){
   if(feat(t,'bets'))betsFor(t).forEach(x=>{const r=betResult(t,x);if(r==null)return;const bk=bookies(t);if(!bk.length)return;addP('bets',x.bettorId,r);bk.forEach(p=>addP('bets',p,-r/bk.length))});
   rounds(t).forEach(rd=>['ntp','ld'].forEach(k=>{const n=compNets(t,rd,k,false);for(const p in n)if(Math.abs(n[p])>0.004)addP('comps',p,n[p])}));
   {const K=kittyLedger()[t.id];if(K)for(const p in K.nets)if(Math.abs(K.nets[p])>0.004)addP('comps',p,K.nets[p])}
+  aniDocs(t).forEach(d=>{const n=aniNets(t,d,false);for(const p in n)if(Math.abs(n[p])>0.004)addP('comps',p,n[p])});
   puttComps(t).forEach(c=>{const n=puttNets(c);for(const p in n)if(Math.abs(n[p])>0.004)addP('putt',p,n[p])});
   pokerSessions(t).filter(x=>x.locked).forEach(ss=>{const n=pokerNets(ss);Object.keys(n).forEach(p=>{if(Math.abs(n[p])>0.004)addP('poker',p,n[p])})});
   paymentsFor(t).forEach(x=>{const st=payStatus(x);if(st==='confirmed'||(includePending&&st==='pending')){addP('paid',x.from,x.amount);addP('paid',x.to,-x.amount)}});
@@ -1717,7 +1718,19 @@ function kittyLedger(){const out={};let carry=0;
     if(h&&(L.carryIn||L.carryOut)){const adj=L.carryOut-L.carryIn;L.netsProj[h]=(L.netsProj[h]||0)+adj;if(L.complete)L.nets[h]=(L.nets[h]||0)+adj}
     out[t.id]=L;carry=k});
   return out}
-function compSplit(t,pid){let set=0,proj=0;rounds(t).forEach(rd=>['ntp','ld'].forEach(k=>{set+=compNets(t,rd,k,false)[pid]||0;proj+=compNets(t,rd,k,true)[pid]||0}));const K=kittyLedger()[t.id];if(K){set+=K.nets[pid]||0;proj+=K.netsProj[pid]||0}return {set,proj}}
+/* ---------- Animals ----------
+   The golf pro picks the animals and what each costs. In each group, whoever last did the deed holds the animal
+   (tap a name to pass it on). When the round's done, each holder pays every other player in their group. */
+const ANIMAL_DEFAULTS=[{k:'snake',em:'🐍',nm:'Snake',why:'Three-putts (or worse)',cost:2,on:true},{k:'camel',em:'🐪',nm:'Camel',why:'Ends up in a bunker',cost:2,on:true},{k:'frog',em:'🐸',nm:'Frog',why:'Hits it in the water',cost:2,on:true},{k:'monkey',em:'🐒',nm:'Monkey',why:'Hits a tree',cost:2,on:true},{k:'chicken',em:'🐔',nm:'Chicken',why:'Air swing, or doesn\'t reach the ladies\' tee',cost:2,on:false},{k:'gorilla',em:'🦍',nm:'Gorilla',why:'Out of bounds',cost:2,on:false}];
+function aniCfg(t){const c=(t&&t.animals)||{};const list=(Array.isArray(c.list)&&c.list.length?c.list:ANIMAL_DEFAULTS).filter(a=>a&&a.k&&a.nm);return {on:!!c.on,list,live:list.filter(a=>a.on!==false&&num(a.cost)>0)}}
+function aniDocs(t){return Object.entries(S.poker||{}).map(([id,x])=>({...x,id})).filter(x=>x&&x.type==='animals'&&x.tripId===t.id)}
+function aniKey(t,rid,pl){const str=pl.slice().sort().join('|');let h=7;for(const c of str)h=(h*31+c.charCodeAt(0))|0;return 'ani_'+t.id+'_'+rid+'_'+Math.abs(h).toString(36)}
+function aniSettled(t,d){return !!d.done||t.status==='complete'||roundComplete(t,d.rid)}
+function aniNets(t,d,proj){const n={};if(!aniCfg(t).on||(!proj&&!aniSettled(t,d)))return n;const pl=(d.players||[]).filter(Boolean);const m=pl.length;if(m<2)return n;
+  aniCfg(t).live.forEach(a=>{const h=(d.hold||{})[a.k];if(!h||!pl.includes(h))return;const c=num(a.cost)||0;n[h]=(n[h]||0)-c*(m-1);pl.forEach(p=>{if(p!==h)n[p]=(n[p]||0)+c})});return n}
+function aniSplit(t,pid){let set=0,proj=0;aniDocs(t).forEach(d=>{set+=aniNets(t,d,false)[pid]||0;proj+=aniNets(t,d,true)[pid]||0});return {set,proj}}
+
+function compSplit(t,pid){let set=0,proj=0;rounds(t).forEach(rd=>['ntp','ld'].forEach(k=>{set+=compNets(t,rd,k,false)[pid]||0;proj+=compNets(t,rd,k,true)[pid]||0}));const K=kittyLedger()[t.id];if(K){set+=K.nets[pid]||0;proj+=K.netsProj[pid]||0}const an=aniSplit(t,pid);set+=an.set;proj+=an.proj;return {set,proj}}
 const canComps=()=>can('bookie')||isMgr();
 /* Entry fees for nearest the pin, longest drive and the Hole-in-One kitty: the golf pro's call (Settings › Golf pro). */
 function compUnitsForm(){const ok=isGolfPro()||isAdmin();const r=(k,u,l)=>`<label class="chip ${compUnit(k)===u?'on':''}" style="cursor:pointer"><input type="radio" name="${k}" value="${u}" ${compUnit(k)===u?'checked':''} ${ok?'':'disabled'} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`;
@@ -2177,10 +2190,32 @@ function myTabBanner(v){const t=curTrip();const pid=UI.me;if(!t||!pid||!tripPlay
 VIEWS.betSummary=()=>{const t=curTrip();if(!t)return noTrip();const b=myBetBanner(true);
   let k='';if(!b)try{const K=feat(t,'kitty')&&kittyLedger()[t.id];if(K&&!K.off)k=kittyBanner(t,K,true)}catch(e){}
   return (b||`<div class="card small muted">${UI.me?'You\'re not on this trip, so there\'s nothing of yours to show.':'Tap <b>Who are you?</b> at the top and pick your name to see your bets, Calcutta, poker and comps here.'}</div>`)+k};
-VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'calcutta'),bets:feat(t,'bets'),poker:true,putting:true,comps:feat(t,'ntp')||feat(t,'ld'),kitty:feat(t,'kitty'),board:true};
-  let v=['summary','calcutta','board','poker','putting','comps','kitty','bets'].includes(UI.betView)?UI.betView:'summary';if(!on[v])v='summary';
+VIEWS.animals=()=>{const t=curTrip();if(!t)return noTrip();const C=aniCfg(t);if(!C.on)return `<div class="card small muted">The golf pro hasn't switched the animals game on for this trip.</div>`;
+  const rs=rounds(t);if(!rs.length)return `<div class="card small muted">No rounds set up yet.</div>`;
+  const lr=liveRound(t);let rid=rs.some(r=>r.id===UI.aniRound)?UI.aniRound:(lr?lr.id:((rs.find(r=>!roundComplete(t,r.id))||rs[rs.length-1]).id));const rd=rs.find(r=>r.id===rid);
+  const me=UI.me;const boss=isGolfPro()||isAdmin();
+  const rules=`<div class="card"><h3 style="margin:0 0 6px">🐾 The animals</h3><div class="small">${C.live.map(a=>`<div style="display:flex;gap:8px;align-items:baseline;margin:3px 0"><span style="font-size:20px">${esc(a.em||'🐾')}</span><div class="grow"><b>${esc(a.nm)}</b> <span class="muted">${esc(a.why||'')}</span></div><b>${money(num(a.cost)||0)}</b></div>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Whoever last did it holds the animal: tap their name to pass it on. When the round's done, each holder pays every other player in their group.</p></div>`;
+  let h=`<div class="chips tight" style="margin:0 0 10px">${rs.map(r=>`<button class="chip ${r.id===rid?'on':''}" data-act="aniRound" data-v="${esc(r.id)}">${esc(r.name||r.course||'Round')}</button>`).join('')}</div>`;
+  const drawn=((t.groups||{})[rid]||[]).filter(g=>g&&g.length);const docs=aniDocs(t).filter(d=>d.rid===rid);
+  const groups=drawn.map(g=>g.slice());docs.forEach(d=>{if(!groups.some(g=>aniKey(t,rid,g)===d.id))groups.push((d.players||[]).slice())});
+  groups.sort((a,b)=>(b.includes(me)?1:0)-(a.includes(me)?1:0));
+  const settledRound=roundComplete(t,rid)||t.status==='complete';
+  groups.forEach((g,gi)=>{const id=aniKey(t,rid,g);const d=S.poker[id]?{...S.poker[id],id}:{id,rid,players:g,hold:{},log:[]};const mine=g.includes(me);const can=(mine||boss)&&!(aniSettled(t,{...d,rid})&&!boss);
+    const n=aniNets(t,{...d,rid,players:g},true);const done=aniSettled(t,{...d,rid});
+    h+=`<div class="card"${mine?' style="border-color:var(--accent,#1f6f43)"':''}><div class="spread" style="align-items:baseline"><b>${mine?'Your group':'Group '+(drawn.findIndex(x=>aniKey(t,rid,x)===id)+1||'')}</b><span class="tiny muted">${g.map(p=>esc(short(p))).join(', ')}</span></div>`;
+    C.live.forEach(a=>{const hd=(d.hold||{})[a.k];h+=`<div style="margin-top:10px"><div class="small"><span style="font-size:18px">${esc(a.em||'🐾')}</span> <b>${esc(a.nm)}</b> <span class="muted">${hd&&g.includes(hd)?'held by <b>'+esc(short(hd))+'</b>':'nobody yet'}</span></div><div class="chips tight" style="margin-top:4px">${g.map(p=>`<button type="button" class="chip ${hd===p?'on':''}" ${can?`data-act="aniGive" data-id="${esc(id)}" data-rid="${esc(rid)}" data-k="${esc(a.k)}" data-p="${esc(p)}" data-g="${esc(g.join(','))}"`:'disabled'}>${esc(a.em||'')} ${esc(short(p))}</button>`).join('')}</div></div>`});
+    const owe=g.filter(p=>Math.abs(n[p]||0)>0.004).map(p=>`${esc(short(p))} <b class="${(n[p]||0)<0?'neg':'pos'}">${(n[p]||0)>0?'+':''}${money(n[p])}</b>`).join(' · ');
+    h+=`<div class="tiny muted" style="margin-top:10px">${done?'✅ Settled: ':'If the round ended now: '}${owe||'all square'}</div>`;
+    if(can&&(d.log||[]).length)h+=`<button type="button" class="btn ghost sm" style="margin-top:6px" data-act="aniUndo" data-id="${esc(id)}">↩️ Undo last pass</button>`;
+    h+=`</div>`});
+  if(!groups.length)h+=`<div class="card small muted">Groups for this round aren't drawn yet.</div>`;
+  if(!settledRound&&me&&tripPlayers(t).includes(me)&&!groups.some(g=>g.includes(me))){h+=`<form class="card" data-form="aniGroup"><b>Start your group</b><p class="tiny muted" style="margin:4px 0 8px">Tick who's playing with you.</p><input type="hidden" name="rid" value="${esc(rid)}"><div class="chips tight">${tripPlayers(t).filter(p=>!notPlayed(t,rid,p)).map(p=>`<label class="chip"><input type="checkbox" name="p" value="${esc(p)}" ${p===me?'checked':''} style="margin-right:4px">${esc(short(p))}</label>`).join('')}</div><button class="btn block" style="margin-top:8px">Start animals for this group</button></form>`}
+  return h+rules};
+
+VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'calcutta'),bets:feat(t,'bets'),poker:true,putting:true,animals:aniCfg(t).on,comps:feat(t,'ntp')||feat(t,'ld'),kitty:feat(t,'kitty'),board:true};
+  let v=['summary','calcutta','board','poker','putting','animals','comps','kitty','bets'].includes(UI.betView)?UI.betView:'summary';if(!on[v])v='summary';
   const c=(k,l)=>on[k]?`<button class="chip ${v===k?'on':''}" data-act="betView" data-v="${k}">${l}</button>`:'';
-  return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('putting','⛳ Putting')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Hole-in-One kitty')}${c('board','📊 Leaders')}</div>`+contactStrip({calcutta:['calcutta'],bets:['bookie'],poker:['poker'],putting:['putting'],comps:['golfpro'],kitty:['admin']}[v]||[])+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='putting'?VIEWS.putting():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
+  return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('putting','⛳ Putting')}${c('animals','🐍 Animals')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Hole-in-One kitty')}${c('board','📊 Leaders')}</div>`+contactStrip({calcutta:['calcutta'],bets:['bookie'],poker:['poker'],putting:['putting'],animals:['golfpro'],comps:['golfpro'],kitty:['admin']}[v]||[])+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='putting'?VIEWS.putting():v==='animals'?VIEWS.animals():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
 /* ---------- Chat ---------- */
 const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts).sort((a,b)=>a.ts-b.ts);
 function lastRead(){return lsGet('clubhouse-read',0)}
@@ -3855,6 +3890,8 @@ VIEWS.settings=()=>{
   h+='<!--S:golf--><!--G:rounds-->'+roundsCard(LG,false);
   if(LG)h+=`<button class="btn sec block" data-act="editRound">＋ Add round</button>`;
   h+='<!--S:golfpro-->';if(isGolfPro())h+='<!--G:rounds-->'+roundsCard(false,true);
+  h+='<!--S:golfpro-->';if(isGolfPro()){const C=aniCfg(t);const row=a=>`<div class="card" style="margin:0 0 8px;padding:10px"><input type="hidden" name="k" value="${esc(a.k||'')}"><div class="row" style="gap:6px;align-items:center"><input name="em" maxlength="4" value="${esc(a.em||'')}" placeholder="🐾" style="width:46px;text-align:center"><input name="nm" maxlength="24" value="${esc(a.nm||'')}" placeholder="${a.k?'Name':'New animal'}" class="grow"><span class="small">$</span><input name="cost" type="number" min="0" step="0.5" inputmode="decimal" value="${a.k?esc(String(a.cost??'')):''}" style="width:64px"></div><input name="why" maxlength="80" value="${esc(a.why||'')}" placeholder="What earns it, e.g. hits a tree" style="margin-top:6px;width:100%"><label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" name="on_${esc(a.k||'new')}" ${a.k?(a.on!==false?'checked':''):'checked'}> In the game</label></div>`;
+    h+=`<!--G:animals--><form data-form="aniCfg"><div class="card"><h3 style="margin:0 0 4px">🐍 Animals game</h3><p class="tiny muted" style="margin:0 0 10px">Pick the animals and what each costs. In each group, whoever last did the deed holds the animal; at the end of the round each holder pays every other player in their group. It shows under Betting › Animals and settles up with the comps.</p><label class="small" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" name="aniOn" ${C.on?'checked':''}> <b>Play animals on this trip</b></label>${C.list.map(row).join('')}${row({})}<button class="btn block">Save animals</button></div></form>`}
   h+='<!--S:money-->'+(isFinance()?fcSettings(t):roleNote('finance','💼 Money'));
   h+='<!--S:admintab-->'+(isAdmin()||IS_OWNER?passCard(t):'')+adminSec();
   h+='<!--S:golf-->'+(merchTM()?'<!--G:merch-->'+merchSetupHtml():'');
@@ -3888,7 +3925,7 @@ function roBanner(k){const r=SET_ROLES[k];const who=(r==='golfpro'&&!roleList(r)
 /* Lock a copy of a settings section: nothing can be typed, ticked, tapped or saved. Section buttons added afterwards still work. */
 function readOnlyHtml(h){return String(h).replace(/<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/g,'').replace(/<(input|select|textarea|button)\b/g,'<$1 disabled data-ro').replace(/\sdata-form="/g,' data-roform="').replace(/\sdata-act="/g,' data-roact="').replace(/\sdata-change="/g,' data-rochange="').replace(/\sdata-act-change="/g,' data-roactchange="').replace(/\son(change|input|click|submit)="[^"]*"/g,'').replace(/\shref="#"/g,'').replace(/<form\b/g,'<form onsubmit="return false"')}
 /* Golf pro settings, one part at a time. */
-function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & Hole-in-One kitty'],['np','🚑 Not playing']],'gpView')}
+function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & Hole-in-One kitty'],['animals','🐍 Animals'],['np','🚑 Not playing']],'gpView')}
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
 var ME_TODO_N=0;
 let MONEY_N={};
@@ -4842,6 +4879,10 @@ const FORMS={
     const item={em,nm,price,desc:String(fd.get('desc')||'').trim().slice(0,200)||null,colours:mList(fd.get('colours')).join(', ')||null,sizes:fd.get('sizes')==='std'?'S, M, L, XL, 2XL, 3XL':(fd.get('sizes')==='own'?mList(fd.get('sizeList')).join(', ')||null:null)};
     const ex=tmCfg().extra||[];const ed=UI.merchExEdit&&ex.find(x=>x.k===UI.merchExEdit);const list=ed?ex.map(x=>x.k===ed.k?{...x,...item}:x):[...ex,{k:'x'+Date.now().toString(36),...item}];
     UI.merchExEdit=null;const o=MS_OVR;MS_OVR='tm';try{merchSave({extra:list})}finally{MS_OVR=o}toast((ed?'Updated ':'Added ')+nm)},
+  aniGroup:(fd)=>{const t=curTrip();if(!t)return;const rid=String(fd.get('rid')||'');const pl=fd.getAll('p').map(String).filter(p=>tripPlayers(t).includes(p));if(pl.length<2)return toast('Pick at least two players');const id=aniKey(t,rid,pl);if(!S.poker[id])put('poker',id,{type:'animals',tripId:t.id,rid,players:pl,hold:{},log:[],ts:Date.now()});toast('Animals are on for your group')},
+  aniCfg:(fd)=>{const t=curTrip();if(!isGolfPro())return toast('Only the golf pro can change the animals');const C=aniCfg(t);const list=[];
+    const ks=fd.getAll('k');ks.forEach((k,i)=>{const nm=String(fd.getAll('nm')[i]||'').trim().slice(0,24);if(!nm)return;list.push({k:k||('a'+Date.now().toString(36)+i),em:String(fd.getAll('em')[i]||'').trim().slice(0,4)||'🐾',nm,why:String(fd.getAll('why')[i]||'').trim().slice(0,80),cost:Math.max(0,num(fd.getAll('cost')[i])||0),on:fd.get('on_'+(k||'new'))==='on'})});
+    saveTrip(t,{animals:{on:fd.get('aniOn')==='on',list}});toast('Animals saved')},
   merchTmPrices:(fd)=>{if(!merchTM())return toast('Only the trip manager or an admin can set these');if(msrc()!=='tm')return;const p={};MERCH_ITEMS.forEach(([k])=>{const v=num(fd.get(k));if(v!=null)p[k]=v});merchSave({prices:p});toast('Prices saved')},
   merchDeliverAddr:(fd)=>{if(!merchTM())return toast('Only the trip manager or an admin can change this');merchSave({deliverAddr:String(fd.get('addr')||'').trim().slice(0,300)||null});toast('Address saved')},
   merchPrices:(fd)=>{if(!IS_OWNER)return toast('Only the app owner can set prices');const p={};MERCH_ITEMS.forEach(([k])=>{const v=num(fd.get(k));if(v!=null)p[k]=v});saveCfg({merchPrices:p});toast('Prices saved')},
@@ -5516,6 +5557,15 @@ ACT.merchExEdit=(el,e)=>{if(e&&e.preventDefault)e.preventDefault();UI.merchExEdi
 ACT.merchExDel=(el)=>{if(!merchTM())return;askYes('Remove this item? Any orders for it are dropped from the trip expenses.',()=>{const o=MS_OVR;MS_OVR='tm';try{merchSave({extra:(tmCfg().extra||[]).filter(x=>x.k!==el.dataset.k)})}finally{MS_OVR=o}})};
 ACT.merchTmOn=(el)=>{if(!merchTM())return toast('Only the trip manager or an admin can change this');if(msrc()!=='tm')return;merchSave({on:{...(merchCfg().on||{}),[el.dataset.k]:el.dataset.v==='1'}})};
 ACT.merchSrc=(el)=>{UI.merchSrc=el.dataset.v==='tm'?'tm':'club';UI.merch={};render()};
+ACT.aniRound=(el)=>{UI.aniRound=el.dataset.v;render()};
+ACT.aniGive=(el)=>{const t=curTrip();if(!t)return;const id=el.dataset.id,rid=el.dataset.rid,k=el.dataset.k,p=el.dataset.p;const g=String(el.dataset.g||'').split(',').filter(Boolean);
+  const boss=isGolfPro()||isAdmin();if(!g.includes(UI.me)&&!boss)return toast('Only players in this group can pass the animals');
+  const d=S.poker[id]||{type:'animals',tripId:t.id,rid,players:g,hold:{},log:[],ts:Date.now()};if(aniSettled(t,{...d,rid})&&!boss)return toast('This round is finished. Ask the golf pro to fix it');
+  const from=(d.hold||{})[k]||null;const to=from===p?null:p;const a=aniCfg(t).list.find(x=>x.k===k)||{};
+  put('poker',id,{...d,type:'animals',tripId:t.id,rid,players:g,hold:{...(d.hold||{}),[k]:to},log:[...(d.log||[]),{k,from,to,by:UI.me||null,ts:Date.now()}].slice(-200),ts:Date.now()});
+  toast(to?`${a.em||'🐾'} ${a.nm||'Animal'} goes to ${short(to)}`:`${a.em||'🐾'} ${a.nm||'Animal'}: back to nobody`)};
+ACT.aniUndo=(el)=>{const t=curTrip();const d=S.poker[el.dataset.id];if(!t||!d||!(d.log||[]).length)return;const boss=isGolfPro()||isAdmin();if(!(d.players||[]).includes(UI.me)&&!boss)return;if(aniSettled(t,d)&&!boss)return toast('This round is finished');
+  const log=d.log.slice();const last=log.pop();put('poker',el.dataset.id,{...d,hold:{...(d.hold||{}),[last.k]:last.from||null},log,ts:Date.now()});toast('Undone')};
 ACT.merchPick=(el)=>{UI.merch=UI.merch||{};UI.merch[el.dataset.k]=el.dataset.v;render()};
 ACT.merchWant=(el)=>{const me=UI.me;if(!me||!S.players[me])return toast('Tap Who are you? at the top and pick your name first');if(merchClosed()&&!merchTM())return toast('Orders have closed');const k=el.dataset.v;const M=UI.merch||{};const cur=mMine(me);const was=cur[k]||{};
   const o={};if(MERCH_COLOURS[k])o.c=merchFixed(k)||M[k+'C']||was.c||MERCH_COLOURS[k][0][0];else if(mColours(k).length){o.c=M[k+'C']||was.c;if(!o.c)return toast('Pick a colour first')}if(mSized(k)){o.s=M[k+'S']||was.s;if(!o.s)return toast('Pick a size first')}

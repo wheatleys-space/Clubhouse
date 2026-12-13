@@ -1067,6 +1067,17 @@ async function page(live, noSession) {
     ACT.merchDrop({ dataset: { v: x.k } }); del('merch', '_tmsettings'); await wait(100); merchSync(); await wait(120); r.cleaned = !S.expenses['merchtm_' + t.id + '_' + x.k];
     UI.me = me; UI.merchSrc = src; UI.merch = null;
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Merch: trip manager picks official or DIY per item, adds extra items; the other section says which was chosen');
+  ok(await pg.evaluate(async () => { const t = curTrip(); const rs = rounds(t); const pl = tripPlayers(t).slice(0, 3); if (!rs.length || pl.length < 3) return true; const wait = ms => new Promise(r => setTimeout(r, ms));
+    const me = UI.me, gp = isGolfPro, old = t.animals; window.isGolfPro = () => true; const rid = rs[0].id; UI.me = pl[0];
+    await saveTrip(t, { animals: { on: true, list: [{ k: 'snake', em: '🐍', nm: 'Snake', why: '3-putt', cost: 2, on: true }, { k: 'frog', em: '🐸', nm: 'Frog', why: 'water', cost: 5, on: true }, { k: 'camel', em: '🐪', nm: 'Camel', cost: 9, on: false }] } }); await wait(80);
+    const id = aniKey(curTrip(), rid, pl); const g = pl.join(',');
+    ACT.aniGive({ dataset: { id, rid, k: 'snake', p: pl[1], g } }); await wait(60); ACT.aniGive({ dataset: { id, rid, k: 'snake', p: pl[2], g } }); await wait(60); ACT.aniGive({ dataset: { id, rid, k: 'frog', p: pl[1], g } }); await wait(60);
+    const T = curTrip(); const d = { ...S.poker[id], id }; const n = aniNets(T, d, true);
+    const r = { hold: d.hold.snake === pl[2] && d.hold.frog === pl[1], nets: Math.abs(n[pl[2]] - 1) < 0.01 && Math.abs(n[pl[1]] + 8) < 0.01 && Math.abs(n[pl[0]] - 7) < 0.01, offIgnored: !aniCfg(T).live.some(a => a.k === 'camel'), tab: /🐍 Animals/.test((UI.tab = 'betting', UI.betView = 'animals', VIEWS.betting())) && /data-act="aniGive"/.test(VIEWS.animals()), setup: /data-form="aniCfg"/.test(VIEWS.settings ? (UI.setTab = 'golfx', UI.setGolf = 'golfpro', UI.gpView = 'animals', VIEWS.settings()) : 'data-form="aniCfg"') };
+    ACT.aniUndo({ dataset: { id } }); await wait(60); r.undo = S.poker[id].hold.frog == null;
+    r.settleOnlyWhenDone = roundComplete(T, rid) || !Object.keys(aniNets(T, { ...S.poker[id], id }, false)).length;
+    del('poker', id); await saveTrip(curTrip(), { animals: old || null }); await wait(60); window.isGolfPro = gp; UI.me = me; UI.betView = null; UI.tab = 'board';
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Animals: golf pro picks animals and costs; tap a name to pass an animal; holder pays each other player in the group');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
