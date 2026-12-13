@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
     for (const prefix of prefixes) {
       const { data: c } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
       const roles = c?.data?.roles || {};
-      const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || []), ...(roles.merch || [])].map(String));
+      const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || [])].map(String));
       if (!want.size) continue;
       const mem = await members(admin, prefix);
       for (const [u, pid] of Object.entries(mem)) if (want.has(pid) && u !== uid) to.add(u);

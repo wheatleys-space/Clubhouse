@@ -112,7 +112,7 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   // Everything goes to one person (the merch manager picks who, else the merch or trip manager) and is handed
   // out on the trip. When that person pays, Stripe collects their delivery address (Apple Pay fills it in).
   const roles = cfg?.roles || {};
-  const deliverTo = String(st?.deliverTo || (roles.merch || [])[0] || (roles.logistics || [])[0] || "");
+  const deliverTo = String(st?.deliverTo || (roles.logistics || [])[0] || "");
   const ship = pid === deliverTo && !st?.deliverAddr;
   const meta = { kind: "merch", prefix, item, pid, uid, amount: amount.toFixed(2), deliver: ship ? "1" : "" };
   const params = {
