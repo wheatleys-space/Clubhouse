@@ -1098,6 +1098,15 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip(); if (!t || !rounds(t).length) return true; const D = makeDraw(t, 'reverse'); return Object.values(D).every(G => G.every((g, i) => i === 0 || g.length >= G[i - 1].length)) && smallFirst([[1, 2, 3, 4], [5, 6, 7], [8, 9, 10, 11], [12, 13, 14]]).map(g => g.length).join() === '3,3,4,4'; }), 'a fresh draw always puts the smaller groups first');
   ok(await pg.evaluate(() => { const id = 'al_test_x'; S.messages[id] = { pid: 'claude', bot: true, ruling: 'alert', text: 'x', ts: Date.now(), reactions: {} }; ACT.delMsg({ dataset: { v: id, confirmed: '1' } }); const kept = !!S.messages[id] && S.messages[id].gone === true; const hidden = !msgsSorted().some(m => m.id === id); delete S.messages[id]; return kept && hidden; }), "deleting a bot alert hides it for good, so it isn't posted again");
   ok(await pg.evaluate(() => SB_MARGIN === 3 && /r\.d<=ref-SB_MARGIN/.test(sandbags.toString())), 'a sandbagger alert needs a round at least 3 better than handicap (24.5 off 24.7 is not one)');
+  ok(await pg.evaluate(() => { const t = curTrip(); const ps = t ? tripPlayers(t) : []; if (ps.length < 2) return true; const me = UI.me; UI.me = ps[0]; const target = ps[1];
+    const todo = /data-v="feedRoast"/.test(VIEWS.board ? (UI.meView = 'todo', VIEWS.board()) : '') ;
+    const before = Object.keys(S.gossip).length; modalFeedRoast(); const form = document.querySelector('#sheet form[data-form="feedRoast"]'); const hasSel = !!form && !!form.querySelector('select[name="pid"]') && !!form.querySelector('textarea[name="text"]');
+    const f = document.createElement('form'); f.innerHTML = '<input name="pid" value="' + target + '"><input name="text" value="Bought a \$600 driver and still slices it">'; FORMS.feedRoast(new FormData(f), f);
+    const ids = Object.keys(S.gossip); const g = S.gossip[ids.find(id => S.gossip[id].pid === target && /600 driver/.test(S.gossip[id].text))];
+    const anon = g && !Object.values(g).includes(ps[0]) && !('by' in g) && !('author' in g);
+    const used = /600 driver/.test(playerFacts(target, t)) && /never say it came from a tip/.test(gossipFacts(target));
+    Object.keys(S.gossip).forEach(id => { if (!(ids.slice(0, before).includes(id))) delete S.gossip[id] }); UI.me = me; closeModal();
+    return todo && hasSel && !!g && anon && used; }), 'Feed the roast bot: a to-do, a golfer drop-down and comments, saved with no name, and used in that golfer\'s roasts');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
