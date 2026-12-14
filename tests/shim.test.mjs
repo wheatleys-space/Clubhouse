@@ -1096,6 +1096,7 @@ async function page(live, noSession) {
     t.groups = wasG; t.notPlayed = wasN; return none && order && two && fine && todo; }), 'a pull-out that leaves a 2-ball, or a smaller group after a bigger one, asks the trip manager to redraw');
   ok(await pg.evaluate(() => !/data-form="aniGroup"/.test(document.documentElement.innerHTML) && !FORMS.aniGroup), 'Animals use the drawn groups only (no player picker)');
   ok(await pg.evaluate(() => { const t = curTrip(); if (!t || !rounds(t).length) return true; const D = makeDraw(t, 'reverse'); return Object.values(D).every(G => G.every((g, i) => i === 0 || g.length >= G[i - 1].length)) && smallFirst([[1, 2, 3, 4], [5, 6, 7], [8, 9, 10, 11], [12, 13, 14]]).map(g => g.length).join() === '3,3,4,4'; }), 'a fresh draw always puts the smaller groups first');
+  ok(await pg.evaluate(() => { const id = 'al_test_x'; S.messages[id] = { pid: 'claude', bot: true, ruling: 'alert', text: 'x', ts: Date.now(), reactions: {} }; ACT.delMsg({ dataset: { v: id, confirmed: '1' } }); const kept = !!S.messages[id] && S.messages[id].gone === true; const hidden = !msgsSorted().some(m => m.id === id); delete S.messages[id]; return kept && hidden; }), "deleting a bot alert hides it for good, so it isn't posted again");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -2217,7 +2217,7 @@ VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'cal
   const c=(k,l)=>on[k]?`<button class="chip ${v===k?'on':''}" data-act="betView" data-v="${k}">${l}</button>`:'';
   return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('putting','⛳ Putting')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Hole-in-One kitty')}${c('board','📊 Leaders')}</div>`+contactStrip({calcutta:['calcutta'],bets:['bookie'],poker:['poker'],putting:['putting'],animals:['golfpro'],comps:['golfpro'],kitty:['admin']}[v]||[])+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='putting'?VIEWS.putting():v==='animals'?VIEWS.animals():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
 /* ---------- Chat ---------- */
-const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts).sort((a,b)=>a.ts-b.ts);
+const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts&&!m.gone).sort((a,b)=>a.ts-b.ts);
 function lastRead(){return lsGet('clubhouse-read',0)}
 function unread(){if(UI.tab==='chat')return 0;const lr=lastRead();return msgsSorted().filter(m=>m.ts>lr&&m.pid!==UI.me).length}
 const REACTS=['😂','🔥','⛳','👏','🤦'];
@@ -4801,7 +4801,7 @@ const ACT={
     try{await navigator.clipboard.writeText(t);toast('Copied. Paste it to Claude')}catch(e){openModal(mHead('Copy for Claude')+`<textarea readonly style="width:100%;min-height:120px">${esc(t)}</textarea>`)}},
   ideaDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this suggestion?','ideaDel',el.dataset.v);del('suggestions',el.dataset.v);closeModal()},
   delHelp:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this?','delHelp',el.dataset.v);del('askbot',el.dataset.v);closeModal()},
-  delMsg:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this message?','delMsg',el.dataset.v);del('messages',el.dataset.v);closeModal()},
+  delMsg:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this message?','delMsg',el.dataset.v);const m=S.messages[el.dataset.v];/* The bot's automatic alerts are posted once by id, so deleting one outright would repost it. Keep a hidden marker instead. */if(m&&m.bot&&m.ruling)put('messages',el.dataset.v,{...m,gone:true,text:'',img:null});else del('messages',el.dataset.v);closeModal()},
   rw:(el)=>{UI.rw=el.dataset.v;render()},
   rk:(el)=>{UI.rk=el.dataset.v;render()},
   nameMode:(el)=>{UI.nameMode=el.dataset.v;saveUI();render()},
