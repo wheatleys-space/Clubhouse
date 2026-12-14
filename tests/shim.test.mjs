@@ -1114,6 +1114,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip(); if (!t || !t.start) return true; const td = todayStr();
     const a = todoDue(t, ['🏌️', 'x', 'socialNew']), b = todoDue(t, ['🎤', 'x', 'feedRoast']), c = todoDue(t, ['📐', 'x', 'hcpCheck']), d = todoDue(t, ['🌏', 'x', 'editMe']);
     return c === td && a === addDays(t.start, -5) && b === '' && d === '' && todoDue(t, ['🤝', 'x', 'pickNow']) === addDays(t.start, -3) && dueTag(addDays(td, 30)).includes('By ') && dueTag(td) === ''; }), 'the to-do list is in date order: now first, then by due date, any-time items last');
+  ok(await pg.evaluate(async () => { const f = meFoot(); const box = f.includes('theclubhousegolfweekend.com') && /data-act="copyTxt" data-v="https:\/\/theclubhousegolfweekend.com"/.test(f) && /data-act="homeScreen"/.test(f);
+    await ACT.homeScreen(); const m = /Add to Home Screen|Add to Home screen/.test(document.getElementById('sheet').innerHTML); closeModal(); return box && m; }), 'Me › More: the web address to copy, and an Add to Home Screen button with the steps');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

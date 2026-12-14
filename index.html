@@ -2714,6 +2714,9 @@ function meFoot(){const fb=fbCanGeneral()?`<div class="card flush list menu"><di
     const bx=[];if(np)bx.push(box('npPick',esc(np.me),'🚑',"Can't play a round",np.sub));bx.push(box('compNew','','🏆','Start a new comp','A different group, fresh start'));
     if(me)bx.push(r?box('retire',me,'🏌️','Come out of Retirement','Retired '+esc(fmtDate(new Date(S.players[me].retired).toISOString().slice(0,10)))):box('retire',me,'🏖️','Retire from '+esc(compName(COMP)),'Stops alerts and trip invites'));
     return `<div style="display:grid;grid-template-columns:repeat(${bx.length},1fr);gap:8px;margin-top:8px">${bx.join('')}</div>`})()}
+  <div class="card" style="margin-top:8px;padding:12px 14px"><div class="small" style="font-weight:700">🔗 The Clubhouse web address</div>
+    <div class="row" style="gap:8px;margin-top:8px;align-items:center"><div class="grow" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-weight:600;font-size:clamp(12px,3.7vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;user-select:all">${SITE_URL.replace(/^https:\/\//,'')}</div><button class="btn sm" data-act="copyTxt" data-v="${SITE_URL}">📋 Copy</button></div>
+    ${isHomeScreen()?'<div class="tiny muted" style="margin-top:8px">✅ You\'re using the Home Screen app.</div>':'<button class="btn sec block" style="margin-top:8px" data-act="homeScreen">📲 Add to your Home Screen</button>'}</div>
   ${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn sec block" data-act="testEnter" style="margin-top:8px">🧪 Switch to Test mode</button>':'')}`}
 function meHideBar(k,label,link){const hid=!!lsGet('clubhouse-hide-'+k,false);return `<div class="sec-title spread" style="display:flex;align-items:center"><span>${label}</span><span style="text-transform:none;letter-spacing:0;font-weight:600">${!hid&&link?`<a href="#" data-act="goMore" data-v="${link}" class="small" style="margin-right:12px">See all ›</a>`:''}<a href="#" data-act="meHide" data-v="${k}" class="small muted">${hid?'Show':'Hide'}</a></span></div>`}
 function meWxCard(t){const hid=!!lsGet('clubhouse-hide-wx',false);let h=meHideBar('wx','Weather','weather');if(hid)return h;const w=wxCard(t,true);
@@ -4644,6 +4647,7 @@ const ACT={
   addPayment:()=>modalPayment(),
   markPaid:(el)=>modalPayment(el.dataset.f,el.dataset.t,el.dataset.v),
   payNow:(el)=>modalPayNow(el.dataset.t,el.dataset.v),
+  homeScreen:async()=>{if(INSTALL_EVT){const e=INSTALL_EVT;INSTALL_EVT=null;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome==='accepted')return}catch(x){}}modalHomeScreen()},
   copyTxt:async(el)=>{const v=el.dataset.v||'';try{await navigator.clipboard.writeText(v);toast('Copied')}catch(e){prompt('Copy this:',v)}},
   iPaid:(el)=>{closeModal();const t=curTrip();put('payments',newId(),{tripId:t.id,from:UI.me,to:el.dataset.t,amount:Number(el.dataset.v),status:'pending',ts:Date.now()});toast(short(el.dataset.t)+' will be asked to confirm')},
   confirmPay:(el)=>{const p=S.payments[el.dataset.v];put('payments',el.dataset.v,{...p,status:'confirmed',confirmedBy:UI.me||null,confirmedTs:Date.now()});toast('Confirmed')},
@@ -5573,6 +5577,14 @@ async function prefsSave(patch){PREFS={...PREFS,...patch};if(MODE!=='live'||!win
 /* ---------- Push notifications (web app) ---------- */
 var PUSH={on:false,checked:false,key:null};
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const SITE_URL='https://theclubhousegolfweekend.com';
+/* Android Chrome offers its own install prompt; we keep it for the button. iPhones have no prompt, so we show the steps. */
+let INSTALL_EVT=null;try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EVT=e});window.addEventListener('appinstalled',()=>{INSTALL_EVT=null;toast('Added to your Home Screen');try{render()}catch(e){}})}catch(e){}
+function modalHomeScreen(){const ios=isIOS();const crios=/CriOS/.test(navigator.userAgent);
+  openModal(mHead('📲 Add to your Home Screen')+`<p class="small" style="margin-top:0">The Clubhouse then opens like an app, full screen, from its own icon. It's also needed for phone notifications on an iPhone.</p>`+
+  (ios?`<ol class="small" style="margin:0 0 10px;padding-left:20px">${crios?'<li>Tap <b>Share</b> (the square with an arrow, top right).</li>':'<li>Tap <b>Share</b> (the square with an arrow at the bottom of Safari, or ••• then Share).</li>'}<li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li><li>Open the Clubhouse from the new icon. You'll sign in once more there.</li></ol>`
+  :`<ol class="small" style="margin:0 0 10px;padding-left:20px"><li>Tap the <b>⋮</b> menu (top right of Chrome).</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Tap <b>Install</b> or <b>Add</b>.</li></ol>`)+
+  `<button class="btn block" data-act="close">Got it</button>`)}
 const isHomeScreen=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
