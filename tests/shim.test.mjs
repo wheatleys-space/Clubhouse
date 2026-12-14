@@ -1116,6 +1116,9 @@ async function page(live, noSession) {
     return c === td && a === addDays(t.start, -5) && b === '' && d === '' && todoDue(t, ['🤝', 'x', 'pickNow']) === addDays(t.start, -3) && dueTag(addDays(td, 30)).includes('By ') && dueTag(td) === ''; }), 'the to-do list is in date order: now first, then by due date, any-time items last');
   ok(await pg.evaluate(async () => { const f = meFoot(); const box = f.includes('theclubhousegolfweekend.com') && /data-act="copyTxt" data-v="https:\/\/theclubhousegolfweekend.com"/.test(f) && /data-act="homeScreen"/.test(f);
     await ACT.homeScreen(); const m = /Add to Home Screen|Add to Home screen/.test(document.getElementById('sheet').innerHTML); closeModal(); return box && m; }), 'Me › More: the web address to copy, and an Add to Home Screen button with the steps');
+  ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me && S.players[UI.me] ? UI.me : Object.keys(S.players)[0]; if (!t || !me) return true; const was = UI.me, hs = S.players[me].homeScreen; UI.me = me; delete S.players[me].homeScreen;
+    UI.meView = 'todo'; const h = VIEWS.board(); const i = h.indexOf('data-v="homeScreen"'), j = h.indexOf('class="sec-title">To do'); const first = i > j && (h.slice(j).match(/data-v="([^"]+)"/) || [])[1] === 'homeScreen';
+    S.players[me].homeScreen = 1; const gone = !/data-v="homeScreen"/.test(VIEWS.board()); if (hs) S.players[me].homeScreen = hs; else delete S.players[me].homeScreen; UI.me = was; return i > 0 && first && gone; }), 'to-do: Add to your Home Screen sits at the top until it has been done');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
