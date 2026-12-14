@@ -2071,7 +2071,7 @@ function merchOn(k){if(mExtra(k))return msrc()==='tm';return merchUse(k)===(msrc
 function merchPayOn(){return msrc()==='club'&&!!merchSw().pay}
 function merchTrip(){const id=merchCfg().tripId||cfg().currentTripId;if(id&&S.trips[id])return {...S.trips[id],id};const t=curTrip();return t&&!t.virtual?t:null}
 function merchWeeks(){const w=num(merchCfg().closeWeeks);return w==null?4:w}
-function merchCloseDate(){if(msrc()==='club')return merchSw().closeDate||null;const d=merchCfg().closeDate;if(d)return d;const t=merchTrip();return t&&t.start?addDays(t.start,-7*merchWeeks()):null}
+function merchCloseDate(){if(msrc()==='club')return merchSw().closeDate||null;const d=merchCfg().closeDate;if(d)return d;const t=merchTrip();if(!t||!t.start)return null;/* Default: a month before the trip (or the weeks an older setting saved). */return num(merchCfg().closeWeeks)!=null?addDays(t.start,-7*merchWeeks()):addDays(t.start,-30)}
 function merchClosed(){const d=merchCloseDate();return !!d&&todayStr()>d}
 function merchPayer(k){const t=merchTrip();const pl=t?tripPlayers(t):[];const p=(merchCfg().payer||{})[k];if(p&&pl.includes(p))return p;return roleList('logistics').find(x=>pl.includes(x))||roleList('admin').find(x=>pl.includes(x))||pl[0]||null}
 
