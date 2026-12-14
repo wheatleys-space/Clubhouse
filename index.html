@@ -2217,6 +2217,8 @@ VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'cal
   const c=(k,l)=>on[k]?`<button class="chip ${v===k?'on':''}" data-act="betView" data-v="${k}">${l}</button>`:'';
   return `<div class="chips tight" style="margin-bottom:14px">${c('summary','💰 Summary')}${c('calcutta','🔨 Calcutta')}${c('bets','🎲 Bets')}${c('poker','🃏 Poker')}${c('putting','⛳ Putting')}${c('comps','🎯 Comps')}${c('kitty','🕳️ Hole-in-One kitty')}${c('board','📊 Leaders')}</div>`+contactStrip({calcutta:['calcutta'],bets:['bookie'],poker:['poker'],putting:['putting'],animals:['golfpro'],comps:['golfpro'],kitty:['admin']}[v]||[])+myTabBanner(v)+(v==='summary'?VIEWS.betSummary():v==='calcutta'?VIEWS.calcutta():v==='board'?VIEWS.betBoard():v==='poker'?VIEWS.poker():v==='putting'?VIEWS.putting():v==='animals'?VIEWS.animals():v==='comps'?VIEWS.comps():v==='kitty'?VIEWS.kitty():VIEWS.bets())};
 /* ---------- Chat ---------- */
+/* Chat time stamp with the date: "Sat 14 Dec, 11:20 am" (the year too if it isn't this year). */
+function msgStamp(d){const y=d.getFullYear()!==new Date().getFullYear();return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',...(y?{year:'numeric'}:{})})+' · '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}
 const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts&&!m.gone).sort((a,b)=>a.ts-b.ts);
 function lastRead(){return lsGet('clubhouse-read',0)}
 function unread(){if(UI.tab==='chat')return 0;const lr=lastRead();return msgsSorted().filter(m=>m.ts>lr&&m.pid!==UI.me).length}
@@ -2574,7 +2576,7 @@ function clubChat(){
     const chips=REACTS.map(e=>{const who=(rx[e]||[]).filter(p=>S.players[p]);if(!who.length)return '';return `<button class="react ${who.includes(UI.me)?'on':''}" data-act="react" data-v="${m.id}" data-e="${e}" title="${esc(who.map(nameOf).join(', '))}">${e} ${who.length}</button>`}).join('');
     const img=m.img?`<img src="${esc(blobUrl(m.img))}" alt="Photo from ${esc(bot?'Claude':nameOf(m.pid))}" loading="lazy" data-act="viewImg" data-v="${esc(m.img)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'tiny muted',textContent:'Photo unavailable'}))">`:'';
     h+=`<div class="msg ${mine?'mine':''} ${bot?'bot':''}">${mine?'':`<div class="who">${bot?'🎤 Claude, roast bot':esc(short(m.pid))}</div>`}<div class="bub">${img}${m.text?esc(m.text):''}</div>
-      <div class="meta"><span class="tiny muted">${d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}</span>${chips}<button class="react add" data-act="reactPick" data-v="${m.id}" aria-label="React">＋😀</button>${mine||isAdmin()||(bot&&can('admin'))?`<button class="react add" data-act="delMsg" data-v="${m.id}" aria-label="Delete message">✕</button>`:''}</div></div>`});
+      <div class="meta"><span class="tiny muted">${msgStamp(d)}</span>${chips}<button class="react add" data-act="reactPick" data-v="${m.id}" aria-label="React">＋😀</button>${mine||isAdmin()||(bot&&can('admin'))?`<button class="react add" data-act="delMsg" data-v="${m.id}" aria-label="Delete message">✕</button>`:''}</div></div>`});
   if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you post.</div>`;
   if(SAMPLE)h+=`<p class="tiny muted" style="text-align:center;margin-top:16px"><a href="#" data-act="roastMenu">Roast bot settings</a></p>`;
   return h;
@@ -2589,7 +2591,7 @@ function helpView(){const ms=helpSorted();let h='';
   ms.forEach(m=>{const d=new Date(m.ts);const day=d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});if(day!==lastDay){h+=`<div class="daysep">${esc(day)}</div>`;lastDay=day}
     const bot=m.pid==='claude';const mine=!bot&&m.pid===UI.me;
     h+=`<div class="msg ${mine?'mine':''} ${bot?'bot':''}">${mine?'':`<div class="who">${bot?'🎤 Claude, help desk':esc(short(m.pid))}</div>`}<div class="bub" style="white-space:pre-wrap">${esc(m.text||'')}</div>
-      <div class="meta"><span class="tiny muted">${d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}</span>${mine||isAdmin()?`<button class="react add" data-act="delHelp" data-v="${m.id}" aria-label="Delete">✕</button>`:''}</div></div>`});
+      <div class="meta"><span class="tiny muted">${msgStamp(d)}</span>${mine||isAdmin()?`<button class="react add" data-act="delHelp" data-v="${m.id}" aria-label="Delete">✕</button>`:''}</div></div>`});
   if(HELP_BUSY)h+=`<div class="msg bot"><div class="who">🎤 Claude, help desk</div><div class="bub"><span class="muted">Typing…</span></div></div>`;
   if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you ask.</div>`;
   if(!SAMPLE)h+=`<p class="tiny muted" style="text-align:center">The help bot needs the live app.</p>`;
