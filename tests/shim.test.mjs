@@ -1107,6 +1107,10 @@ async function page(live, noSession) {
     const used = /600 driver/.test(playerFacts(target, t)) && /never say it came from a tip/.test(gossipFacts(target));
     Object.keys(S.gossip).forEach(id => { if (!(ids.slice(0, before).includes(id))) delete S.gossip[id] }); UI.me = me; closeModal();
     return todo && hasSel && !!g && anon && used; }), 'Feed the roast bot: a to-do, a golfer drop-down and comments, saved with no name, and used in that golfer\'s roasts');
+  ok(await pg.evaluate(() => { const before = new Set(Object.keys(S.gossip)); modalFeedRoast(); const opt = !!document.querySelector('#sheet select[name="pid"] option[value="_group"]'); closeModal();
+    const f = document.createElement('form'); f.innerHTML = '<input name="pid" value="_group"><input name="text" value="Nobody has packed a rain jacket since 2019">'; FORMS.feedRoast(new FormData(f), f);
+    const ok1 = /rain jacket/.test(gossipGroupFacts()) && /rain jacket/.test(roastTarget('lb').facts);
+    Object.keys(S.gossip).forEach(id => { if (!before.has(id)) delete S.gossip[id] }); return opt && ok1; }), 'Feed the roast bot: a "whole group" option, used in trip-wide roasts');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
