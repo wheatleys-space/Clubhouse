@@ -1111,6 +1111,9 @@ async function page(live, noSession) {
     const f = document.createElement('form'); f.innerHTML = '<input name="pid" value="_group"><input name="text" value="Nobody has packed a rain jacket since 2019">'; FORMS.feedRoast(new FormData(f), f);
     const ok1 = /rain jacket/.test(gossipGroupFacts()) && /rain jacket/.test(roastTarget('lb').facts);
     Object.keys(S.gossip).forEach(id => { if (!before.has(id)) delete S.gossip[id] }); return opt && ok1; }), 'Feed the roast bot: a "whole group" option, used in trip-wide roasts');
+  ok(await pg.evaluate(() => { const t = curTrip(); if (!t || !t.start) return true; const td = todayStr();
+    const a = todoDue(t, ['🏌️', 'x', 'socialNew']), b = todoDue(t, ['🎤', 'x', 'feedRoast']), c = todoDue(t, ['📐', 'x', 'hcpCheck']), d = todoDue(t, ['🌏', 'x', 'editMe']);
+    return c === td && a === addDays(t.start, -5) && (b === (t.end || t.start)) && d === '' && dueTag(addDays(td, 30)).includes('By ') && dueTag(td) === ''; }), 'the to-do list is in date order: now first, then by due date, any-time items last');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
