@@ -2837,7 +2837,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(booksLocked(t))try{const {b}=balances(t,true);const v=b[me]||0;if(v<-0.5)todo.push(['💸',`Settle up: you owe ${money(-v)}`,'goMoney'])}catch(e){}
   return todo}
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
-  if(can('logistics')&&!tripComplete(t))A.push({role:'logistics',em:'📨',due:'',text:`Invite people to ${compName(COMP)}`,sub:'Send a link. They tap it, sign in, and they\'re in once approved.',go:'invite'});
+  if(can('logistics')&&!tripComplete(t)&&!(t.start&&(daysUntil(t.start)??99)<7))A.push({role:'logistics',em:'📨',due:'',text:`Invite people to ${compName(COMP)}`,sub:'Send a link. They tap it, sign in, and they\'re in once approved.',go:'invite'});
   if(isAdmin()&&!TEST&&t.start&&!t.testCleared&&!tripComplete(t)){const d=betOpensOn(t),today=todayStr();if(today>=d&&today<t.start){const D=testData(t);const n=D.golf.length+D.bets.length;if(n)A.push({role:'admin',em:'🧹',due:t.start,text:`Clear test scores and bets before ${t.name}`,sub:`${pl(D.golf.length,'scorecard')} · ${pl(D.bets.length,'bet')}. Or keep them`,go:'cleartest'})}}
   if(can('logistics')&&!tripComplete(t))rounds(t).forEach(r=>{const is=grpIssues(t,r.id);if(is.length)A.push({role:'logistics',em:'👥',due:r.date||t.start,text:`Redraw the groups for ${r.name}`,sub:`Someone has pulled out. ${is.join('. ')}.`,go:'groups'})});
   if(can('logistics')&&!tripComplete(t)){const rq=joinReqs(t);if(rq.length)A.push({role:'logistics',em:'🙋',text:rq.length===1?`Review ${short(rq[0][0])}'s request for ${t.name}`:`Review ${rq.length} requests for ${t.name}`,sub:rq.slice(0,3).map(([p,r])=>short(p)+(r.as==='out'?': out':r.as==='tbc'?': TBC':': in')).join(', '),go:'tripplayers'})}
@@ -2864,11 +2864,11 @@ function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)
 /* When each to-do is due, so the list reads in date order. undefined = do it now; '' = any time (goes last). */
 function todoDue(t,x){const a=x[2]||'',td=todayStr();
   if(['hcpCheck','joinTrip','goIdeas','pushSetup'].includes(a))return td;
-  if(a==='pickNow')return t.start||td;
+  if(a==='pickNow')return t.start?addDays(t.start,-3):td;
   if(a==='bankAsk')return betOpensOn(t)||t.start||td;
-  if(a.startsWith('merch')){const o=MS_OVR;try{if(a.startsWith('merch:'))MS_OVR=a.slice(6);return merchCloseDate()||t.start||''}catch(e){return ''}finally{MS_OVR=o}}
+  if(a.startsWith('merch')){const o=MS_OVR;try{if(a.startsWith('merch:'))MS_OVR=a.slice(6);const mt=merchTrip()||t;const m1=mt.start?addDays(mt.start,-30):'';const cd=merchCloseDate();return cd&&m1?(cd<m1?cd:m1):(m1||cd||'')}catch(e){return ''}finally{MS_OVR=o}}
   if(a==='socialNew')return t.start?addDays(t.start,-5):'';
-  if(a==='feedRoast')return t.end||t.start||'';
+  if(a==='feedRoast')return '';
   if(a==='editMe')return '';
   if(a==='goMoney')return x[0]==='🧾'&&t.expDue?String(t.expDue).slice(0,10):td;
   return td}
@@ -4022,11 +4022,10 @@ VIEWS.weather=()=>{
   return h;
 };
 VIEWS.alerts=(embed)=>{
-  let h=(embed?'<div class="sec-title">🔔 Alerts</div>':back()+`<h2 style="margin-bottom:6px">Alerts</h2>`)+`<p class="small muted" style="margin-top:0">Pop-ups appear for everyone with the app open as scores come in.</p>`;
+  let h=(embed?'<div class="sec-title">📱 Phone notifications</div>'+pushCard().replace('<h3>Phone notifications</h3>','')+'<div class="sec-title">🔔 Alerts</div>':back()+pushCard()+`<h2 style="margin-bottom:6px">Alerts</h2>`)+`<p class="small muted" style="margin-top:0">Pop-ups appear for everyone with the app open as scores come in.</p>`;
   h+=`<div class="card flush list"><label class="item click"><span style="font-size:20px">👥</span><div class="grow"><div class="name">Skip my own group</div><div class="tiny muted">No pop-ups for players you're playing with. They still show in the chatter feed.</div></div><input type="checkbox" data-act="alertToggle" data-v="ownGroup" ${UI.alerts.ownGroup!==false?'checked':''} style="width:20px;height:20px"></label></div>`;
   h+=`<div class="card flush list"><div class="item"><span style="font-size:20px">🐢</span><div class="grow"><div class="name">Slow-play roasts</div><div class="tiny muted">Always on, for everyone, including the slow group. The front group is held to the ${(()=>{const p=paceMins(curTrip());return Math.floor(p/60)+'h'+String(p%60).padStart(2,'0')})()} pace set by the golf pro (more than 10 minutes behind). Other groups are roasted if they lose more than 10 minutes on the group in front.</div></div><span class="tiny muted">Always on</span></div></div>`;
   h+=`<div class="card flush list">`+Object.entries(ALERTS).map(([k,[em,l]])=>`<label class="item click"><span style="font-size:20px">${em}</span><div class="grow name">${l}</div><input type="checkbox" data-act="alertToggle" data-v="${k}" ${UI.alerts[k]!==false?'checked':''} style="width:20px;height:20px"></label>`).join('')+`</div>`;
-  h+=pushCard();
   return h;
 };
 function careerWS(pid){let wins=0,spoons=0;

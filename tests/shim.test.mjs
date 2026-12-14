@@ -1000,7 +1000,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
     const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
     const r = { moreClean: !/Start something new|data-act="invite"|data-act="testEnter"|data-act="retire"/.test(m) && /data-act="retire"/.test(b), meBtn: /data-act="compNew"/.test(b),
-      invite: !can('logistics') || tripComplete(t) || ra.some(a => a.go === 'invite'),
+      invite: !can('logistics') || tripComplete(t) || (t.start && (daysUntil(t.start) ?? 99) < 7) || ra.some(a => a.go === 'invite'),
       redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.more === 'settings' && UI.setTab === 'owners'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp and retire on the Me page');
   ok(await pg.evaluate(() => { const src = String(FORMS.tripFormat); const set = VIEWS.settings();
@@ -1113,7 +1113,7 @@ async function page(live, noSession) {
     Object.keys(S.gossip).forEach(id => { if (!before.has(id)) delete S.gossip[id] }); return opt && ok1; }), 'Feed the roast bot: a "whole group" option, used in trip-wide roasts');
   ok(await pg.evaluate(() => { const t = curTrip(); if (!t || !t.start) return true; const td = todayStr();
     const a = todoDue(t, ['🏌️', 'x', 'socialNew']), b = todoDue(t, ['🎤', 'x', 'feedRoast']), c = todoDue(t, ['📐', 'x', 'hcpCheck']), d = todoDue(t, ['🌏', 'x', 'editMe']);
-    return c === td && a === addDays(t.start, -5) && (b === (t.end || t.start)) && d === '' && dueTag(addDays(td, 30)).includes('By ') && dueTag(td) === ''; }), 'the to-do list is in date order: now first, then by due date, any-time items last');
+    return c === td && a === addDays(t.start, -5) && b === '' && d === '' && todoDue(t, ['🤝', 'x', 'pickNow']) === addDays(t.start, -3) && dueTag(addDays(td, 30)).includes('By ') && dueTag(td) === ''; }), 'the to-do list is in date order: now first, then by due date, any-time items last');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
