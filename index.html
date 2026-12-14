@@ -871,9 +871,11 @@ function indexSeries(pid){
 /* Players without a GA (or other) handicap who have social rounds: what their social rounds suggest. */
 function socialSuggest(t){if(!t)return [];return tripPlayers(t).filter(p=>socialRecords(p).length).map(p=>{const si=socialIndex(p);const cur=hiFor(p,t).hi;const rev=num(P(p).socialReviewed);
   const diff=si.hi!=null&&cur!=null?r1(si.hi-cur):null;const sb=sandbags(t).filter(x=>x.p===p&&x.isNew);return {p,si,cur,diff,flag:sb.length>0,sb,last:socialRecords(p)[0]}})}
-/* Sandbagger alert: a social round where someone played to their handicap or better. */
+/* Sandbagger alert: a social round played at least SB_MARGIN strokes better than their handicap.
+   (Playing to your handicap is just a good day, not sandbagging.) */
+const SB_MARGIN=3;
 function sandbags(t){if(!t)return [];const out=[];tripPlayers(t).forEach(p=>{const cur=hiFor(p,t).hi;const rv=num(P(p).sbReviewed)||0;
-  socialRecords(p).forEach(r=>{const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d<=ref)out.push({p,r,ref,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
+  socialRecords(p).forEach(r=>{const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d!=null&&r.d<=ref-SB_MARGIN)out.push({p,r,ref,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
 /* ---- Pre-trip handicap check (5 days out) ---- */
 const HCP_BIG=2;
 /* Has any golf been played on this trip yet? Pre-trip to-dos drop off once it has. */
@@ -1224,6 +1226,9 @@ function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTim
   hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap committee.`}));
   sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
   /* Everyone sees these in chat (posted once, with a fixed id so no duplicates). Only the committee gets the pop-up. */
+  /* Tidy up: hide any earlier sandbagger alert whose round no longer counts (e.g. from before the margin rule). */
+  {const ok=new Set(sandbags(t).map(z=>'al_'+t.id+'_sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,'')));
+   Object.entries(S.messages).forEach(([id,m])=>{if(id.startsWith('al_'+t.id+'_sb_')&&m&&!m.gone&&!ok.has(id))put('messages',id,{...m,gone:true,text:''})})}
   items.forEach(it=>{const id='al_'+t.id+'_'+it.key;if(!S.messages[id])put('messages',id,{pid:'claude',bot:true,ruling:'alert',text:it.em+' '+it.msg,ts:Date.now(),tripId:t.id,reactions:{}})});
   if(!isCommittee())return;
   const seen=lsGet('clubhouse-socseen',{});let ch=false;
