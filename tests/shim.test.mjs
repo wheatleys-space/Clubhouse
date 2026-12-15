@@ -1130,6 +1130,10 @@ async function page(live, noSession) {
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
   ok(await pg.evaluate(() => { const a = [UI.tab, UI.setTab, UI.adminView, UI.rolesView]; ACT.meGo({ dataset: { v: 'access' } }); const r = ['settings', 'more'].includes(UI.tab) && UI.setTab === 'admintab' && UI.adminView === 'roles' && UI.rolesView === 'access' && /go:'access'/.test(String(accessActions));
     [UI.tab, UI.setTab, UI.adminView, UI.rolesView] = a; render(); return r }), 'To-do: a join request opens Roles › Access directly');
+  ok(await pg.evaluate(() => { const t = curTrip(); const pid = t && tripPlayers(t)[0]; const o = pid && oddsFor(pid);
+    const r = { wired: /oddsLine\(pid,ob\)/.test(String(FORMS.socialAdd)) && /oddsLine\(me,ob\)/.test(String(FORMS.hcpCheck)) && /OL\(\)/.test(String(ACT.vote)),
+      line: !o || (/shortened from \$999 to \$/.test(oddsLine(pid, { t, odds: 999 }, true)) && /drifted/.test(oddsLine(pid, { t, odds: 1.001 }, true)) && oddsLine(pid, o) === '') };
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Social rounds and handicap changes say how the golfer\'s odds to win the trip moved');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
