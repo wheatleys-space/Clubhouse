@@ -58,7 +58,8 @@ export async function shopOrder(admin: any, prefix: string) {
     }
     const min = Math.floor(Number(mins[k]) || 0);
     if (n && min > n && k !== "jug" && k !== "jacket") short.push(`${SHOP_NAME[k]}: ${n} of ${min}`);
-    if (n) lines.push({ k, name: SHOP_NAME[k], n, price, detail });
+    const tname = st?.tname?.[k] && t?.name && ["cap", "shirt", "stubby"].includes(k) ? String(t.name).slice(0, 40) : "";
+    if (n) lines.push({ k, name: SHOP_NAME[k] + (tname ? ` with "${tname}" under the logo` : ""), n, price, detail });
   }
   const total = Math.round(lines.reduce((a, l) => a + l.n * l.price, 0) * 100) / 100;
   return { tripId, trip: t, cfg, st, lines, total, short, closed };

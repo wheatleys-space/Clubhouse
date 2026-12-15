@@ -1119,6 +1119,15 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me && S.players[UI.me] ? UI.me : Object.keys(S.players)[0]; if (!t || !me) return true; const was = UI.me, hs = S.players[me].homeScreen; UI.me = me; delete S.players[me].homeScreen;
     UI.meView = 'todo'; const h = VIEWS.board(); const i = h.indexOf('data-v="homeScreen"'), j = h.indexOf('class="sec-title">To do'); const first = i > j && (h.slice(j).match(/data-v="([^"]+)"/) || [])[1] === 'homeScreen';
     S.players[me].homeScreen = 1; const gone = !/data-v="homeScreen"/.test(VIEWS.board()); if (hs) S.players[me].homeScreen = hs; else delete S.players[me].homeScreen; UI.me = was; return i > 0 && first && gone; }), 'to-do: Add to your Home Screen sits at the top until it has been done');
+  ok(await pg.evaluate(async () => { const t = merchTrip(); if (!t || !merchTM()) return true; const wait = ms => new Promise(r => setTimeout(r, ms));
+    put('merch', '_tmsettings', { use: { cap: 'tm' }, closeDate: addDays(todayStr(), 30), ts: Date.now() }); await wait(60);
+    const off = withSrc('cap', () => merchSvg('cap', '#1f2d4d'));
+    ACT.merchTname({ dataset: { s: 'tm', k: 'cap', v: '1' } }); await wait(80);
+    const on = withSrc('cap', () => merchSvg('cap', '#1f2d4d')); const shirt = withSrc('shirt', () => merchSvg('shirt', '#1f2d4d')); const set = (() => { const o = MS_OVR; MS_OVR = 'tm'; try { return merchSetupHtml() } finally { MS_OVR = o } })();
+    const nm = esc(String(t.name).slice(0, 40));
+    const r = { off: !off.includes('>' + nm + '<'), on: on.includes('>' + nm + '<'), notShirt: !shirt.includes('>' + nm + '<'), setting: /Trip name under the logo/.test(set) && /data-act="merchTname" data-s="tm" data-k="cap" data-v="1"/.test(set), blurb: merchSection('tm').p.includes('just below the logo') };
+    del('merch', '_tmsettings'); await wait(60);
+    return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
