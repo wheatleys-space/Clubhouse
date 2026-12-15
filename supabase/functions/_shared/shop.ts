@@ -31,7 +31,10 @@ export async function shopOrder(admin: any, prefix: string) {
   // After the closing date there are no cancellations: someone who pulls out still counts (the trip manager
   // decides who pays for it). Before then, only golfers still on the trip count.
   const today = new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
-  const closed = !!sw?.closeDate && today > String(sw.closeDate);
+  const wk = Number.isFinite(Number(sw?.closeWeeks)) && sw?.closeWeeks != null ? Number(sw.closeWeeks) : 4;
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(String(t?.start || "")) ? new Date(String(t.start) + "T00:00:00Z") : null;
+  const closeDate = start ? new Date(start.getTime() - Math.round(7 * wk) * 864e5).toISOString().slice(0, 10) : "";
+  const closed = !!closeDate && today > closeDate;
   // deno-lint-ignore no-explicit-any
   const orders = (rows || []).filter((r: any) => !String(r.id).startsWith("_") && !String(r.id).startsWith("tm_") && r.data?.pid && (closed || players.has(String(r.data.pid)))).map((r: any) => r.data);
   const mins = cfg?.merchMin || {};
