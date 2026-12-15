@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const anon = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!token || !anon) return reply(401, { code: "signin" });
 
-  let body: { prefix?: string; trip?: string; merch?: string; shop?: boolean } = {};
+  let body: { prefix?: string; trip?: string; merch?: string; shop?: boolean; shopSync?: boolean } = {};
   try { body = await req.json(); } catch { /* bad body */ }
   const prefix = String(body.prefix || ""), trip = String(body.trip || "");
   const merch = String(body.merch || "");
@@ -48,6 +48,7 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
   if (merch) return await merchCheckout(admin, get, stripeKey, prefix, key, merch, uid, email);
+  if (body.shopSync) return await shopSync(admin, get, prefix, key);
   if (body.shop) return await shopCheckout(admin, get, stripeKey, prefix, key, uid, email, own.data === true);
   const [t, bill, comp] = await Promise.all([get(prefix + "trips", trip), get("billing", key), key === "main" ? null : get("comps", key)]);
   if (!t || t.imported || t.virtual) return reply(404, { code: "no_trip" });
@@ -152,21 +153,27 @@ async function shopCheckout(admin: any, get: (c: string, id: string) => Promise<
   const allowed = isOwner || (pid && [...(roles.admin || []), ...(roles.logistics || [])].map(String).includes(pid));
   if (!allowed) return reply(403, { code: "not_tm" });
   if (!o.trip || !o.lines.length) return reply(409, { code: "no_order" });
+  if (o.short.length) return reply(409, { code: "min_not_met", detail: o.short.join("; ").slice(0, 200) });
   const bill = await get("billing", key);
-  if (bill?.shop?.[o.tripId]?.paidAt) return reply(409, { code: "already_paid" });
-  if (!(o.total >= 0.5)) return reply(409, { code: "too_small" });
+  const prev = bill?.shop?.[o.tripId];
+  // Picks can change until the closing date, so a paid order can need a top-up for the difference.
+  const paid = prev?.paidAt ? Number(prev.amount) || 0 : 0;
+  const due = Math.round((o.total - paid) * 100) / 100;
+  if (paid && due < 0.5) return reply(409, { code: "already_paid" });
+  if (!(due >= 0.5)) return reply(409, { code: "too_small" });
   const compName = key === "main" ? "Manly Masters" : String((await get("comps", key))?.name || "").slice(0, 60);
   const tname = String(o.trip.name || "Trip").slice(0, 80);
-  const meta = { kind: "shop", prefix, trip: o.tripId, uid, pid, amount: o.total.toFixed(2), lines: o.lines.map((l) => `${l.k}:${l.n}`).join(",").slice(0, 400) };
+  const meta = { kind: "shop", prefix, trip: o.tripId, uid, pid, amount: due.toFixed(2), topup: paid ? "1" : "", lines: o.lines.map((l) => `${l.k}:${l.n}`).join(",").slice(0, 400) };
   const line_items: Record<number, unknown> = {};
-  o.lines.forEach((l, i) => { line_items[i] = { quantity: l.n, price_data: { currency: "aud", unit_amount: Math.round(l.price * 100), product_data: { name: `${compName ? compName + " " : ""}${l.name}`.slice(0, 120), description: Object.entries(l.detail).map(([d, n]) => `${n} × ${d}`).join(", ").slice(0, 300) || undefined } } }; });
+  if (paid) line_items[0] = { quantity: 1, price_data: { currency: "aud", unit_amount: Math.round(due * 100), product_data: { name: `${compName ? compName + " " : ""}Pro Shop order: balance`.slice(0, 120), description: `Order now ${"$"}${o.total.toFixed(2)}, already paid ${"$"}${paid.toFixed(2)}` } } };
+  else o.lines.forEach((l, i) => { line_items[i] = { quantity: l.n, price_data: { currency: "aud", unit_amount: Math.round(l.price * 100), product_data: { name: `${compName ? compName + " " : ""}${l.name}`.slice(0, 120), description: Object.entries(l.detail).map(([d, n]) => `${n} × ${d}`).join(", ").slice(0, 300) || undefined } } }; });
   const params = {
     mode: "payment",
     success_url: `${APP}?merch=shopok`,
     cancel_url: `${APP}?merch=cancel`,
     client_reference_id: uid,
     customer_email: email || undefined,
-    shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } },
+    ...(paid && prev?.address ? {} : { shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } } }),
     line_items,
     metadata: meta,
     payment_intent_data: { description: `Clubhouse Pro Shop order: ${tname}`, metadata: meta },
@@ -178,5 +185,21 @@ async function shopCheckout(admin: any, get: (c: string, id: string) => Promise<
   });
   const s = await r.json().catch(() => ({}));
   if (!r.ok || !s.url) { console.error("stripe", r.status, s?.error?.message); return reply(502, { code: "stripe", detail: String(s?.error?.message || r.status).slice(0, 160) }); }
-  return reply(200, { url: s.url, amount: o.total });
+  return reply(200, { url: s.url, amount: due });
+}
+
+// Pro Shop: after a paid order changes (picks can change until the closing date), refresh what The Clubhouse
+// sees: the current lines and total. Anyone in the comp can ask; it only re-reads the database.
+// deno-lint-ignore no-explicit-any
+async function shopSync(admin: any, get: (c: string, id: string) => Promise<any>, prefix: string, key: string) {
+  const o = await shopOrder(admin, prefix);
+  const bill = await get("billing", key);
+  const rec = bill?.shop?.[o.tripId];
+  if (!rec?.paidAt) return reply(200, { skipped: true });
+  const lines = o.lines.map((l) => ({ k: l.k, name: l.name, n: l.n, price: l.price, detail: l.detail }));
+  if (rec.total === o.total && JSON.stringify(rec.lines) === JSON.stringify(lines)) return reply(200, { same: true });
+  const data = { ...bill, shop: { ...(bill.shop || {}), [o.tripId]: { ...rec, lines, total: o.total, updatedAt: Date.now() } } };
+  const { error } = await admin.from("docs").upsert({ collection: "billing", id: key, data, updated_at: new Date().toISOString() });
+  if (error) return reply(500, { code: "save" });
+  return reply(200, { ok: true, total: o.total });
 }

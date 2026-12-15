@@ -107,7 +107,8 @@ async function shopPaid(s: any, m: any) {
   const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
   const [bill, comp] = await Promise.all([get("billing", key), key === "main" ? null : get("comps", key)]);
   const cur = bill || {};
-  if (cur.shop?.[trip]?.session === s.id) return reply(200, { already: true });
+  const prev = cur.shop?.[trip];
+  if (prev?.session === s.id || (prev?.sessions || []).includes(s.id)) return reply(200, { already: true });
   const o = await shopOrder(admin, prefix);
   const ship = s.collected_information?.shipping_details || s.shipping_details || {};
   const a = ship.address || {};
@@ -116,12 +117,19 @@ async function shopPaid(s: any, m: any) {
   const player = TRIP.test(pid) ? await get(prefix + "players", pid) : null;
   const compName = key === "main" ? "Manly Masters" : String(comp?.name || key).slice(0, 60);
   const tripName = String(o.trip?.name || "").slice(0, 80);
-  const rec = {
-    status: "paid", paidAt: Date.now(), amount, session: String(s.id || ""), uid: uid || null, pid: pid || null,
+  const lines = (o.trip && trip === o.tripId ? o.lines : []).map((l) => ({ k: l.k, name: l.name, n: l.n, price: l.price, detail: l.detail }));
+  const topup = !!prev?.paidAt;
+  const rec = topup ? {
+    ...prev, amount: Math.round(((Number(prev.amount) || 0) + amount) * 100) / 100, session: String(s.id || ""),
+    sessions: [...(prev.sessions || [prev.session]).filter(Boolean), String(s.id || "")].slice(-20),
+    address: address || prev.address || null, lines, total: o.total, updatedAt: Date.now(),
+    log: [...(prev.log || []), { status: "topup", ts: Date.now(), amount }],
+  } : {
+    status: "paid", paidAt: Date.now(), amount, total: o.total, session: String(s.id || ""), uid: uid || null, pid: pid || null,
     payer: String(player?.name || "").slice(0, 80) || null, email: String(s.customer_details?.email || "").slice(0, 120) || null,
     address: address || null, phone: String(s.customer_details?.phone || "").slice(0, 40) || null,
     compName, tripName, tripStart: String(o.trip?.start || "") || null,
-    lines: (o.trip && trip === o.tripId ? o.lines : []).map((l) => ({ k: l.k, name: l.name, n: l.n, price: l.price, detail: l.detail })),
+    lines,
     log: [{ status: "paid", ts: Date.now() }],
   };
   const data = { ...cur, plan: planOf(key, bill, comp), shop: { ...(cur.shop || {}), [trip]: rec } };
@@ -130,6 +138,10 @@ async function shopPaid(s: any, m: any) {
   try {
     if (await claim(admin, `stripe:${s.id}`)) {
       const what = rec.lines.map((l) => `${l.n} × ${l.name.toLowerCase()}`).join(", ");
+      if (topup) {
+        await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🛒 Pro Shop order topped up", body: `$${amount.toFixed(2)} more from ${compName}${tripName ? ` (${tripName})` : ""}: the order is now ${what || "updated"}. Settings › Owners › Pro Shop.`.slice(0, 230), url: APP, tag: `shop:${key}:${trip}` });
+        return reply(200, { ok: true });
+      }
       if (uid) await sendTo(admin, [uid], { title: "✅ Pro Shop order paid", body: `Thanks! The Clubhouse has your order for ${tripName || "the trip"}. We'll let you know as it moves along.`, url: APP, tag: `shop:${key}:${trip}` });
       await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🛒 New Pro Shop order", body: `$${amount.toFixed(2)} from ${compName}${tripName ? ` (${tripName})` : ""}${what ? `: ${what}` : ""}. Settings › Owners › Pro Shop.`.slice(0, 230), url: APP, tag: `shop:${key}:${trip}` });
     }

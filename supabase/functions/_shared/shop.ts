@@ -28,7 +28,14 @@ export async function shopOrder(admin: any, prefix: string) {
   const players = new Set<string>((Array.isArray(t?.players) ? t.players : []).map(String));
   const { data: rows } = await admin.from("docs").select("id,data").eq("collection", prefix + "merch");
   // deno-lint-ignore no-explicit-any
-  const orders = (rows || []).filter((r: any) => !String(r.id).startsWith("_") && !String(r.id).startsWith("tm_") && r.data?.pid && players.has(String(r.data.pid))).map((r: any) => r.data);
+  // After the closing date there are no cancellations: someone who pulls out still counts (the trip manager
+  // decides who pays for it). Before then, only golfers still on the trip count.
+  const today = new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+  const closed = !!sw?.closeDate && today > String(sw.closeDate);
+  // deno-lint-ignore no-explicit-any
+  const orders = (rows || []).filter((r: any) => !String(r.id).startsWith("_") && !String(r.id).startsWith("tm_") && r.data?.pid && (closed || players.has(String(r.data.pid)))).map((r: any) => r.data);
+  const mins = cfg?.merchMin || {};
+  const short: string[] = [];
   const lines: ShopLine[] = [];
   for (const k of ITEMS) {
     if (shopSrc(k, sw, tm) !== "club") continue;
@@ -49,8 +56,10 @@ export async function shopOrder(admin: any, prefix: string) {
         detail[label] = (detail[label] || 0) + 1;
       }
     }
+    const min = Math.floor(Number(mins[k]) || 0);
+    if (n && min > n && k !== "jug" && k !== "jacket") short.push(`${SHOP_NAME[k]}: ${n} of ${min}`);
     if (n) lines.push({ k, name: SHOP_NAME[k], n, price, detail });
   }
   const total = Math.round(lines.reduce((a, l) => a + l.n * l.price, 0) * 100) / 100;
-  return { tripId, trip: t, cfg, st, lines, total };
+  return { tripId, trip: t, cfg, st, lines, total, short, closed };
 }
