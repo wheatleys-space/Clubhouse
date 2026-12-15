@@ -1083,7 +1083,7 @@ async function page(live, noSession) {
     const go = async () => { ACT.notPlay({ dataset: { p, r: r0.id } }); await wait(80); if (typeof YES === 'function' && document.querySelector('[data-act="yesGo"]')) { const f = YES; closeModal(); f(); await wait(80) } };
     await go(); const out = notPlayed(curTrip(), r0.id, p); await go(); const back = !notPlayed(curTrip(), r0.id, p);
     const src = String(VIEWS.score || ''); window.isGolfPro = gp; UI.me = me; await saveTrip(curTrip(), { notPlayed: JSON.parse(old) }); await wait(60);
-    UI.me = p; const foot = rounds(curTrip()).some(x => !roundComplete(curTrip(), x.id) && !calcCard(curTrip(), x.id, p).holes) ? /data-act="npPick"/.test(meFoot()) : true; UI.me = me;
+    UI.me = p; const foot = rounds(curTrip()).some(x => !roundComplete(curTrip(), x.id) && !calcCard(curTrip(), x.id, p).holes) ? (!/data-act="npPick"/.test(meFoot()) && /New weekend for/.test(meFoot()) === isMgr()) : true; UI.me = me;
     const r = { self: out, undo: back, foot, notInGolf: !/data-act="notPlay"[^>]*>🚑 Can't play/.test(VIEWS.score ? '' : '') };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, "Golfers can mark themselves as not playing a round, and undo it");
   ok(await pg.evaluate(() => { const t = curTrip(); const r = rounds(t).find(x => !roundComplete(t, x.id)); if (!r) return true; const wasG = t.groups, wasN = t.notPlayed;
@@ -1134,6 +1134,30 @@ async function page(live, noSession) {
     const r = { wired: /oddsLine\(pid,ob\)/.test(String(FORMS.socialAdd)) && /oddsLine\(me,ob\)/.test(String(FORMS.hcpCheck)) && /OL\(\)/.test(String(ACT.vote)),
       line: !o || (/shortened from \$999 to \$/.test(oddsLine(pid, { t, odds: 999 }, true)) && /drifted/.test(oddsLine(pid, { t, odds: 1.001 }, true)) && oddsLine(pid, o) === '') };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Social rounds and handicap changes say how the golfer\'s odds to win the trip moved');
+  ok(await pg.evaluate(async () => {
+    const t = curTrip(); const was = UI.me; const p = tripPlayers(t)[0]; UI.me = p;
+    const r = rounds(t).find(x => !roundComplete(t, x.id) && !calcCard(t, x.id, p).holes);
+    if (!r) { UI.me = was; return true; }
+    const before = notPlayed(t, r.id, p);
+    UI.tab = 'board'; UI.meView = 'round'; render();
+    const sw = document.querySelector(`[data-act="notPlay"][data-sw="1"][data-r="${r.id}"]`);
+    const tab = /⛳ Rounds/.test(document.body.innerHTML);
+    let sent = []; const pq = window.pushQueue; window.pushQueue = (e) => sent.push(e);
+    try { localStorage.removeItem('npPend'); } catch (e) {}
+    // switch off then straight back on: nothing is sent
+    window.askYes = (m, go) => go();
+    ACT.notPlay({ dataset: { p, r: r.id, sw: '1' } }); ACT.notPlay({ dataset: { p, r: r.id, sw: '1' } });
+    const m1 = JSON.parse(localStorage.getItem('npPend') || '{}'); Object.values(m1).forEach(x => x.at -= 61000); localStorage.setItem('npPend', JSON.stringify(m1));
+    npFlush(); const quiet = sent.length === 0 && notPlayed(curTrip(), r.id, p) === before;
+    // switch off and leave it: the trip manager is told after a minute
+    ACT.notPlay({ dataset: { p, r: r.id, sw: '1' } });
+    const m2 = JSON.parse(localStorage.getItem('npPend') || '{}'); Object.values(m2).forEach(x => x.at -= 61000); localStorage.setItem('npPend', JSON.stringify(m2));
+    npFlush(); const tm = roleList('logistics').filter(q => q !== p);
+    const told = !tm.length || (sent.length === 1 && sent[0].only.join() === tm.join() && /can't play|is playing/.test(sent[0].text));
+    ACT.notPlay({ dataset: { p, r: r.id, sw: '1' } }); try { localStorage.removeItem('npPend'); } catch (e) {}
+    window.pushQueue = pq; UI.me = was; UI.meView = null; render();
+    return !!sw && tab && quiet && told || { sw: !!sw, tab, quiet, told, sent };
+  }), 'Me › Rounds: a switch per round; the trip manager is told only if a change sticks for a minute');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
