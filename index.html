@@ -5668,6 +5668,24 @@ function wantsHomeScreen(me){return !!me&&!isHomeScreen()&&!(S.players[me]||{}).
 const isHomeScreen=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Keep phones on the latest version. A Home Screen app can sit in memory for days without
+   reloading, so check for a newer build when the app opens or comes back to the front. */
+let UPD_AT=0;
+async function updCheck(){
+  if(APP_VERSION==='local'||document.visibilityState!=='visible'||Date.now()-UPD_AT<60000)return;UPD_AT=Date.now();
+  try{const r=await fetch('index.html?fresh='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const m=(await r.text()).match(/const APP_VERSION='([^'_][^']*)'/);const v=m&&m[1];
+    if(!v||v===APP_VERSION)return;
+    let tried='';try{tried=sessionStorage.getItem('updTried')||''}catch(e){}
+    if(tried===v)return; // already reloaded once for this version; don't loop
+    const busy=document.querySelector('#modal.open')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
+    if(busy){UPD_AT=0;return} // try again next time, not while someone is typing
+    try{sessionStorage.setItem('updTried',v)}catch(e){}
+    location.reload();
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
+setTimeout(updCheck,5000);
 async function pushCheck(){if(!pushSupported()){setTimeout(pushAsk,4000);return}try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();PUSH.on=!!sub&&Notification.permission==='granted';PUSH.checked=true;
   if(!PUSH.on&&Notification.permission==='granted'&&!lsFlag(PUSH_OFF)&&MODE==='live'&&window.ClubhouseSupabase){try{await pushSubscribe()}catch(e){}}
   schedule();setTimeout(pushAsk,4000)}catch(e){}}

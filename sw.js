@@ -3,7 +3,7 @@
    The app's files always come from the network first, so you get the latest version whenever
    there's a decent signal; the saved copy is only used if the network is slow or down.
    Data (scores, chat) and sign-in never go through this cache. */
-const CACHE = 'clubhouse-app-v1';
+const CACHE = 'clubhouse-app-v2';
 const SLOW_MS = 4000; // after this long, use the saved copy and keep fetching in the background
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -15,6 +15,7 @@ function cacheable(req) {
   if (req.method !== 'GET') return false;
   if (self.location.hostname === 'localhost') return false; // not when testing on this computer
   const u = new URL(req.url);
+  if (u.searchParams.has('fresh')) return false; // the app's own update check
   if (u.origin === self.location.origin) return !/\/(sw|config)\.js$/.test(u.pathname); // settings always come fresh
   // The pinned Supabase library from the CDN (it never changes at a given version)
   return u.hostname === 'cdn.jsdelivr.net' && /@supabase\/supabase-js@[0-9.]+/.test(u.pathname);
