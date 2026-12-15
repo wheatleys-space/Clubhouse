@@ -259,7 +259,7 @@ Deno.serve(async (req) => {
   // ------------------------------- the owner switched a merch item on (to every comp's admins, trip managers and merch managers)
   if (body.kind === "merch") {
     const item = String(body.item || "");
-    const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", jug: "The champion's jug", jacket: "The green jacket", pay: "Card payments for merch" };
+    const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", stubby: "Stubby holders", jug: "The champion's jug", jacket: "The green jacket" };
     if (!NAMES[item]) return reply(400, { code: "bad_request" });
     if (!(await ownerUids(admin)).includes(uid)) return reply(403, { code: "owner_only" });
     const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", "_merch").maybeSingle();
@@ -277,7 +277,29 @@ Deno.serve(async (req) => {
       const mem = await members(admin, prefix);
       for (const [u, pid] of Object.entries(mem)) if (want.has(pid) && u !== uid) to.add(u);
     }
-    const sent = await sendTo(admin, [...to], { title: "🛍️ Merch is switching on", body: `${NAMES[item]} ${item === "pay" ? "are" : "can now be ordered"} on. Have a look on the Merch page.`, url: APP, tag: `merchon:${item}` });
+    const sent = await sendTo(admin, [...to], { title: "👕 New in the Pro Shop", body: `${NAMES[item]} can now come from The Clubhouse. Pick it for your trip in Settings › Trip manager › Pro Shop.`, url: APP, tag: `merchon:${item}` });
+    return reply(200, { sent });
+  }
+
+  // ------------------------------- the owner moved a Pro Shop order along (to that comp's admins and trip managers)
+  if (body.kind === "shop") {
+    const key = String(body.key || ""), trip = String(body.trip || "");
+    if (!/^[a-z0-9]{1,40}$/.test(key) || !/^[A-Za-z0-9_-]{1,80}$/.test(trip)) return reply(400, { code: "bad_request" });
+    if (!(await ownerUids(admin)).includes(uid)) return reply(403, { code: "owner_only" });
+    const prefix = key === "main" ? "" : `c_${key}_`;
+    if (!PREFIX.test(prefix)) return reply(400, { code: "bad_request" });
+    const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", key).maybeSingle();
+    const o = b?.data?.shop?.[trip];
+    const LABEL: Record<string, string> = { ordered: "📦 Ordered from the supplier", shipped: "🚚 On its way", delivered: "✅ Delivered" };
+    if (!o || !LABEL[o.status]) return reply(200, { sent: 0 });
+    if (!(await claim(admin, `shop:${key}:${trip}:${o.status}`))) return reply(200, { sent: 0, already: true });
+    const { data: c } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
+    const roles = c?.data?.roles || {};
+    const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || [])].map(String));
+    const mem = await members(admin, prefix);
+    const to = Object.entries(mem).filter(([u, p]) => want.has(p) && u !== uid).map(([u]) => u);
+    const body2 = o.status === "shipped" ? `Your Clubhouse order${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""} is on its way${o.note ? `: ${String(o.note).slice(0, 120)}` : "."}` : o.status === "delivered" ? `Your Clubhouse order${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""} has been delivered. Time to hand it out.` : `The Clubhouse has ordered your kit${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""}${o.note ? `: ${String(o.note).slice(0, 120)}` : "."}`;
+    const sent = await sendTo(admin, to, { title: `Pro Shop: ${LABEL[o.status]}`, body: body2, url: APP, tag: `shop:${key}:${trip}` });
     return reply(200, { sent });
   }
 

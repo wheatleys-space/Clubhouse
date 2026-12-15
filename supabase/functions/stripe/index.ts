@@ -11,6 +11,7 @@
 import { adminClient, reply } from "../_shared/server.ts";
 import { claim, ownerUids, sendTo } from "../_shared/push.ts";
 import { verifyStripe, planOf } from "../_shared/stripe.ts";
+import { shopOrder } from "../_shared/shop.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
@@ -30,6 +31,7 @@ Deno.serve(async (req) => {
   if (s.payment_status !== "paid") return reply(200, { waiting: true });
   const m = s.metadata || {};
   if (m.kind === "merch") return await merchPaid(s, m);
+  if (m.kind === "shop") return await shopPaid(s, m);
   const prefix = String(m.prefix || ""), trip = String(m.trip || ""), uid = String(m.uid || "");
   if (!PREFIX.test(prefix) || !TRIP.test(trip)) return reply(200, { ignored: "not a trip pass" });
   const key = prefix ? prefix.slice(2, -1) : "main";
@@ -89,6 +91,47 @@ async function merchPaid(s: any, m: any) {
       const name = item === "cap" ? "cap" : "golf polo";
       if (uid) await sendTo(admin, [uid], { title: "✅ Merch paid", body: `Thanks! Your ${name} is ordered.`, url: APP, tag: `merch:${pid}:${item}` });
       await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🛍️ Merch paid by card", body: `$${amount.toFixed(2)} for a ${name}.`, url: APP, tag: `merch:${pid}:${item}` });
+    }
+  } catch (e) { console.error("push", (e as Error).message); }
+  return reply(200, { ok: true });
+}
+
+// A Pro Shop order paid to The Clubhouse by the trip manager: record it on the comp's billing doc (which only the
+// owner can change, and everyone in the comp can read), with what was ordered and where to send it. Tell the owners.
+// deno-lint-ignore no-explicit-any
+async function shopPaid(s: any, m: any) {
+  const prefix = String(m.prefix || ""), trip = String(m.trip || ""), uid = String(m.uid || ""), pid = String(m.pid || "");
+  if (!PREFIX.test(prefix) || !TRIP.test(trip)) return reply(200, { ignored: "bad shop" });
+  const key = prefix ? prefix.slice(2, -1) : "main";
+  const admin = adminClient();
+  const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
+  const [bill, comp] = await Promise.all([get("billing", key), key === "main" ? null : get("comps", key)]);
+  const cur = bill || {};
+  if (cur.shop?.[trip]?.session === s.id) return reply(200, { already: true });
+  const o = await shopOrder(admin, prefix);
+  const ship = s.collected_information?.shipping_details || s.shipping_details || {};
+  const a = ship.address || {};
+  const address = [ship.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country].filter(Boolean).map((x: unknown) => String(x).slice(0, 80)).join(", ");
+  const amount = Math.round(Number(s.amount_total || 0)) / 100;
+  const player = TRIP.test(pid) ? await get(prefix + "players", pid) : null;
+  const compName = key === "main" ? "Manly Masters" : String(comp?.name || key).slice(0, 60);
+  const tripName = String(o.trip?.name || "").slice(0, 80);
+  const rec = {
+    status: "paid", paidAt: Date.now(), amount, session: String(s.id || ""), uid: uid || null, pid: pid || null,
+    payer: String(player?.name || "").slice(0, 80) || null, email: String(s.customer_details?.email || "").slice(0, 120) || null,
+    address: address || null, phone: String(s.customer_details?.phone || "").slice(0, 40) || null,
+    compName, tripName, tripStart: String(o.trip?.start || "") || null,
+    lines: (o.trip && trip === o.tripId ? o.lines : []).map((l) => ({ k: l.k, name: l.name, n: l.n, price: l.price, detail: l.detail })),
+    log: [{ status: "paid", ts: Date.now() }],
+  };
+  const data = { ...cur, plan: planOf(key, bill, comp), shop: { ...(cur.shop || {}), [trip]: rec } };
+  const { error } = await admin.from("docs").upsert({ collection: "billing", id: key, data, updated_at: new Date().toISOString() });
+  if (error) { console.error("shop", error.message); return reply(500, { code: "save" }); }
+  try {
+    if (await claim(admin, `stripe:${s.id}`)) {
+      const what = rec.lines.map((l) => `${l.n} × ${l.name.toLowerCase()}`).join(", ");
+      if (uid) await sendTo(admin, [uid], { title: "✅ Pro Shop order paid", body: `Thanks! The Clubhouse has your order for ${tripName || "the trip"}. We'll let you know as it moves along.`, url: APP, tag: `shop:${key}:${trip}` });
+      await sendTo(admin, (await ownerUids(admin)).filter((u) => u !== uid), { title: "🛒 New Pro Shop order", body: `$${amount.toFixed(2)} from ${compName}${tripName ? ` (${tripName})` : ""}${what ? `: ${what}` : ""}. Settings › Owners › Pro Shop.`.slice(0, 230), url: APP, tag: `shop:${key}:${trip}` });
     }
   } catch (e) { console.error("push", (e as Error).message); }
   return reply(200, { ok: true });

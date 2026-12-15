@@ -11,6 +11,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { formEncode, passAmount, planOf } from "../_shared/stripe.ts";
+import { shopOrder } from "../_shared/shop.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   const anon = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!token || !anon) return reply(401, { code: "signin" });
 
-  let body: { prefix?: string; trip?: string; merch?: string } = {};
+  let body: { prefix?: string; trip?: string; merch?: string; shop?: boolean } = {};
   try { body = await req.json(); } catch { /* bad body */ }
   const prefix = String(body.prefix || ""), trip = String(body.trip || "");
   const merch = String(body.merch || "");
@@ -47,6 +48,7 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
   if (merch) return await merchCheckout(admin, get, stripeKey, prefix, key, merch, uid, email);
+  if (body.shop) return await shopCheckout(admin, get, stripeKey, prefix, key, uid, email, own.data === true);
   const [t, bill, comp] = await Promise.all([get(prefix + "trips", trip), get("billing", key), key === "main" ? null : get("comps", key)]);
   if (!t || t.imported || t.virtual) return reply(404, { code: "no_trip" });
   if (planOf(key, bill, comp) !== "paid") return reply(409, { code: "free_plan" });
@@ -136,4 +138,45 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   const s = await r.json().catch(() => ({}));
   if (!r.ok || !s.url) { console.error("stripe", r.status, s?.error?.message); return reply(502, { code: "stripe", detail: String(s?.error?.message || r.status).slice(0, 160) }); }
   return reply(200, { url: s.url, amount });
+}
+
+// Pro Shop: the trip manager (or an admin) pays The Clubhouse for the whole Clubhouse order in one go:
+// { prefix, trip, shop: true } -> { url }. The order and prices are worked out here from the database.
+// Stripe collects the delivery address (Apple Pay fills it in). The `stripe` function records the payment.
+// deno-lint-ignore no-explicit-any
+async function shopCheckout(admin: any, get: (c: string, id: string) => Promise<any>, stripeKey: string, prefix: string, key: string, uid: string, email: string, isOwner: boolean) {
+  const o = await shopOrder(admin, prefix);
+  const mem = await get(prefix + "members", uid);
+  const pid = String(mem?.playerId || "");
+  const roles = o.cfg?.roles || {};
+  const allowed = isOwner || (pid && [...(roles.admin || []), ...(roles.logistics || [])].map(String).includes(pid));
+  if (!allowed) return reply(403, { code: "not_tm" });
+  if (!o.trip || !o.lines.length) return reply(409, { code: "no_order" });
+  const bill = await get("billing", key);
+  if (bill?.shop?.[o.tripId]?.paidAt) return reply(409, { code: "already_paid" });
+  if (!(o.total >= 0.5)) return reply(409, { code: "too_small" });
+  const compName = key === "main" ? "Manly Masters" : String((await get("comps", key))?.name || "").slice(0, 60);
+  const tname = String(o.trip.name || "Trip").slice(0, 80);
+  const meta = { kind: "shop", prefix, trip: o.tripId, uid, pid, amount: o.total.toFixed(2), lines: o.lines.map((l) => `${l.k}:${l.n}`).join(",").slice(0, 400) };
+  const line_items: Record<number, unknown> = {};
+  o.lines.forEach((l, i) => { line_items[i] = { quantity: l.n, price_data: { currency: "aud", unit_amount: Math.round(l.price * 100), product_data: { name: `${compName ? compName + " " : ""}${l.name}`.slice(0, 120), description: Object.entries(l.detail).map(([d, n]) => `${n} × ${d}`).join(", ").slice(0, 300) || undefined } } }; });
+  const params = {
+    mode: "payment",
+    success_url: `${APP}?merch=shopok`,
+    cancel_url: `${APP}?merch=cancel`,
+    client_reference_id: uid,
+    customer_email: email || undefined,
+    shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } },
+    line_items,
+    metadata: meta,
+    payment_intent_data: { description: `Clubhouse Pro Shop order: ${tname}`, metadata: meta },
+  };
+  const r = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${stripeKey}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: formEncode(params),
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok || !s.url) { console.error("stripe", r.status, s?.error?.message); return reply(502, { code: "stripe", detail: String(s?.error?.message || r.status).slice(0, 160) }); }
+  return reply(200, { url: s.url, amount: o.total });
 }
