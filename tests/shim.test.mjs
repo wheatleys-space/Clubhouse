@@ -1158,6 +1158,16 @@ async function page(live, noSession) {
     window.pushQueue = pq; UI.me = was; UI.meView = null; render();
     return !!sw && tab && quiet && told || { sw: !!sw, tab, quiet, told, sent };
   }), 'Me › Rounds: a switch per round; the trip manager is told only if a change sticks for a minute');
+  ok(await pg.evaluate(() => {
+    const t = curTrip(); const was = UI.me, tmWas = t.tm;
+    const ps = Object.keys(S.players); const other = ps.find(p => !roleList('admin').includes(p) && !((cfg().roles || {}).logistics || []).includes(p));
+    if (!other) return 'NOPLAYER';
+    UI.me = other; const foot = /New weekend for/.test(meFoot()) && /data-act="newTrip"/.test(startNewList());
+    t.tm = other; const runs = roleList('logistics').join() === other && isGTM();
+    t.tm = tmWas; const back = !roleList('logistics').includes(other) || ((cfg().roles || {}).logistics || []).includes(other);
+    const src = FORMS.newtrip.toString().includes('tm:UI.me');
+    UI.me = was; return foot && runs && back && src || { foot, runs, back, src };
+  }), 'Trips: anyone can start a new weekend and becomes its trip manager; each trip has its own');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

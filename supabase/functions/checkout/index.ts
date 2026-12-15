@@ -150,7 +150,7 @@ async function shopCheckout(admin: any, get: (c: string, id: string) => Promise<
   const mem = await get(prefix + "members", uid);
   const pid = String(mem?.playerId || "");
   const roles = o.cfg?.roles || {};
-  const allowed = isOwner || (pid && [...(roles.admin || []), ...(roles.logistics || [])].map(String).includes(pid));
+  const allowed = isOwner || (pid && [...(roles.admin || []), ...(o.trip?.tm ? [o.trip.tm] : roles.logistics || [])].map(String).includes(pid));
   if (!allowed) return reply(403, { code: "not_tm" });
   if (!o.trip || !o.lines.length) return reply(409, { code: "no_order" });
   if (o.short.length) return reply(409, { code: "min_not_met", detail: o.short.join("; ").slice(0, 200) });

@@ -295,7 +295,9 @@ Deno.serve(async (req) => {
     if (!(await claim(admin, `shop:${key}:${trip}:${o.status}`))) return reply(200, { sent: 0, already: true });
     const { data: c } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
     const roles = c?.data?.roles || {};
-    const want = new Set<string>([...(roles.admin || []), ...(roles.logistics || [])].map(String));
+    const { data: tr } = await admin.from("docs").select("data").eq("collection", prefix + "trips").eq("id", trip).maybeSingle();
+    const tm = tr?.data?.tm ? [String(tr.data.tm)] : (roles.logistics || []);
+    const want = new Set<string>([...(roles.admin || []), ...tm].map(String));
     const mem = await members(admin, prefix);
     const to = Object.entries(mem).filter(([u, p]) => want.has(p) && u !== uid).map(([u]) => u);
     const body2 = o.status === "shipped" ? `Your Clubhouse order${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""} is on its way${o.note ? `: ${String(o.note).slice(0, 120)}` : "."}` : o.status === "delivered" ? `Your Clubhouse order${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""} has been delivered. Time to hand it out.` : `The Clubhouse has ordered your kit${o.tripName ? ` for ${String(o.tripName).slice(0, 80)}` : ""}${o.note ? `: ${String(o.note).slice(0, 120)}` : "."}`;
