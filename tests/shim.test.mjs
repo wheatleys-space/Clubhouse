@@ -1128,6 +1128,8 @@ async function page(live, noSession) {
     const r = { off: !off.includes('>' + nm + '<'), on: on.includes('>' + nm + '<'), notShirt: !shirt.includes('>' + nm + '<'), setting: /Trip name under the logo/.test(set) && /data-act="merchTname" data-s="tm" data-k="cap" data-v="1"/.test(set), blurb: merchSection('tm').p.includes('just below the logo') };
     del('merch', '_tmsettings'); await wait(60);
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
+  ok(await pg.evaluate(() => { const a = [UI.tab, UI.setTab, UI.adminView, UI.rolesView]; ACT.meGo({ dataset: { v: 'access' } }); const r = ['settings', 'more'].includes(UI.tab) && UI.setTab === 'admintab' && UI.adminView === 'roles' && UI.rolesView === 'access' && /go:'access'/.test(String(accessActions));
+    [UI.tab, UI.setTab, UI.adminView, UI.rolesView] = a; render(); return r }), 'To-do: a join request opens Roles › Access directly');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
