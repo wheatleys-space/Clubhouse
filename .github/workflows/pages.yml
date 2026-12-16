@@ -54,6 +54,7 @@ jobs:
               -e 's|<title>The Clubhouse</title>|<title>Clubhouse Owner</title>|' \
               -e 's|<link rel="manifest" href="manifest.webmanifest">|<link rel="manifest" href="owner/manifest.webmanifest">|' \
               -e 's|content="The Clubhouse">|content="Clubhouse Owner">|' \
+              -e 's|name="theme-color" content="#0f6b40"|name="theme-color" content="#1f4e8c"|' \
               _site/index.html > _site/owner/index.html
           grep -c 'window.OWNER_APP=true' _site/owner/index.html
           grep -c 'owner/manifest.webmanifest' _site/owner/index.html

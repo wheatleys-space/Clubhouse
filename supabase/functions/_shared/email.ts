@@ -3,7 +3,7 @@
 // Needs two Supabase secrets (Edge Functions > Secrets). Without them nothing is sent
 // and nothing breaks:
 //   GMAIL_USER          the Gmail address that sends (and receives the owner emails),
-//                       e.g. owner.clubhouse@gmail.com
+//                       e.g. owner@example.com
 //   GMAIL_APP_PASSWORD  a Google "app password" for that account (needs 2-Step Verification)
 //
 // Two kinds of email:

@@ -67,7 +67,11 @@ header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:1
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;cursor:pointer}
 .pill.gold{background:var(--gold);color:#1d1606}
 .tripsel{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:60vw;font-weight:600}
-html.ownerapp nav.bottom,html.ownerapp #ctxbar{display:none!important}
+html.ownerapp #ctxbar{display:none!important}
+html.ownerapp{--green:#1f4e8c;--green2:#2a64ad;--fairway:#2f6fbf}
+html.ownerapp header{background:linear-gradient(180deg,rgba(8,26,60,.55),rgba(14,44,98,.86)),url(banner.jpg) 60% 40%/cover,#1f4e8c}
+html.ownerapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center}
+html.ownerapp .ownhd .pill{background:rgba(255,255,255,.18);padding:3px 9px;white-space:nowrap}
 #ctxbar{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:var(--hdrH,96px);z-index:19}
 #ctxbar .wrap{display:flex;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
 #ctxbar .pill{background:#e9e4d4;color:var(--ink);padding:8px 12px;font-size:13px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:inline-block}
@@ -1521,7 +1525,19 @@ function renderNext(){const el=$('#nextev');if(!el)return;const x=nextEvent();if
   const rel=days<=0?'Today':days===1?'Tomorrow':days<14?'In '+days+' days':days<60?'In '+Math.round(days/7)+' weeks':'In '+Math.round(days/30.4)+' months';
   el.innerHTML=`<span class="nx-l">Next</span><span class="nx-t">${esc(x.title)} · ${fmtDate(x.date)}${x.time?', '+esc(fmtTime(x.time)):''}</span><span class="nx-w">${rel}</span>`}
 function obPill(){const el=document.getElementById('obPill');if(!el)return;const n=obCount();el.style.display=n?'':'none';if(n)el.textContent=`📵 ${n} change${n===1?'':'s'} waiting to send · tap to retry`}
-function renderChrome(){normTab();try{obPill()}catch(e){}
+const OWN_TABS=[['stats','📊','Analytics'],['people','👥','People'],['spend','💳','Spending'],['charges','🧾','Charges'],['feedback','💬','Feedback'],['merch','👕','Pro Shop'],['settings','⚙️','Settings']];
+/* The Owner app's header (owner details, not a comp or golfer) and its own bottom bar */
+function ownerChrome(){document.body.classList.remove('haslogo','chat');
+  ['#complogo','#mename','#hdrow2','#mepill'].forEach(q=>{const el=$(q);if(el&&el.innerHTML)el.innerHTML=''});
+  if(ownersOn()&&!OSTATS&&!OSTATS_BUSY&&!OSTATS_ERR)setTimeout(()=>ostatsLoad(),0);
+  try{ownFxAuto()}catch(e){}
+  let pills='';if(OSTATS){try{const fy=anRoll('fy'),mo=anRoll('month');const live=OSTATS.trips.filter(t=>(t.end||t.start)&&(t.end||t.start)>=todayStr()).length;
+    pills=`<span class="pill">${OSTATS.comps.length} comp${OSTATS.comps.length===1?'':'s'}</span><span class="pill">${live} weekend${live===1?'':'s'} coming up</span><span class="pill">FY profit <b>${audf(fy.tot.profit)}</b></span><span class="pill">Claude this month <b>${audf(mo.tot.claude)}</b></span>`}catch(e){}}
+  const h=`<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">👑 Clubhouse Owner</span><span class="tiny" style="opacity:.95">${MY_EMAIL?esc(MY_EMAIL)+' · ':''}<a href="#" data-act="ownSwitch" style="color:#fff;text-decoration:underline">Switch account</a></span>${pills?`<span style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:2px">${pills}</span>`:''}</div>`;
+  if($('#sub').dataset.h!==h){$('#sub').innerHTML=h;$('#sub').dataset.h=h}
+  const v=OWN_TABS.some(([k])=>k===UI.ownView)?UI.ownView:'stats';
+  const n=OWN_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="ownView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');if($('#nav').dataset.h!==n){$('#nav').innerHTML=n;$('#nav').dataset.h=n}}
+function renderChrome(){normTab();if(OWNER_APP)return ownerChrome();try{obPill()}catch(e){}
   const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
@@ -4127,6 +4143,7 @@ function subBtns(html,list,key,tight,title){const parts=html.split(/<!--G:(\w+)-
   const L=list.filter(([k])=>(g[k]||'').trim());
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
   const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='rolesView'&&k==='access'&&joinOn()?((ACCESS&&ACCESS.pending)||[]).length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
+  if(OWNER_APP&&key==='ownView')return top+g[v];
   return top+(title?`<div class="sec-title">${title}</div>`:'')+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]}
 VIEWS.roles=()=>{
   const A=isAdmin();
@@ -5259,7 +5276,8 @@ $('#msgBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('
 document.addEventListener('input',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-crs-q]'))return;UI.crsQ=el.value;const q=el.value.trim().toLowerCase();
   document.querySelectorAll('[data-crs-s]').forEach(r=>{r.style.display=!q||r.dataset.crsS.includes(q)?'':'none'});crsNone()});
 document.addEventListener('input',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-own-q]'))return;UI.ownQ=el.value;const q=el.value.trim().toLowerCase();
-  document.querySelectorAll('[data-own-s]').forEach(r=>{r.style.display=!q||r.dataset.ownS.includes(q)?'':'none'})});
+  document.querySelectorAll('[data-own-s]').forEach(r=>{r.style.display=!q||r.dataset.ownS.includes(q)?'':'none'});
+  clearTimeout(window.__ownq);window.__ownq=setTimeout(()=>{const pos=el.selectionStart;render();const n=document.querySelector('[data-own-q]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},400)});
 $('#msgBox').addEventListener('input',e=>{const b=e.target;b.style.height='auto';b.style.height=Math.min(120,b.scrollHeight)+'px'});
 /* A form that fails the browser's checks never submits, and phones often show no message. Say what's missing and take them to it. */
 let invalidAt=0;document.addEventListener('invalid',e=>{const el=e.target;if(Date.now()-invalidAt<400)return;invalidAt=Date.now();const lab=el.closest('label');const nm=(lab&&lab.querySelector('span')?lab.querySelector('span').textContent.trim():el.name||'this').replace(/\s*\(.*\)\s*$/,'');
@@ -5358,7 +5376,7 @@ ACT.courseTee=(el)=>{const t=LOOK&&LOOK.tees[+el.dataset.i];const form=document.
 /* ---------- Claude spending (web app, app owner only) ----------
    The app's own record of what Claude features cost, from the database. Anthropic's bill is the official figure. */
 var SPEND=null,spendAt=0,spendBusy=false;const DEFAULT_CAP_USD=5;
-const usd=n=>'US$'+(Number(n)||0).toFixed(2);
+const usd=n=>{const v=Number(n)||0;return audf(toAud(v))+' (US$'+v.toFixed(2)+')'};
 async function spendLoad(force){if(!accessOn()||spendBusy||(!force&&Date.now()-spendAt<60000))return;spendBusy=true;spendAt=Date.now();
   try{const {data,error}=await window.ClubhouseSupabase.rpc('usage_overview');if(!error&&data){SPEND=data;schedule()}}catch(e){}finally{spendBusy=false}}
 function spendCard(){if(!accessOn())return '';spendLoad();
@@ -5400,21 +5418,34 @@ function grpName(pre){if(pre==null)return 'Not sure';if(pre==='bot')return '🌤
 function grpNote(pre){return pre==null?'Older uses by someone in more than one group, from before the app recorded the group':pre==='bot'?'From before the app recorded the group':''}
 const monName=m=>new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long',year:'numeric'});
 function ownerPeopleHtml(){const ppl=OWN.people||[];
-  const by={};ppl.forEach(x=>(x.groups||[]).forEach(g=>{(by[g.prefix]=by[g.prefix]||[]).push(x)}));const none=ppl.filter(x=>!(x.groups||[]).length);
-  const keys=Object.keys(by).sort((a,b)=>a===''?-1:b===''?1:grpName(a).localeCompare(grpName(b)));
-  let h=`<div class="card"><div class="spread"><b>${ppl.length} ${ppl.length===1?'person':'people'} can sign in</b><span class="small muted">${ppl.length-none.length} in a group</span></div>
-    <div class="list" style="margin:8px -14px -6px">${keys.map(k=>`<div class="item"><div class="grow small"><b>${esc(grpName(k))}</b></div><span class="small muted">${by[k].length}</span></div>`).join('')}${none.length?`<div class="item"><div class="grow small muted">Not linked to a group yet</div><span class="small muted">${none.length}</span></div>`:''}</div></div>`;
-  const q=String(UI.ownQ||'').toLowerCase();
-  const list=ppl.slice().sort((a,b)=>String(b.added||'').localeCompare(String(a.added||''))).filter(x=>!q||[x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix))].some(v=>String(v||'').toLowerCase().includes(q)));
-  h+=`<form data-form="ownAdd" class="card"><b>👑 Add an owner</b><p class="tiny muted" style="margin:2px 0 8px">Owners see this area, get the owner notifications and can change anything. They sign in with this email.</p><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:170px;margin:0"><span>Email</span><input type="email" name="email" placeholder="e.g. owner.clubhouse@gmail.com" autocomplete="off"></label><button class="btn sec" type="submit">Add</button></div></form>`;
-  h+=`<input type="search" data-own-q placeholder="Search by name, email or group" value="${esc(UI.ownQ||'')}" style="width:100%;margin:0 0 10px">`;
-  h+=`<div class="card flush list">${list.map(x=>`<div class="item" style="display:block" data-own-s="${esc([x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix)+' '+(g.name||''))].join(' ').toLowerCase())}"><div class="spread" style="gap:8px;align-items:flex-start"><div style="min-width:0"><div class="name">${esc(x.name||x.email)}${x.owner?' <span class="tiny muted">👑 owner</span>':''}</div>${x.name?`<div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email)}</div>`:''}</div></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${(x.groups||[]).length?x.groups.map(g=>`<span class="chip" style="padding:3px 9px;cursor:default">${esc(grpName(g.prefix))}${g.name&&g.name!==x.name?` <span class="muted">as ${esc(g.name)}</span>`:''}</span>`).join(''):'<span class="tiny muted">Not linked to a group yet</span>'}</div>
+  const owners=ppl.filter(x=>x.owner).sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
+  const others=ppl.filter(x=>!x.owner).sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
+  // Owners: just the current ones, with a drop-down to add
+  let h=`<div class="spread" style="margin:0 2px 6px"><b>👑 Owners</b><span class="tiny muted">${owners.length}</span></div>
+  <div class="card flush list">${owners.map(x=>`<div class="item"><div class="grow" style="min-width:0"><div class="name">${esc(x.name||x.email)}</div>${x.name?`<div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email)}</div>`:''}</div>${x.email===MY_EMAIL?'<span class="tiny muted">This is you</span>':`<button class="btn sm ghost" data-act="ownSet" data-v="${esc(x.email)}" data-x="0">Remove</button>`}</div>`).join('')||'<div class="item small muted">No owners yet.</div>'}</div>
+  <form data-form="ownAdd" class="card" style="margin-top:8px"><b class="small">Add an owner</b><p class="tiny muted" style="margin:2px 0 8px">Owners see this area, get the owner notifications and can change anything.</p>
+    <label class="f" style="margin:0 0 8px"><span>Someone already using the app</span><select name="pick" data-own-pick><option value="">Choose…</option>${others.map(x=>`<option value="${esc(x.email)}">${esc(x.name?x.name+' ('+x.email+')':x.email)}</option>`).join('')}<option value="new">Someone new (type their email)</option></select></label>
+    <label class="f" style="margin:0 0 8px;${UI.ownPickNew?'':'display:none'}" data-own-new><span>Their email</span><input type="email" name="email" placeholder="name@example.com" autocomplete="off"></label>
+    <button class="btn sec block" type="submit">Add owner</button></form>`;
+  // Golfers: searchable by name or comp
+  const comps=[...new Set(others.flatMap(x=>(x.groups||[]).map(g=>g.prefix)))].sort((a,b)=>a===''?-1:b===''?1:grpName(a).localeCompare(grpName(b)));
+  const fc=UI.ownComp==null?'*':UI.ownComp;const q=String(UI.ownQ||'').toLowerCase();
+  const inComp=x=>fc==='*'||(fc==='none'?!(x.groups||[]).length:(x.groups||[]).some(g=>g.prefix===fc));
+  const match=x=>!q||[x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix)+' '+(g.name||''))].some(v=>String(v||'').toLowerCase().includes(q));
+  const list=others.filter(x=>inComp(x)&&match(x));const lim=UI.ownAllP?list.length:30;
+  h+=`<div class="spread" style="margin:16px 2px 6px"><b>⛳ Golfers</b><span class="tiny muted">${list.length===others.length?others.length:list.length+' of '+others.length}</span></div>
+  <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="search" data-own-q placeholder="Name or email" value="${esc(UI.ownQ||'')}" style="flex:1;min-width:150px;margin:0"><select data-change="ownComp" style="flex:1;min-width:140px;margin:0"><option value="*" ${fc==='*'?'selected':''}>All comps</option>${comps.map(k=>`<option value="${esc(k)}" ${fc===k?'selected':''}>${esc(grpName(k))}</option>`).join('')}<option value="none" ${fc==='none'?'selected':''}>Not in a comp yet</option></select></div>
+  <div class="card flush list">${list.slice(0,lim).map(x=>`<div class="item" style="display:block" data-own-s="${esc([x.name,x.email,...(x.groups||[]).map(g=>grpName(g.prefix)+' '+(g.name||''))].join(' ').toLowerCase())}"><div class="name">${esc(x.name||x.email)}</div>${x.name?`<div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email)}</div>`:''}
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${(x.groups||[]).length?x.groups.map(g=>`<span class="chip" style="padding:3px 9px;cursor:default">${esc(grpName(g.prefix))}${g.name&&g.name!==x.name?` <span class="muted">as ${esc(g.name)}</span>`:''}</span>`).join(''):'<span class="tiny muted">Not linked to a comp yet</span>'}</div>
     <div class="tiny muted" style="margin-top:6px">Joined ${esc(stamp(x.added))}${x.last?' · last in '+esc(stamp(x.last)):' · not signed in yet'}</div>
     ${(x.groups||[]).length?(()=>{const ks=x.groups.map(g=>(g.prefix===''?'main':(/^c_([a-z0-9]+)_$/.exec(g.prefix)||[])[1])+':'+g.player).filter(k=>!/^undefined/.test(k));const fr=((billAll()._golfers||{}).free||[]);const on=ks.some(k=>fr.includes(k));
       return `<div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="tiny ${on?'':'muted'}">${on?'🎁 Free: never pays for a trip':'Pays for trips after their first'}</span><button class="btn sm ${on?'ghost':'sec'}" data-act="ownFree" data-v="${esc(ks.join(','))}" data-x="${on?0:1}">${on?'Charge again':'🎁 Make free'}</button></div>`})():''}
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${x.email===MY_EMAIL?'<span class="tiny muted">This is you</span>':x.owner?`<button class="btn sm sec" data-act="ownSet" data-v="${esc(x.email)}" data-x="0">Remove as owner</button>`:`<button class="btn sm sec" data-act="ownSet" data-v="${esc(x.email)}" data-x="1">👑 Make owner</button><button class="btn sm ghost" data-act="ownRemove" data-v="${esc(x.email)}">Remove from the app</button>`}</div></div>`).join('')||'<div class="item muted small">Nobody matches that.</div>'}</div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${x.email===MY_EMAIL?'<span class="tiny muted">This is you</span>':`<button class="btn sm ghost" data-act="ownRemove" data-v="${esc(x.email)}">Remove from the app</button>`}</div></div>`).join('')||'<div class="item muted small">Nobody matches that.</div>'}</div>
+  ${list.length>lim?`<button class="btn sec block" style="margin-top:8px" data-act="ownAllP">Show all ${list.length}</button>`:''}`;
   return h}
+ACT.ownAllP=()=>{UI.ownAllP=true;render()};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('[data-own-pick]')){UI.ownPickNew=t.value==='new';const f=t.form&&t.form.querySelector('[data-own-new]');if(f)f.style.display=UI.ownPickNew?'':'none'}
+  if(t&&t.dataset&&t.dataset.change==='ownComp'){UI.ownComp=t.value;UI.ownAllP=false;render()}});
 function ownerSpendHtml(){const sp=OWN.spend||[];
   if(!sp.length)return `<div class="card muted">No Claude spending yet.</div>`;
   const tot=sp.reduce((a,x)=>a+(Number(x.cost)||0),0),calls=sp.reduce((a,x)=>a+(x.calls||0),0);
@@ -5481,7 +5512,7 @@ function ownerSettingsHtml(){
   h+=backupCard();
   h+=`<form data-form="ownAlerts"><div class="card"><h3>🔔 Spending alerts</h3><p class="small muted" style="margin:2px 0 10px">A phone notification and an email each time spending passes another step. 0 turns that alert off.</p>
     <label class="f"><span>All groups, each month: alert the owners every (US$)</span><input type="number" name="month" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.month_step)}"></label>
-    <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owner email (owner.clubhouse).</div>
+    <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owner email address.</div>
     <label class="f"><span>Each trip: alert the owners every (US$)</span><input type="number" name="trip" min="0" max="10000" step="1" inputmode="decimal" value="${Number(o.trip_step)}"></label>
     <div class="tiny muted" style="margin:-4px 0 10px">Goes to the owners only. Comp admins don't get Claude spending alerts, since the trip pass covers it.</div>
     <label class="f"><span>Low balance: alert the owners below (US$)</span><input type="number" name="low" min="0" max="10000" step="1" inputmode="decimal" value="${low}"></label>
@@ -5490,7 +5521,7 @@ function ownerSettingsHtml(){
   return h}
 async function ownerSetRpc(email,on){try{const {error}=await window.ClubhouseSupabase.rpc('owner_set',{p_email:email,p_owner:on});if(error)throw error;toast(on?email+' is now an owner':email+' is no longer an owner');await ownersLoad(true)}
   catch(e){toast(/owner_set|schema cache|PGRST202/i.test(((e&&e.message)||'')+((e&&e.code)||''))?'Run step 21 in Supabase first':'That didn\'t work: '+((e&&e.message)||'please try again'))}}
-FORMS.ownAdd=async(fd)=>{const em=String(fd.get('email')||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
+FORMS.ownAdd=async(fd)=>{const pk=String(fd.get('pick')||'');const em=String((pk&&pk!=='new'?pk:fd.get('email'))||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return toast('Enter an email address');
   askYes(`Make ${em} an owner? They'll be able to see and change everything, including this area.`,()=>ownerSetRpc(em,true),'Make owner')};
 ACT.funModel=(el)=>{if(!isAdmin())return toast('Only an admin can change this');const m=FUN_MODELS.find(x=>x[0]===el.dataset.v);if(!m)return;saveCfg({funModel:m[0]});toast(`${m[1]} ${m[2]} is on the tee`)};
 ACT.linkOk=(el)=>{if(!isAdmin())return toast('Only an admin can approve links');const k=el.dataset.v,m=S.members[k];if(!m||!m.want)return;const pid=m.want;
@@ -5556,29 +5587,34 @@ FORMS.ownCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
   if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
-VIEWS.owner=()=>ownBack('sec sm','margin-bottom:10px')+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+ownBack('sec block','margin-top:14px')+(OWNER_APP?'':`<p class="tiny muted" style="text-align:center;margin:10px 0 0">Tip: open <b>theclubhousegolfweekend.com/owner</b> and add it to your Home Screen for a separate Owner app.</p>`);
+VIEWS.owner=()=>ownBack('sec sm','margin-bottom:10px')+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>',OWNER_APP?'':'<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+ownBack('sec block','margin-top:14px')+(OWNER_APP?'':`<p class="tiny muted" style="text-align:center;margin:10px 0 0">Tip: open <b>theclubhousegolfweekend.com/owner</b> and add it to your Home Screen for a separate Owner app.</p>`);
 /* ---------- Owner analytics ----------
    Revenue (trip pass fees and Clubhouse Pro Shop orders), costs (Claude, supplier costs and card fees)
    and profit, by comp and weekend. The figures come from the `owner` server function in one go, so it
    stays quick with any number of comps. Costs and supplier links are owner-only (billing/_owner). */
 var OSTATS=null,OSTATS_AT=0,OSTATS_BUSY=false,OSTATS_ERR='';
-const ownCfg=()=>({audPerUsd:1.55,stripePct:1.75,stripeFixed:0.30,products:{},...(billAll()._owner||{})});
-const audf=v=>(v<-0.004?'−':'')+'$'+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ownCfg=()=>{const c={usdPerAud:0.65,rateAuto:true,stripePct:1.75,stripeFixed:0.30,products:{},...(billAll()._owner||{})};if(!(billAll()._owner||{}).usdPerAud&&Number(c.audPerUsd)>0)c.usdPerAud=Math.round(10000/Number(c.audPerUsd))/10000;return c};
+const ownRate=()=>Number(ownCfg().usdPerAud)||0.65;
+const toAud=u=>(Number(u)||0)/ownRate();
+/* Keep the owner's A$/US$ rate up to date (weekly) */
+let OWNFX_TRY=0;async function ownFxAuto(){const C=ownCfg();if(!IS_OWNER||MODE!=='live'||!C.rateAuto||Date.now()-(C.rateAt||0)<7*864e5||Date.now()-OWNFX_TRY<36e5)return;OWNFX_TRY=Date.now();
+  try{const r=await fetchFx('AUD','USD');if(r&&r.rate>0.2&&r.rate<2){await billPut('_owner',{...(billAll()._owner||{}),usdPerAud:Math.round(r.rate*10000)/10000,rateAt:Date.now(),rateSrc:r.src||''});schedule()}}catch(e){}}
+const audf=v=>(v<-0.004?'−':'')+'A$'+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 async function ostatsLoad(force){if(!ownersOn()||OSTATS_BUSY||(!force&&OSTATS&&Date.now()-OSTATS_AT<300000))return;OSTATS_BUSY=true;OSTATS_ERR='';schedule();
   try{const r=await window.ClubhouseSupabase.functions.invoke('owner',{body:{action:'stats'}});if(r&&r.data&&Array.isArray(r.data.comps)){OSTATS=r.data;OSTATS_AT=Date.now()}else OSTATS_ERR='Couldn\'t load the figures. Try again in a minute.'}
   catch(e){OSTATS_ERR='Couldn\'t load the figures. Try again in a minute.'}finally{OSTATS_BUSY=false;schedule()}}
 const AN_PERIODS=[['month','This month'],['3m','Last 3 months'],['fy','This financial year'],['all','All time']];
-function anFrom(){const p=UI.anPeriod||'fy';const d=new Date();if(p==='month')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='3m')return new Date(d.getFullYear(),d.getMonth()-2,1).getTime();
+function anFrom(p){p=p||UI.anPeriod||'fy';const d=new Date();if(p==='month')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='3m')return new Date(d.getFullYear(),d.getMonth()-2,1).getTime();
   if(p==='fy'){const y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;return new Date(y,6,1).getTime()}return 0}
 /* Everything in the chosen period, rolled up by comp and by weekend */
-function anRoll(){const S0=OSTATS;if(!S0)return null;const from=anFrom();const fromM=from?new Date(from).toISOString().slice(0,7):'';const C=ownCfg();const rate=Number(C.audPerUsd)||1.55;
+function anRoll(p){const S0=OSTATS;if(!S0)return null;const from=anFrom(p);const fromM=from?new Date(from).toISOString().slice(0,7):'';const C=ownCfg();const rate=ownRate();
   const fee=a=>a>0?a*(Number(C.stripePct)||0)/100+(Number(C.stripeFixed)||0):0;const pc=k=>Number(((C.products||{})[k]||{}).cost)||0;
   const blank=()=>({fees:0,merch:0,supply:0,card:0,claude:0,claudeUsd:0,calls:0,golfers:0,paying:0});const tot=blank();const by={};const tr={};
   const comp=k=>by[k]=by[k]||{key:k,...blank(),trips:{}};const trip=(k,id)=>{const c=comp(k);return c.trips[id]=c.trips[id]||{id,...blank()}};
   const add=(o,f,v)=>{o[f]+=v};
   S0.passes.forEach(x=>{if(from&&!(x.ts>=from))return;const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'fees',x.amount);if(x.method==='card')add(o,'card',fee(x.amount));if(x.paying!=null)add(o,'paying',x.paying)})});
   S0.shop.forEach(x=>{if(from&&!(x.ts>=from))return;const sup=x.lines.reduce((a,l)=>a+l.n*pc(l.k),0);const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'merch',x.amount);add(o,'supply',sup);add(o,'card',fee(x.amount))})});
-  S0.claude.forEach(x=>{if(fromM&&x.month<fromM)return;const k=x.key==='bot'||x.key==='other'?'_other':x.key;const c=comp(k);const t=x.trip?trip(k,x.trip):null;[c,t,tot].filter(Boolean).forEach(o=>{add(o,'claudeUsd',x.usd);add(o,'claude',x.usd*rate);add(o,'calls',x.calls)})});
+  S0.claude.forEach(x=>{if(fromM&&x.month<fromM)return;const k=x.key==='bot'||x.key==='other'?'_other':x.key;const c=comp(k);const t=x.trip?trip(k,x.trip):null;[c,t,tot].filter(Boolean).forEach(o=>{add(o,'claudeUsd',x.usd);add(o,'claude',x.usd/rate);add(o,'calls',x.calls)})});
   const prof=o=>{o.rev=o.fees+o.merch;o.cost=o.supply+o.card+o.claude;o.profit=o.rev-o.cost;return o};prof(tot);Object.values(by).forEach(c=>{prof(c);Object.values(c.trips).forEach(prof)});
   const months={};S0.claude.forEach(x=>{months[x.month]=months[x.month]||{usd:0,calls:0};months[x.month].usd+=x.usd;months[x.month].calls+=x.calls});
   return {tot,by,months,rate}}
@@ -5592,7 +5628,7 @@ function ownerStatsHtml(){if(!OSTATS&&!OSTATS_BUSY&&!OSTATS_ERR)setTimeout(()=>o
     ${tile('Revenue',audf(T.rev),`Fees ${audf(T.fees)} · Pro Shop ${audf(T.merch)}`)}
     ${tile('Costs',audf(T.cost),`Claude ${audf(T.claude)} · supplier ${audf(T.supply)} · card ${audf(T.card)}`)}
     ${tile('Profit',audf(T.profit),T.rev?Math.round(T.profit/T.rev*100)+'% of revenue':'',T.profit<0?'var(--red)':'var(--green)')}
-    ${tile('Claude',`US$${T.claudeUsd.toFixed(2)}`,`${T.calls.toLocaleString()} calls · at A$${R.rate} per US$`)}</div>
+    ${tile('Claude',audf(T.claude),`US$${T.claudeUsd.toFixed(2)} · ${T.calls.toLocaleString()} calls · A$/US$ ${R.rate}`)}</div>
     <p class="tiny muted" style="margin:-4px 2px 12px">Card fees are estimated at ${ownCfg().stripePct}% + ${audf(Number(ownCfg().stripeFixed)||0)} a payment. Supplier costs use your costs in 👕 Pro Shop › Suppliers and costs${Object.keys(ownCfg().products||{}).length?'':' (none set yet, so they show as $0)'}. Figures as of ${esc(stamp(S0.at))}. <a href="#" data-act="anRefresh">${OSTATS_BUSY?'Refreshing…':'Refresh'}</a></p>`;
   // comps, biggest first
   const sorts=[['profit','Profit'],['rev','Revenue'],['claude','Claude cost']];const sk=UI.anSort||'rev';const q=String(UI.anQ||'').toLowerCase();
@@ -5615,9 +5651,9 @@ function ownerStatsHtml(){if(!OSTATS&&!OSTATS_BUSY&&!OSTATS_ERR)setTimeout(()=>o
     ${rows.length>lim?`<button class="btn sec block" style="margin-top:8px" data-act="anAll">Show all ${rows.length} comps</button>`:''}`;
   // Claude by month
   const ms=Object.keys(R.months).sort().slice(-12);const mx=Math.max(0.01,...ms.map(m=>R.months[m].usd));
-  h+=`<div class="spread" style="margin:16px 2px 6px"><b>Claude by month</b><span class="tiny muted">last 12 months</span></div><div class="card">${ms.length?ms.map(m=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0"><span class="tiny" style="width:62px;flex:none">${esc(new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'}))}</span><div style="flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.max(2,R.months[m].usd/mx*100)}%;background:var(--green)"></div></div><span class="tiny" style="width:112px;flex:none;text-align:right">US$${R.months[m].usd.toFixed(2)} · ${R.months[m].calls}</span></div>`).join(''):'<p class="small muted" style="margin:0">No Claude use yet.</p>'}</div>`;
+  h+=`<div class="spread" style="margin:16px 2px 6px"><b>Claude by month</b><span class="tiny muted">last 12 months</span></div><div class="card">${ms.length?ms.map(m=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0"><span class="tiny" style="width:62px;flex:none">${esc(new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'}))}</span><div style="flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.max(2,R.months[m].usd/mx*100)}%;background:var(--green)"></div></div><span class="tiny" style="width:112px;flex:none;text-align:right">${audf(R.months[m].usd/R.rate)} · ${R.months[m].calls}</span></div>`).join(''):'<p class="small muted" style="margin:0">No Claude use yet.</p>'}</div>`;
   // settings for the sums
-  const C=ownCfg();h+=`<form data-form="ownCfg" class="card" style="margin-top:12px"><b class="small">⚙️ How these are worked out</b><div class="grid3" style="margin-top:8px"><label class="f"><span>A$ per US$</span><input type="number" name="audPerUsd" step="0.01" min="0.5" max="5" value="${esc(C.audPerUsd)}" inputmode="decimal"></label><label class="f"><span>Card fee %</span><input type="number" name="stripePct" step="0.01" min="0" max="10" value="${esc(C.stripePct)}" inputmode="decimal"></label><label class="f"><span>Card fee $</span><input type="number" name="stripeFixed" step="0.01" min="0" max="5" value="${esc(C.stripeFixed)}" inputmode="decimal"></label></div><button class="btn sec block" type="submit">Save</button><p class="tiny muted" style="margin:6px 0 0">Stripe's standard Australian card fee is about 1.75% + 30c. Check your Stripe dashboard for your actual rate.</p></form>`;
+  const C=ownCfg();h+=`<form data-form="ownCfg" class="card" style="margin-top:12px"><b class="small">⚙️ How these are worked out</b><div class="grid3" style="margin-top:8px"><label class="f"><span>A$/US$</span><input type="number" name="usdPerAud" step="0.0001" min="0.3" max="1.5" value="${esc(ownRate())}" inputmode="decimal"></label><label class="f"><span>Card fee %</span><input type="number" name="stripePct" step="0.01" min="0" max="10" value="${esc(C.stripePct)}" inputmode="decimal"></label><label class="f"><span>Card fee $</span><input type="number" name="stripeFixed" step="0.01" min="0" max="5" value="${esc(C.stripeFixed)}" inputmode="decimal"></label></div><label class="row small" style="margin:0 0 8px"><input type="checkbox" name="rateAuto" ${C.rateAuto?'checked':''} style="width:20px;height:20px"> Update the A$/US$ rate automatically (weekly)</label><button class="btn sec block" type="submit">Save</button><p class="tiny muted" style="margin:6px 0 0">A$1 = US$${ownRate()}${C.rateAt?', updated '+esc(stamp(C.rateAt)):''}. Claude is billed in US$, so it's converted at this rate. Stripe's standard Australian card fee is about 1.75% + 30c. Check your Stripe dashboard for your actual rate.</p></form>`;
   return h}
 /* Owner › Pro Shop: where each item comes from and what it costs you */
 function ownerSuppliersHtml(){const P=ownCfg().products||{};
@@ -5627,7 +5663,7 @@ function ownerSuppliersHtml(){const P=ownCfg().products||{};
       ${x.cost!=null&&pr!=null?`<div class="tiny muted" style="margin-top:3px">You sell it for ${audf(pr)}: ${audf(pr-Number(x.cost))} a sale before card fees.</div>`:''}`}).join('')}
     <button class="btn sec block" type="submit" style="margin-top:12px">Save suppliers and costs</button></form>`}
 FORMS.ownCfg=async(fd)=>{if(!IS_OWNER)return;const C=billAll()._owner||{};const g=(n,lo,hi,d)=>{const v=Number(fd.get(n));return Number.isFinite(v)&&v>=lo&&v<=hi?v:d};
-  try{await billPut('_owner',{...C,audPerUsd:g('audPerUsd',0.5,5,1.55),stripePct:g('stripePct',0,10,1.75),stripeFixed:g('stripeFixed',0,5,0.3)});toast('Saved');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+  try{const {audPerUsd,...C2}=C;await billPut('_owner',{...C2,usdPerAud:g('usdPerAud',0.3,1.5,0.65),rateAuto:fd.get('rateAuto')==='on',rateAt:fd.get('rateAuto')==='on'?(C.rateAt||0):Date.now(),stripePct:g('stripePct',0,10,1.75),stripeFixed:g('stripeFixed',0,5,0.3)});toast('Saved');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.ownProducts=async(fd)=>{if(!IS_OWNER)return;const C=billAll()._owner||{};const P={};let bad='';
   MERCH_ITEMS.forEach(([k])=>{const l=String(fd.get('link_'+k)||'').trim();const c=String(fd.get('cost_'+k)||'').trim();const o={};if(l){if(/^https?:\/\/[^\s]+$/i.test(l))o.link=l.slice(0,300);else bad=k}if(c!==''&&Number.isFinite(Number(c))&&Number(c)>=0)o.cost=Math.round(Number(c)*100)/100;if(Object.keys(o).length)P[k]=o});
   if(bad)return toast('Websites need to start with https://');
@@ -5666,7 +5702,7 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:stats-->'+ownerStatsHtml()+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerSuppliersHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),[['stats','📊 Analytics'],['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['merch','👕 Pro Shop'],['settings','⚙️ Settings']],'ownView')};
+  return subBtns(h+'<!--G:stats-->'+ownerStatsHtml()+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerSuppliersHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),OWN_TABS.map(([k,ic,l])=>[k,ic+' '+l]),'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};
@@ -5953,6 +5989,8 @@ ACT.shopPay=async()=>{if(SHOP_PAYING)return;if(!merchTM())return toast('Only the
     why={not_tm:'Only the trip manager or an admin can pay The Clubhouse',no_order:'Nothing in The Clubhouse order yet',already_paid:'The Clubhouse order is already paid',too_small:'The order is too small to pay by card',not_set_up:'Card payments aren\'t set up yet. Ask the owner',signin:'Sign in again, then try'}[code]||('The payment page didn\'t open ('+(code||'no reply')+')')}
   catch(e){why='The payment page didn\'t open'}
   SHOP_PAYING=false;render();toast(why,9000)};
+ACT.ownSwitch=(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal(`Sign out of the Owner app${MY_EMAIL?' (<b>'+esc(MY_EMAIL)+'</b>)':''} and sign in with a different account? The main Clubhouse app stays signed in as it is.`,'ownSwitch','');
+  closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())};
 ACT.subView=(el)=>{UI[el.dataset.k]=el.dataset.v;saveNav();render()};
 ACT.keepTest=()=>{const t=curTrip();if(!t||!isAdmin())return;saveTrip(t,{testCleared:Date.now()});toast('Kept. No more reminders for '+t.name)};
 ACT.retire=(el)=>{const id=el.dataset.v;if(!id||!S.players[id])return;if(!(isAdmin()||id===UI.me))return toast('Only an admin or the golfer can do this');const me=id===UI.me;const r=isRetired(id);

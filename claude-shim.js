@@ -270,7 +270,8 @@
     try { await loadScript(SUPABASE_JS); }
     catch (e) { showError('We can\'t reach the Clubhouse right now. Check your connection.'); return new Promise(function () {}); }
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      // The Owner app (/owner) keeps its own sign-in, so it can use the owner account while the main app uses a golfer's
+      auth: Object.assign({ persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, window.OWNER_APP ? { storageKey: 'clubhouse-owner-auth' } : {})
     });
     window.ClubhouseSupabase = sb;
     var s = await sb.auth.getSession();

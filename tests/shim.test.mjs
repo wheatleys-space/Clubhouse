@@ -459,7 +459,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="step" value="1">'; return FORMS.spendAlert(new FormData(f), f); });
   await pg.waitForFunction(() => window.__alertStep === 1 && SPEND.alert_step === 1);
   await pg.evaluate(() => { shownOnce.clear(); alertQ.length = 0; return spendWatch(); });
-  await pg.waitForFunction(() => /Claude spending has passed US\$3\.00 this month/.test(document.getElementById('alert').innerHTML) || alertQ.some(a => /passed US\$3\.00/.test(a.msg)), null, { timeout: 8000 });
+  await pg.waitForFunction(() => /Claude spending has passed A\$[0-9.,]+ \(US\$3\.00\) this month/.test(document.getElementById('alert').innerHTML) || alertQ.some(a => /passed A\$[0-9.,]+ \(US\$3\.00\)/.test(a.msg)), null, { timeout: 8000 });
   ok(true, 'with US$1 steps and US$3.42 spent, owners get a pop-up: "passed US$3.00 this month"');
   ok(await pg.evaluate(async () => { const n = alertQ.length; await spendWatch(); return alertQ.length === n; }), 'it is only shown once per step');
   await pg.evaluate(() => { window.__alertStep = 5; return spendLoad(true); });
@@ -662,7 +662,7 @@ async function page(live, noSession) {
     UI.ownView = 'spend'; const sp = VIEWS.owners();
     IS_OWNER = false; const hidden = !/data-v="owner"/.test(meFoot());
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; COMPS = oc; UI.ownView = null;
-    return menu && hidden && ppl.includes('Sunday Social') && ppl.includes('as Melly') && ppl.includes('Not linked to a group yet') && ppl.includes('2 people can sign in')
+    return menu && hidden && ppl.includes('Mel W') && ppl.includes('New Golfer') && ppl.includes('Not linked to a comp yet') && ppl.includes('All comps') && ppl.indexOf('👑 Owners') < ppl.indexOf('⛳ Golfers')
       && sp.includes('US$1.85') && sp.includes('November 2026') && sp.includes('December 2026') && sp.includes('US$0.35') && sp.includes('Not sure'); }), 'Owners area: shows to owners only, with people and their groups, and spending by group and month');
 
   {
@@ -686,14 +686,14 @@ async function page(live, noSession) {
     UI.ownView = 'settings'; const st = VIEWS.owners(); UI.ownView = 'spend'; const sp = VIEWS.owners();
     OWNS = null; OWNS_ERR = 'step'; UI.ownView = 'settings'; const need = VIEWS.owners();
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; OWNS = os; OWNS_ERR = ''; UI.ownView = null;
-    return st.includes('US$3.50') && st.includes('less US$16.50') && st.includes('data-form="ownAlerts"') && st.includes('Each trip: alert the owners') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
+    return st.includes('US$3.50') && st.includes('(US$16.50)') && st.includes('data-form="ownAlerts"') && st.includes('Each trip: alert the owners') && sp.includes('By trip') && sp.includes('Canberra Mar 2027') && need.includes('step 20'); }), 'Owners › Settings: balance estimate and alert levels; spending by trip');
 
   ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, me = MY_EMAIL;
     IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now(); MY_EMAIL = 'dave@x.com';
     OWN = { people: [ { email: 'dave@x.com', owner: true, added: '2026-01-01', groups: [] }, { email: 'dm@x.com', owner: true, added: '2026-01-02', groups: [] }, { email: 'ian@x.com', owner: false, added: '2026-01-03', groups: [] } ], spend: [] };
     UI.ownView = 'people'; const h = VIEWS.owners();
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; MY_EMAIL = me; UI.ownView = null;
-    return h.includes('This is you') && /data-act="ownSet" data-v="dm@x.com" data-x="0"/.test(h) && /data-act="ownSet" data-v="ian@x.com" data-x="1"/.test(h) && /data-act="ownRemove" data-v="ian@x.com"/.test(h) && !/data-v="dave@x.com" data-x/.test(h) && h.includes('data-form="ownAdd"'); }), 'Owners › People: make or remove owners (not yourself), remove people, add an owner');
+    return h.includes('This is you') && /data-act="ownSet" data-v="dm@x.com" data-x="0"/.test(h) && /<option value="ian@x.com">/.test(h) && !/<option value="dm@x.com">/.test(h) && /data-act="ownRemove" data-v="ian@x.com"/.test(h) && !/data-v="dave@x.com" data-x/.test(h) && h.includes('data-form="ownAdd"'); }), 'Owners › People: make or remove owners (not yourself), remove people, add an owner');
 
   ok(await pg.evaluate(() => { const io = IS_OWNER; IS_OWNER = false; const more = VIEWS.more(); const h = VIEWS.owners(); IS_OWNER = io; return !more.includes('data-v="owners"') && h.includes("Wrong way, the tee's back that way") && !h.includes('data-form="ownAdd"'); }), "non-owners don't see Owners in More, and get turned back if they land there");
 
@@ -1212,7 +1212,7 @@ async function page(live, noSession) {
     OSTATS = was.o; delete B._owner;
     // fees 40 + shop 350 = 390; supplier 120; card (0.8+0.5)+(7+0.5)=8.8; Claude 3 → profit 258.2
     const r = { rev: c.rev, supply: c.supply, card: Math.round(c.card * 100) / 100, claude: c.claude, profit: Math.round(c.profit * 100) / 100, trip: Math.round(t.profit * 100) / 100,
-      tiles: /Revenue/.test(html) && /Bayside Hackers/.test(html), weekend: /Bowral/.test(open) && /8 paying/.test(open), sup: /example\.com\/caps/.test(sup) && /\$23\.00 a sale/.test(sup) };
+      tiles: /Revenue/.test(html) && /Bayside Hackers/.test(html), weekend: /Bowral/.test(open) && /8 paying/.test(open), sup: /example\.com\/caps/.test(sup) && /A\$23\.00 a sale/.test(sup) };
     return r.rev === 390 && r.supply === 120 && r.card === 8.8 && r.claude === 3 && r.profit === 258.2 && r.trip === 258.2 && r.tiles && r.weekend && r.sup ? true : JSON.stringify(r);
   }), 'Owner analytics: revenue, costs and profit by comp and weekend');
   ok(await pg.evaluate(() => typeof ownBack === 'function' && /Back to Me/.test(ownBack('sec', '')) && !OWNER_APP), 'Owner app: main app keeps Back to Me');
@@ -1258,9 +1258,9 @@ async function page(live, noSession) {
   await pg.evaluate(() => spendLoad(true));
   await pg.waitForFunction(() => SPEND && SPEND.spent === 3.42);
   const sc = await pg.evaluate(() => spendCard());
-  ok(/US\$3\.42 of US\$5\.00/.test(sc) && /17 uses/.test(sc) && /Weather roasts/.test(sc) && /mel@example\.com/.test(sc) && /October 2026/.test(sc) && /Claude Console/.test(sc), 'spending screen shows this month against the cap, by person, earlier months and a link to the official bill');
+  ok(/\(US\$3\.42\) of A\$[0-9.,]+ \(US\$5\.00\)/.test(sc) && /17 uses/.test(sc) && /Weather roasts/.test(sc) && /mel@example\.com/.test(sc) && /October 2026/.test(sc) && /Claude Console/.test(sc), 'spending screen shows this month against the cap, by person, earlier months and a link to the official bill');
   await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="cap" value="8">'; return FORMS.spendCap(new FormData(f), f); });
-  await pg.waitForFunction(() => /of US\$8\.00/.test(spendCard()));
+  await pg.waitForFunction(() => /\(US\$8\.00\)/.test(spendCard()));
   ok(await pg.evaluate(() => window.__cap === 8), 'owner can change the monthly cap in the app');
 
   // Owner sees join requests and can approve them
