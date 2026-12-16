@@ -135,13 +135,13 @@
       if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
     }
     overlay.innerHTML = '<div style="width:100%;max-width:380px;background:#fffdf7;border:1px solid #e3ddcd;border-radius:14px;padding:22px 18px;box-shadow:0 6px 24px rgba(0,0,0,.06)">' +
-      '<div style="text-align:center"><img src="logo.png" alt="" width="96" height="96" style="width:96px;height:96px;border-radius:14px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))"></div>' +
+      '<div style="text-align:center"><img src="' + (window.OWNER_APP ? 'owner/logo.png' : 'logo.png') + '" alt="" width="96" height="96" style="width:96px;height:96px;border-radius:14px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))"></div>' +
       '<h2 style="font-family:Fraunces,Georgia,serif;text-align:center;margin:6px 0 14px;font-size:24px">The Clubhouse</h2>' +
       html + '</div>';
     return overlay;
   }
   function hideOverlay() { if (overlay) { overlay.remove(); overlay = null; } }
-  var BTN = 'display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:0;background:#0f6b40;color:#fff;font-weight:600;font-size:16px';
+  var BTN = 'display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:0;background:' + (window.OWNER_APP ? '#1f4e8c' : '#0f6b40') + ';color:#fff;font-weight:600;font-size:16px';
   var BTN2 = 'display:block;width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #e3ddcd;background:#fff;color:#1d2420;font-size:15px';
   var INPUT = 'display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #e3ddcd;font-size:16px;background:#fff';
 

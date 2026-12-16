@@ -1216,6 +1216,10 @@ async function page(live, noSession) {
     return r.rev === 390 && r.supply === 120 && r.card === 8.8 && r.claude === 3 && r.profit === 258.2 && r.trip === 258.2 && r.tiles && r.weekend && r.sup ? true : JSON.stringify(r);
   }), 'Owner analytics: revenue, costs and profit by comp and weekend');
   ok(await pg.evaluate(() => { const t = UI.tab; UI.tab = 'owner'; normTab(); const ok = UI.tab === 'board' && !OWNER_APP && !/data-v="owner"/.test(meFoot()) && !/Open The Clubhouse|Back to Me/.test(VIEWS.owner()); UI.tab = t; return ok }), 'Owner app and main app are separate: no links between them');
+  ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
+    const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
+      sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Pro Shop: a product card per item (switch, pictures, colours, sizes, price, minimum, cost, supplier), with Orders and Settings separate');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

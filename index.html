@@ -197,7 +197,7 @@ tr:last-child td{border-bottom:0}
 .empty .big{font-size:40px}
 label.f{display:block;margin:0 0 10px}
 label.f span{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
-input[type=text],input[type=email],input[type=search],input[type=tel],input[type=number],input[type=date],input[type=time],select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
+input[type=text],input[type=email],input[type=search],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline-offset:-1px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
@@ -5688,10 +5688,50 @@ function ownerMockups(){const o=MS_OVR;MS_OVR='club';try{
     ${row('🍺 Stubby holder',cell(merchSvg('stubby',c),'Front'),cell(merchSvg('stubbyback',c),'Back'))}
     ${row('🏆 Champion\'s jug and 🧥 green jacket',cell(merchSvg('jug'),'Jug'),cell(merchSvg('jacket'),'Jacket'))}</div>`}finally{MS_OVR=o}}
 ACT.mockCol=(el)=>{UI.mockCol=el.dataset.v;render()};
+/* Owner › Pro Shop: Products (one card per item, like an online shop), Orders and Settings */
+const OWN_ITEM_INFO={cap:['A structured cap: comp logo embroidered on the front, The Clubhouse logo on the back and the web address on the strap.','One size, adjustable strap'],
+  shirt:['A premium performance golf polo: comp logo on the chest, The Clubhouse logo on the other side and the web address on the back of the collar.',MERCH_SIZES.join(', ')],
+  stubby:['A neoprene stubby holder: comp logo on the front, The Clubhouse logo and web address on the back.','One size'],
+  jug:['A gold champion\'s jug for the winner of each trip, engraved with the comp logo.','One size'],
+  jacket:['A green jacket for the trip champion, with the comp logo on the chest.',MERCH_SIZES.join(', ')]};
+function ownerShopHtml(){const o=MS_OVR;MS_OVR='club';try{
+  const tabs=[['items','🛍️ Products'],['orders','📦 Orders'],['set','⚙️ Settings']];const v=tabs.some(([k])=>k===UI.ownShop)?UI.ownShop:'items';
+  let h=`<div class="chips" style="margin:0 0 12px">${tabs.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="ownShop" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if(v==='orders'){const t=merchTrip();const a=privOf(COMP).deliver||(t&&((privOf(COMP).shop||{})[t.id]||{}).address);
+    return h+shopOwnerOrders()+`<div class="card"><h3 style="margin:0 0 4px">📦 Delivery for ${esc(compName(COMP))}</h3><p class="small" style="margin:0">${merchDeliver()?`Delivered to <b>${esc(pname(merchDeliver()))}</b>`:'No one chosen yet'}${a?`<br>${esc(a)}`:'<br><span class="muted">No address yet. Stripe asks for it when the trip manager pays The Clubhouse (Apple Pay fills it in).</span>'}</p></div>`}
+  if(v==='set')return h+`<div class="card"><h3 style="margin:0 0 4px">📅 Orders close</h3><label class="f"><span>Clubhouse orders close</span><select data-change="merchOwnerWeeks">${[1,2,3,4,5,6,8,10,12].map(w=>`<option value="${w}" ${clubWeeks()===w?'selected':''}>${w} week${w>1?'s':''} before the trip starts</option>`).join('')}</select></label><p class="tiny muted" style="margin:-4px 0 0">The same for every trip, worked out from each trip's start date.${(()=>{const t=merchTrip();const d=merchCloseDate();return t&&d?` For ${esc(t.name)} that's <b>${esc(fmtDate(d))}</b>.`:''})()}</p></div>
+    <div class="card"><h3 style="margin:0 0 4px">How it works</h3><p class="small muted" style="margin:0">Switch an item on in Products to make The Clubhouse version available. Each comp's trip manager then picks The Clubhouse, DIY or Not available for it, and trip managers and admins get an alert when you switch one on. Prices are the same in every comp.</p></div>`;
+  const P=ownCfg().products||{};const sw=merchSw();
+  const dot=hx=>`<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${esc(hx)};border:1px solid #999;vertical-align:-2px"></span>`;
+  return h+MERCH_ITEMS.map(([k,em,nm])=>{const name=nm[0].toUpperCase()+nm.slice(1);const on=!!sw[k];const x=P[k]||{};const pr=merchPrice(k);const info=OWN_ITEM_INFO[k]||['',''];
+    const cols=MERCH_COLOURS0[k]?[...MERCH_COLOURS0[k],...ownColours(k)]:null;const prev=UI.mockColK||{};const c=cols?((cols.find(x=>x[1]===prev[k])||cols[0])[1]):null;
+    const back=k==='cap'?'capback':k==='shirt'?'shirtback':k==='stubby'?'stubbyback':null;
+    const cell=(svg,l)=>`<div style="text-align:center;min-width:0"><div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px">${svg}</div><div class="tiny muted" style="margin-top:4px">${l}</div></div>`;
+    const min=k==='jug'||k==='jacket'?null:(clubMins()[k]??(cfg().merchMin||{})[k]);
+    return `<div class="card" style="padding-bottom:14px"><div class="spread" style="gap:8px;align-items:center"><h3 style="margin:0">${em} ${esc(name)}</h3><div class="chips tight" style="margin:0"><button type="button" class="chip ${on?'':'on'}" data-act="merchSw" data-k="${k}" data-v="0">Off</button><button type="button" class="chip ${on?'on':''}" data-act="merchSw" data-k="${k}" data-v="1">On</button></div></div>
+      <div class="tiny ${on?'':'muted'}" style="margin:2px 0 8px">${on?'✅ Available to trip managers':'Switched off: trip managers see Coming Soon!'}</div>
+      <div style="display:grid;grid-template-columns:${back?'1fr 1fr':'1fr'};gap:8px">${cell(merchSvg(k,c||undefined),back?'Front':'')}${back?cell(merchSvg(back,c),'Back'):''}</div>
+      <p class="small" style="margin:10px 0 4px">${esc(info[0])}</p>
+      <div class="tiny muted">Sizes: ${esc(info[1])}</div>
+      ${cols?`<div class="small" style="font-weight:700;margin:10px 0 4px">Colours</div><div class="row" style="gap:6px;flex-wrap:wrap">${cols.map(([n,hx])=>{const mine=ownColours(k).some(y=>y[0]===n);return `<button class="chip ${hx===c?'on':''}" data-act="mockColK" data-k="${k}" data-v="${esc(hx)}">${dot(hx)} ${esc(n)}</button>${mine?`<button class="chip" data-act="ownColDel" data-k="${k}" data-v="${esc(n)}" title="Remove ${esc(n)}" style="padding:4px 8px">✕</button>`:''}`}).join('')}</div>
+        <form data-form="ownColAdd" class="row" style="gap:8px;align-items:flex-end;margin-top:8px"><input type="hidden" name="item" value="${k}"><label class="f" style="flex:1;min-width:0;margin:0"><span>Add a colour</span><input type="text" name="name" maxlength="24" placeholder="e.g. Sky blue" required></label><input type="color" name="hex" value="#5b8fd1" aria-label="Colour" style="width:48px;height:42px;padding:2px;margin:0"><button class="btn sec" type="submit" style="margin:0">Add</button></form>`:''}
+      <form data-form="ownItem" style="margin-top:12px"><input type="hidden" name="k" value="${k}">
+        <div class="row" style="gap:8px"><label class="f" style="flex:1;margin:0"><span>Price A$</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${pr??''}"></label>${min!==null?`<label class="f" style="flex:1;margin:0"><span>Minimum</span><input name="min" type="number" min="0" step="1" inputmode="numeric" placeholder="none" value="${min||''}"></label>`:''}<label class="f" style="flex:1;margin:0"><span>Cost A$</span><input name="cost" type="number" min="0" step="0.01" inputmode="decimal" value="${x.cost!=null?esc(x.cost):''}"></label></div>
+        <label class="f" style="margin:8px 0 0"><span>Supplier website${x.link?` · <a href="${esc(x.link)}" target="_blank" rel="noopener">open ›</a>`:''}</span><input type="url" name="link" value="${esc(x.link||'')}" placeholder="https://…" inputmode="url" autocomplete="off"></label>
+        ${x.cost!=null&&pr!=null?`<div class="tiny muted" style="margin-top:6px">Margin ${audf(pr-Number(x.cost))} a sale before card fees.</div>`:''}
+        <button class="btn sec block" type="submit" style="margin-top:10px">Save ${esc(nm)}</button></form></div>`}).join('')}finally{MS_OVR=o}}
+ACT.ownShop=(el)=>{UI.ownShop=el.dataset.v;render()};
+ACT.mockColK=(el)=>{UI.mockColK={...(UI.mockColK||{}),[el.dataset.k]:el.dataset.v};render()};
+FORMS.ownItem=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can change this');const k=String(fd.get('k')||'');if(!MERCH_ITEMS.some(x=>x[0]===k))return;
+  const l=String(fd.get('link')||'').trim();if(l&&!/^https?:\/\/[^\s]+$/i.test(l))return toast('Websites need to start with https://');
+  const pv=num(fd.get('price'));const mv=Math.floor(num(fd.get('min'))||0);const cs=String(fd.get('cost')||'').trim();
+  const sw=merchSw();const prices={...(sw.prices||{})};const mins={...(sw.mins||{})};if(pv!=null)prices[k]=pv;else delete prices[k];if(mv>0)mins[k]=mv;else delete mins[k];
+  const C=billAll()._owner||{};const P={...(C.products||{})};const it={};if(l)it.link=l.slice(0,300);if(cs!==''&&Number.isFinite(Number(cs))&&Number(cs)>=0)it.cost=Math.round(Number(cs)*100)/100;if(Object.keys(it).length)P[k]=it;else delete P[k];
+  try{await merchSwPut({...sw,prices,mins});await billPut('_owner',{...C,products:P});toast('Saved');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.ownColAdd=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can add colours');const n=String(fd.get('name')||'').trim().slice(0,24);const h=String(fd.get('hex')||'').toLowerCase();if(!n||!/^#[0-9a-f]{6}$/.test(h))return toast('Give the colour a name');
   const it=fd.get('item');const ks=it==='all'?['cap','shirt','stubby']:['cap','shirt','stubby'].includes(it)?[it]:[];const sw=merchSw();const C={...(sw.colours||{})};
   ks.forEach(k=>{const base=MERCH_COLOURS0[k]||[];const cur=(C[k]||[]).filter(x=>x[0].toLowerCase()!==n.toLowerCase());if(!base.some(b=>b[0].toLowerCase()===n.toLowerCase()))cur.push([n,h]);C[k]=cur});
-  try{await merchSwPut({...sw,colours:C});UI.mockCol=h;toast(n+' added');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+  try{await merchSwPut({...sw,colours:C});UI.mockCol=h;UI.mockColK={...(UI.mockColK||{}),...Object.fromEntries(ks.map(k=>[k,h]))};toast(n+' added');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.ownColDel=(el)=>{if(!IS_OWNER)return;const k=el.dataset.k,n=el.dataset.v;askYes(`Remove ${n} from the ${k==='shirt'?'polo':k==='stubby'?'stubby holder':'cap'}? Anyone who's already picked it keeps it.`,async()=>{const sw=merchSw();const C={...(sw.colours||{})};C[k]=(C[k]||[]).filter(x=>x[0]!==n);await merchSwPut({...sw,colours:C});render()},'Remove')};
 VIEWS.owners=()=>{
   if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.${OWNER_APP?' Sign in with your owner account in The Clubhouse first.':''}</p>${OWNER_APP?'<button class="btn" data-act="ownSwitch">Sign in as an owner</button>':''}</div>`;
@@ -5700,7 +5740,7 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:stats-->'+ownerStatsHtml()+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerSuppliersHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),OWN_TABS.map(([k,ic,l])=>[k,ic+' '+l]),'ownView')};
+  return subBtns(h+'<!--G:stats-->'+ownerStatsHtml()+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerShopHtml()+'<!--G:settings-->'+ownerSettingsHtml(),OWN_TABS.map(([k,ic,l])=>[k,ic+' '+l]),'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};
