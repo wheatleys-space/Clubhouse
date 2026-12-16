@@ -658,7 +658,7 @@ async function page(live, noSession) {
                       { email: 'new@x.com', owner: false, added: '2026-11-01T00:00:00Z', last: null, name: 'New Golfer', groups: [] } ],
             spend: [ { month: '2026-11', group: '', cost: 1.5, calls: 3 }, { month: '2026-12', group: 'c_abc123_', cost: 0.25, calls: 1 }, { month: '2026-12', group: null, cost: 0.1, calls: 1 } ] };
     const menu = !/data-v="owner"/.test(meFoot()) && !VIEWS.settings().includes('👑 Owners') && /👑 Owner<\/h2>/.test(VIEWS.owner());
-    UI.ownView = 'people'; const ppl = VIEWS.owners();
+    UI.ownView = 'people'; UI.ownPpl = 'owners'; const ppl0 = VIEWS.owners(); UI.ownPpl = 'golfers'; const ppl = ppl0 + VIEWS.owners(); UI.ownPpl = null;
     UI.ownView = 'spend'; const sp = VIEWS.owners();
     IS_OWNER = false; const hidden = !/data-v="owner"/.test(meFoot());
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; COMPS = oc; UI.ownView = null;
@@ -691,7 +691,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const io = IS_OWNER, md = MODE, sb = window.ClubhouseSupabase, o = OWN, me = MY_EMAIL;
     IS_OWNER = true; MODE = 'live'; window.ClubhouseSupabase = window.ClubhouseSupabase || {}; ownAt = Date.now(); MY_EMAIL = 'dave@x.com';
     OWN = { people: [ { email: 'dave@x.com', owner: true, added: '2026-01-01', groups: [] }, { email: 'dm@x.com', owner: true, added: '2026-01-02', groups: [] }, { email: 'ian@x.com', owner: false, added: '2026-01-03', groups: [] } ], spend: [] };
-    UI.ownView = 'people'; const h = VIEWS.owners();
+    UI.ownView = 'people'; UI.ownPpl = 'owners'; const h0 = VIEWS.owners(); UI.ownPpl = 'golfers'; const h = h0 + VIEWS.owners(); UI.ownPpl = null;
     IS_OWNER = io; MODE = md; window.ClubhouseSupabase = sb; OWN = o; MY_EMAIL = me; UI.ownView = null;
     return h.includes('This is you') && /data-act="ownSet" data-v="dm@x.com" data-x="0"/.test(h) && /<option value="ian@x.com">/.test(h) && !/<option value="dm@x.com">/.test(h) && /data-act="ownRemove" data-v="ian@x.com"/.test(h) && !/data-v="dave@x.com" data-x/.test(h) && h.includes('data-form="ownAdd"'); }), 'Owners › People: make or remove owners (not yourself), remove people, add an owner');
 
@@ -863,7 +863,7 @@ async function page(live, noSession) {
     IS_OWNER = true; const own = ownerFeedbackHtml(); const ownCard = fbCard(t);
     window.billOf = () => ({ plan: 'paid', passes: {} }); IS_OWNER = false; const paid = fbCanGeneral() === (!TEST && fbAdmin());
     FEEDBACK = of; window.billOf = ob; IS_OWNER = io; t.status = os; t.end = oe;
-    return notYet === '' && /How did .* go\?/.test(card) && /data-act="fbSkip"/.test(card) && after === '' && /More banter/.test(own) && /4\.0 ⭐/.test(own) && ownCard === '' && paid; }), 'Feedback: asked after a finished weekend in free comps (not owners), Not now hides it, and owners read it all');
+    return notYet === '' && /How did .* go\?/.test(card) && /data-act="fbSkip"/.test(card) && after === '' && /More banter/.test(own) && /4\.0 ★/.test(own) && ownCard === '' && paid; }), 'Feedback: asked after a finished weekend in free comps (not owners), Not now hides it, and owners read it all');
 
   ok(await pg.evaluate(() => { const was = window.CLUBHOUSE_ME, io = IS_OWNER; IS_OWNER = false;
     window.CLUBHOUSE_ME = { main: false }; const locked = mainLocked() === (MODE === 'live') && (MODE !== 'live' || !myComps().includes('main')); const card = noCompHtml();
@@ -1220,6 +1220,11 @@ async function page(live, noSession) {
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Pro Shop: a product card per item (switch, pictures, colours, sizes, price, minimum, cost, supplier), with Orders and Settings separate');
+  ok(await pg.evaluate(() => { const B = billAll(); const was = { p: B._pricing, g: B._golfers }; B._pricing = { pp: 7, cap: 70 }; B._golfers = { ...(B._golfers || {}), free: ['main:' + Object.keys(S.players)[0]] };
+    const h = ownerChargesHtml(); const bo = billOf(); B._pricing = was.p; B._golfers = was.g;
+    const r = { price: /data-form="passPrice"/.test(h) && /value="7"/.test(h) && /value="70"/.test(h), toggles: /data-act="billPlanSet" data-k="main" data-v="paid"/.test(h), noPerCompPrice: !/data-form="billPlan"[^>]*>[\s\S]{0,200}name="pp"/.test(h),
+      free: /🎁 Free golfers/.test(h) && /Charge again/.test(h), billOf: bo.pp === 7 && bo.cap === 70 };
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Charges: one pass price for every paid comp, Free/Paid per comp, and a list of free golfers');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

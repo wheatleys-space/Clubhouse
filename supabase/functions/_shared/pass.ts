@@ -22,7 +22,9 @@ export type Quote = { pp: number; cap: number; amount: number; golfers: Golfer[]
 const keyOf = (collection: string) => { const m = /^c_([a-z0-9]{1,40})_members$/.exec(collection); return m ? m[1] : collection === "members" ? "main" : ""; };
 
 export async function passQuote(admin: Admin, prefix: string, key: string, tripId: string, t: Obj | null, bill: Obj | null): Promise<Quote> {
-  const pp = num(bill?.pp) ?? 5, cap = num(bill?.cap) ?? 60;
+  // One price for every paid comp (Owner app › Charges), falling back to the comp's own copy
+  const { data: pz } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", "_pricing").maybeSingle();
+  const pp = num(pz?.data?.pp) ?? num(bill?.pp) ?? 5, cap = num(pz?.data?.cap) ?? num(bill?.cap) ?? 60;
   const ids: string[] = (Array.isArray(t?.players) ? t!.players : []).map(String).filter((p: string) => ID.test(p));
   const { data: pl } = ids.length ? await admin.from("docs").select("id").eq("collection", prefix + "players").in("id", ids) : { data: [] };
   const pids: string[] = (pl || []).map((r: { id: string }) => r.id);
