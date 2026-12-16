@@ -5548,7 +5548,20 @@ FORMS.ownCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
   if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
-VIEWS.owner=()=>`<button class="btn ghost" data-act="tab" data-v="board" style="padding-left:0;margin-bottom:6px">‹ Me</button>`+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>');
+VIEWS.owner=()=>`<button class="btn sec sm" data-act="tab" data-v="board" style="margin-bottom:10px">‹ Back to Me</button>`+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+`<button class="btn sec block" data-act="tab" data-v="board" style="margin-top:14px">‹ Back to Me</button>`;
+/* Mockups of every Clubhouse item, front and back, in the colour picked here. */
+function ownerMockups(){const o=MS_OVR;MS_OVR='club';try{
+  const cols=[['Navy','#1f2d4d'],['Black','#1d1d1f'],['White','#f7f7f4'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['Stone','#cbbf9f'],['Red','#a3262a']];
+  const c=(cols.find(x=>x[1]===UI.mockCol)||cols[0])[1];
+  const cell=(svg,l)=>`<div style="text-align:center;min-width:0"><div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px">${svg}</div><div class="tiny muted" style="margin-top:4px">${l}</div></div>`;
+  const row=(name,a,b)=>`<div class="small" style="font-weight:700;margin:12px 0 6px">${name}</div><div style="display:grid;grid-template-columns:${b?'1fr 1fr':'1fr'};gap:8px">${a}${b||''}</div>`;
+  return `<div class="card"><h3 style="margin:0 0 4px">🖼️ Mockups</h3><p class="tiny muted" style="margin:0 0 8px">How The Clubhouse versions look, with ${esc(compName(COMP))}'s logo. Pick a colour for the cap, polo and stubby holder.</p>
+    <div class="chips" style="flex-wrap:wrap;margin:0 0 4px">${cols.map(([n,h])=>`<button class="chip ${h===c?'on':''}" data-act="mockCol" data-v="${h}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h};border:1px solid #999;vertical-align:-1px"></span> ${n}</button>`).join('')}</div>
+    ${row('🧢 Cap',cell(merchSvg('cap',c),'Front'),cell(merchSvg('capback',c),'Back'))}
+    ${row('👕 Golf polo',cell(merchSvg('shirt',c),'Front'),cell(merchSvg('shirtback',c),'Back'))}
+    ${row('🍺 Stubby holder',cell(merchSvg('stubby',c),'Front'),cell(merchSvg('stubbyback',c),'Back'))}
+    ${row('🏆 Champion\'s jug and 🧥 green jacket',cell(merchSvg('jug'),'Jug'),cell(merchSvg('jacket'),'Jacket'))}</div>`}finally{MS_OVR=o}}
+ACT.mockCol=(el)=>{UI.mockCol=el.dataset.v;render()};
 VIEWS.owners=()=>{
   if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.</p><button class="btn" data-act="tab" data-v="board">Back to Me</button></div>`;
   ownersLoad();
@@ -5556,7 +5569,7 @@ VIEWS.owners=()=>{
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['merch','👕 Pro Shop'],['settings','⚙️ Settings']],'ownView')};
+  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['merch','👕 Pro Shop'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};
