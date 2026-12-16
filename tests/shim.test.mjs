@@ -455,7 +455,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => !/Feb\/Mar trips|August trips/.test(profileBody('pa'))), 'player profiles no longer split averages into Feb/Mar and August trips');
   await pg.evaluate(() => spendLoad(true));
   await pg.waitForFunction(() => SPEND && SPEND.spent);
-  ok(await pg.evaluate(() => /Me › 👑 Owner/.test(spendCard()) && /data-v="owners"/.test(spendCard())), 'the spending card points to the Owner page for the alerts and balance');
+  ok(await pg.evaluate(() => /in the Owner app/.test(spendCard()) && !/data-v="owners"/.test(spendCard())), 'the spending card points to the Owner app for the alerts and balance');
   await pg.evaluate(() => { const f = document.createElement('form'); f.innerHTML = '<input name="step" value="1">'; return FORMS.spendAlert(new FormData(f), f); });
   await pg.waitForFunction(() => window.__alertStep === 1 && SPEND.alert_step === 1);
   await pg.evaluate(() => { shownOnce.clear(); alertQ.length = 0; return spendWatch(); });
@@ -657,7 +657,7 @@ async function page(live, noSession) {
     OWN = { people: [ { email: 'mel@x.com', owner: true, added: '2026-01-01T00:00:00Z', last: '2026-12-01T00:00:00Z', name: 'Mel W', groups: [{ prefix: '', player: 'p1', name: 'Mel W' }, { prefix: 'c_abc123_', player: 'p2', name: 'Melly' }] },
                       { email: 'new@x.com', owner: false, added: '2026-11-01T00:00:00Z', last: null, name: 'New Golfer', groups: [] } ],
             spend: [ { month: '2026-11', group: '', cost: 1.5, calls: 3 }, { month: '2026-12', group: 'c_abc123_', cost: 0.25, calls: 1 }, { month: '2026-12', group: null, cost: 0.1, calls: 1 } ] };
-    const menu = /data-v="owner"/.test(meFoot()) && !VIEWS.settings().includes('👑 Owners') && /👑 Owner<\/h2>/.test(VIEWS.owner());
+    const menu = !/data-v="owner"/.test(meFoot()) && !VIEWS.settings().includes('👑 Owners') && /👑 Owner<\/h2>/.test(VIEWS.owner());
     UI.ownView = 'people'; const ppl = VIEWS.owners();
     UI.ownView = 'spend'; const sp = VIEWS.owners();
     IS_OWNER = false; const hidden = !/data-v="owner"/.test(meFoot());
@@ -1003,7 +1003,7 @@ async function page(live, noSession) {
     const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
     const r = { moreClean: !/Start something new|data-act="invite"|data-act="testEnter"|data-act="retire"/.test(m) && /data-act="retire"/.test(b), meBtn: /data-act="compNew"/.test(b),
       invite: !can('logistics') || tripComplete(t) || (t.start && (daysUntil(t.start) ?? 99) < 7) || ra.some(a => a.go === 'invite'),
-      redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.tab === 'owner'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
+      redirect: (() => { const o = [UI.tab, UI.more, UI.setTab]; UI.tab = 'more'; UI.more = 'owners'; normTab(); const ok = UI.tab === 'board'; [UI.tab, UI.more, UI.setTab] = o; return ok })() };
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'More tidied: Owners in Settings, invite is a trip manager to-do, new comp and retire on the Me page');
   ok(await pg.evaluate(() => { const src = String(FORMS.tripFormat); const set = VIEWS.settings();
     const r = { save: /fd\.get\('done'\)\?'complete':'upcoming'/.test(src), noSelect: !/<select name="status">/.test(set) };
@@ -1215,7 +1215,7 @@ async function page(live, noSession) {
       tiles: /Revenue/.test(html) && /Bayside Hackers/.test(html), weekend: /Bowral/.test(open) && /8 paying/.test(open), sup: /example\.com\/caps/.test(sup) && /A\$23\.00 a sale/.test(sup) };
     return r.rev === 390 && r.supply === 120 && r.card === 8.8 && r.claude === 3 && r.profit === 258.2 && r.trip === 258.2 && r.tiles && r.weekend && r.sup ? true : JSON.stringify(r);
   }), 'Owner analytics: revenue, costs and profit by comp and weekend');
-  ok(await pg.evaluate(() => typeof ownBack === 'function' && /Back to Me/.test(ownBack('sec', '')) && !OWNER_APP), 'Owner app: main app keeps Back to Me');
+  ok(await pg.evaluate(() => { const t = UI.tab; UI.tab = 'owner'; normTab(); const ok = UI.tab === 'board' && !OWNER_APP && !/data-v="owner"/.test(meFoot()) && !/Open The Clubhouse|Back to Me/.test(VIEWS.owner()); UI.tab = t; return ok }), 'Owner app and main app are separate: no links between them');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

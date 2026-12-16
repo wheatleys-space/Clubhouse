@@ -1482,9 +1482,7 @@ function lineChart(series,opt={}){
 const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['hall','🏅','Hall'],['chat','💬','19th Hole'],['merch','👕','Pro Shop'],['more','⚙️','Settings']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
 const OWNER_APP=!!window.OWNER_APP;if(OWNER_APP)document.documentElement.classList.add('ownerapp');
-/* Back to the main app: in the standalone Owner app (theclubhousegolfweekend.com/owner) that's a link to the main address */
-const ownBack=(cls,st,txt)=>OWNER_APP?`<a class="btn ${cls}" href="../" style="${st};text-decoration:none">${txt?txt:'Open The Clubhouse ›'}</a>`:`<button class="btn ${cls}" data-act="tab" data-v="board" style="${st}">${txt?txt:'‹ Back to Me'}</button>`;
-function normTab(){if(OWNER_APP)UI.tab='owner';if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
+function normTab(){if(OWNER_APP)UI.tab='owner';else if(UI.tab==='owner'||(UI.tab==='more'&&(UI.more==='owners'||UI.setTab==='owners'))){UI.tab='board';UI.more=null;UI.setTab=null}if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -2863,7 +2861,7 @@ function meFoot(){const fb=fbCanGeneral()?`<div class="card flush list menu"><di
   <div class="card" style="margin-top:8px;padding:12px 14px"><div class="small" style="font-weight:700">🔗 The Clubhouse web address</div>
     <div class="row" style="gap:8px;margin-top:8px;align-items:center"><div class="grow" style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-weight:600;font-size:clamp(12px,3.7vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;user-select:all">${SITE_URL.replace(/^https:\/\//,'')}</div><button class="btn sm" data-act="copyTxt" data-v="${SITE_URL}">📋 Copy</button></div>
     ${isHomeScreen()?'<div class="tiny muted" style="margin-top:8px">✅ You\'re using the Home Screen app.</div>':'<button class="btn sec block" style="margin-top:8px" data-act="homeScreen">📲 Add to your Home Screen</button>'}</div>
-  ${ownersOn()?`<a href="#" class="card" data-act="tab" data-v="owner" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-top:8px;padding:12px 14px"><span style="font-size:24px">👑</span><div class="grow"><div class="small" style="font-weight:700">Owner</div><div class="tiny muted">Charges, free golfers, Pro Shop, people, spending and feedback</div></div><span class="muted">›</span></a>`:''}
+
   ${TEST?'<button class="btn block" data-act="testTools" style="margin-top:8px;background:#ffcc00;color:#1a1a1a">🧪 Test tools</button>':(isAdmin()&&MODE==='live'?'<button class="btn block" data-act="testEnter" style="margin-top:8px;background:#5b2a86;border-color:#5b2a86;color:#fff">🧪 Switch to Test mode</button>':'')}`}
 function meHideBar(k,label,link){const hid=!!lsGet('clubhouse-hide-'+k,false);return `<div class="sec-title spread" style="display:flex;align-items:center"><span>${label}</span><span style="text-transform:none;letter-spacing:0;font-weight:600">${!hid&&link?`<a href="#" data-act="goMore" data-v="${link}" class="small" style="margin-right:12px">See all ›</a>`:''}<a href="#" data-act="meHide" data-v="${k}" class="small muted">${hid?'Show':'Hide'}</a></span></div>`}
 function meWxCard(t){const hid=!!lsGet('clubhouse-hide-wx',false);let h=meHideBar('wx','Weather','weather');if(hid)return h;const w=wxCard(t,true);
@@ -5393,7 +5391,7 @@ function spendCard(){if(!accessOn())return '';spendLoad();
   const ms=(SPEND.months||[]).filter(m=>m.month!==SPEND.month);
   if(ms.length)h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 4px">Earlier months</div>`+ms.map(m=>`<div class="spread small" style="padding:3px 0"><span>${esc(new Date(m.month+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long',year:'numeric'}))}</span><span class="muted">${m.calls} · ${usd(m.cost)}</span></div>`).join('');
   h+=`<form data-form="spendCap" class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-end"><label class="f" style="flex:1;min-width:140px;margin:0"><span>Monthly cap (US$)</span><input type="number" name="cap" min="0" max="200" step="1" value="${cap}" inputmode="decimal"></label><button class="btn sec" type="submit">Save cap</button></form>
-    <p class="tiny muted" style="margin:6px 0 0">Spending alerts and the Claude balance are in <a href="#" data-act="goMore" data-v="owners">Me › 👑 Owner</a>.</p>
+    <p class="tiny muted" style="margin:6px 0 0">Spending alerts and the Claude balance are in the Owner app (theclubhousegolfweekend.com/owner).</p>
     <p class="tiny muted" style="margin:8px 0 0">These are the Clubhouse's own figures. Anthropic's bill is the official one: <a href="https://platform.claude.com" target="_blank" rel="noopener">check it in the Claude Console</a>. Keep the cap at or below the credit you've loaded.</p></div>`;
   return h}
 FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(v)||v<0||v>200)return toast('Choose an amount between 0 and 200');
@@ -5401,7 +5399,7 @@ FORMS.spendAlert=async(fd)=>{const v=Number(fd.get('step'));if(!Number.isFinite(
 /* Owners: a pop-up when this month's Claude spending passes another step, checked every 10 minutes while the app is open. */
 async function spendWatch(){if(!accessOn())return;await spendLoad(true);if(!SPEND)return;const step=SPEND.alert_step!=null?Number(SPEND.alert_step):5;if(!(step>0))return;
   const lvl=Math.floor((Number(SPEND.spent)||0)/step);const key='clubhouse-spend-'+SPEND.month+'-'+step;const seen=Number(lsGet(key,0))||0;
-  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in Me › 👑 Owner.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
+  if(lvl>seen){lsSet(key,lvl);if(seen>0||lvl>0){alertQ.push({em:'💳',msg:`Claude spending has passed ${usd(lvl*step)} this month: ${usd(Number(SPEND.spent)||0)}${SPEND.cap!=null?' of the '+usd(Number(SPEND.cap))+' cap':''}. Details in the Owner app.`,rd:{name:'Claude spending'},key:'spend_'+SPEND.month+'_'+step+'_'+lvl});pumpAlerts()}}}
 /* ---------- Owners area (More › Owners, app owners only) ----------
    Who has joined the app, which groups (comps) each person is linked to, and Claude spending by group.
    Needs step 19 in Supabase. */
@@ -5587,7 +5585,7 @@ FORMS.ownCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
   if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
-VIEWS.owner=()=>ownBack('sec sm','margin-bottom:10px')+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>',OWNER_APP?'':'<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+ownBack('sec block','margin-top:14px')+(OWNER_APP?'':`<p class="tiny muted" style="text-align:center;margin:10px 0 0">Tip: open <b>theclubhousegolfweekend.com/owner</b> and add it to your Home Screen for a separate Owner app.</p>`);
+VIEWS.owner=()=>VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>',OWNER_APP?'':'<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>');
 /* ---------- Owner analytics ----------
    Revenue (trip pass fees and Clubhouse Pro Shop orders), costs (Claude, supplier costs and card fees)
    and profit, by comp and weekend. The figures come from the `owner` server function in one go, so it
@@ -5696,7 +5694,7 @@ FORMS.ownColAdd=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can ad
   try{await merchSwPut({...sw,colours:C});UI.mockCol=h;toast(n+' added');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.ownColDel=(el)=>{if(!IS_OWNER)return;const k=el.dataset.k,n=el.dataset.v;askYes(`Remove ${n} from the ${k==='shirt'?'polo':k==='stubby'?'stubby holder':'cap'}? Anyone who's already picked it keeps it.`,async()=>{const sw=merchSw();const C={...(sw.colours||{})};C[k]=(C[k]||[]).filter(x=>x[0]!==n);await merchSwPut({...sw,colours:C});render()},'Remove')};
 VIEWS.owners=()=>{
-  if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.${OWNER_APP?' Sign in with your owner account in The Clubhouse first.':''}</p>${ownBack('','',OWNER_APP?'Open The Clubhouse ›':'Back to Me')}</div>`;
+  if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.${OWNER_APP?' Sign in with your owner account in The Clubhouse first.':''}</p>${OWNER_APP?'<button class="btn" data-act="ownSwitch">Sign in as an owner</button>':''}</div>`;
   ownersLoad();
   let h=back()+`<h2 style="margin-bottom:10px">👑 Owners</h2>`;
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
