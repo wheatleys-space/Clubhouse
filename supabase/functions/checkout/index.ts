@@ -119,7 +119,7 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   const cd = String(sw?.closeDate || "");
   if (/^\d{4}-\d{2}-\d{2}$/.test(cd) && Date.now() > new Date(cd + "T23:59:59+10:00").getTime()) return reply(409, { code: "closed" });
   void t;
-  const pr = Number(cfg?.merchPrices?.[item]);
+  const pr = Number(sw?.prices?.[item] ?? cfg?.merchPrices?.[item]);
   const amount = Number.isFinite(pr) && pr >= 0 ? pr : MERCH_PRICE[item];
   if (!(amount >= 0.5)) return reply(409, { code: "too_small" });
   const mode = st?.mode?.[item] || (st?.colour?.[item] ? "tm" : "golfer");

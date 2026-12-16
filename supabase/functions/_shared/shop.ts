@@ -37,12 +37,12 @@ export async function shopOrder(admin: any, prefix: string) {
   const closed = !!closeDate && today > closeDate;
   // deno-lint-ignore no-explicit-any
   const orders = (rows || []).filter((r: any) => !String(r.id).startsWith("_") && !String(r.id).startsWith("tm_") && r.data?.pid && (closed || players.has(String(r.data.pid)))).map((r: any) => r.data);
-  const mins = cfg?.merchMin || {};
+  const mins = { ...(cfg?.merchMin || {}), ...(sw?.mins || {}) };
   const short: string[] = [];
   const lines: ShopLine[] = [];
   for (const k of ITEMS) {
     if (shopSrc(k, sw, tm) !== "club") continue;
-    const p = Number(cfg?.merchPrices?.[k]);
+    const p = Number(sw?.prices?.[k] ?? cfg?.merchPrices?.[k]);
     const price = Number.isFinite(p) && p >= 0 ? p : SHOP_PRICE[k];
     const detail: Record<string, number> = {};
     let n = 0;
