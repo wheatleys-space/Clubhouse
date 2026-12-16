@@ -13,6 +13,7 @@ import { claim, ownerUids, sendTo } from "../_shared/push.ts";
 import { verifyStripe, planOf } from "../_shared/stripe.ts";
 import { shopOrder } from "../_shared/shop.ts";
 import { markUsed, passQuote, passSplit } from "../_shared/pass.ts";
+import { privPut } from "../_shared/private.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
@@ -48,11 +49,12 @@ Deno.serve(async (req) => {
   const players: string[] = Array.isArray(t?.players) ? t.players.map(String) : [];
   const paidBy = mem?.playerId && players.includes(String(mem.playerId)) ? String(mem.playerId) : "";
   const q = await passQuote(admin, prefix, key, trip, t, bill);
-  const pass = { amount, paidBy, ts: Date.now(), method: "card", session: String(s.id || ""), by: uid || null, email: String(s.customer_details?.email || s.customer_email || "").slice(0, 120) || null, ...passSplit(q) };
+  const pass = { amount, paidBy, ts: Date.now(), method: "card", session: String(s.id || ""), by: uid || null, ...passSplit(q) };
   const data = { ...cur, plan: planOf(key, bill, comp), passes: { ...(cur.passes || {}), [trip]: pass } };
   const { error } = await admin.from("docs").upsert({ collection: "billing", id: key, data, updated_at: new Date().toISOString() });
   if (error) { console.error("billing", error.message); return reply(500, { code: "save" }); }
   try { await markUsed(admin, key, trip, q); } catch (e) { console.error("used", (e as Error).message); }
+  try { await privPut(admin, key, "passes", trip, { email: String(s.customer_details?.email || s.customer_email || "").slice(0, 120) }); } catch (e) { console.error("private", (e as Error).message); }
 
   // Tell the payer and the owners (once).
   try {
@@ -79,15 +81,13 @@ async function merchPaid(s: any, m: any) {
   const a = ship.address || {};
   const address = [ship.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country].filter(Boolean).map((x: unknown) => String(x).slice(0, 80)).join(", ");
   const amount = Math.round(Number(s.amount_total || 0)) / 100;
-  const paid = { amount, session: String(s.id || ""), ts: Date.now(), method: "card", address: address || null, email: String(s.customer_details?.email || "").slice(0, 120) || null };
+  const paid = { amount, session: String(s.id || ""), ts: Date.now(), method: "card" };
   const data = { ...cur, pid, items: { ...(cur.items || {}), [item]: { ...it, paid } }, ts: Date.now() };
   const { error } = await admin.from("docs").upsert({ collection: prefix + "merch", id: pid, data, updated_at: new Date().toISOString() });
   if (error) { console.error("merch", error.message); return reply(500, { code: "save" }); }
   // The person everything is delivered to: keep their address for the merch manager and the owner.
   if (m.deliver === "1" && address) {
-    const { data: sr } = await admin.from("docs").select("data").eq("collection", prefix + "merch").eq("id", "_settings").maybeSingle();
-    const st = sr?.data || {};
-    if (!st.deliverAddr) await admin.from("docs").upsert({ collection: prefix + "merch", id: "_settings", data: { ...st, deliverAddr: address, ts: Date.now() }, updated_at: new Date().toISOString() });
+    try { await privPut(admin, prefix ? prefix.slice(2, -1) : "main", "deliver", "", address); } catch (e) { console.error("private", (e as Error).message); }
   }
   try {
     if (await claim(admin, `stripe:${s.id}`)) {
@@ -125,12 +125,11 @@ async function shopPaid(s: any, m: any) {
   const rec = topup ? {
     ...prev, amount: Math.round(((Number(prev.amount) || 0) + amount) * 100) / 100, session: String(s.id || ""),
     sessions: [...(prev.sessions || [prev.session]).filter(Boolean), String(s.id || "")].slice(-20),
-    address: address || prev.address || null, lines, total: o.total, updatedAt: Date.now(),
+    lines, total: o.total, updatedAt: Date.now(),
     log: [...(prev.log || []), { status: "topup", ts: Date.now(), amount }],
   } : {
     status: "paid", paidAt: Date.now(), amount, total: o.total, session: String(s.id || ""), uid: uid || null, pid: pid || null,
-    payer: String(player?.name || "").slice(0, 80) || null, email: String(s.customer_details?.email || "").slice(0, 120) || null,
-    address: address || null, phone: String(s.customer_details?.phone || "").slice(0, 40) || null,
+    payer: String(player?.name || "").slice(0, 80) || null,
     compName, tripName, tripStart: String(o.trip?.start || "") || null,
     lines,
     log: [{ status: "paid", ts: Date.now() }],
@@ -138,6 +137,7 @@ async function shopPaid(s: any, m: any) {
   const data = { ...cur, plan: planOf(key, bill, comp), shop: { ...(cur.shop || {}), [trip]: rec } };
   const { error } = await admin.from("docs").upsert({ collection: "billing", id: key, data, updated_at: new Date().toISOString() });
   if (error) { console.error("shop", error.message); return reply(500, { code: "save" }); }
+  try { await privPut(admin, key, "shop", trip, { email: String(s.customer_details?.email || "").slice(0, 120), address, phone: String(s.customer_details?.phone || "").slice(0, 40) }); } catch (e) { console.error("private", (e as Error).message); }
   try {
     if (await claim(admin, `stripe:${s.id}`)) {
       const what = rec.lines.map((l) => `${l.n} × ${l.name.toLowerCase()}`).join(", ");

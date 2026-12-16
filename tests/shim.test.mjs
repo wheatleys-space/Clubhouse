@@ -1170,6 +1170,22 @@ async function page(live, noSession) {
     const src = FORMS.newtrip.toString().includes('tm:UI.me');
     UI.me = was; return foot && runs && back && src || { foot, runs, back, src };
   }), 'Trips: anyone can start a new weekend and becomes its trip manager; each trip has its own');
+  ok(await pg.evaluate(async () => {
+    const io = IS_OWNER; const keep = JSON.stringify(billLocal());
+    IS_OWNER = true; await merchSwPut({ cap: true, shirt: false, closeWeeks: 5, secretNote: 'x' });
+    const copy = (billAll()[COMP] || {}).merchOn || {};
+    const copied = copy.cap === true && copy.closeWeeks === 5 && !('secretNote' in copy);
+    // someone who isn't an owner can't read billing/_merch, only their comp's copy
+    const a = billLocal(); delete a._merch; localStorage.setItem('clubhouse-billing', JSON.stringify(a));
+    IS_OWNER = false; const seen = merchSw().cap === true && clubWeeks() === 5;
+    // owner order list reads the address from the private record
+    IS_OWNER = true; const b = billLocal(); b[COMP] = { ...(b[COMP] || {}), shop: { tx: { paidAt: Date.now(), amount: 10, lines: [] } } }; b._private = { [COMP]: { shop: { tx: { address: '1 Test St', email: 'p@example.com' } } } };
+    localStorage.setItem('clubhouse-billing', JSON.stringify(b));
+    const orders = shopOwnerOrders(); const shows = /1 Test St/.test(orders) && /p@example\.com/.test(orders);
+    const noForm = !/data-form="merchDeliverAddr"/.test(merchSetupHtml());
+    localStorage.setItem('clubhouse-billing', keep); IS_OWNER = io;
+    return copied && seen && shows && noForm || { copied, seen, shows, noForm };
+  }), 'Billing privacy: Pro Shop switches are copied for trip managers; addresses and emails come from the owner-only record');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

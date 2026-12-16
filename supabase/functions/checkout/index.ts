@@ -12,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { formEncode, planOf } from "../_shared/stripe.ts";
 import { markUsed, passQuote, passSplit } from "../_shared/pass.ts";
+import { privGet } from "../_shared/private.ts";
 import { shopOrder } from "../_shared/shop.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
@@ -130,7 +131,7 @@ async function merchCheckout(admin: any, get: (c: string, id: string) => Promise
   // out on the trip. When that person pays, Stripe collects their delivery address (Apple Pay fills it in).
   const roles = cfg?.roles || {};
   const deliverTo = String(st?.deliverTo || (roles.logistics || [])[0] || "");
-  const ship = pid === deliverTo && !st?.deliverAddr;
+  const ship = pid === deliverTo && !(await privGet(admin, key)).deliver;
   const meta = { kind: "merch", prefix, item, pid, uid, amount: amount.toFixed(2), deliver: ship ? "1" : "" };
   const params = {
     mode: "payment",
@@ -185,7 +186,7 @@ async function shopCheckout(admin: any, get: (c: string, id: string) => Promise<
     cancel_url: `${APP}?merch=cancel`,
     client_reference_id: uid,
     customer_email: email || undefined,
-    ...(paid && prev?.address ? {} : { shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } } }),
+    ...(paid && ((await privGet(admin, key)).shop?.[o.tripId]?.address || prev?.address) ? {} : { shipping_address_collection: { allowed_countries: { 0: "AU", 1: "NZ" } } }),
     line_items,
     metadata: meta,
     payment_intent_data: { description: `Clubhouse Pro Shop order: ${tname}`, metadata: meta },
