@@ -10,7 +10,8 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { adminClient, CORS, reply } from "../_shared/server.ts";
-import { formEncode, passAmount, planOf } from "../_shared/stripe.ts";
+import { formEncode, planOf } from "../_shared/stripe.ts";
+import { markUsed, passQuote, passSplit } from "../_shared/pass.ts";
 import { shopOrder } from "../_shared/shop.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
@@ -24,12 +25,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return reply(405, { code: "method" });
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
-  if (!stripeKey) return reply(503, { code: "not_set_up" });
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const anon = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "";
   if (!token || !anon) return reply(401, { code: "signin" });
 
-  let body: { prefix?: string; trip?: string; merch?: string; shop?: boolean; shopSync?: boolean } = {};
+  let body: { prefix?: string; trip?: string; merch?: string; shop?: boolean; shopSync?: boolean; quote?: boolean } = {};
   try { body = await req.json(); } catch { /* bad body */ }
   const prefix = String(body.prefix || ""), trip = String(body.trip || "");
   const merch = String(body.merch || "");
@@ -47,18 +47,30 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
   const get = async (collection: string, id: string) => (await admin.from("docs").select("data").eq("collection", collection).eq("id", id).maybeSingle()).data?.data || null;
+  if (!body.quote && !stripeKey) return reply(503, { code: "not_set_up" });
   if (merch) return await merchCheckout(admin, get, stripeKey, prefix, key, merch, uid, email);
   if (body.shopSync) return await shopSync(admin, get, prefix, key);
   if (body.shop) return await shopCheckout(admin, get, stripeKey, prefix, key, uid, email, own.data === true);
   const [t, bill, comp] = await Promise.all([get(prefix + "trips", trip), get("billing", key), key === "main" ? null : get("comps", key)]);
   if (!t || t.imported || t.virtual) return reply(404, { code: "no_trip" });
-  if (planOf(key, bill, comp) !== "paid") return reply(409, { code: "free_plan" });
+  if (planOf(key, bill, comp) !== "paid") return reply(body.quote ? 200 : 409, { code: "free_plan" });
+  const q = await passQuote(admin, prefix, key, trip, t, bill);
+  if (body.quote) {
+    // Everyone's free (first trips, or made free by the owner): settle it once the trip's close, so their
+    // free trips are used and nothing locks.
+    const days = t.start ? (Date.parse(t.start + "T00:00:00+10:00") - Date.now()) / 864e5 : 99;
+    if (q.amount === 0 && q.golfers.length && !bill?.passes?.[trip] && days <= 7) {
+      const cur = (await get("billing", key)) || {};
+      if (!cur.passes?.[trip]) {
+        await admin.from("docs").upsert({ collection: "billing", id: key, data: { ...cur, plan: planOf(key, cur, comp), passes: { ...(cur.passes || {}), [trip]: { amount: 0, paidBy: "", ts: Date.now(), method: "free", ...passSplit(q) } } }, updated_at: new Date().toISOString() });
+        await markUsed(admin, key, trip, q);
+      }
+    }
+    return reply(200, { pp: q.pp, cap: q.cap, amount: q.amount, paying: q.paying, golfers: q.golfers.map((x) => ({ pid: x.pid, free: x.free })) });
+  }
   if (bill?.passes?.[trip]) return reply(409, { code: "already_paid" });
-
-  const ids: string[] = (Array.isArray(t.players) ? t.players : []).map(String).filter((p: string) => TRIP.test(p));
-  const { data: pl } = ids.length ? await admin.from("docs").select("id").eq("collection", prefix + "players").in("id", ids) : { data: [] };
-  const golfers = (pl || []).length;
-  const amount = passAmount(bill, golfers);
+  const golfers = q.paying.length;
+  const amount = q.amount;
   if (!(amount >= 0.5)) return reply(409, { code: "too_small" });
   const cents = Math.round(amount * 100);
   const tname = String(t.name || "Trip").slice(0, 80);
@@ -71,7 +83,7 @@ Deno.serve(async (req) => {
     cancel_url: `${APP}?pass=cancel`,
     client_reference_id: uid,
     customer_email: email || undefined,
-    line_items: { 0: { quantity: 1, price_data: { currency: "aud", unit_amount: cents, product_data: { name: `Clubhouse trip pass: ${tname}`, description: `${golfers} golfer${golfers === 1 ? "" : "s"}${compName ? ` · ${compName}` : ""}` } } } },
+    line_items: { 0: { quantity: 1, price_data: { currency: "aud", unit_amount: cents, product_data: { name: `Clubhouse trip pass: ${tname}`, description: `${golfers} paying golfer${golfers === 1 ? "" : "s"}${q.golfers.length > golfers ? ` (${q.golfers.length - golfers} free)` : ""}${compName ? ` · ${compName}` : ""}` } } } },
     metadata: meta,
     payment_intent_data: { description: `Clubhouse trip pass: ${tname}`, metadata: meta },
   };

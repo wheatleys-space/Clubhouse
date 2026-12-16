@@ -12,6 +12,7 @@ import { adminClient, reply } from "../_shared/server.ts";
 import { claim, ownerUids, sendTo } from "../_shared/push.ts";
 import { verifyStripe, planOf } from "../_shared/stripe.ts";
 import { shopOrder } from "../_shared/shop.ts";
+import { markUsed, passQuote, passSplit } from "../_shared/pass.ts";
 
 const APP = "https://theclubhousegolfweekend.com/";
 const PREFIX = /^(c_[a-z0-9]{1,40}_)?$/;
@@ -46,10 +47,12 @@ Deno.serve(async (req) => {
   // Whoever paid is the expense's payer, if they're linked to a golfer on this trip.
   const players: string[] = Array.isArray(t?.players) ? t.players.map(String) : [];
   const paidBy = mem?.playerId && players.includes(String(mem.playerId)) ? String(mem.playerId) : "";
-  const pass = { amount, paidBy, ts: Date.now(), method: "card", session: String(s.id || ""), by: uid || null, email: String(s.customer_details?.email || s.customer_email || "").slice(0, 120) || null };
+  const q = await passQuote(admin, prefix, key, trip, t, bill);
+  const pass = { amount, paidBy, ts: Date.now(), method: "card", session: String(s.id || ""), by: uid || null, email: String(s.customer_details?.email || s.customer_email || "").slice(0, 120) || null, ...passSplit(q) };
   const data = { ...cur, plan: planOf(key, bill, comp), passes: { ...(cur.passes || {}), [trip]: pass } };
   const { error } = await admin.from("docs").upsert({ collection: "billing", id: key, data, updated_at: new Date().toISOString() });
   if (error) { console.error("billing", error.message); return reply(500, { code: "save" }); }
+  try { await markUsed(admin, key, trip, q); } catch (e) { console.error("used", (e as Error).message); }
 
   // Tell the payer and the owners (once).
   try {

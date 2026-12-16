@@ -832,11 +832,13 @@ async function page(live, noSession) {
     const amt = passAmount(t); const card = passCard(t); const ban = passBanner(t);
     t.passClaim = { ts: 1, amount: amt }; const cl = [passState(t), passLocked(t)];
     B = { ...B, passes: { [t.id]: { amount: amt, paidBy: tripPlayers(t)[0] } } }; const pd = [passState(t), passLocked(t)];
-    B = { ...B, passes: {} }; window.firstTripId = () => t.id; const ff = passState(t);
+    B = { ...B, passes: {} }; const ps0 = tripPlayers(t); PASSQ[t.id] = { at: Date.now(), data: { amount: 0, golfers: ps0.map(p => ({ pid: p, free: 'first' })), paying: [] } }; const ff = passState(t);
+    PASSQ[t.id] = { at: Date.now(), data: { amount: 10, golfers: ps0.map((p, i) => ({ pid: p, free: i < 2 ? '' : 'first' })), paying: ps0.slice(0, 2) } }; const part = [passState(t), passAmount(t), /Free this time/.test(passCard(t)), /× 2 paying/.test(passCard(t))]; delete PASSQ[t.id];
+    const notes = /first weekend is free/.test(document.createElement('div').innerHTML = priceNote()) ;
     IS_OWNER = true; const oh = ownerChargesHtml(); IS_OWNER = io;
     window.billOf = ob; window.firstTripId = of; t.start = os; t.passClaim = oc;
     return main === 'free' && far[0] === 'due' && !far[1] && near[1] && blocked && amt === Math.min(60, 5 * tripPlayers(t).length) && /data-act="passPay"/.test(card) && /Pay \$\d/.test(card) && !/PayID/.test(card) && /Trip pass needed/.test(ban) && /Pay by card/.test(passBanner(t)||ban)
-      && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /Card payments/.test(oh) && !/data-form="billPay"/.test(oh) && /First trip free/.test(oh); }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
+      && cl[0] === 'claimed' && cl[1] && pd[0] === 'paid' && !pd[1] && ff === 'first' && /data-form="billPlan"/.test(oh) && /Card payments/.test(oh) && !/data-form="billPay"/.test(oh) && /first weekend on The Clubhouse is free/.test(oh) && part[0] === 'due' && part[1] === 10 && part[2] && part[3] && notes || { main, far, near, blocked, amt, cl, pd, ff, part, notes }; }), 'Trip passes: paid comps lock live scoring, bets and the Calcutta from a week out until an owner marks the pass paid');
 
   ok(await pg.evaluate(() => { const ob = window.billOf; const t = curTrip(); const oc = t.claudeCharge; const pl = tripPlayers(t)[0];
     window.billOf = () => ({ plan: 'free', claudePayer: pl, passes: {} }); delete t.claudeCharge; const a = chargeCfg(t);
