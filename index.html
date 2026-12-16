@@ -1971,8 +1971,12 @@ function aceHonour(){
   return h}
 function kittyBanner(t,K,link){return `<${link?'a href="#" data-act="betView" data-v="kitty"':'div'} class="card banner-photo" style="display:block;text-decoration:none;color:#fff;border:0;margin-bottom:12px;padding:10px 14px"><div class="spread" style="align-items:baseline;gap:8px;flex-wrap:wrap"><span class="small" style="opacity:.9">🕳️ Hole-in-One kitty</span><span style="font-size:18px;font-weight:800">${money(K.kitty)}${link?' ›':''}</span></div><div class="tiny" style="opacity:.85;margin-top:2px">Up for grabs on the next hole-in-one${K.carryIn?` · ${money(K.carryIn)} rolled over from last trip`:''}</div>${(()=>{const w=UI.me?sum((K.wins||[]).filter(z=>z.pid===UI.me).map(z=>z.amount)):0;return w>0.004?`<div class="small" style="margin-top:4px">🎉 You've won <b style="color:#b8f5c8">+${money(w)}</b> from the kitty this trip</div>`:''})()}</${link?'a':'div'}>`}
 /* ---------- Merch (coming soon: a preview only, nothing is for sale yet) ---------- */
-const MERCH_COLOURS={stubby:[['Black','#1d1d1f'],['Navy','#1f2d4d'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['White','#f7f7f4'],['Red','#a3262a']],cap:[['Black','#1d1d1f'],['Navy','#1f2d4d'],['White','#f7f7f4'],['Stone','#cbbf9f'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52']],
+const MERCH_COLOURS0={stubby:[['Black','#1d1d1f'],['Navy','#1f2d4d'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['White','#f7f7f4'],['Red','#a3262a']],cap:[['Black','#1d1d1f'],['Navy','#1f2d4d'],['White','#f7f7f4'],['Stone','#cbbf9f'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52']],
   shirt:[['White','#f7f7f4'],['Black','#1d1d1f'],['Navy','#1f2d4d'],['Sky blue','#9cc3e4'],['Grey','#9a9ea4'],['Bottle green','#1f4d36']]};
+/* The owner can add their own colours for The Clubhouse's cap, polo and stubby holder (billing/_merch.colours,
+   copied to every comp). They're added after the standard ones, for Clubhouse items only. */
+const ownColours=k=>{try{const c=(merchSw().colours||{})[k];return Array.isArray(c)?c.filter(x=>Array.isArray(x)&&x[0]&&/^#[0-9a-f]{6}$/i.test(x[1])):[]}catch(e){return []}};
+const MERCH_COLOURS=new Proxy(MERCH_COLOURS0,{get:(o,k)=>{const base=o[k];if(!base||typeof k!=='string')return base;let club=true;try{club=msrc()!=='tm'}catch(e){}if(!club)return base;const extra=ownColours(k).filter(x=>!base.some(b=>b[0].toLowerCase()===String(x[0]).toLowerCase()));return extra.length?base.concat(extra):base}});
 const MERCH_SIZES=['S','M','L','XL','2XL','3XL'];
 /* The Clubhouse logo, held in memory so the drawings don't blink each time the page refreshes. */
 let CH_LOGO='logo.png';try{fetch('logo.png').then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const fr=new FileReader();fr.onload=()=>{CH_LOGO=fr.result;if(UI.tab==='merch')render()};fr.readAsDataURL(b)}).catch(()=>{})}catch(e){}
@@ -2112,7 +2116,7 @@ function merchMgrs(){return roleList('logistics')}
 function merchTM(){return isAdmin()||can('logistics')}
 /* The owner's switches, plus a copy of just the on/off switches and deadline on every comp's billing doc,
    which that comp's members can read (billing/_merch itself is owner-only). */
-const MERCH_PUBLIC=['cap','shirt','stubby','jug','jacket','closeWeeks','at','prices','mins'];
+const MERCH_PUBLIC=['cap','shirt','stubby','jug','jacket','closeWeeks','at','prices','mins','colours'];
 async function merchSwPut(sw){await billPut('_merch',sw);const pub={};MERCH_PUBLIC.forEach(k=>{if(sw[k]!==undefined)pub[k]=sw[k]});
   for(const k of ['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&/^[a-z0-9]{1,40}$/.test(k))]){const cur=billAll()[k]||{};try{await billPut(k,{...cur,merchOn:pub})}catch(e){}}}
 /* Card payers' emails and delivery addresses live in billing/_private (owners only). Older records kept
@@ -5551,17 +5555,27 @@ FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.
 VIEWS.owner=()=>`<button class="btn sec sm" data-act="tab" data-v="board" style="margin-bottom:10px">‹ Back to Me</button>`+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+`<button class="btn sec block" data-act="tab" data-v="board" style="margin-top:14px">‹ Back to Me</button>`;
 /* Mockups of every Clubhouse item, front and back, in the colour picked here. */
 function ownerMockups(){const o=MS_OVR;MS_OVR='club';try{
-  const cols=[['Navy','#1f2d4d'],['Black','#1d1d1f'],['White','#f7f7f4'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['Stone','#cbbf9f'],['Red','#a3262a']];
+  const cols=[['Navy','#1f2d4d'],['Black','#1d1d1f'],['White','#f7f7f4'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['Stone','#cbbf9f'],['Red','#a3262a']];['cap','shirt','stubby'].forEach(k=>ownColours(k).forEach(x=>{if(!cols.some(y=>y[1].toLowerCase()===x[1].toLowerCase()))cols.push(x)}));
   const c=(cols.find(x=>x[1]===UI.mockCol)||cols[0])[1];
   const cell=(svg,l)=>`<div style="text-align:center;min-width:0"><div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px">${svg}</div><div class="tiny muted" style="margin-top:4px">${l}</div></div>`;
   const row=(name,a,b)=>`<div class="small" style="font-weight:700;margin:12px 0 6px">${name}</div><div style="display:grid;grid-template-columns:${b?'1fr 1fr':'1fr'};gap:8px">${a}${b||''}</div>`;
-  return `<div class="card"><h3 style="margin:0 0 4px">🖼️ Mockups</h3><p class="tiny muted" style="margin:0 0 8px">How The Clubhouse versions look, with ${esc(compName(COMP))}'s logo. Pick a colour for the cap, polo and stubby holder.</p>
+  const IT=[['cap','🧢 Cap'],['shirt','👕 Polo'],['stubby','🍺 Stubby holder']];
+  const colCard=`<div class="card"><h3 style="margin:0 0 4px">🎨 Your colours</h3><p class="tiny muted" style="margin:0 0 8px">Add colours your supplier offers. They're added to The Clubhouse's colour choices in every comp, after the standard ones.</p>
+    ${IT.map(([k,l])=>`<div class="small" style="font-weight:700;margin:8px 0 4px">${l}</div><div class="row" style="gap:6px;flex-wrap:wrap">${MERCH_COLOURS0[k].map(([n,h])=>`<span class="chip" style="cursor:default"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h};border:1px solid #999;vertical-align:-1px"></span> ${esc(n)}</span>`).join('')}${ownColours(k).map(([n,h])=>`<button class="chip on" data-act="ownColDel" data-k="${k}" data-v="${esc(n)}" title="Remove"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${esc(h)};border:1px solid #999;vertical-align:-1px"></span> ${esc(n)} ✕</button>`).join('')}</div>`).join('')}
+    <form data-form="ownColAdd" style="margin-top:12px"><div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="f" style="flex:1;min-width:130px;margin:0"><span>Colour name</span><input type="text" name="name" maxlength="24" placeholder="e.g. Sky blue" required></label><label class="f" style="margin:0;width:64px"><span>Colour</span><input type="color" name="hex" value="#5b8fd1" style="height:42px;padding:2px"></label></div>
+    <label class="f" style="margin:8px 0"><span>Add it to</span><select name="item"><option value="all">Cap, polo and stubby holder</option>${IT.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn sec block" type="submit">➕ Add colour</button></form></div>`;
+  return colCard+`<div class="card"><h3 style="margin:0 0 4px">🖼️ Mockups</h3><p class="tiny muted" style="margin:0 0 8px">How The Clubhouse versions look, with ${esc(compName(COMP))}'s logo. Pick a colour for the cap, polo and stubby holder.</p>
     <div class="chips" style="flex-wrap:wrap;margin:0 0 4px">${cols.map(([n,h])=>`<button class="chip ${h===c?'on':''}" data-act="mockCol" data-v="${h}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h};border:1px solid #999;vertical-align:-1px"></span> ${n}</button>`).join('')}</div>
     ${row('🧢 Cap',cell(merchSvg('cap',c),'Front'),cell(merchSvg('capback',c),'Back'))}
     ${row('👕 Golf polo',cell(merchSvg('shirt',c),'Front'),cell(merchSvg('shirtback',c),'Back'))}
     ${row('🍺 Stubby holder',cell(merchSvg('stubby',c),'Front'),cell(merchSvg('stubbyback',c),'Back'))}
     ${row('🏆 Champion\'s jug and 🧥 green jacket',cell(merchSvg('jug'),'Jug'),cell(merchSvg('jacket'),'Jacket'))}</div>`}finally{MS_OVR=o}}
 ACT.mockCol=(el)=>{UI.mockCol=el.dataset.v;render()};
+FORMS.ownColAdd=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can add colours');const n=String(fd.get('name')||'').trim().slice(0,24);const h=String(fd.get('hex')||'').toLowerCase();if(!n||!/^#[0-9a-f]{6}$/.test(h))return toast('Give the colour a name');
+  const it=fd.get('item');const ks=it==='all'?['cap','shirt','stubby']:['cap','shirt','stubby'].includes(it)?[it]:[];const sw=merchSw();const C={...(sw.colours||{})};
+  ks.forEach(k=>{const base=MERCH_COLOURS0[k]||[];const cur=(C[k]||[]).filter(x=>x[0].toLowerCase()!==n.toLowerCase());if(!base.some(b=>b[0].toLowerCase()===n.toLowerCase()))cur.push([n,h]);C[k]=cur});
+  try{await merchSwPut({...sw,colours:C});UI.mockCol=h;toast(n+' added');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+ACT.ownColDel=(el)=>{if(!IS_OWNER)return;const k=el.dataset.k,n=el.dataset.v;askYes(`Remove ${n} from the ${k==='shirt'?'polo':k==='stubby'?'stubby holder':'cap'}? Anyone who's already picked it keeps it.`,async()=>{const sw=merchSw();const C={...(sw.colours||{})};C[k]=(C[k]||[]).filter(x=>x[0]!==n);await merchSwPut({...sw,colours:C});render()},'Remove')};
 VIEWS.owners=()=>{
   if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.</p><button class="btn" data-act="tab" data-v="board">Back to Me</button></div>`;
   ownersLoad();

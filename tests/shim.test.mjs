@@ -1186,6 +1186,15 @@ async function page(live, noSession) {
     localStorage.setItem('clubhouse-billing', keep); IS_OWNER = io;
     return copied && seen && shows && noForm || { copied, seen, shows, noForm };
   }), 'Billing privacy: Pro Shop switches are copied for trip managers; addresses and emails come from the owner-only record');
+  ok(await pg.evaluate(async () => {
+    const io = IS_OWNER; const keep = localStorage.getItem('clubhouse-billing'); IS_OWNER = true;
+    const fd = new FormData(); fd.set('name', 'Sky blue'); fd.set('hex', '#5b8fd1'); fd.set('item', 'all'); await FORMS.ownColAdd(fd);
+    const o = MS_OVR; MS_OVR = 'club'; const club = MERCH_COLOURS.cap.some(x => x[0] === 'Sky blue') && MERCH_COLOURS.stubby.some(x => x[0] === 'Sky blue');
+    MS_OVR = 'tm'; const diy = !MERCH_COLOURS.cap.some(x => x[0] === 'Sky blue'); MS_OVR = o;
+    const shown = /Sky blue/.test(ownerMockups());
+    localStorage.setItem('clubhouse-billing', keep || '{}'); IS_OWNER = io;
+    return club && diy && shown || { club, diy, shown };
+  }), 'Pro Shop: the owner can add their own colours to The Clubhouse items');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
