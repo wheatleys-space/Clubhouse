@@ -45,6 +45,18 @@ jobs:
           S="${GITHUB_SHA::8}"
           sed -i -E "s#src=\"(config|claude-shim|gps)\.js\"#src=\"\1.js?v=$S\"#g" _site/index.html _site/import.html _site/setup.html
           grep -o 'src="[a-z-]*\.js?v=[0-9a-f]*"' _site/index.html
+      - name: Make the Owner app (theclubhousegolfweekend.com/owner)
+        run: |
+          mkdir -p _site/owner
+          cp owner/manifest.webmanifest _site/owner/
+          # The same app, opened straight on the Owner page; <base> keeps every file pointing at the main site
+          sed -e 's|<head>|<head><base href="../"><script>window.OWNER_APP=true</script>|' \
+              -e 's|<title>The Clubhouse</title>|<title>Clubhouse Owner</title>|' \
+              -e 's|<link rel="manifest" href="manifest.webmanifest">|<link rel="manifest" href="owner/manifest.webmanifest">|' \
+              -e 's|content="The Clubhouse">|content="Clubhouse Owner">|' \
+              _site/index.html > _site/owner/index.html
+          grep -c 'window.OWNER_APP=true' _site/owner/index.html
+          grep -c 'owner/manifest.webmanifest' _site/owner/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

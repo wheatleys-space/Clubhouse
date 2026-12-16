@@ -67,6 +67,7 @@ header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:1
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;cursor:pointer}
 .pill.gold{background:var(--gold);color:#1d1606}
 .tripsel{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:60vw;font-weight:600}
+html.ownerapp nav.bottom,html.ownerapp #ctxbar{display:none!important}
 #ctxbar{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:var(--hdrH,96px);z-index:19}
 #ctxbar .wrap{display:flex;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
 #ctxbar .pill{background:#e9e4d4;color:var(--ink);padding:8px 12px;font-size:13px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:inline-block}
@@ -1476,7 +1477,10 @@ function lineChart(series,opt={}){
    ========================================================= */
 const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['hall','🏅','Hall'],['chat','💬','19th Hole'],['merch','👕','Pro Shop'],['more','⚙️','Settings']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
-function normTab(){if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
+const OWNER_APP=!!window.OWNER_APP;if(OWNER_APP)document.documentElement.classList.add('ownerapp');
+/* Back to the main app: in the standalone Owner app (theclubhousegolfweekend.com/owner) that's a link to the main address */
+const ownBack=(cls,st,txt)=>OWNER_APP?`<a class="btn ${cls}" href="../" style="${st};text-decoration:none">${txt?txt:'Open The Clubhouse ›'}</a>`:`<button class="btn ${cls}" data-act="tab" data-v="board" style="${st}">${txt?txt:'‹ Back to Me'}</button>`;
+function normTab(){if(OWNER_APP)UI.tab='owner';if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -5552,7 +5556,86 @@ FORMS.ownCap=async(fd)=>{const v=Number(fd.get('cap'));if(!Number.isFinite(v)||v
 FORMS.ownAlerts=async(fd)=>{const n=k=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>=0&&v<=10000?v:null};const m=n('month'),t=n('trip'),l=n('low');
   if(m==null||t==null||l==null)return toast('Choose amounts between 0 and 10,000');
   try{const {error}=await window.ClubhouseSupabase.rpc('owner_spend_settings',{p_month_step:m,p_trip_step:t,p_low:l,p_balance:null});if(error)throw error;toast('Alerts saved');await ownersLoad(true)}catch(e){toast('That didn\'t save: '+((e&&e.message)||'please try again'))}};
-VIEWS.owner=()=>`<button class="btn sec sm" data-act="tab" data-v="board" style="margin-bottom:10px">‹ Back to Me</button>`+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+`<button class="btn sec block" data-act="tab" data-v="board" style="margin-top:14px">‹ Back to Me</button>`;
+VIEWS.owner=()=>ownBack('sec sm','margin-bottom:10px')+VIEWS.owners().replace('<h2 style="margin-bottom:10px">👑 Owners</h2>','<h2 style="margin-bottom:4px">👑 Owner</h2><p class="small muted" style="margin:0 0 10px">Everything to do with running The Clubhouse. Only owners see this.</p>')+ownBack('sec block','margin-top:14px')+(OWNER_APP?'':`<p class="tiny muted" style="text-align:center;margin:10px 0 0">Tip: open <b>theclubhousegolfweekend.com/owner</b> and add it to your Home Screen for a separate Owner app.</p>`);
+/* ---------- Owner analytics ----------
+   Revenue (trip pass fees and Clubhouse Pro Shop orders), costs (Claude, supplier costs and card fees)
+   and profit, by comp and weekend. The figures come from the `owner` server function in one go, so it
+   stays quick with any number of comps. Costs and supplier links are owner-only (billing/_owner). */
+var OSTATS=null,OSTATS_AT=0,OSTATS_BUSY=false,OSTATS_ERR='';
+const ownCfg=()=>({audPerUsd:1.55,stripePct:1.75,stripeFixed:0.30,products:{},...(billAll()._owner||{})});
+const audf=v=>(v<-0.004?'−':'')+'$'+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+async function ostatsLoad(force){if(!ownersOn()||OSTATS_BUSY||(!force&&OSTATS&&Date.now()-OSTATS_AT<300000))return;OSTATS_BUSY=true;OSTATS_ERR='';schedule();
+  try{const r=await window.ClubhouseSupabase.functions.invoke('owner',{body:{action:'stats'}});if(r&&r.data&&Array.isArray(r.data.comps)){OSTATS=r.data;OSTATS_AT=Date.now()}else OSTATS_ERR='Couldn\'t load the figures. Try again in a minute.'}
+  catch(e){OSTATS_ERR='Couldn\'t load the figures. Try again in a minute.'}finally{OSTATS_BUSY=false;schedule()}}
+const AN_PERIODS=[['month','This month'],['3m','Last 3 months'],['fy','This financial year'],['all','All time']];
+function anFrom(){const p=UI.anPeriod||'fy';const d=new Date();if(p==='month')return new Date(d.getFullYear(),d.getMonth(),1).getTime();if(p==='3m')return new Date(d.getFullYear(),d.getMonth()-2,1).getTime();
+  if(p==='fy'){const y=d.getMonth()>=6?d.getFullYear():d.getFullYear()-1;return new Date(y,6,1).getTime()}return 0}
+/* Everything in the chosen period, rolled up by comp and by weekend */
+function anRoll(){const S0=OSTATS;if(!S0)return null;const from=anFrom();const fromM=from?new Date(from).toISOString().slice(0,7):'';const C=ownCfg();const rate=Number(C.audPerUsd)||1.55;
+  const fee=a=>a>0?a*(Number(C.stripePct)||0)/100+(Number(C.stripeFixed)||0):0;const pc=k=>Number(((C.products||{})[k]||{}).cost)||0;
+  const blank=()=>({fees:0,merch:0,supply:0,card:0,claude:0,claudeUsd:0,calls:0,golfers:0,paying:0});const tot=blank();const by={};const tr={};
+  const comp=k=>by[k]=by[k]||{key:k,...blank(),trips:{}};const trip=(k,id)=>{const c=comp(k);return c.trips[id]=c.trips[id]||{id,...blank()}};
+  const add=(o,f,v)=>{o[f]+=v};
+  S0.passes.forEach(x=>{if(from&&!(x.ts>=from))return;const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'fees',x.amount);if(x.method==='card')add(o,'card',fee(x.amount));if(x.paying!=null)add(o,'paying',x.paying)})});
+  S0.shop.forEach(x=>{if(from&&!(x.ts>=from))return;const sup=x.lines.reduce((a,l)=>a+l.n*pc(l.k),0);const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'merch',x.amount);add(o,'supply',sup);add(o,'card',fee(x.amount))})});
+  S0.claude.forEach(x=>{if(fromM&&x.month<fromM)return;const k=x.key==='bot'||x.key==='other'?'_other':x.key;const c=comp(k);const t=x.trip?trip(k,x.trip):null;[c,t,tot].filter(Boolean).forEach(o=>{add(o,'claudeUsd',x.usd);add(o,'claude',x.usd*rate);add(o,'calls',x.calls)})});
+  const prof=o=>{o.rev=o.fees+o.merch;o.cost=o.supply+o.card+o.claude;o.profit=o.rev-o.cost;return o};prof(tot);Object.values(by).forEach(c=>{prof(c);Object.values(c.trips).forEach(prof)});
+  const months={};S0.claude.forEach(x=>{months[x.month]=months[x.month]||{usd:0,calls:0};months[x.month].usd+=x.usd;months[x.month].calls+=x.calls});
+  return {tot,by,months,rate}}
+function ownerStatsHtml(){if(!OSTATS&&!OSTATS_BUSY&&!OSTATS_ERR)setTimeout(()=>ostatsLoad(),0);
+  const head=`<div class="chips" style="flex-wrap:wrap;margin:0 0 10px">${AN_PERIODS.map(([k,l])=>`<button class="chip ${(UI.anPeriod||'fy')===k?'on':''}" data-act="anPeriod" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if(!OSTATS)return head+`<div class="card small muted">${OSTATS_ERR?esc(OSTATS_ERR)+` <a href="#" data-act="anRefresh">Try again</a>`:'Adding up every comp…'}</div>`;
+  const R=anRoll();const T=R.tot;const S0=OSTATS;const names={};S0.comps.forEach(c=>names[c.key]=c.name);names._other='Not in a comp (weather roasts, setup)';
+  const tripName={};S0.trips.forEach(t=>tripName[t.key+'|'+t.id]=t);
+  const tile=(l,v,sub,col)=>`<div class="card" style="margin:0;padding:10px 12px;min-width:0"><div class="tiny muted">${l}</div><div style="font-weight:800;font-size:19px;${col?'color:'+col:''}">${v}</div>${sub?`<div class="tiny muted">${sub}</div>`:''}</div>`;
+  let h=head+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+    ${tile('Revenue',audf(T.rev),`Fees ${audf(T.fees)} · Pro Shop ${audf(T.merch)}`)}
+    ${tile('Costs',audf(T.cost),`Claude ${audf(T.claude)} · supplier ${audf(T.supply)} · card ${audf(T.card)}`)}
+    ${tile('Profit',audf(T.profit),T.rev?Math.round(T.profit/T.rev*100)+'% of revenue':'',T.profit<0?'var(--red)':'var(--green)')}
+    ${tile('Claude',`US$${T.claudeUsd.toFixed(2)}`,`${T.calls.toLocaleString()} calls · at A$${R.rate} per US$`)}</div>
+    <p class="tiny muted" style="margin:-4px 2px 12px">Card fees are estimated at ${ownCfg().stripePct}% + ${audf(Number(ownCfg().stripeFixed)||0)} a payment. Supplier costs use your costs in 👕 Pro Shop › Suppliers and costs${Object.keys(ownCfg().products||{}).length?'':' (none set yet, so they show as $0)'}. Figures as of ${esc(stamp(S0.at))}. <a href="#" data-act="anRefresh">${OSTATS_BUSY?'Refreshing…':'Refresh'}</a></p>`;
+  // comps, biggest first
+  const sorts=[['profit','Profit'],['rev','Revenue'],['claude','Claude cost']];const sk=UI.anSort||'rev';const q=String(UI.anQ||'').toLowerCase();
+  let rows=Object.values(R.by).filter(c=>c.rev||c.cost);S0.comps.forEach(c=>{if(!R.by[c.key])rows.push({key:c.key,fees:0,merch:0,supply:0,card:0,claude:0,claudeUsd:0,calls:0,rev:0,cost:0,profit:0,trips:{}})});
+  rows=rows.filter(c=>!q||String(names[c.key]||c.key).toLowerCase().includes(q)).sort((a,b)=>(b[sk]-a[sk])||String(names[a.key]||'').localeCompare(String(names[b.key]||'')));
+  const lim=UI.anAll?rows.length:20;
+  h+=`<div class="spread" style="margin:4px 2px 6px"><b>By comp</b><span class="tiny muted">${rows.length} comp${rows.length===1?'':'s'}</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="search" data-an-q placeholder="Find a comp" value="${esc(UI.anQ||'')}" style="flex:1;min-width:140px;margin:0">${sorts.map(([k,l])=>`<button class="chip ${sk===k?'on':''}" data-act="anSort" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="card flush list">${rows.slice(0,lim).map(c=>{const open=UI.anOpen===c.key;const plan=(S0.plans[c.key]||{}).plan||(c.key==='main'?'free':'');
+      let x=`<div class="item click" data-act="anOpen" data-v="${esc(c.key)}" style="display:block"><div class="spread" style="gap:8px"><b class="small" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(names[c.key]||c.key)}${plan==='free'?' <span class="tiny muted">· free</span>':''}</b><b class="small" style="color:${c.profit<0?'var(--red)':'inherit'}">${audf(c.profit)}</b></div>
+        <div class="tiny muted">Revenue ${audf(c.rev)} (fees ${audf(c.fees)}, Pro Shop ${audf(c.merch)}) · costs ${audf(c.cost)} (Claude ${audf(c.claude)})</div></div>`;
+      if(open){const ts=S0.trips.filter(t=>t.key===c.key).sort((a,b)=>String(b.start||'').localeCompare(String(a.start||'')));const ids=new Set(ts.map(t=>t.id));
+        const extra=Object.values(c.trips).filter(t=>!ids.has(t.id));
+        const line=(nm,sub,t)=>`<div class="item" style="display:block;padding-left:26px;background:var(--bg2,#f3f0e6)"><div class="spread" style="gap:8px"><span class="small" style="min-width:0">${nm}</span><b class="small" style="color:${t.profit<0?'var(--red)':'inherit'}">${audf(t.profit)}</b></div><div class="tiny muted">${sub}${t.fees?' · fee '+audf(t.fees):''}${t.merch?' · Pro Shop '+audf(t.merch)+(t.supply?' (supplier '+audf(t.supply)+')':''):''}${t.claude?' · Claude '+audf(t.claude):''}${!t.rev&&!t.cost?' · nothing in this period':''}</div></div>`;
+        x+=ts.slice(0,UI.anOpenAll?999:12).map(t=>{const r=c.trips[t.id]||{fees:0,merch:0,supply:0,claude:0,rev:0,cost:0,profit:0};return line(esc(t.name),`${t.start?esc(fmtDate(t.start)):'No date'} · ${t.golfers} golfer${t.golfers===1?'':'s'}${r.paying?` (${r.paying} paying)`:''}`,r)}).join('');
+        if(ts.length>12&&!UI.anOpenAll)x+=`<a href="#" class="item small" data-act="anOpenAll" style="padding-left:26px">Show all ${ts.length} weekends</a>`;
+        extra.forEach(t=>{x+=line(t.id?'A deleted weekend':'Not on a weekend','Claude used outside a weekend, e.g. setting up',t)});
+        if(!ts.length&&!extra.length)x+=`<div class="item tiny muted" style="padding-left:26px">No weekends yet.</div>`}
+      return x}).join('')||'<div class="item small muted">No comps match.</div>'}</div>
+    ${rows.length>lim?`<button class="btn sec block" style="margin-top:8px" data-act="anAll">Show all ${rows.length} comps</button>`:''}`;
+  // Claude by month
+  const ms=Object.keys(R.months).sort().slice(-12);const mx=Math.max(0.01,...ms.map(m=>R.months[m].usd));
+  h+=`<div class="spread" style="margin:16px 2px 6px"><b>Claude by month</b><span class="tiny muted">last 12 months</span></div><div class="card">${ms.length?ms.map(m=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0"><span class="tiny" style="width:62px;flex:none">${esc(new Date(m+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'}))}</span><div style="flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.max(2,R.months[m].usd/mx*100)}%;background:var(--green)"></div></div><span class="tiny" style="width:112px;flex:none;text-align:right">US$${R.months[m].usd.toFixed(2)} · ${R.months[m].calls}</span></div>`).join(''):'<p class="small muted" style="margin:0">No Claude use yet.</p>'}</div>`;
+  // settings for the sums
+  const C=ownCfg();h+=`<form data-form="ownCfg" class="card" style="margin-top:12px"><b class="small">⚙️ How these are worked out</b><div class="grid3" style="margin-top:8px"><label class="f"><span>A$ per US$</span><input type="number" name="audPerUsd" step="0.01" min="0.5" max="5" value="${esc(C.audPerUsd)}" inputmode="decimal"></label><label class="f"><span>Card fee %</span><input type="number" name="stripePct" step="0.01" min="0" max="10" value="${esc(C.stripePct)}" inputmode="decimal"></label><label class="f"><span>Card fee $</span><input type="number" name="stripeFixed" step="0.01" min="0" max="5" value="${esc(C.stripeFixed)}" inputmode="decimal"></label></div><button class="btn sec block" type="submit">Save</button><p class="tiny muted" style="margin:6px 0 0">Stripe's standard Australian card fee is about 1.75% + 30c. Check your Stripe dashboard for your actual rate.</p></form>`;
+  return h}
+/* Owner › Pro Shop: where each item comes from and what it costs you */
+function ownerSuppliersHtml(){const P=ownCfg().products||{};
+  return `<form data-form="ownProducts" class="card"><h3 style="margin:0 0 4px">🔗 Suppliers and costs</h3><p class="tiny muted" style="margin:0 0 8px">Owner only, never shown to golfers. The cost is what you pay for one item, used to work out your Pro Shop profit in 📊 Analytics.</p>
+    ${MERCH_ITEMS.map(([k,em,nm])=>{const x=P[k]||{};const pr=merchPrice(k);return `<div class="small" style="font-weight:700;margin:10px 0 4px">${em} ${esc(nm[0].toUpperCase()+nm.slice(1))}${x.link?` <a href="${esc(x.link)}" target="_blank" rel="noopener" class="tiny">Open site ›</a>`:''}</div>
+      <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1;min-width:0;margin:0"><span>Website</span><input type="url" name="link_${k}" value="${esc(x.link||'')}" placeholder="https://…" inputmode="url" autocomplete="off"></label><label class="f" style="width:92px;margin:0"><span>Cost $</span><input type="number" name="cost_${k}" step="0.01" min="0" value="${x.cost!=null?esc(x.cost):''}" inputmode="decimal"></label></div>
+      ${x.cost!=null&&pr!=null?`<div class="tiny muted" style="margin-top:3px">You sell it for ${audf(pr)}: ${audf(pr-Number(x.cost))} a sale before card fees.</div>`:''}`}).join('')}
+    <button class="btn sec block" type="submit" style="margin-top:12px">Save suppliers and costs</button></form>`}
+FORMS.ownCfg=async(fd)=>{if(!IS_OWNER)return;const C=billAll()._owner||{};const g=(n,lo,hi,d)=>{const v=Number(fd.get(n));return Number.isFinite(v)&&v>=lo&&v<=hi?v:d};
+  try{await billPut('_owner',{...C,audPerUsd:g('audPerUsd',0.5,5,1.55),stripePct:g('stripePct',0,10,1.75),stripeFixed:g('stripeFixed',0,5,0.3)});toast('Saved');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+FORMS.ownProducts=async(fd)=>{if(!IS_OWNER)return;const C=billAll()._owner||{};const P={};let bad='';
+  MERCH_ITEMS.forEach(([k])=>{const l=String(fd.get('link_'+k)||'').trim();const c=String(fd.get('cost_'+k)||'').trim();const o={};if(l){if(/^https?:\/\/[^\s]+$/i.test(l))o.link=l.slice(0,300);else bad=k}if(c!==''&&Number.isFinite(Number(c))&&Number(c)>=0)o.cost=Math.round(Number(c)*100)/100;if(Object.keys(o).length)P[k]=o});
+  if(bad)return toast('Websites need to start with https://');
+  try{await billPut('_owner',{...C,products:P});toast('Saved');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
+ACT.anPeriod=(el)=>{UI.anPeriod=el.dataset.v;render()};ACT.anSort=(el)=>{UI.anSort=el.dataset.v;render()};
+ACT.anOpen=(el)=>{UI.anOpen=UI.anOpen===el.dataset.v?null:el.dataset.v;UI.anOpenAll=false;render()};ACT.anOpenAll=(el,e)=>{if(e)e.preventDefault();UI.anOpenAll=true;render()};
+ACT.anAll=()=>{UI.anAll=true;render()};ACT.anRefresh=(el,e)=>{if(e)e.preventDefault();ostatsLoad(true)};
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.matches&&t.matches('[data-an-q]')){UI.anQ=t.value;clearTimeout(window.__anq);window.__anq=setTimeout(()=>{const pos=t.selectionStart;render();const n=document.querySelector('[data-an-q]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},250)}});
 /* Mockups of every Clubhouse item, front and back, in the colour picked here. */
 function ownerMockups(){const o=MS_OVR;MS_OVR='club';try{
   const cols=[['Navy','#1f2d4d'],['Black','#1d1d1f'],['White','#f7f7f4'],['Bottle green','#1f4d36'],['Charcoal','#4a4d52'],['Stone','#cbbf9f'],['Red','#a3262a']];['cap','shirt','stubby'].forEach(k=>ownColours(k).forEach(x=>{if(!cols.some(y=>y[1].toLowerCase()===x[1].toLowerCase()))cols.push(x)}));
@@ -5577,13 +5660,13 @@ FORMS.ownColAdd=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can ad
   try{await merchSwPut({...sw,colours:C});UI.mockCol=h;toast(n+' added');render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.ownColDel=(el)=>{if(!IS_OWNER)return;const k=el.dataset.k,n=el.dataset.v;askYes(`Remove ${n} from the ${k==='shirt'?'polo':k==='stubby'?'stubby holder':'cap'}? Anyone who's already picked it keeps it.`,async()=>{const sw=merchSw();const C={...(sw.colours||{})};C[k]=(C[k]||[]).filter(x=>x[0]!==n);await merchSwPut({...sw,colours:C});render()},'Remove')};
 VIEWS.owners=()=>{
-  if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.</p><button class="btn" data-act="tab" data-v="board">Back to Me</button></div>`;
+  if(!ownersOn())return back()+`<div class="card" style="text-align:center;padding:28px 16px"><div style="font-size:44px">⛳</div><h3 style="margin:8px 0 4px">Wrong way, the tee's back that way</h3><p class="small muted" style="margin:0 0 14px">This bit's just for the app owner.${OWNER_APP?' Sign in with your owner account in The Clubhouse first.':''}</p>${ownBack('','',OWNER_APP?'Open The Clubhouse ›':'Back to Me')}</div>`;
   ownersLoad();
   let h=back()+`<h2 style="margin-bottom:10px">👑 Owners</h2>`;
   if(OWN_ERR==='step'&&!OWN)return h+`<div class="card"><b>One step to go</b><p class="small" style="margin:6px 0 0">Run <b>step 19</b> in Supabase (SQL Editor) to switch this on. It's in the setup page.</p></div>`;
   if(OWN_ERR&&!OWN)return h+`<div class="card muted">That didn't load: ${esc(OWN_ERR)}</div>`;
   if(!OWN)return h+`<div class="card muted">Loading…</div>`;
-  return subBtns(h+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),[['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['merch','👕 Pro Shop'],['settings','⚙️ Settings']],'ownView')};
+  return subBtns(h+'<!--G:stats-->'+ownerStatsHtml()+'<!--G:people-->'+ownerPeopleHtml()+'<!--G:spend-->'+ownerSpendHtml()+'<!--G:charges-->'+ownerChargesHtml()+'<!--G:feedback-->'+ownerFeedbackHtml()+'<!--G:merch-->'+ownerMerchHtml()+ownerSuppliersHtml()+ownerMockups()+'<!--G:settings-->'+ownerSettingsHtml(),[['stats','📊 Analytics'],['people','👥 People'],['spend','💳 Spending'],['charges','🧾 Charges'],['feedback','💬 Feedback'],['merch','👕 Pro Shop'],['settings','⚙️ Settings']],'ownView')};
 setInterval(()=>{try{spendWatch()}catch(e){}},10*60000);setTimeout(()=>{try{spendWatch()}catch(e){}},20000);
 FORMS.billPay=async(fd)=>{if(!IS_OWNER)return toast('Only an owner can change this');try{await billPut('settings',{...(billAll().settings||{}),name:String(fd.get('name')||'').trim().slice(0,80),payId:String(fd.get('payId')||'').trim().slice(0,120)});toast('Saved')}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 FORMS.billPlan=async(fd,f)=>{if(!IS_OWNER)return toast('Only an owner can change plans');const k=f.dataset.k;const cur=billAll()[k]||{};

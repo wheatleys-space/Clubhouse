@@ -1195,6 +1195,27 @@ async function page(live, noSession) {
     localStorage.setItem('clubhouse-billing', keep || '{}'); IS_OWNER = io;
     return club && diy && shown || { club, diy, shown };
   }), 'Pro Shop: the owner can add their own colours to The Clubhouse items');
+  ok(await pg.evaluate(() => {
+    const was = { o: OSTATS, b: { ...billAll() } };
+    const now = Date.now();
+    OSTATS = { at: now, comps: [{ key: 'main', name: 'Manly Masters' }, { key: 'x1', name: 'Bayside Hackers' }],
+      trips: [{ key: 'x1', id: 't1', name: 'Bowral', start: '2026-11-01', golfers: 10 }],
+      plans: { x1: { plan: 'paid', pp: 5, cap: 60 } },
+      passes: [{ key: 'x1', trip: 't1', amount: 40, ts: now, method: 'card', paying: 8 }],
+      shop: [{ key: 'x1', trip: 't1', amount: 350, ts: now, lines: [{ k: 'cap', n: 10, price: 35 }] }],
+      claude: [{ key: 'x1', trip: 't1', month: new Date().toISOString().slice(0, 7), usd: 2, calls: 20 }] };
+    const B = billAll(); B._owner = { audPerUsd: 1.5, stripePct: 2, stripeFixed: 0.5, products: { cap: { cost: 12, link: 'https://example.com/caps' } } };
+    UI.anPeriod = 'all';
+    const R = anRoll(); const c = R.by.x1; const t = c.trips.t1;
+    const html = ownerStatsHtml(); const sup = ownerSuppliersHtml();
+    UI.anOpen = 'x1'; const open = ownerStatsHtml(); UI.anOpen = null;
+    OSTATS = was.o; delete B._owner;
+    // fees 40 + shop 350 = 390; supplier 120; card (0.8+0.5)+(7+0.5)=8.8; Claude 3 → profit 258.2
+    const r = { rev: c.rev, supply: c.supply, card: Math.round(c.card * 100) / 100, claude: c.claude, profit: Math.round(c.profit * 100) / 100, trip: Math.round(t.profit * 100) / 100,
+      tiles: /Revenue/.test(html) && /Bayside Hackers/.test(html), weekend: /Bowral/.test(open) && /8 paying/.test(open), sup: /example\.com\/caps/.test(sup) && /\$23\.00 a sale/.test(sup) };
+    return r.rev === 390 && r.supply === 120 && r.card === 8.8 && r.claude === 3 && r.profit === 258.2 && r.trip === 258.2 && r.tiles && r.weekend && r.sup ? true : JSON.stringify(r);
+  }), 'Owner analytics: revenue, costs and profit by comp and weekend');
+  ok(await pg.evaluate(() => typeof ownBack === 'function' && /Back to Me/.test(ownBack('sec', '')) && !OWNER_APP), 'Owner app: main app keeps Back to Me');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
