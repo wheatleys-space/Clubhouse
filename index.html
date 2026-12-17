@@ -1616,7 +1616,7 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
   v.querySelectorAll('img[data-v]').forEach(n=>{const o=keepImg.get(n.getAttribute('src'));if(o){keepImg.delete(n.getAttribute('src'));n.replaceWith(o)}});
   /* Keep sideways chip rows where they were, and make sure the selected chip is on screen. */
   [...v.querySelectorAll(XSEL)].forEach((c,i)=>{const k=xkey(c,i);if(keepX2[k])c.scrollLeft=keepX2[k]});
-  keepF.forEach(k=>{const e=v.querySelector(`form[data-form="${k.f}"] [name="${k.n}"]`);if(e){if(k.cb)e.checked=k.v;else e.value=k.v;e.dataset.dirty='1'}});v.querySelectorAll('select[name=cutDays]').forEach(x=>{if(x.dataset.dirty&&x.onchange)x.onchange()});v.querySelectorAll('select[name=hcpMethod]').forEach(x=>{const h=x.form&&x.form.querySelector('.mhelp');if(h)h.textContent=METHOD_HELP[x.value]||''});
+  keepF.forEach(k=>{const e=v.querySelector(`form[data-form="${k.f}"] [name="${k.n}"]`);if(e){if(k.cb)e.checked=k.v;else e.value=k.v;e.dataset.dirty='1'}});v.querySelectorAll('select[data-change=pvKind]').forEach(x=>pvKindSync(x,false));v.querySelectorAll('select[name=cutDays]').forEach(x=>{if(x.dataset.dirty&&x.onchange)x.onchange()});v.querySelectorAll('select[name=hcpMethod]').forEach(x=>{const h=x.form&&x.form.querySelector('.mhelp');if(h)h.textContent=METHOD_HELP[x.value]||''});
   v.querySelectorAll('.chips').forEach((c,i)=>{if(keepX[i])c.scrollLeft=keepX[i];const on=c.querySelector('.chip.on');if(on){const l=on.getBoundingClientRect().left-c.getBoundingClientRect().left+c.scrollLeft,r=l+on.offsetWidth;if(l<c.scrollLeft+8||r>c.scrollLeft+c.clientWidth-8)c.scrollLeft=Math.max(0,l-(c.clientWidth-on.offsetWidth)/2)}});
   if(UI.tab==='chat'&&UI.room!=='ideas'){const ms=UI.room==='help'?helpSorted():msgsSorted();const lastTs=ms.length?ms[ms.length-1].ts:0;if(UI.room!=='help'&&lastTs>lastRead())lsSet('clubhouse-read',lastTs);
     const grew=ms.length>chatCount;chatCount=ms.length;
@@ -5049,7 +5049,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name
         ${plan.err.length?`<div class="banner" style="background:#fdecea;border-color:#f3b4ad"><b>Fix these first (${plan.err.length})</b><ul style="margin:6px 0 0;padding-left:18px">${plan.err.slice(0,15).map(x=>`<li class="small">${esc(x)}</li>`).join('')}</ul>${plan.err.length>15?`<p class="tiny">and ${plan.err.length-15} more</p>`:''}</div>`:''}
         ${plan.warn.length?`<div class="banner"><b>Worth checking</b><ul style="margin:6px 0 0;padding-left:18px">${plan.warn.slice(0,10).map(x=>`<li class="small">${esc(x)}</li>`).join('')}</ul></div>`:''}
         ${plan.err.length?'<button class="btn sec block" data-act="close">Close</button>':'<button class="btn block" data-act="impGo">Import now</button>'}`)}).catch(err=>{openModal(mHead('Import')+`<p class="small">That file couldn't be read: ${esc(err.message||String(err))}. Save it as an Excel workbook (.xlsx) and try again.</p>`)});return}
-  if(e.target.dataset.change==='pvKind'){const fm=e.target.form;if(fm)fm.querySelectorAll('.pvk').forEach(d=>{d.hidden=!d.classList.contains('pvk-'+e.target.value)});return}
+  if(e.target.dataset.change==='pvKind'){pvKindSync(e.target,true);return}
   if(e.target.dataset.change==='merchDeliver'){if(!merchTM())return render();merchSave({deliverTo:e.target.value})}
   if(e.target.dataset.change==='merchTrip'){if(!merchTM())return render();merchSave({tripId:e.target.value||null})}
   if(e.target.dataset.change==='merchCloseD'){if(!merchTM())return render();const o=MS_OVR;MS_OVR='tm';try{merchSave({closeDate:e.target.value||null})}finally{MS_OVR=o}}
@@ -6364,6 +6364,13 @@ function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFe
   :`<button class="btn block" data-act="calNew">Create my calendar link</button><p class="tiny muted" style="margin:8px 0 0">${fd&&fd.off?'Your calendar link is turned off. ':''}This makes a private link only you have. ${PS_DENIED?'<br><b>The Personal app\'s private storage isn\'t switched on (database step 30), so this won\'t work yet.</b>':''}</p>`}`)}
 function calNewToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
 
+
+/* Typing in virtual golf: show the fields for the kind picked, and start from the last one of that kind. */
+const PV_APPS=['Swing Factory','Toptracer','Trackman','GSPro','Foresight','Garmin R10','Golfzon','X-Golf'];
+function pvApps(){return [...new Set([...myVirtual().map(x=>x.app).filter(Boolean),...PV_APPS])].slice(0,20)}
+function pvLast(kind){return myVirtual().filter(x=>x.kind===kind).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0))[0]||{}}
+function pvKindSync(sel,changed){const fm=sel&&sel.form;if(!fm)return;const k=sel.value;fm.querySelectorAll('.pvk').forEach(d=>{d.hidden=!d.classList.contains('pvk-'+k)});
+  if(UI.pVirtEditId==null&&UI.pEdit==null){const L=pvLast(k);const a=fm.querySelector('[name=app]');if(a&&!a.dataset.dirty)a.value=L.app||'';const c=fm.querySelector('[name=course]');if(c&&!c.dataset.dirty&&k==='round')c.value=L.course||''}}
 /* A virtual round or estimate, opened from the list. */
 function persVirtOpen(id){const x=myVirtual().find(v=>v.id===id);if(!x)return;const g=num(x.gross),par=num(x.par),tt=num(x.tt);
   const rec=x.kind==='round'&&g!=null&&par!=null&&par>=27?(()=>{const nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;return r1(113/sl*(g-cr)*(nine?2:1))})():null;
@@ -6496,8 +6503,8 @@ function persVirtual(){const vir=myVirtual(),Ds=UI.pDrafts||[],E=UI.pEdit!=null?
   const up=SAMPLE?`<label class="btn block" style="cursor:pointer">📷 Upload screenshots<input type="file" accept="image/*" multiple id="persShot" style="display:none"></label><div class="tiny muted" style="margin-top:6px">Pick as many as you like, from Toptracer, a simulator or any virtual golf app. A screenshot can show several rounds. Claude reads each one, including the date, for you to check.</div>`:'';
   const f=E||{kind:'round',date:todayStr()};
   const form=`<form data-form="persVirt"><label class="f"><span>What is it?</span><select name="kind" data-change="pvKind">${PV_KINDS.map(([k,l])=>`<option value="${k}" ${f.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
-    <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}"></label><label class="f"><span>App or venue</span><input type="text" name="app" value="${esc(f.app||'')}" placeholder="Toptracer, Trackman…"></label></div>
-    <div class="pvk pvk-round"${(f.kind||'round')==='round'?'':' hidden'}><label class="f"><span>Course</span><input type="text" name="course" value="${esc(f.course||'')}" placeholder="e.g. Pebble Beach"></label>
+    <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}"></label><label class="f"><span>App or venue</span><input type="text" name="app" list="pvApps" value="${esc(f.app!=null&&f.app!==''?f.app:E?'':pvLast(f.kind||'round').app||'')}" placeholder="Swing Factory, Toptracer…"><datalist id="pvApps">${pvApps().map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label></div>
+    <div class="pvk pvk-round"${(f.kind||'round')==='round'?'':' hidden'}><label class="f"><span>Course</span><input type="text" name="course" list="pvCourses" value="${esc(f.course||(E?'':pvLast('round').course||''))}" placeholder="e.g. Pebble Beach"><datalist id="pvCourses">${[...new Set(myVirtual().filter(x=>x.kind==='round'&&x.course).map(x=>x.course))].slice(0,30).map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
     <div class="grid2"><label class="f"><span>Gross score</span><input type="number" name="gross" inputmode="numeric" value="${f.gross!=null?esc(String(f.gross)):''}"></label><label class="f"><span>Par</span><input type="number" name="par" inputmode="numeric" value="${f.par!=null?esc(String(f.par)):''}" placeholder="e.g. 72"></label></div></div>
     <div class="pvk pvk-tt"${f.kind==='tt'?'':' hidden'}><label class="f"><span>Handicap</span><input type="number" step="0.1" name="tt" inputmode="decimal" value="${f.tt!=null?esc(String(f.tt)):''}" placeholder="e.g. 18.4"></label></div>
     <label class="f"><span>Notes and stats</span><textarea name="notes" rows="3" placeholder="Fairways, greens, longest drive…">${esc(f.notes||'')}</textarea></label>
