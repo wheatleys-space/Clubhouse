@@ -1225,6 +1225,10 @@ async function page(live, noSession) {
     const r = { price: /data-form="passPrice"/.test(h) && /value="7"/.test(h) && /value="70"/.test(h), toggles: /data-act="billPlanSet" data-k="main" data-v="paid"/.test(h), noPerCompPrice: !/data-form="billPlan"[^>]*>[\s\S]{0,200}name="pp"/.test(h),
       free: /🎁 Free golfers/.test(h) && /Charge again/.test(h), billOf: bo.pp === 7 && bo.cap === 70 };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Charges: one pass price for every paid comp, Free/Paid per comp, and a list of free golfers');
+  ok(await pg.evaluate(() => { const was = lsGet('me19Hide', false); lsSet('me19Hide', false); const open = me19th(); lsSet('me19Hide', true); const shut = me19th(); lsSet('me19Hide', was);
+    const r = { chat: /💬 Clubhouse Chat/.test(open) && /data-form="meChat"/.test(open), help: /❓ How do I…\?/.test(open) && /data-form="meHelp"/.test(open) && /data-room="help"/.test(open),
+      hide: /Hide/.test(open) && /Show/.test(shut) && !/data-form="meChat"/.test(shut) && !/data-form="meHelp"/.test(shut) };
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Me › 19th Hole: Clubhouse Chat and How do I…? sections, and it can be hidden');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
