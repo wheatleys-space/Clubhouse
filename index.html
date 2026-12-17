@@ -69,7 +69,7 @@ header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:1
 .tripsel{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:60vw;font-weight:600}
 html.ownerapp #ctxbar{display:none!important}
 html.persapp #ctxbar{display:none!important}
-html.persapp{--green:#a87a00;--green2:#c99a06;--fairway:#d9a90f}
+.coach .small{font-size:20px;line-height:1.5}.coach .tiny{font-size:17px}.coach h3{font-size:22px}.coach input,.coach textarea{font-size:19px!important}html.persapp{--green:#a87a00;--green2:#c99a06;--fairway:#d9a90f}
 html.persapp header{background:linear-gradient(180deg,rgba(60,42,0,.5),rgba(120,86,0,.86)),url(banner.jpg) 60% 40%/cover,#a87a00}
 html.persapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center}
 html.persapp .ownhd .pill{background:rgba(255,255,255,.2);padding:3px 9px;white-space:nowrap}
@@ -6345,13 +6345,13 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.
 /* ---------- Coach chat ---------- */
 function coachMsgs(){return pList('coach').sort((a,b)=>(a.ts||0)-(b.ts||0))}
 function persCoach(){const ms=coachMsgs();const notes=(PS.notes.me&&PS.notes.me.text)||'';
-  return `<div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
-  ${ms.length?ms.slice(-30).map(m=>`<div style="margin:8px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:86%;padding:8px 11px;border-radius:12px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`).join(''):'<p class="small muted">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?"</p>'}
+  return `<div class="coach"><div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
+  ${ms.length?ms.slice(-30).map(m=>`<div style="margin:8px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:92%;padding:10px 13px;border-radius:14px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`).join(''):'<p class="small muted">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?"</p>'}
   ${PS_BUSY?'<div class="small muted">Coach is thinking…</div>':''}
   <form data-form="persAsk" class="row" style="gap:8px;margin-top:8px"><input type="text" name="q" placeholder="Ask Coach…" style="flex:1" required><button class="btn">Ask</button></form>
   ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>
   <div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
-  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div>`}
+  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div></div>`}
 function coachContext(){const hi=hcpOf(UI.me);
   const soc=mySocial().slice(0,25).map(x=>`${x.date}: ${x.course}${x.tee?' ('+x.tee+')':''}, gross ${x.gross}${x.pts!=null?', '+x.pts+' pts':''}, rating ${x.rating}/${x.slope}${x.holes?', holes '+x.holes.join(' '):''}`).join('\n');
   const vir=myVirtual().slice(0,25).map(x=>`${x.date}: ${x.kind==='tt'?'Toptracer30/handicap estimate':x.kind==='round'?'virtual round':'stats'}${x.app?' on '+x.app:''}${x.course?', '+x.course:''}${x.gross!=null?', gross '+x.gross:''}${x.par!=null?' (par '+x.par+')':''}${x.tt!=null?', estimate '+x.tt:''}${x.notes?'. '+String(x.notes).slice(0,200):''}`).join('\n');
