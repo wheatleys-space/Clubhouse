@@ -6397,7 +6397,10 @@ const pDu=m=>m==null?null:Math.round(pYd()?m/0.9144:m);const pUl=()=>pYd()?'yd':
 const toM=(v,u)=>v==null?null:Math.round((u==='yd'?v*0.9144:v)*10)/10;
 const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
 const BAG0=['Driver','3 wood','5 wood','Hybrid','4 iron','5 iron','6 iron','7 iron','8 iron','9 iron','PW','GW','SW','LW','Putter'];
-function myBag(){const b=PS.clubs&&PS.clubs.bag&&PS.clubs.bag.list;return Array.isArray(b)&&b.length?b:BAG0}
+/* Your clubs, longest first (Putter last), unless you've put them in your own order. */
+function myBag(){const B=(PS.clubs&&PS.clubs.bag)||{};const l=Array.isArray(B.list)&&B.list.length?B.list:BAG0;if(B.order==='custom')return l;
+  let st={};try{st=clubStats()}catch(e){}const dv=c=>{const p=bagDist(c),g=st[c];return g&&(g.n>=3||p==null)?g.typ:p};
+  return l.map((c,i)=>({c,i,d:c==='Putter'?-2:dv(c)??-1})).sort((a,b)=>b.d-a.d||a.i-b.i).map(x=>x.c)}
 function bagDist(c){const d=PS.clubs&&PS.clubs.bag&&PS.clubs.bag.dist;return d&&num(d[c])!=null?num(d[c]):null}
 /* Your logged distance once you've 3 or more shots with a club; until then the distance you set in My bag. */
 function clubDist(c,st){st=st||clubStats();const l=st[c];const p=bagDist(c);return l&&(l.n>=3||p==null)?l.typ:p}
@@ -6475,10 +6478,12 @@ function persClubsCard(){const st=clubStats(),u=pUl();const rows=myBag().filter(
   ${ld?`<div class="small" style="margin-bottom:8px">🚀 Longest drive on the course: <b>${pDu(ld.d)} ${u}</b> · ${esc(fmtDate(ld.date)||'')}${ld.course?' · '+esc(ld.course):''} · ${ordinalN(ld.h)}${drives.length>1?` <span class="tiny muted">(avg drive ${pDu(sum(drives.map(x=>x.d))/drives.length)} ${u}, ${drives.length} drives)</span>`:''}</div>`:''}
   <table class="small" style="width:100%;border-collapse:collapse"><tr class="tiny muted"><td>Club</td><td style="text-align:right">Your distance</td><td style="text-align:right">Logged</td><td style="text-align:right">Longest</td></tr>${rows.map(c=>{const l=st[c],p=bagDist(c);return `<tr style="border-top:1px solid var(--line)"><td style="padding:5px 0">${esc(c)}</td><td style="text-align:right">${p!=null?`<b>${pDu(p)} ${u}</b>`:'<span class="muted">–</span>'}</td><td style="text-align:right">${l?`${pDu(l.typ)} <span class="tiny muted">(${l.n})</span>`:'<span class="muted">–</span>'}</td><td style="text-align:right">${l?pDu(l.long):'<span class="muted">–</span>'}</td></tr>`}).join('')}</table>
   ${anyP?'':`<button class="btn sec block" data-act="bagEdit" style="margin-top:10px">✏️ Add your distances</button>`}</div>`}
-function bagModal(){const b=myBag(),u=pUl();const all=[...BAG0.filter(c=>c!=='Putter'),...b.filter(c=>!BAG0.includes(c))];
-  openModal(`<h3 style="margin:0 0 4px">My bag</h3><p class="tiny muted" style="margin:0 0 8px">Tick the clubs you carry and add roughly how far you hit each one (${u==='yd'?'yards':'metres'}, carry plus roll on a normal shot). Leave a distance blank if you're not sure.</p><form data-form="bagSave">
-  ${all.map((c,i)=>`<div class="row" style="gap:8px;align-items:center;padding:3px 0"><label class="row small" style="gap:8px;flex:1;min-width:0"><input type="checkbox" name="c" value="${esc(c)}" ${b.includes(c)?'checked':''}> ${esc(c)}</label><input type="number" inputmode="numeric" name="d_${esc(c)}" value="${bagDist(c)!=null?pDu(bagDist(c)):''}" placeholder="${u}" style="width:84px"></div>`).join('')}
-  <label class="row small" style="gap:8px;padding:6px 0 0"><input type="checkbox" name="c" value="Putter" ${b.includes('Putter')?'checked':''}> Putter</label>
+function bagModal(){const b=myBag(),u=pUl();const B=(PS.clubs&&PS.clubs.bag)||{};const all=[...b,...BAG0.filter(c=>!b.includes(c))];
+  const mv='border:1px solid var(--line);background:none;border-radius:8px;width:34px;height:34px;padding:0;font-size:15px';
+  openModal(`<h3 style="margin:0 0 4px">My bag</h3><p class="tiny muted" style="margin:0 0 8px">Tick the clubs you carry and add roughly how far you hit each one (${u==='yd'?'yards':'metres'}, carry plus roll on a normal shot). Leave a distance blank if you're not sure. Use ▲ ▼ to put them in your own order.</p>
+  <form data-form="bagSave"><input type="hidden" name="order" value="${B.order==='custom'?'custom':'dist'}">
+  <button type="button" class="btn ghost" data-act="bagSortDist" style="margin:0 0 6px;padding:6px 10px;font-size:14px">↕️ Sort by distance</button>
+  <div id="bagRows">${all.map(c=>`<div class="row bagrow" style="gap:6px;align-items:center;padding:3px 0"><label class="row small" style="gap:8px;flex:1;min-width:0"><input type="checkbox" name="c" value="${esc(c)}" ${b.includes(c)?'checked':''}> ${esc(c)}</label>${c==='Putter'?'<span style="width:84px"></span>':`<input type="number" inputmode="numeric" name="d_${esc(c)}" value="${bagDist(c)!=null?pDu(bagDist(c)):''}" placeholder="${u}" style="width:84px">`}<button type="button" data-act="bagMove" data-v="-1" aria-label="Move ${esc(c)} up" style="${mv}">▲</button><button type="button" data-act="bagMove" data-v="1" aria-label="Move ${esc(c)} down" style="${mv}">▼</button></div>`).join('')}</div>
   <label class="f"><span>Other clubs (comma separated)</span><input type="text" name="extra" value="" placeholder="e.g. 2 iron, 7 wood"></label><button class="btn block">Save</button></form>`)}
 /* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
 function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
@@ -6699,6 +6704,10 @@ Object.assign(ACT,{
     toast(el.dataset.v==='Putter'?'Putter logged':`${el.dataset.v} logged. Tap the next club after your next shot.`);render()},
   pShotUndo:()=>{const L=lsGet('pers-live',null);if(!L||!L.shots||!L.shots.length)return;L.shots.pop();lsSet('pers-live',L);toast('Last shot removed');render()},
   bagEdit:()=>bagModal(),
+  bagMove:(el)=>{const r=el.closest('.bagrow');if(!r)return;const up=el.dataset.v==='-1';const o=up?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(up)o.before(r);else o.after(r);const f=r.closest('form');if(f)f.order.value='custom';el.focus()},
+  bagSortDist:(el)=>{const f=el.closest('form');const box=f&&f.querySelector('#bagRows');if(!box)return;const rows=[...box.querySelectorAll('.bagrow')];
+    const v=r=>{const c=r.querySelector('[name=c]').value;if(c==='Putter')return -2;const n=num((r.querySelector('input[type=number]')||{}).value);return n==null?-1:n};
+    rows.map((r,i)=>({r,i,d:v(r)})).sort((a,b)=>b.d-a.d||a.i-b.i).forEach(x=>box.appendChild(x.r));f.order.value='dist';toast('Sorted by distance')},
   drDrop:(el)=>{const D=(UI.drDrafts||[]).slice();D.splice(+el.dataset.v,1);UI.drDrafts=D;render()},
   drClear:()=>{UI.drDrafts=null;render()},
   drSaveAll:()=>{const r=drSaveMany(UI.drDrafts||[]);UI.drDrafts=null;toast(`Saved ${r.added} drive${r.added===1?'':'s'}${r.merged?`, ${r.merged} already there`:''}`);render()},
@@ -6748,8 +6757,8 @@ Object.assign(FORMS,{
   drSave:(fd)=>{const u=pUl();const dist=toM(num(fd.get('dist')),u),carry=toM(num(fd.get('carry')),u);if(dist==null&&carry==null)return toast('Add the distance');
     const r=drSaveMany([{date:fd.get('date')||todayStr(),venue:String(fd.get('venue')||'').trim(),club:fd.get('club')||'Driver',dist:dist??carry,carry,src:'typed'}]);toast(r.merged?'Already there: details combined':'Drive saved');render()},
   bagSave:(fd)=>{const extra=String(fd.get('extra')||'').split(',').map(x=>x.trim()).filter(Boolean);const ticked=fd.getAll('c');const order=[...BAG0,...myBag()];
-    const list=[...new Set([...order.filter(c=>ticked.includes(c)),...ticked,...extra])].slice(0,20);if(!list.length)return toast('Pick at least one club');
-    const u=pUl();const dist={};list.forEach(c=>{const v=num(fd.get('d_'+c));if(v!=null&&v>0)dist[c]=toM(v,u)});pput('clubs','bag',{list,dist,ts:Date.now()});closeModal();toast(extra.length?'Bag saved. Open it again to add distances for the new clubs':'Bag saved');render()},
+    const list=[...new Set([...ticked,...extra])].slice(0,20);if(!list.length)return toast('Pick at least one club');
+    const u=pUl();const dist={};list.forEach(c=>{const v=num(fd.get('d_'+c));if(v!=null&&v>0)dist[c]=toM(v,u)});pput('clubs','bag',{list,dist,order:fd.get('order')==='custom'?'custom':'dist',ts:Date.now()});closeModal();toast(extra.length?'Bag saved. Open it again to add distances for the new clubs':'Bag saved');render()},
   persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });

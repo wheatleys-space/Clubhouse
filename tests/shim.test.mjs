@@ -1418,6 +1418,9 @@ async function page(live, noSession) {
     const h = coachHoles({ holes: [2, 0], holePars: [3, 4] }); const s1 = clubFor(135), s2 = clubFor(100); const txt = bagText(); PS.clubs = old;
     return /1 par 3: 2 birdie/.test(h) && !/eagle/.test(h) && /2 picked up/.test(h) && s1.club === '7 iron' && s2.club === 'PW' && /Driver 230 m/.test(txt); }),
     'Coach gets each hole with its par and result (a 2 on a par 3 is a birdie); My bag distances drive club suggestions');
+  ok(await pg.evaluate(() => { const old = PS.clubs; PS.clubs = { bag: { list: ['PW', 'Putter', 'Driver', '7 iron'], dist: { Driver: 230, '7 iron': 140, PW: 105 } } };
+    const a = myBag().join(','); PS.clubs.bag.order = 'custom'; const c = myBag().join(','); PS.clubs = old;
+    return a === 'Driver,7 iron,PW,Putter' && c === 'PW,Putter,Driver,7 iron'; }), 'My bag: longest club first with Putter last, unless you set your own order');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
