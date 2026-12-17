@@ -34,15 +34,15 @@ header{background:linear-gradient(180deg,rgba(6,52,30,.45),rgba(8,70,40,.72)),ur
 header .row1{display:flex;align-items:center;gap:12px}
 body.test{--green:#5b2a86;--green2:#6d34a0;--fairway:#7b3fb3}
 body.test header{background:linear-gradient(180deg,rgba(60,20,90,.6),rgba(80,30,120,.85)),url(banner.jpg) 60% 40%/cover,#5b2a86}
-.testbar{display:flex;align-items:center;gap:8px;background:repeating-linear-gradient(135deg,#ffcc00 0 12px,#ffb800 12px 24px);color:#1a1a1a;text-shadow:none;font-weight:800;font-size:13px;padding:6px 10px;border-radius:10px;margin-bottom:10px;letter-spacing:.02em}
-.testbar button{background:#1a1a1a;color:#ffcc00;border:0;border-radius:999px;padding:4px 10px;font-weight:700;font-size:13px;cursor:pointer}
-#nextev{flex-basis:100%;max-width:100%;overflow:hidden;display:flex;justify-content:flex-end;align-items:baseline;gap:5px;font-size:13px;cursor:pointer;min-width:0}
-#nextev .nx-l{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;opacity:.75;flex:none}
+.testbar{display:flex;align-items:center;gap:8px;background:repeating-linear-gradient(135deg,#ffcc00 0 12px,#ffb800 12px 24px);color:#1a1a1a;text-shadow:none;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px;margin-bottom:10px;letter-spacing:.02em}
+.testbar button{background:#1a1a1a;color:#ffcc00;border:0;border-radius:999px;padding:4px 10px;font-weight:700;font-size:14px;cursor:pointer}
+#nextev{flex-basis:100%;max-width:100%;overflow:hidden;display:flex;justify-content:flex-end;align-items:baseline;gap:5px;font-size:14px;cursor:pointer;min-width:0}
+#nextev .nx-l{font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;opacity:.75;flex:none}
 #nextev .nx-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .logocol{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:none;width:78px;overflow:visible}
 .logocol h1{align-self:flex-start}
-#mename .ws,#mename2 .ws{font-size:12.5px;letter-spacing:-2px;margin-left:3px}
-#mename,#mename2{font-size:13.5px;font-weight:700;line-height:1.2;white-space:nowrap;position:relative;z-index:1}
+#mename .ws,#mename2 .ws{font-size:13.5px;letter-spacing:-2px;margin-left:3px}
+#mename,#mename2{font-size:14.5px;font-weight:700;line-height:1.2;white-space:nowrap;position:relative;z-index:1}
 header h1{font-size:20px;flex:none;display:flex;align-items:center}
 header h1 .flag{display:inline-block;width:78px;height:78px;flex:none;border-radius:12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
 /* With a comp logo: comp logo on the left (same size as the Clubhouse tile), the Clubhouse on the right, words in the middle */
@@ -54,7 +54,7 @@ body.haslogo header .row1{gap:10px;align-items:flex-start;margin:0 -9px}
 /* Bottom row: your position and score on the left, betting balance and the Hole-in-One kitty on the right */
 .row2{display:none}
 body.haslogo .row2:not(:empty){display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px -9px 0}
-.row2 .r2l,.row2 .r2r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;min-width:0}
+.row2 .r2l,.row2 .r2r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;min-width:0}
 .row2 .r2r{justify-content:flex-end}
 body.haslogo .logocol{order:2}
 body.haslogo .logocol #mename{display:none}
@@ -63,8 +63,8 @@ body.haslogo #nextev,body.haslogo .mebanner,body.haslogo .subrow{justify-content
 body.haslogo #nextev{flex-wrap:wrap;column-gap:5px;row-gap:0}body.haslogo #nextev .nx-t{white-space:normal;text-align:center;line-height:1.25}
 
 body.haslogo .compttl{font-size:15px!important;letter-spacing:.06em!important;line-height:1.15}
-header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:13px;opacity:.92;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;text-align:right}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;cursor:pointer}
+header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:14px;opacity:.92;display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;text-align:right}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:14px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;border:0;cursor:pointer}
 .pill.gold{background:var(--gold);color:#1d1606}
 .tripsel{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:60vw;font-weight:600}
 html.ownerapp #ctxbar{display:none!important}
@@ -79,7 +79,7 @@ html.ownerapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4
 html.ownerapp .ownhd .pill{background:rgba(255,255,255,.18);padding:3px 9px;white-space:nowrap}
 #ctxbar{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:var(--hdrH,96px);z-index:19}
 #ctxbar .wrap{display:flex;align-items:center;gap:8px;padding-top:8px;padding-bottom:8px}
-#ctxbar .pill{background:#e9e4d4;color:var(--ink);padding:8px 12px;font-size:13px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:inline-block}
+#ctxbar .pill{background:#e9e4d4;color:var(--ink);padding:8px 12px;font-size:14px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;display:inline-block}
 #ctxbar .tripsel{flex:1;min-width:0}
 #ctxbar .pill.gold{background:var(--gold);color:#1d1606}
 .tripsel option{color:#000}
@@ -97,9 +97,9 @@ body.chat #composer{display:block}
 .msg .who{font-size:14.5px;color:var(--muted);margin:0 10px 2px;font-weight:600}
 .msg .bub{background:var(--paper);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:9px 13px;max-width:86%;font-size:19px;line-height:1.42;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
 .msg.mine .bub{background:var(--green);color:#fff;border-color:var(--green);border-radius:16px 16px 4px 16px}
-.msg .meta .tiny{font-size:14px}
+.msg .meta .tiny{font-size:15px}
 body.chat #view .small{font-size:17px;line-height:1.45}
-body.chat #view .tiny{font-size:14.5px}
+body.chat #view .tiny{font-size:15.5px}
 body.chat #view .seg2 button{font-size:15.5px}
 body.chat #view .card p,body.chat #view .card h3{font-size:18px}
 body.chat #view .banner{font-size:17px}
@@ -114,7 +114,7 @@ body.chat #view .btn.sm{font-size:15px}
 .msg.bot .who{color:#8a6a1c}
 #composer .ico{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 #composer .ico input{display:none}
-.daysep{text-align:center;font-size:12.5px;color:var(--muted);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.daysep{text-align:center;font-size:13.5px;color:var(--muted);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.06em}
 .gbox{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
 .gbox.loose{border-style:dashed;background:transparent}
 .gbox.over{border-color:var(--green);box-shadow:0 0 0 2px var(--green) inset}
@@ -130,26 +130,26 @@ body.chat #view .btn.sm{font-size:15px}
 .gp.ghost{position:fixed;z-index:99;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(-2deg)}
 input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{background:#f3f1ea;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .golfnav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
-.golfnav.g4{grid-template-columns:repeat(4,1fr)}.golfnav.menu4 .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:7px 1px}.golfnav.menu4 .chip .badge{padding:0 5px;margin-left:2px}.golfnav.g4 .chip{font-size:12.5px;letter-spacing:-.2px;padding:7px 2px}
-.golfnav .chip{text-align:center;padding:7px 4px;font-size:13.5px;justify-content:center}
+.golfnav.g4{grid-template-columns:repeat(4,1fr)}.golfnav.menu4 .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:7px 1px}.golfnav.menu4 .chip .badge{padding:0 5px;margin-left:2px}.golfnav.g4 .chip{font-size:13.5px;letter-spacing:-.2px;padding:7px 2px}
+.golfnav .chip{text-align:center;padding:7px 4px;font-size:14.5px;justify-content:center}
 .megrid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px;text-align:center;gap:4px}
-.megrid b{display:block;font-size:17px;min-height:24px;word-break:break-all}.megrid span{font-size:12.5px;color:var(--muted)}
+.megrid b{display:block;font-size:17px;min-height:24px;word-break:break-all}.megrid span{font-size:13.5px;color:var(--muted)}
 .mpos{color:var(--good,#1a8a4e)}.mneg{color:var(--bad,#c2412d)}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#ebe5d4;border-radius:12px;padding:4px;margin-bottom:10px}.seg2 button{border:0;background:transparent;border-radius:9px;padding:9px 4px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer}.seg2 button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .gpsw{display:grid;grid-template-columns:118px 1fr;overflow:hidden;min-height:540px}
 .gpsl{display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line)}
-.gpsd{padding:10px 10px 8px;border-bottom:1px solid var(--line);text-align:right}.gpsd .l{font-size:13px;font-weight:700;line-height:1.15}.gpsd .v{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.gpsd{padding:10px 10px 8px;border-bottom:1px solid var(--line);text-align:right}.gpsd .l{font-size:14px;font-weight:700;line-height:1.15}.gpsd .v{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .gpsd.hi .l,.gpsd.hi .v{color:var(--fairway)}.gpsd.hi .v{font-size:40px}
 .gpsm{position:relative;overflow:hidden;background:#6f9a5c;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);mask-composite:intersect}
 .gpsm>svg{position:absolute;inset:0;width:100%;height:100%}
 .gpsbig{position:absolute;left:0;right:44px;top:30%;text-align:center;font-size:42px;font-weight:800;color:#fff;letter-spacing:-.02em;text-shadow:0 0 3px #1d2420,0 0 3px #1d2420,0 2px 6px rgba(0,0,0,.5);pointer-events:none}
 .gpsbtns{position:absolute;right:12px;top:22%;display:flex;flex-direction:column;gap:12px}.gpsbtns button{width:44px;height:44px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer}
-.gpstag{position:absolute;left:24px;bottom:34px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font-size:13px}
+.gpstag{position:absolute;left:24px;bottom:34px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font-size:14px}
 .item.meRow{background:#eef6ef}
 #dock{position:sticky;bottom:0;z-index:30;width:100%}
 nav.bottom{position:relative;width:100%;box-sizing:border-box;padding-left:max(env(safe-area-inset-left),3px);padding-right:max(env(safe-area-inset-right),3px);background:var(--paper);border-top:1px solid var(--line);z-index:30;padding-bottom:max(calc(env(safe-area-inset-bottom) + 2px),20px)}
 nav.bottom .wrap{display:flex;padding:0}
-nav.bottom button{position:relative;flex:1 1 auto;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:12px;letter-spacing:-.3px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav.bottom button{position:relative;flex:1 1 auto;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:13px;letter-spacing:-.3px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
 nav.bottom button .ic{font-size:25px;line-height:1.1}
 nav.bottom button.on{color:var(--green)}
 nav.bottom button.on .ic{transform:scale(1.08)}
@@ -158,7 +158,7 @@ nav.bottom button.on .ic{transform:scale(1.08)}
 .card h3{margin-bottom:8px}
 .muted{color:var(--muted)}
 .small{font-size:15px}
-.tiny{font-size:14px;line-height:1.4}
+.tiny{font-size:15px;line-height:1.4}
 .row{display:flex;gap:8px;align-items:center}
 .row.wrap{flex-wrap:wrap}
 .spread{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -168,7 +168,7 @@ nav.bottom button.on .ic{transform:scale(1.08)}
 .btn.gold{background:var(--gold);color:#1d1606}
 .btn.red{background:var(--red)}
 .btn.ghost{background:none;color:var(--green);padding:6px 8px}
-.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.sm{padding:6px 10px;font-size:14px;border-radius:8px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .chips.wrapc{flex-wrap:wrap;overflow-x:visible}
@@ -178,15 +178,15 @@ nav.bottom button.on .ic{transform:scale(1.08)}
 .baltab tr.me .stk0,.baltab tr.me .stk1{background:#fbf3dc}
 .chips{display:flex;flex-wrap:wrap;gap:6px;overflow-x:visible;padding-bottom:4px;margin:0 0 12px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.chips .chip{flex:0 0 auto}
 .chips::-webkit-scrollbar{display:none}
-.admgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}.admgrid .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px;border-radius:12px;font-size:12.5px;line-height:1.15;white-space:normal;text-align:center;min-width:0}.admgrid .chip .ic{font-size:18px}
-.chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.chips.tight{gap:5px}.chips.tight .chip{padding:6px 9px;font-size:13.5px}
-.chips.hof{gap:4px}.chips.hof .chip{flex:1 1 auto;padding:6px 4px;font-size:13px}
+.admgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}.admgrid .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px;border-radius:12px;font-size:13.5px;line-height:1.15;white-space:normal;text-align:center;min-width:0}.admgrid .chip .ic{font-size:18px}
+.chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chips.tight{gap:5px}.chips.tight .chip{padding:6px 9px;font-size:14.5px}
+.chips.hof{gap:4px}.chips.hof .chip{flex:1 1 auto;padding:6px 4px;font-size:14px}
 table.money td,table.money th{padding:9px 3px}table.money th{font-size:11px;letter-spacing:.02em}table.money td{font-size:14px}table.money td:first-child{padding-left:0}
 .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
 table{width:100%;border-collapse:collapse}
 th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-th{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:#faf7ee}
+th{font-size:13.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:#faf7ee}
 td.num,th.num{text-align:right}
 tr.me td{background:#fbf3dc}
 tr:last-child td{border-bottom:0}
@@ -194,14 +194,14 @@ tr:last-child td{border-bottom:0}
 .lead .pos{color:var(--gold)}
 .tot{font-weight:700;font-size:16px}
 .name{font-weight:600}
-.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px;background:#e9e4d4;color:var(--ink);vertical-align:1px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:2px 6px;border-radius:6px;background:#e9e4d4;color:var(--ink);vertical-align:1px}
 .badge.live{background:#d8efe0;color:#155d34}
 .badge.done{background:#e3e8ef;color:#2f4a6a}
 .badge.warn{background:#f8e2c8;color:#7a4510}
 .empty{text-align:center;padding:30px 16px}
 .empty .big{font-size:40px}
 label.f{display:block;margin:0 0 10px}
-label.f span{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+label.f span{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
 input[type=text],input[type=email],input[type=search],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=url],select,textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline-offset:-1px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -215,7 +215,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .pos-amt{color:#1f7a45}.neg-amt{color:var(--red)}
 .hole-head{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(6,52,30,.25),rgba(8,70,40,.7)),url(banner2.jpg) 62% 74%/cover,#0f6b40;text-shadow:0 1px 3px rgba(0,0,0,.4);color:#fff;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
 .hole-head .hn{font-family:Fraunces,serif;font-size:30px;line-height:1}
-.hole-head .meta{font-size:13px;opacity:.85;text-align:center}
+.hole-head .meta{font-size:14px;opacity:.85;text-align:center}
 .hole-head button{background:rgba(255,255,255,.15);border:0;color:#fff;width:44px;height:44px;border-radius:12px;font-size:22px;cursor:pointer}
 .prow{display:flex;align-items:center;gap:8px;padding:12px 12px;border-bottom:1px solid var(--line)}
 .prow:last-child{border-bottom:0}
@@ -224,50 +224,50 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .step .g{width:40px;text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .ptsbox{width:44px;text-align:center}
 .ptsbox b{display:block;font-size:20px}
-.ptsbox i{font-style:normal;font-size:11.5px;color:var(--muted);text-transform:uppercase}
-.dots{color:var(--gold);letter-spacing:1px;font-size:13px}
-.pu{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 7px;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--muted)}
+.ptsbox i{font-style:normal;font-size:12.5px;color:var(--muted);text-transform:uppercase}
+.dots{color:var(--gold);letter-spacing:1px;font-size:14px}
+.pu{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 7px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--muted)}
 .pu.on{background:var(--red);color:#fff;border-color:var(--red)}
 .holes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:10px}
-.holes button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 0;font-size:13px;font-weight:600;cursor:pointer}
+.holes button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 0;font-size:14px;font-weight:600;cursor:pointer}
 .holes button.done{background:#dcefe2;border-color:#bcdcc6}
 .holes button.cur{outline:2px solid var(--green)}
-.sc{font-size:13px;overflow-x:auto}
+.sc{font-size:14px;overflow-x:auto}
 .sc table{min-width:620px}
 .sc td,.sc th{padding:5px 4px;text-align:center}
 .sc td:first-child,.sc th:first-child{text-align:left}
 .b2{background:#cfe9d7}.b3{background:#9fd3ae}.b4{background:#6fbd87}.b0{background:#f2d6cf}
 .odds{font-weight:700;font-variant-numeric:tabular-nums;background:#fbf3dc;border:1px solid #ecd9a5;border-radius:8px;padding:6px 10px;cursor:pointer;min-width:62px}
 .odds:disabled{cursor:default;opacity:.6}
-.banner{background:#fbf3dc;border:1px solid #ecd9a5;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.banner{background:#fbf3dc;border:1px solid #ecd9a5;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .banner.red{background:#f8e1dc;border-color:#e8b9ad}
 #modal{position:fixed;inset:0;background:rgba(10,20,14,.5);z-index:50;display:none;align-items:flex-end;justify-content:center}
 #modal.open{display:flex}
 #modal .sheet{background:var(--paper);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 @media(min-width:700px){#modal{align-items:center}#modal .sheet{border-radius:18px}}
 #modal .sheet h2{margin-bottom:12px}
-#obPill{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff3d6;color:#5a4300;border:1px solid #e9c46a;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;z-index:55;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;z-index:60;display:none;max-width:90vw}
+#obPill{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff3d6;color:#5a4300;border:1px solid #e9c46a;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;z-index:55;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:90vw}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .stat div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
 .stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
-.stat span{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat span{font-size:13.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .honour{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
 .honour:last-child{border-bottom:0}
 .honour .yr{font-family:Fraunces,serif;font-size:22px;color:var(--gold);width:58px}
-.sec-title{margin:18px 2px 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.sec-title{margin:18px 2px 8px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
 .menu .item .ic{font-size:20px;width:28px;text-align:center}
 .cal-date{font-family:Fraunces,serif;font-size:16px;margin:14px 2px 6px}
 .hgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
-.hgrid input{padding:6px 2px;text-align:center;font-size:13px}
-.hgrid .lbl{font-size:11.5px;text-align:center;color:var(--muted)}
+.hgrid input{padding:6px 2px;text-align:center;font-size:14px}
+.hgrid .lbl{font-size:12.5px;text-align:center;color:var(--muted)}
 .under{color:#c0392b}.even{color:var(--ink)}
 .prow{flex-wrap:wrap}
 .pblock{padding:12px;border-bottom:1px solid var(--line)}
 .pblock:last-child{border-bottom:0}
 .minis{display:flex;gap:4px;margin-top:10px}
 .comprow{display:flex;align-items:center;gap:6px;margin-top:8px;background:#fdf6e3;border:1px solid #ecdcae;border-radius:10px;padding:6px 8px;flex-wrap:wrap}
-.comprow .lbl{font-size:13px;font-weight:700;flex:1 1 100%}
+.comprow .lbl{font-size:14px;font-weight:700;flex:1 1 100%}
 .comprow input{width:90px;padding:6px 8px}
 .mini{min-width:0}
 @media (max-width:420px){.mini button{width:25px!important;height:28px!important}.mini .lbl{font-size:10px!important;letter-spacing:0!important}.minis .pu{padding:4px 4px!important}}
@@ -277,24 +277,24 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .fwb.hit{background:#e5f4ea;border-color:#1a8a4e;color:#1a8a4e}.fwb.miss{background:#fbe9e6;border-color:#c2412d;color:#c2412d}
 .fwb:disabled{opacity:.45;cursor:default}
 .mini{flex:1;border:1px solid var(--line);border-radius:10px;background:#fff;padding:4px 4px 6px;text-align:center}
-.mini .lbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.mini .lbl{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
 .mini .ctl{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
 .mini button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:17px;font-weight:600;cursor:pointer}
 .mini b{font-size:17px;min-width:20px}
-.netline{font-size:13px;color:var(--muted);margin-top:2px}
+.netline{font-size:14px;color:var(--muted);margin-top:2px}
 #alert{position:fixed;left:50%;top:10px;transform:translate(-50%,-140%);transition:transform .35s ease;z-index:70;background:var(--green);color:#fff;border:2px solid var(--gold);border-radius:14px;padding:10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;width:max-content;display:flex;gap:10px;align-items:center;font-weight:600}
 #alert.show{transform:translate(-50%,0)}
 #alert .em{font-size:24px}
-#alert .sm{font-size:13px;font-weight:500;opacity:.85}
+#alert .sm{font-size:14px;font-weight:500;opacity:.85}
 .feed .item .em{font-size:20px;width:28px;text-align:center}
 .chartwrap svg{display:block;width:100%;height:auto}
-.legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin:2px 0 6px}
+.legend{display:flex;gap:14px;font-size:14px;color:var(--muted);margin:2px 0 6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-.readout{font-size:13px;color:var(--ink);min-height:18px;margin-top:4px}
+.readout{font-size:14px;color:var(--ink);min-height:18px;margin-top:4px}
 .vote{display:flex;gap:6px;margin-top:8px}
 .role-row{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .role-row:last-child{border-bottom:0}
-.dotbadge{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:12.5px;font-weight:700;text-align:center;line-height:18px;padding:0 5px;margin-left:6px}
+.dotbadge{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:13.5px;font-weight:700;text-align:center;line-height:18px;padding:0 5px;margin-left:6px}
 .scanbox{border:1.5px dashed var(--fairway);border-radius:12px;padding:12px;text-align:center;margin-bottom:12px;background:#f3f8f2}
 .scanbox input{display:none}
 .lookbox{border:1.5px solid var(--fairway);border-radius:12px;padding:12px;margin-bottom:12px;background:#f3f8f2}
@@ -1778,7 +1778,7 @@ VIEWS.comps=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick a 
   const cf=compCfg(t);
   let h=`<div class="chips wrapc">${rs.map(r=>`<button class="chip ${r.id===rd.id?'on':''}" data-act="compRound" data-v="${r.id}">${esc(r.day||r.name)}</button>`).join('')}</div>`;
   const holeSel=(kind,par)=>{const cur=compHole(t,rd,kind);const opts=(rd.par||[]).map((p,i)=>p===par?`<option value="${i}" ${cur===i?'selected':''}>Hole ${i+1}</option>`:'').join('');
-    return canComps()&&!roundComplete(t,rd.id)?`<select data-change="compHole" data-k="${kind}" data-r="${rd.id}" style="width:auto;padding:4px 8px;font-size:13px"><option value="" ${cur==null?'selected':''}>Not set</option>${opts}</select>`:(cur==null?'<span class="muted small">Not set</span>':`<b>Hole ${cur+1}</b>`)};
+    return canComps()&&!roundComplete(t,rd.id)?`<select data-change="compHole" data-k="${kind}" data-r="${rd.id}" style="width:auto;padding:4px 8px;font-size:14px"><option value="" ${cur==null?'selected':''}>Not set</option>${opts}</select>`:(cur==null?'<span class="muted small">Not set</span>':`<b>Hole ${cur+1}</b>`)};
   const card=(kind)=>{const b=compBoard(t,rd,kind);const isN=kind==='ntp';const title=isN?'🎯 Nearest the pin':'🚀 Longest drive';
     let x=`<div class="card"><div class="spread"><h3>${title}</h3>${holeSel(kind,isN?3:5)}</div>`;
     if(!b){return x+`<p class="small muted" style="margin-top:6px">${(rd.par||[]).includes(isN?3:5)&&!rd.parUnknown?'Choose the hole.':'No par '+(isN?3:5)+' on this card.'}</p></div>`}
@@ -2303,7 +2303,7 @@ function myBetBanner(full){const t=curTrip();const pid=UI.me;if(!t||!pid||!tripP
   const x=betSplit(t,pid);const pk=pokerSplit(t,pid);const cp=compSplit(t,pid);const pt=puttSplit(t,pid);const tot=x.net+pk.set+cp.set+pt.set,ptot=x.pNet+pk.proj+cp.proj+pt.proj;
   const col=v=>v<-0.004?'#ffb4a8':v>0.004?'#b8f5c8':'#fff';const f=v=>`<b style="color:${col(v)}">${v>0.004?'+':''}${money(v)}</b>`;
   const box=(l,v,pv,big)=>`<div style="background:rgba(0,0,0,${big?'.38':'.28'});border-radius:12px;padding:8px 10px;min-width:0"><div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.06em">${l}</div><div style="font-size:18px">${f(v)}</div><div class="tiny" style="opacity:.85">Projected ${f(pv)}</div></div>`;
-  return `<div class="card banner-photo" style="color:#fff;border:0;margin-bottom:12px;position:relative">${full?'':`<button data-act="betBanHide" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer">Hide</button>`}
+  return `<div class="card banner-photo" style="color:#fff;border:0;margin-bottom:12px;position:relative">${full?'':`<button data-act="betBanHide" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer">Hide</button>`}
   <div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;${full?'':'padding-right:56px'}">${esc(short(pid))} · ${esc(t.name)}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${feat(t,'bets')?box('🎲 Bets',x.bets,x.pBets):''}${feat(t,'calcutta')?box('🔨 Calcutta',x.calc,x.pCalc):''}${box('🃏 Poker',pk.set,pk.proj)}${puttComps(t).length?box('⛳ Putting',pt.set,pt.proj):''}${feat(t,'ntp')||feat(t,'ld')||feat(t,'kitty')?box('🎯 Comps',cp.set,cp.proj):''}</div>${(()=>{let K=null;try{K=feat(t,'kitty')&&kittyLedger()[t.id];if(K&&K.off)K=null}catch(e){K=null}
     const kb=K?`<a href="#" data-act="betView" data-v="kitty" style="display:block;text-decoration:none;color:#fff;background:rgba(0,0,0,.28);border-radius:12px;padding:8px 10px;min-width:0"><div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.06em">🕳️ Hole-in-One kitty</div><div style="font-size:18px"><b>${money(K.kitty)}</b> ›</div><div class="tiny" style="opacity:.85">${(()=>{const w=sum((K.wins||[]).filter(z=>z.pid===pid).map(z=>z.amount));return w>0.004?`You've won <b style="color:#b8f5c8">+${money(w)}</b>`:'Next hole-in-one wins it'})()}</div></a>`:'';
@@ -2313,7 +2313,7 @@ function myBetBanner(full){const t=curTrip();const pid=UI.me;if(!t||!pid||!tripP
 function myTabBanner(v){const t=curTrip();const pid=UI.me;if(!t||!pid||!tripPlayers(t).includes(pid)||!['calcutta','bets','poker','putting','comps'].includes(v))return '';
   const x=betSplit(t,pid);const [l,a,b,extra]=v==='bets'?['🎲 My bets',x.bets,x.pBets,x.n?`${x.n} bet${x.n>1?'s':''} · ${money(x.staked)} staked`:'No bets yet']:v==='calcutta'?['🔨 My Calcutta',x.calc,x.pCalc,'']:v==='poker'?(()=>{const p=pokerSplit(t,pid);return ['🃏 My poker',p.set,p.proj,'']})():v==='putting'?(()=>{const p=puttSplit(t,pid);return ['⛳ My putting',p.set,p.proj,'Settles up in Money']})():(()=>{const c=compSplit(t,pid);return ['🎯 My comps',c.set,c.proj,'']})();
   const col=n=>n<-0.004?'#ffb4a8':n>0.004?'#b8f5c8':'#fff';const f=n=>`<b style="color:${col(n)}">${n>0.004?'+':''}${money(n)}</b>`;
-  return `<div class="card banner-photo" style="color:#fff;border:0;margin-bottom:12px;padding:10px 14px">${v==='comps'?'':'<div style="font-size:10px;font-weight:800;letter-spacing:.08em;opacity:.85;margin-bottom:4px">YOU WIN SOME, YOU LOSE MORE. GAMBLE RESPONSIBLY</div>'}<div class="spread" style="align-items:baseline;gap:8px;flex-wrap:wrap"><span class="small" style="opacity:.9">${l}</span><span style="font-size:18px">${f(a)}</span></div><div class="tiny" style="opacity:.85;margin-top:2px">Projected ${f(b)}${extra?' · '+esc(extra):''}</div></div>`}
+  return `<div class="card banner-photo" style="color:#fff;border:0;margin-bottom:12px;padding:10px 14px">${v==='comps'?'':'<div style="font-size:12px;font-weight:800;letter-spacing:.08em;opacity:.85;margin-bottom:4px">YOU WIN SOME, YOU LOSE MORE. GAMBLE RESPONSIBLY</div>'}<div class="spread" style="align-items:baseline;gap:8px;flex-wrap:wrap"><span class="small" style="opacity:.9">${l}</span><span style="font-size:18px">${f(a)}</span></div><div class="tiny" style="opacity:.85;margin-top:2px">Projected ${f(b)}${extra?' · '+esc(extra):''}</div></div>`}
 VIEWS.betSummary=()=>{const t=curTrip();if(!t)return noTrip();const b=myBetBanner(true);
   let k='';if(!b)try{const K=feat(t,'kitty')&&kittyLedger()[t.id];if(K&&!K.off)k=kittyBanner(t,K,true)}catch(e){}
   return (b||`<div class="card small muted">${UI.me?'You\'re not on this trip, so there\'s nothing of yours to show.':'Tap <b>Who are you?</b> at the top and pick your name to see your bets, Calcutta, poker and comps here.'}</div>`)+k};
@@ -2691,7 +2691,7 @@ function roastTarget(v){const t=curTrip();
   const pid=v.slice(2);return {what:`Roast ${nk(pid)}.`,facts:playerFacts(pid,t)};
 }
 VIEWS.chat=()=>{const room=['help','ideas'].includes(UI.room)?UI.room:'club';const nI=IS_OWNER?ideasOpen().length:0;
-  const b=(k,l)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:13px;line-height:1.2">${l}</button>`;
+  const b=(k,l)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:14px;line-height:1.2">${l}</button>`;
   const tabs=`<div style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin:0 -6px 10px;padding:6px 6px 0;background:var(--paper)"><div style="text-align:center;font-weight:800;font-size:clamp(18px,6vw,30px);line-height:1.2;white-space:nowrap;margin:0 0 6px">🍻 Welcome to the 19th hole 🍻</div><div class="seg2" style="grid-template-columns:1fr 1fr 1fr;margin:0;box-shadow:0 0 0 6px var(--paper)">${b('club','💬 Clubhouse Chat')}${b('help','🙋 How do I...?')}${b('ideas','💡 Suggestions'+(nI?` <span class="dotbadge">${nI}</span>`:''))}</div></div>`;
   return tabs+(room==='help'?helpView():room==='ideas'?ideasView():clubChat())};
 /* ---------- Suggestion box ----------
@@ -2816,7 +2816,7 @@ VIEWS.leaderboard=()=>{
   let h=`<div class="chips wrapc"><button class="chip ${UI.boardRound==='all'&&!RBR?'on':''}" data-act="boardRound" data-v="all">Trip</button>${rs.length>1?`<button class="chip ${RBR?'on':''}" data-act="boardRound" data-v="rbr">📋 Previous rounds</button>`:''}${rs.map(r=>`<button class="chip ${UI.boardRound===r.id?'on':''}" data-act="boardRound" data-v="${r.id}">${esc(r.name)}${roundComplete(t,r.id)?' ✓':lr&&lr.id===r.id?' •':''}</button>`).join('')}</div>`;
   const comp=tripComplete(t);
   if(!comp&&UI.boardRound==='all')h+=(reportRounds(t).length?`<a href="#" class="card" data-act="goMore" data-v="report" style="display:block;text-decoration:none;color:inherit;font-weight:700">📰 Read the round report ›</a>`:'');
-  if(comp&&UI.boardRound==='all'&&lb[0])h+=`<div class="card banner-photo" style="color:#fff;border:0"><div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.08em">Champion</div><h2 style="color:#fff">🏆 ${esc(pname(tripChamp(t)||lb[0].pid))}</h2><div class="small" style="opacity:.85">${fPar(lb[0].toPar)} · ${lb[0].tot} points over ${rs.length} round${rs.length>1?'s':''}</div>${reportRounds(t).length&&!t.imported?`<a href="#" data-act="goMore" data-v="report" style="display:inline-block;margin-top:10px;color:#fff;font-weight:700;font-size:13px;background:rgba(0,0,0,.3);padding:5px 11px;border-radius:999px;text-decoration:none">📰 Round reports ›</a>`:''}</div>`;
+  if(comp&&UI.boardRound==='all'&&lb[0])h+=`<div class="card banner-photo" style="color:#fff;border:0"><div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.08em">Champion</div><h2 style="color:#fff">🏆 ${esc(pname(tripChamp(t)||lb[0].pid))}</h2><div class="small" style="opacity:.85">${fPar(lb[0].toPar)} · ${lb[0].tot} points over ${rs.length} round${rs.length>1?'s':''}</div>${reportRounds(t).length&&!t.imported?`<a href="#" data-act="goMore" data-v="report" style="display:inline-block;margin-top:10px;color:#fff;font-weight:700;font-size:14px;background:rgba(0,0,0,.3);padding:5px 11px;border-radius:999px;text-decoration:none">📰 Round reports ›</a>`:''}</div>`;
   const multi=UI.boardRound==='all'&&rs.length>1;
   {const ci=cutInfo(t);if(ci&&UI.boardRound==='all')h+=`<div class="tiny muted" style="margin:0 4px 8px">✂️ Cut after day ${ci.days}: top ${ci.size} play for the title. ${ci.reached?'The rest play to avoid the wooden spoon.':'Everyone else plays to avoid the wooden spoon.'}</div>`}
   const colRs=!multi?[]:lr?[lr]:[];const shortRd=r=>{const w=String(r.name||'').split(/[\s·]+/)[0]||r.name;const d=String(r.name).includes('·')?' '+String(r.name).split('·')[1].trim().slice(0,3):'';return (w.length>8?w.slice(0,7)+'.':w)+d};
@@ -3478,7 +3478,7 @@ function scoreInner(t){
       <div class="tiny muted">${amb?'Team PH '+tc.teamPh:'PH '+c.ph} · ${isStroke(t)?(sc.holes?'net '+sc.netTot:'net –'):sc.pts+' pts'} · ${sc.holes?fPar(isStroke(t)?sc.netTot-sc.parPlayed:2*sc.holes-sc.pts)+' thru '+sc.holes:'not started'}</div>${teamLine}<div class="netline">${netTxt}</div></div>
       <div class="step"><button data-act="gross" data-p="${pid}" data-v="-1" aria-label="One fewer">−</button><div class="g">${g==null?'<span class="muted">–</span>':g===0?'P':g}</div><button data-act="gross" data-p="${pid}" data-v="1" aria-label="One more">+</button></div>
       <div class="ptsbox"><b>${p==null?'–':p}</b><i>pts</i></div></div>
-      <div class="minis"><button class="fwb ${fwv===1?'hit':fwv===0?'miss':''}" data-act="fw" data-p="${pid}" ${par3?'disabled':''} aria-label="Fairway hit"><span class="lbl">Fairway</span><b>${par3?'–':fwv===1?'✓':fwv===0?'✗':'?'}</b></button>${mini('putts','Putts',pt)}${mini('bunkers','Bunkers',bk)}${mini('lost','Lost balls',lb)}<button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}" style="align-self:center">Pick<br>up</button></div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:13px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
+      <div class="minis"><button class="fwb ${fwv===1?'hit':fwv===0?'miss':''}" data-act="fw" data-p="${pid}" ${par3?'disabled':''} aria-label="Fairway hit"><span class="lbl">Fairway</span><b>${par3?'–':fwv===1?'✓':fwv===0?'✗':'?'}</b></button>${mini('putts','Putts',pt)}${mini('bunkers','Bunkers',bk)}${mini('lost','Lost balls',lb)}<button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}" style="align-self:center">Pick<br>up</button></div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
   });
   h+=`</div><div class="holes">${holeRange(rd).map(k=>{const done=UI.group.every(pid=>calcCard(t,rd.id,pid).gross[k]!=null);return `<button class="${done?'done':''} ${k===i?'cur':''}" data-act="goHole" data-v="${k+1}">${k+1}</button>`}).join('')}</div>
   <p class="tiny muted">Tap + to start at par. Dots show handicap shots received on this hole; net score is gross minus those shots.</p>`;
@@ -3487,7 +3487,7 @@ function scoreInner(t){
 function gaIdList(t){const A=isAdmin();const inTrip=t?new Set(tripPlayers(t)):new Set();const all=UI.gaAll||!t;
   const ps=Object.keys(S.players).filter(p=>(all||inTrip.has(p))&&(num(P(p).ga)!=null||P(p).gaId)).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
   let h=`<div class="spread" style="margin:0 4px 8px"><b>Golf IDs &amp; GA handicaps</b>${t?`<a href="#" class="small" data-act="gaAll">${all?'This trip only':'Show everyone'}</a>`:''}</div>`;
-  h+=`<div class="card flush"><table class="money"><thead><tr><th>Golfer</th><th>Golf ID</th><th class="num">GA</th>${A?'<th></th>':''}</tr></thead><tbody>${ps.map(p=>{const x=P(p);const ga=num(x.ga);return `<tr class="${p===UI.me?'me':''}" data-act="${A?'gaEdit':'profile'}" data-p="${p}" style="cursor:pointer"><td>${esc(nameOf(p))}</td><td class="small" style="font-variant-numeric:tabular-nums">${x.gaId?esc(x.gaId):'<span class="muted">–</span>'}</td><td class="num">${ga!=null?fHI(ga):'<span class="tiny muted">No GA yet</span>'}</td>${A?`<td class="num" style="padding:4px 6px"><button type="button" class="btn sm sec" style="padding:5px 10px;font-size:13px" data-act="gaEdit" data-p="${p}">Edit</button></td>`:''}</tr>`}).join('')||'<tr><td colspan="3" class="muted small">Nobody with a GA handicap yet.</td></tr>'}</tbody></table></div>
+  h+=`<div class="card flush"><table class="money"><thead><tr><th>Golfer</th><th>Golf ID</th><th class="num">GA</th>${A?'<th></th>':''}</tr></thead><tbody>${ps.map(p=>{const x=P(p);const ga=num(x.ga);return `<tr class="${p===UI.me?'me':''}" data-act="${A?'gaEdit':'profile'}" data-p="${p}" style="cursor:pointer"><td>${esc(nameOf(p))}</td><td class="small" style="font-variant-numeric:tabular-nums">${x.gaId?esc(x.gaId):'<span class="muted">–</span>'}</td><td class="num">${ga!=null?fHI(ga):'<span class="tiny muted">No GA yet</span>'}</td>${A?`<td class="num" style="padding:4px 6px"><button type="button" class="btn sm sec" style="padding:5px 10px;font-size:14px" data-act="gaEdit" data-p="${p}">Edit</button></td>`:''}</tr>`}).join('')||'<tr><td colspan="3" class="muted small">Nobody with a GA handicap yet.</td></tr>'}</tbody></table></div>
   <p class="tiny muted" style="margin:6px 4px">Golfers with a Golf ID or an official GA handicap. ${A?'Tap a golfer to change their Golf ID or GA handicap.':'Tap a golfer to see their details.'}</p>${A?'<button class="btn sec block" data-act="gaEdit" data-p="">＋ Add a Golf ID or GA handicap</button>':''}`;
   const miss=ps.filter(p=>!P(p).gaId);if(miss.length)h+=`<p class="tiny muted" style="margin:0 4px">No Golf ID yet: ${miss.map(p=>esc(short(p))).join(', ')}.</p>`;
   return h}
@@ -3813,7 +3813,7 @@ function adviceCard(t){const pid=UI.me;if(!pid||!tripPlayers(t).includes(pid))re
   setTimeout(()=>ensureRoastDoc(id,sig,build,id),60);
   const hid=lsGet('clubhouse-hidden',{});const isHidden=r&&hid[id]===r.ts;
   if(isHidden)return `<button class="btn sec block" data-act="advShow" data-v="${esc(id)}" style="margin-bottom:12px">${bm.mode==='analysis'?'📋 Show round review':'🎤 Show advice'}</button>`;
-  return `<div class="card banner-photo" style="color:#fff;border:0;position:relative">${r?`<button data-act="advHide" data-v="${esc(id)}" data-ts="${r.ts}" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;cursor:pointer">Hide</button>`:''}<div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.08em;padding-right:56px">${label}</div><div style="font-size:15.5px;line-height:1.45;margin-top:6px">${r?esc(r.text):`<span style="opacity:.8">${bm.mode==='analysis'?'Going through your card…':'Studying your scorecards…'}</span>`}</div>${r&&r.sig!==sig&&SAMPLE?'<div class="tiny" style="opacity:.7;margin-top:6px">Updating…</div>':''}${reportRounds(t).length?`<a href="#" data-act="goMore" data-v="report" style="display:inline-block;margin-top:10px;color:#fff;font-weight:700;font-size:13px;background:rgba(0,0,0,.3);padding:5px 11px;border-radius:999px;text-decoration:none">📰 Full round report ›</a>`:''}</div>`}
+  return `<div class="card banner-photo" style="color:#fff;border:0;position:relative">${r?`<button data-act="advHide" data-v="${esc(id)}" data-ts="${r.ts}" style="position:absolute;z-index:2;top:10px;right:10px;background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:999px;padding:4px 10px;font-size:14px;font-weight:700;cursor:pointer">Hide</button>`:''}<div class="tiny" style="opacity:.8;text-transform:uppercase;letter-spacing:.08em;padding-right:56px">${label}</div><div style="font-size:15.5px;line-height:1.45;margin-top:6px">${r?esc(r.text):`<span style="opacity:.8">${bm.mode==='analysis'?'Going through your card…':'Studying your scorecards…'}</span>`}</div>${r&&r.sig!==sig&&SAMPLE?'<div class="tiny" style="opacity:.7;margin-top:6px">Updating…</div>':''}${reportRounds(t).length?`<a href="#" data-act="goMore" data-v="report" style="display:inline-block;margin-top:10px;color:#fff;font-weight:700;font-size:14px;background:rgba(0,0,0,.3);padding:5px 11px;border-radius:999px;text-decoration:none">📰 Full round report ›</a>`:''}</div>`}
 /* The golfer's most recent round with hole-by-hole scores: key numbers, then the card. */
 function lastRoundHtml(pid){let best=null;
   const tm=v=>{const m=/^(\d{1,2}):(\d{2})/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:'00:00'};
@@ -3837,7 +3837,7 @@ function lastRoundHtml(pid){let best=null;
   if(par)x.holes.forEach((g,i)=>{const dd=g-par[i];if(dd<=-2)cnt.e++;else if(dd===-1)cnt.b++;else if(dd===0)cnt.p++;else if(dd===1)cnt.bo++;else cnt.d++});
   h+=`<div class="sec-title">Last round</div><div class="card"><div class="spread" style="margin-bottom:8px"><div><b>${esc(cleanCourse(x.course||'Round'))}</b><div class="tiny muted">Historic round · ${esc(fmtDateY(x.date))}${x.time?', '+esc(fmtTime(x.time)):''}</div></div><b style="font-size:20px">${x.pts!=null?x.pts+' pts':'AGS '+x.ags}</b></div>
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${[[x.ags,'adj. gross'],...(par?[[cnt.e,'eagles+'],[cnt.b,'birdies'],[cnt.p,'pars'],[cnt.bo,'bogeys'],[cnt.d,'doubles+']]:[]),[r1(x.rating)+' / '+x.slope,'rating / slope']].map(([v,l])=>tile(v,l)).join('')}</div>
-    ${hs?`<div style="overflow-x:auto;margin-top:10px"><table style="font-size:12px"><tbody>${[[0,9],[9,18]].map(([a,b])=>`<tr><td class="muted">Hole</td>${x.holes.slice(a,b).map((_,i)=>`<td class="num">${a+i+1}</td>`).join('')}</tr>${par?`<tr><td class="muted">Par</td>${par.slice(a,b).map(v=>`<td class="num muted">${v}</td>`).join('')}</tr>`:''}<tr><td><b>Score</b></td>${x.holes.slice(a,b).map((v,i)=>`<td class="num"><b>${v}</b></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}<p class="tiny muted" style="margin:6px 0 0">${hs?'From a historic round, so there are no putts, fairways or greens.':'Only the total was entered for this historic round, so there\'s no card.'}</p></div>`;
+    ${hs?`<div style="overflow-x:auto;margin-top:10px"><table style="font-size:13px"><tbody>${[[0,9],[9,18]].map(([a,b])=>`<tr><td class="muted">Hole</td>${x.holes.slice(a,b).map((_,i)=>`<td class="num">${a+i+1}</td>`).join('')}</tr>${par?`<tr><td class="muted">Par</td>${par.slice(a,b).map(v=>`<td class="num muted">${v}</td>`).join('')}</tr>`:''}<tr><td><b>Score</b></td>${x.holes.slice(a,b).map((v,i)=>`<td class="num"><b>${v}</b></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}<p class="tiny muted" style="margin:6px 0 0">${hs?'From a historic round, so there are no putts, fairways or greens.':'Only the total was entered for this historic round, so there\'s no card.'}</p></div>`;
   return h}
 function profileBody(pid){
   const t=curTrip();
@@ -4067,7 +4067,7 @@ VIEWS.settings=()=>{
     <!--G:players--><div class="card">${tripPlayersCard(t)}${rmLocked(t)?'<p class="tiny muted" style="margin:0 0 10px">Golfers can\'t be removed once the first round day arrives. The golf pro marks rounds they miss under 🚑 Not playing instead.</p>':''}
     <button type="button" class="btn sec block" data-act="tripAddPlayer">＋ Add golfer</button></div>`;
   h+='<!--S:golfpro-->';if(isGolfPro()&&rounds(t).length)h+=`<!--G:np-->${1?`<div class="card"><h3>🚑 Rounds not played</h3><p class="tiny muted" style="margin:4px 0 8px">Add a golfer and the rounds they can't play. Tap a round to put them back in. Needs ${minRounds(t)} of ${rounds(t).length} to qualify; below that, bets and Calcutta buys on them are refunded and they can't win or take the spoon. Their own bets still stand.</p>
-    ${(()=>{const np=tripPlayers(t).filter(p=>rounds(t).some(r=>notPlayed(t,r.id,p))).sort((a,b)=>pname(a).localeCompare(pname(b)));return `<div class="list" style="margin-bottom:10px">${np.map(p=>`<div class="item" style="align-items:flex-start;padding:8px 0"><div class="grow" style="min-width:0"><div class="name">${esc(pname(p))} ${isDNQ(t,p)?'<span class="badge warn">DNQ</span>':''}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rounds(t).filter(r=>notPlayed(t,r.id,p)).map(r=>`<button type="button" class="chip on" style="font-size:13px;padding:4px 10px" data-act="notPlay" data-p="${p}" data-r="${r.id}">${esc(r.name)} ✕</button>`).join('')}<button type="button" class="chip" style="font-size:13px;padding:4px 10px" data-act="npPick" data-v="${p}">＋ Round</button></div></div><button type="button" class="btn ghost" style="flex:none;padding:6px 10px;font-size:13px" data-act="npClear" data-v="${p}">Remove</button></div>`).join('')||'<div class="item muted small" style="padding:8px 0">Everyone is playing every round.</div>'}</div><button type="button" class="btn sec block" data-act="npAdd">＋ Add golfer</button>`})()}</div>`:''}`;
+    ${(()=>{const np=tripPlayers(t).filter(p=>rounds(t).some(r=>notPlayed(t,r.id,p))).sort((a,b)=>pname(a).localeCompare(pname(b)));return `<div class="list" style="margin-bottom:10px">${np.map(p=>`<div class="item" style="align-items:flex-start;padding:8px 0"><div class="grow" style="min-width:0"><div class="name">${esc(pname(p))} ${isDNQ(t,p)?'<span class="badge warn">DNQ</span>':''}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rounds(t).filter(r=>notPlayed(t,r.id,p)).map(r=>`<button type="button" class="chip on" style="font-size:14px;padding:4px 10px" data-act="notPlay" data-p="${p}" data-r="${r.id}">${esc(r.name)} ✕</button>`).join('')}<button type="button" class="chip" style="font-size:14px;padding:4px 10px" data-act="npPick" data-v="${p}">＋ Round</button></div></div><button type="button" class="btn ghost" style="flex:none;padding:6px 10px;font-size:14px" data-act="npClear" data-v="${p}">Remove</button></div>`).join('')||'<div class="item muted small" style="padding:8px 0">Everyone is playing every round.</div>'}</div><button type="button" class="btn sec block" data-act="npAdd">＋ Add golfer</button>`})()}</div>`:''}`;
   h+='<!--S:committee-->';if(isCommittee())h+=`<div class="sec-title">Handicaps</div><div class="card">${hcpRulesForm(t)}</div>`;h+='<!--S:golfpro-->'+(isGolfPro()?'<!--G:comps-->':'')+featCard(t,'golf');if(isGolfPro())h+=compFeesForm(t);if(!isGolfPro())h+=roleNote('golfpro','🏌️ Golf pro');if(isGolfPro()){const ac=allCount(t);h+=`<!--G:format--><form data-form="tripFormat"><div class="card"><h3>Trip format</h3>
     <label class="row" style="gap:10px;align-items:flex-start;margin:4px 0 12px;cursor:pointer"><input type="checkbox" name="done" ${t.status==='complete'?'checked':''} style="width:22px;height:22px;margin-top:2px;flex:none"><span><b>🏁 Mark trip as finished</b><span class="tiny muted" style="display:block;margin-top:2px">Locks the results in as final. Only needed if some scores will never be entered (a washed-out round or a missing card). Once every score is in, the trip finishes by itself.</span></span></label>
     <label class="f"><span>Rounds that count</span><select name="countBest"><option value="">All rounds</option>${Array.from({length:Math.max(rounds(t).length-1,6,num(t.countBest)||0)},(_,i)=>i+1).map(n=>`<option value="${n}" ${num(t.countBest)===n?'selected':''}>Best ${n}${rounds(t).length>n?' of '+rounds(t).length:''}</option>`).join('')}</select></label>
@@ -4118,7 +4118,7 @@ VIEWS.settings=()=>{
     <p class="tiny muted" style="margin:0 0 12px">Everyone on the trip owns a stake in the Clubhouse Cartel unless they opt themselves out on their Me page (${bookies(t).length} owners${(t.bookieOptOut||[]).length?', '+(t.bookieOptOut||[]).length+' opted out':''}).</p>
     <button class="btn block" type="submit">Save betting</button></div></form>`;
   const roundsCard=(LG,GP)=>`<div class="sec-title">Rounds</div>
-  <div class="card flush list">${rounds(t).map(r=>`<div class="item" style="align-items:center"><div class="grow ${LG?'click':''}" ${LG?`data-act="editRound" data-v="${r.id}"`:''} style="min-width:0"><div class="name">${esc(r.name)}${LG?' <span class="muted">›</span>':''}</div><div class="tiny muted">${esc(cleanCourse(r.courseName||"No course"))} · ${fmtDate(r.date)} ${r.tee?fmtTime(r.tee):""}${r.nine?" · "+(r.nine==="front"?"Front 9":"Back 9"):""}</div></div>${GP&&allCount(t)?`<div style="flex:none;max-width:46%;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><select data-change="roundFmt" data-r="${r.id}" style="width:auto;max-width:100%;font-size:13px;padding:6px 8px;${r.fmtReview?'border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset':''}">${Object.entries(FMTS).map(([k,l])=>`<option value="${k}" ${(r.format||'individual')===k?'selected':''}>${l}</option>`).join('')}</select>${r.fmtReview?`<button class="btn sm gold" data-act="fmtOk" data-v="${r.id}">✓ Keep ${esc(FMTS[roundFmt(t,r)])}</button>`:''}</div>`:`<span class="tiny muted" style="flex:none">${esc(FMTS[roundFmt(t,r)])}${r.fmtReview?' · <span class="badge warn">format to review</span>':''}</span>`}</div>`).join('')||'<div class="item muted small">No rounds yet.</div>'}</div>
+  <div class="card flush list">${rounds(t).map(r=>`<div class="item" style="align-items:center"><div class="grow ${LG?'click':''}" ${LG?`data-act="editRound" data-v="${r.id}"`:''} style="min-width:0"><div class="name">${esc(r.name)}${LG?' <span class="muted">›</span>':''}</div><div class="tiny muted">${esc(cleanCourse(r.courseName||"No course"))} · ${fmtDate(r.date)} ${r.tee?fmtTime(r.tee):""}${r.nine?" · "+(r.nine==="front"?"Front 9":"Back 9"):""}</div></div>${GP&&allCount(t)?`<div style="flex:none;max-width:46%;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><select data-change="roundFmt" data-r="${r.id}" style="width:auto;max-width:100%;font-size:14px;padding:6px 8px;${r.fmtReview?'border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset':''}">${Object.entries(FMTS).map(([k,l])=>`<option value="${k}" ${(r.format||'individual')===k?'selected':''}>${l}</option>`).join('')}</select>${r.fmtReview?`<button class="btn sm gold" data-act="fmtOk" data-v="${r.id}">✓ Keep ${esc(FMTS[roundFmt(t,r)])}</button>`:''}</div>`:`<span class="tiny muted" style="flex:none">${esc(FMTS[roundFmt(t,r)])}${r.fmtReview?' · <span class="badge warn">format to review</span>':''}</span>`}</div>`).join('')||'<div class="item muted small">No rounds yet.</div>'}</div>
   <p class="tiny muted" style="margin:6px 4px 10px">${allCount(t)?(GP?'Pick each round\'s format: it saves straight away.':'The golf pro picks each round\'s format.')+' Teams come from each round\'s groups. 2BBB pairs are the first two and last two in each group (a 3-ball plays as one team). Ambrose team handicap is the combined playing handicaps ÷ (2 × team size). Team rounds don\'t count towards handicaps.':'Team formats (2BBB, 4-ball, Ambrose) are only available when every round counts. Change "Rounds that count" in Trip format to use them.'}</p>`;;
   h+='<!--S:golf--><!--G:rounds-->'+roundsCard(LG,false);
   if(LG)h+=`<button class="btn sec block" data-act="editRound">＋ Add round</button>`;
@@ -4285,10 +4285,10 @@ VIEWS.history=()=>{
     h+=list.length?`<div class="card flush"><table><thead><tr><th>#</th><th>Player</th><th class="num">${k==='n'?'Net':'Gross'}</th><th class="num">${k==='n'?'Gross':'Net'}</th><th class="num">Pts</th></tr></thead><tbody>`+list.map((r,i)=>{const pos=list.findIndex(x=>x[k]===r[k])+1;return `<tr class="${r.pid===UI.me?'me':''}" data-act="profile" data-p="${r.pid}" style="cursor:pointer"><td class="pos">${pos===1?(worst?'🥄':'🏆'):''}${pos}</td><td><div class="name">${esc(short(r.pid))}</div><div class="tiny muted">${esc(r.where)}</div></td><td class="num tot ${k==='n'?parCls(r.n):''}">${k==='n'?fPar(r.n):r.g}</td><td class="num small muted">${k==='n'?r.g:fPar(r.n)}</td><td class="num small">${r.pts}</td></tr>`}).join('')+`</tbody></table></div>`:`<div class="card muted small">No completed rounds yet.</div>`;
     h+=`<p class="tiny muted" style="margin:0 4px 10px">The ${worst?'10 worst':'10 best'} from ${all.length} completed ${ty==='all'?'':RD_TYPES[ty]+' '}rounds. Net is shown against par after handicap (e.g. +4 = four over net par), the same 2-points-a-hole scale as the leaderboard. Gross is adjusted gross for imported past rounds (each hole capped at net double bogey).</p>`;
   }
-  else if(shame){h+=spoons.length?`<div class="card flush">`+spoons.map(x=>`<div class="honour" ${x.tid?`data-act="openTrip" data-v="${x.tid}" style="cursor:pointer"`:x.hid&&isAdmin()?`data-act="editHonour" data-v="${x.hid}" style="cursor:pointer"`:''}><div class="yr" style="width:64px;line-height:1.05;color:var(--muted)">${x.date.slice(0,4)}<div class="tiny" style="font-family:Inter">${MONTHS[Number(x.date.slice(5,7))-1]||''}</div></div><div class="grow"><div class="name">${x.champ?'🥄 '+esc(x.champ):'<span class="muted">Not recorded yet</span>'}</div><div class="tiny muted">${esc(x.venue||'')}${x.score?' · '+x.score+' pts':''}</div>${x.note?`<div class="small" style="margin-top:5px;font-style:italic;line-height:1.4">${esc(x.note)}</div>`:''}</div>${isAdmin()&&x.champ?`<button type="button" class="btn ghost sm" style="flex:none;align-self:center;padding:4px 8px;font-size:13px" data-act="hofNote" data-v="${x.tid?'ts:'+x.tid:'hs:'+x.hid}">${x.note?'✎':'＋ Line'}</button>`:''}</div>`).join('')+`</div>`:`<div class="card muted small">Last place appears here when a trip is final.</div>`;
+  else if(shame){h+=spoons.length?`<div class="card flush">`+spoons.map(x=>`<div class="honour" ${x.tid?`data-act="openTrip" data-v="${x.tid}" style="cursor:pointer"`:x.hid&&isAdmin()?`data-act="editHonour" data-v="${x.hid}" style="cursor:pointer"`:''}><div class="yr" style="width:64px;line-height:1.05;color:var(--muted)">${x.date.slice(0,4)}<div class="tiny" style="font-family:Inter">${MONTHS[Number(x.date.slice(5,7))-1]||''}</div></div><div class="grow"><div class="name">${x.champ?'🥄 '+esc(x.champ):'<span class="muted">Not recorded yet</span>'}</div><div class="tiny muted">${esc(x.venue||'')}${x.score?' · '+x.score+' pts':''}</div>${x.note?`<div class="small" style="margin-top:5px;font-style:italic;line-height:1.4">${esc(x.note)}</div>`:''}</div>${isAdmin()&&x.champ?`<button type="button" class="btn ghost sm" style="flex:none;align-self:center;padding:4px 8px;font-size:14px" data-act="hofNote" data-v="${x.tid?'ts:'+x.tid:'hs:'+x.hid}">${x.note?'✎':'＋ Line'}</button>`:''}</div>`).join('')+`</div>`:`<div class="card muted small">Last place appears here when a trip is final.</div>`;
     h+=`<p class="tiny muted" style="margin:0 4px 10px">Last place among players who completed the trip's counting rounds.</p>`;if(isAdmin())h+=`<button class="btn sec block" data-act="editHonour">＋ Add a past trip</button>`+hofDraftBtn();}
   else{
-  h+=honours.length?`<div class="card flush">`+honours.map(x=>`<div class="honour" ${x.tid?`data-act="openTrip" data-v="${x.tid}" style="cursor:pointer"`:x.hid&&isAdmin()?`data-act="editHonour" data-v="${x.hid}" style="cursor:pointer"`:''}><div class="yr" style="width:64px;line-height:1.05">${x.date.slice(0,4)}<div class="tiny" style="font-family:Inter;color:var(--muted)">${MONTHS[Number(x.date.slice(5,7))-1]||''}</div></div><div class="grow"><div class="name">🏆 ${esc(x.champ)}</div><div class="tiny muted">${esc(x.venue||'')}${x.score?' · '+x.score+' pts':''}${x.ru?' · Runner-up '+esc(x.ru):''}</div>${x.note?`<div class="small" style="margin-top:5px;font-style:italic;line-height:1.4">${esc(x.note)}</div>`:''}</div>${isAdmin()?`<button type="button" class="btn ghost sm" style="flex:none;align-self:center;padding:4px 8px;font-size:13px" data-act="hofNote" data-v="${x.tid?'t:'+x.tid:'h:'+x.hid}">${x.note?'✎':'＋ Line'}</button>`:''}</div>`).join('')+`</div>`:`<div class="card muted small">Champions appear here when a trip is final. Add past champions below.</div>`;
+  h+=honours.length?`<div class="card flush">`+honours.map(x=>`<div class="honour" ${x.tid?`data-act="openTrip" data-v="${x.tid}" style="cursor:pointer"`:x.hid&&isAdmin()?`data-act="editHonour" data-v="${x.hid}" style="cursor:pointer"`:''}><div class="yr" style="width:64px;line-height:1.05">${x.date.slice(0,4)}<div class="tiny" style="font-family:Inter;color:var(--muted)">${MONTHS[Number(x.date.slice(5,7))-1]||''}</div></div><div class="grow"><div class="name">🏆 ${esc(x.champ)}</div><div class="tiny muted">${esc(x.venue||'')}${x.score?' · '+x.score+' pts':''}${x.ru?' · Runner-up '+esc(x.ru):''}</div>${x.note?`<div class="small" style="margin-top:5px;font-style:italic;line-height:1.4">${esc(x.note)}</div>`:''}</div>${isAdmin()?`<button type="button" class="btn ghost sm" style="flex:none;align-self:center;padding:4px 8px;font-size:14px" data-act="hofNote" data-v="${x.tid?'t:'+x.tid:'h:'+x.hid}">${x.note?'✎':'＋ Line'}</button>`:''}</div>`).join('')+`</div>`:`<div class="card muted small">Champions appear here when a trip is final. Add past champions below.</div>`;
   if(isAdmin())h+=`<button class="btn sec block" data-act="editHonour">＋ Add a past trip</button>`+hofDraftBtn();}
   const tl=ldIds?[...ts,...pastOnlyTrips()].filter(t=>ldIds.has(t.id)).sort((a,b)=>(b.start||'').localeCompare(a.start||'')):ts.filter(t=>inSeason(t.start||''));
   if(tl.length)h+=`<div class="sec-title">${ldIds?'Trips with '+(fv==='ntp'?'nearest the pin':'longest drive')+' results':'All trips'}</div><div class="card flush list">`+tl.map(t=>`<div class="item click" data-act="openTrip" data-v="${t.id}"><div class="grow"><div class="name">${esc(t.name)}</div><div class="tiny muted">${tripFlag(t)} ${esc([t.venue,tripPlace(t)].filter(Boolean).join(', '))} · ${monYr(t.start)}</div></div>${t.virtual||tripComplete(t)?'<span class="badge done">Final</span>':''}<span class="muted">›</span></div>`).join('')+`</div>`;
@@ -4331,7 +4331,7 @@ function modalPlayer(id,toTrip){const p=id?S.players[id]:{};const A=isMgr();
   <label class="f"><span>Lives in (city)</span><input type="text" name="city" value="${esc(p.city||'')}" placeholder="e.g. Sydney" ${id===UI.me||!id?"required":""}></label>
   <label class="f"><span>Mobile</span><input type="tel" name="phone" value="${esc(p.phone||'')}" placeholder="e.g. 0412 345 678" autocomplete="tel"></label>
   <label class="f"><span>Email (for logging in)</span><input type="email" name="email" value="${esc(p.email||'')}" placeholder="e.g. dave@example.com" autocomplete="email"></label>
-  <div class="f" style="margin:0 0 10px"><span style="display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">PayID for settle-up</span><div class="chips" style="margin:0">${[['phone','📱 Mobile'],['email','✉️ Email']].map(([k,l])=>`<label class="chip ${payIdKind(p)===k?'on':''}" style="cursor:pointer"><input type="radio" name="payIdType" value="${k}" ${payIdKind(p)===k?'checked':''} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`).join('')}</div><div class="tiny muted" style="margin-top:4px">What others pay you to. Mobile unless it's blank.</div></div>
+  <div class="f" style="margin:0 0 10px"><span style="display:block;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">PayID for settle-up</span><div class="chips" style="margin:0">${[['phone','📱 Mobile'],['email','✉️ Email']].map(([k,l])=>`<label class="chip ${payIdKind(p)===k?'on':''}" style="cursor:pointer"><input type="radio" name="payIdType" value="${k}" ${payIdKind(p)===k?'checked':''} style="display:none" onchange="this.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.contains(this)))">${l}</label>`).join('')}</div><div class="tiny muted" style="margin-top:4px">What others pay you to. Mobile unless it's blank.</div></div>
   <div class="grid2"><label class="f"><span>GA handicap index</span><input type="number" step="0.1" name="ga" value="${p.ga??''}" placeholder="Optional"></label><label class="f"><span>GA ID</span><input type="text" name="gaId" value="${esc(p.gaId||'')}" placeholder="Needed with GA" inputmode="numeric"></label>
   <label class="f"><span>Other handicap</span><input type="number" step="0.1" name="other" value="${p.other??''}" placeholder="Optional"></label><label class="f"><span>Source</span><input type="text" name="otherSource" value="${esc(p.otherSource||'')}" placeholder="e.g. England Golf, club"></label></div>
   <p class="tiny muted">Full name or nickname: at least one is needed. Handicap increases are checked by one member of the handicap committee before they apply. Handicaps are optional; a GA index needs a GA ID, and an other handicap needs its source. Enter plus handicaps as negative numbers (e.g. -1.2). Manual handicaps are set by the handicap committee.</p>
@@ -4405,7 +4405,7 @@ Use the men's stroke index if there are two rows. The golfer we want is ${names?
     form.holes.value=JSON.stringify(holes);const calc=socialHoleCalc(form.pid?form.pid.value:UI.me,cid,holes);
     if(calc&&calc.ags!=null){form.gross.value=calc.ags;if(form.pts)form.pts.value=calc.pts}else form.gross.value=sum(holes.filter(x=>x!=null));
     const holesTxt=holes.map((g,i)=>`<span style="display:inline-block;min-width:22px;text-align:center">${g==null?'·':g===0?'X':g}</span>`).join('');
-    st.innerHTML=`✓ Read ${row.name?esc(row.name)+"'s ":''}card at <b>${esc(S.courses[cid].name)}</b>${added?' (new course, added to the app. Check its rating and slope)':''}.<div style="margin:6px 0;font-family:ui-monospace,monospace;font-size:13px;line-height:1.6">${holesTxt}</div>${calc&&calc.ags!=null?`Gross ${calc.gross} → adjusted <b>${calc.ags}</b> · <b>${calc.pts} pts</b> off ${calc.ph}. `:''}Check against your card, then save.`;
+    st.innerHTML=`✓ Read ${row.name?esc(row.name)+"'s ":''}card at <b>${esc(S.courses[cid].name)}</b>${added?' (new course, added to the app. Check its rating and slope)':''}.<div style="margin:6px 0;font-family:ui-monospace,monospace;font-size:14px;line-height:1.6">${holesTxt}</div>${calc&&calc.ags!=null?`Gross ${calc.gross} → adjusted <b>${calc.ags}</b> · <b>${calc.pts} pts</b> off ${calc.ph}. `:''}Check against your card, then save.`;
   }catch(e){const c=e&&e.code;st.textContent=c==='not_granted'||c==='sampling_disabled'?'Scanning is turned off for this account. Enter your score by hand.':c==='rate_limited'?'Too many scans just now. Try again in a minute.':'Couldn’t read the card. Try a flatter, brighter photo, or enter by hand.'}}
 async function scanCard(file){
   const st=$('#scanStatus');const form=$('#sheet form[data-form=course]');if(!file||!form)return;
@@ -4713,7 +4713,7 @@ function modalPH(pid,rid){const t=curTrip();const c=S.scores[cid(t.id,rid,pid)];
   openModal(mHead('Set playing handicap')+`<form data-form="ph" data-p="${pid}" data-r="${rid}"><label class="f"><span>${esc(pname(pid))}</span><input type="number" name="ph" value="${c?c.ph:0}"></label><button class="btn block" type="submit">Save</button></form>`)}
 function modalRole(k){const r=ROLES[k];const t=curTrip();const tp=new Set(t?tripPlayers(t):Object.keys(S.players));const l=((cfg().roles||{})[k]||[]).filter(p=>S.players[p]);const full=l.length>=r.max;
   openModal(mHead(r.name)+`<p class="small muted" style="margin-top:0">${r.desc}. ${r.min?'Exactly '+r.min+' people, or none to leave it open.':r.max>1?'Up to '+r.max+' people.':'One person.'}</p>
-  <div class="list" style="margin-bottom:10px">${l.map(p=>`<div class="item" style="align-items:center;padding:8px 0"><div class="grow"><div class="name">${esc(pname(p))}</div>${tp.has(p)?'':`<div class="tiny muted">Not on ${esc(t?t.name:'this trip')}: tap ＋ Add to replace them</div>`}</div><button type="button" class="btn ghost" style="flex:none;padding:6px 10px;font-size:13px" data-act="roleRm" data-k="${k}" data-v="${p}">Remove</button></div>`).join('')||`<div class="item muted small" style="padding:8px 0">${k==='golfpro'?'Nobody yet. The trip manager covers it.':'Nobody yet. Open to everyone.'}</div>`}</div>
+  <div class="list" style="margin-bottom:10px">${l.map(p=>`<div class="item" style="align-items:center;padding:8px 0"><div class="grow"><div class="name">${esc(pname(p))}</div>${tp.has(p)?'':`<div class="tiny muted">Not on ${esc(t?t.name:'this trip')}: tap ＋ Add to replace them</div>`}</div><button type="button" class="btn ghost" style="flex:none;padding:6px 10px;font-size:14px" data-act="roleRm" data-k="${k}" data-v="${p}">Remove</button></div>`).join('')||`<div class="item muted small" style="padding:8px 0">${k==='golfpro'?'Nobody yet. The trip manager covers it.':'Nobody yet. Open to everyone.'}</div>`}</div>
   ${full&&!roleOffTrip(k).length?`<p class="tiny muted">That's the most this role can have. Remove someone to add another.</p>`:`<button type="button" class="btn sec block" data-act="roleAddList" data-k="${k}">＋ Add ${r.max>1&&l.length?'another ':''}golfer</button>`}`)}
 function modalRoleAdd(k){const r=ROLES[k];const t=curTrip();const l=((cfg().roles||{})[k]||[]);const ids=(t?tripPlayers(t):Object.keys(S.players)).filter(p=>S.players[p]&&!l.includes(p)).sort((a,b)=>pname(a).localeCompare(pname(b)));
   openModal(mHead('Add to '+esc(r.name))+`<p class="small muted" style="margin-top:0">Golfers on ${esc(t?t.name:'the trip')}. Tap one to give them the role.</p><div class="card flush list" style="max-height:55vh;overflow-y:auto">${ids.map(p=>`<div class="item click" data-act="roleAdd" data-k="${k}" data-v="${p}"><div class="grow name">${esc(pname(p))}</div><span class="muted">＋</span></div>`).join('')||'<div class="item muted small">Everyone on the trip already has this role.</div>'}</div><button class="btn sec block" style="margin-top:10px" data-act="editRole" data-v="${k}">‹ Back</button>`)}
@@ -5858,10 +5858,10 @@ ACT.clogMore=()=>clogLoad(true);
 const isTbc=(t,p)=>!!(t&&t.tbc&&t.tbc[p]);
 const joinReqs=t=>Object.entries((t&&t.joinReq)||{}).filter(([p])=>S.players[p]);
 function tripPlayersCard(t){const on=tripPlayers(t).sort((a,b)=>pname(a).localeCompare(pname(b)));const conf=on.filter(p=>!isTbc(t,p)),tbc=on.filter(p=>isTbc(t,p)),rq=joinReqs(t);const locked=rmLocked(t);
-  const row=(id,st)=>`<div class="item" style="align-items:center;padding:8px 0;gap:6px;flex-wrap:wrap"><div class="grow name" style="min-width:120px">${esc(pname(id))}</div><div class="row" style="gap:6px;flex-wrap:wrap;flex:none"><button type="button" class="btn sec" style="padding:6px 10px;font-size:13px" data-act="tpStatus" data-v="${id}">${st==='tbc'?'✓ Confirm':'Make TBC'}</button>${locked?'':`<button type="button" class="btn ghost" style="padding:6px 10px;font-size:13px" data-act="tripRmPlayer" data-v="${id}">Remove</button>`}</div></div>`;
+  const row=(id,st)=>`<div class="item" style="align-items:center;padding:8px 0;gap:6px;flex-wrap:wrap"><div class="grow name" style="min-width:120px">${esc(pname(id))}</div><div class="row" style="gap:6px;flex-wrap:wrap;flex:none"><button type="button" class="btn sec" style="padding:6px 10px;font-size:14px" data-act="tpStatus" data-v="${id}">${st==='tbc'?'✓ Confirm':'Make TBC'}</button>${locked?'':`<button type="button" class="btn ghost" style="padding:6px 10px;font-size:14px" data-act="tripRmPlayer" data-v="${id}">Remove</button>`}</div></div>`;
   const ask=r=>r.as==='out'?'says they can\'t make it':r.as==='tbc'?'wants to join as TBC':isTbc(t,r.pid)?'is now confirmed (was TBC)':'wants to join, confirmed';
   let h=`<h3>Players (${on.length})</h3>`;
-  if(rq.length)h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:8px;color:var(--gold)">🙋 Awaiting review (${rq.length})</div><div class="list">${rq.map(([p,r])=>`<div class="item" style="align-items:center;padding:8px 0;gap:6px;flex-wrap:wrap"><div class="grow" style="min-width:140px"><div class="name">${esc(pname(p))}</div><div class="tiny muted">${ask({...r,pid:p})}</div></div><div class="row" style="gap:6px;flex-wrap:wrap;flex:none"><button type="button" class="btn" style="padding:6px 10px;font-size:13px" data-act="tpApprove" data-v="${p}">${r.as==='out'?'Take off the trip':'Approve'}</button><button type="button" class="btn ghost" style="padding:6px 10px;font-size:13px" data-act="tpDecline" data-v="${p}">Decline</button></div></div>`).join('')}</div>`;
+  if(rq.length)h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:8px;color:var(--gold)">🙋 Awaiting review (${rq.length})</div><div class="list">${rq.map(([p,r])=>`<div class="item" style="align-items:center;padding:8px 0;gap:6px;flex-wrap:wrap"><div class="grow" style="min-width:140px"><div class="name">${esc(pname(p))}</div><div class="tiny muted">${ask({...r,pid:p})}</div></div><div class="row" style="gap:6px;flex-wrap:wrap;flex:none"><button type="button" class="btn" style="padding:6px 10px;font-size:14px" data-act="tpApprove" data-v="${p}">${r.as==='out'?'Take off the trip':'Approve'}</button><button type="button" class="btn ghost" style="padding:6px 10px;font-size:14px" data-act="tpDecline" data-v="${p}">Decline</button></div></div>`).join('')}</div>`;
   h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:8px">✅ Confirmed (${conf.length})</div><div class="list">${conf.map(p=>row(p,'conf')).join('')||'<div class="item muted small">No one confirmed yet.</div>'}</div>`;
   h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:8px">❔ TBC (${tbc.length})</div><div class="list" style="margin-bottom:10px">${tbc.map(p=>row(p,'tbc')).join('')||'<div class="item muted small">No one is TBC.</div>'}</div>`;
   return h}
@@ -6176,7 +6176,7 @@ function persHcpCard(){const ga=hcpOf(UI.me);let U={hi:null,n:0,social:0};try{U=
     <details style="margin-top:8px"><summary class="tiny muted">How these are worked out</summary><p class="tiny muted" style="margin:6px 0 0"><b>Unofficial</b> uses the World Handicap System sums (the best 8 of your last 20 score differentials, fewer when you have under 20) on your trip rounds, historic rounds and social rounds. It's a guide, not your official GA handicap.<br><b>Virtual</b> uses the same sums on your virtual rounds, treating the course rating as par and the slope as 113 unless the screenshot showed them (9-hole rounds count double)${V.fromRounds!=null&&V.tt!=null?`, then averages that (${V.fromRounds}) with your last ${V.ttN} Toptracer30 estimate${V.ttN===1?'':'s'} (${V.tt})`:', and averages it with your last 3 Toptracer30 estimates when you have both'}.</p></details></div>`}
 function persRounds(){const soc=mySocial();
   return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
-  <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload images<input type="file" accept="image/*" multiple id="persCardUp" style="display:none"></label>`:''}</div>
+  <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:14px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:14px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:14px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload images<input type="file" accept="image/*" multiple id="persCardUp" style="display:none"></label>`:''}</div>
   ${SAMPLE&&SAMPLE_IMG?`<p class="tiny muted" style="margin:8px 0 0">Upload several images if your card is split across them, such as the front and back nine. Claude reads the course and every hole for you to check. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>
   <div class="card">${soc.length?soc.map(x=>`${rowRound(x,0)}${x.addedBy===UI.me||isAdmin()?`<div style="text-align:right;margin:-4px 0 4px"><a href="#" class="tiny muted" data-act="persSocDel" data-v="${esc(x.id)}">Delete</a></div>`:''}`).join(''):'<p class="small muted" style="margin:0">No social rounds yet.</p>'}</div>`}
 
@@ -6219,8 +6219,10 @@ function persStatsView(){const T=persStats();const has=T.real.length||T.virt.len
   const tile=(l,v,sub)=>`<div style="flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><div style="font-size:21px;font-weight:800">${v!=null?v:'–'}</div>${sub?`<div class="tiny muted" style="line-height:1.2">${sub}</div>`:''}</div>`;
   const sg=v=>v==null?null:(v>0?'+':'')+v;
   const trend=T.diffAvg!=null&&T.diffPrev!=null?(T.diffAvg<T.diffPrev?`📉 ${r1(T.diffPrev-T.diffAvg)} better than the 10 before`:T.diffAvg>T.diffPrev?`📈 ${r1(T.diffAvg-T.diffPrev)} worse than the 10 before`:'Same as the 10 before'):'';
-  const bars=(rs,lbl)=>{const a=rs.slice(0,20).reverse();if(a.length<2)return '';const mx=Math.max(...a.map(x=>x.d)),mn=Math.min(...a.map(x=>x.d));const rg=Math.max(1,mx-mn);
-    return `<div class="tiny muted" style="margin:8px 0 4px">${lbl} (oldest to newest, shorter is better)</div><div style="display:flex;align-items:flex-end;gap:3px;height:70px">${a.map(x=>`<div title="${esc(x.date||'')}: ${x.d}" style="flex:1;background:var(--green);opacity:.85;border-radius:3px 3px 0 0;height:${Math.round(12+58*(x.d-mn)/rg)}px"></div>`).join('')}</div>`};
+  const bars=(rs,lbl)=>{const a=rs.slice(0,20).reverse();if(a.length<2)return '';const mx=Math.max(...a.map(x=>x.d)),mn=Math.min(...a.map(x=>x.d));
+    let st=5,lo,hi;for(;;){lo=Math.floor(mn/st)*st;if(lo===mn&&lo>0)lo-=st;hi=Math.max(lo+st,Math.ceil(mx/st)*st);if((hi-lo)/st<=4)break;st*=2}
+    const H=110,rg=hi-lo,y=v=>H*(v-lo)/rg;const ticks=[];for(let v=hi;v>=lo;v-=st)ticks.push(v);
+    return `<div class="tiny muted" style="margin:10px 0 14px">${lbl} (oldest to newest, shorter is better)</div><div style="display:flex;gap:6px;margin-bottom:12px"><div style="position:relative;width:26px;height:${H}px;flex:none">${ticks.map(t=>`<div class="tiny muted" style="position:absolute;right:0;bottom:${y(t)-9}px;line-height:18px">${+t.toFixed(1)}</div>`).join('')}</div><div style="position:relative;flex:1;height:${H}px;border-left:1px solid var(--line,#d8d2c2);border-bottom:1px solid var(--line,#d8d2c2)">${ticks.slice(0,-1).map(t=>`<div style="position:absolute;left:0;right:0;bottom:${y(t)}px;border-top:1px dashed var(--line,#d8d2c2)"></div>`).join('')}<div style="position:absolute;inset:0;display:flex;align-items:flex-end;gap:3px;padding:0 2px">${a.map(x=>`<div title="${esc(x.date||'')}: ${x.d}" style="flex:1;background:var(--green);opacity:.85;border-radius:3px 3px 0 0;height:${Math.max(3,Math.round(y(x.d)))}px"></div>`).join('')}</div></div></div>`};
   const n=T.nHoles;const pct=k=>n?Math.round(T.dist[k]/n*100):0;
   const distRow=[['eagle','Eagle+','#1f4e8c'],['birdie','Birdie','#2f8f5b'],['par','Par','#7fb069'],['bogey','Bogey','#e0b31f'],['double','Double','#e07a1f'],['worse','Triple+','#c2412d']];
   const tips=persTips(T);
@@ -6270,7 +6272,7 @@ function persPlay(){const L=lsGet('pers-live',null);
     <div class="small">${pts!=null?`<b>${pts}</b> point${pts===1?'':'s'}`:'Tap + or − to start this hole at par'}</div>
     <div class="row" style="justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Putts</span>${[0,1,2,3,4].map(p=>`<button class="chip ${L.putts&&L.putts[i]===p?'on':''}" data-act="pPutt" data-v="${p}">${p}</button>`).join('')}</div>
     <div class="tiny muted" style="margin-top:10px">After ${T.n} hole${T.n===1?'':'s'}: <b>${T.g}</b> (${T.vp>0?'+':''}${T.vp}) · <b>${T.p}</b> pts</div></div>`;
-  const card=`<div class="card" style="padding:8px"><div style="display:grid;grid-template-columns:repeat(9,1fr);gap:3px">${L.holes.map((x,k)=>`<button data-act="pGo" data-v="${k+1}" style="border:0;border-radius:6px;padding:5px 0;font-size:12px;background:${k===i?'var(--green)':'var(--bg2,#f3efe4)'};color:${k===i?'#fff':'inherit'}"><div style="opacity:.7;font-size:10px">${k+1}</div><b>${x!=null?x:'·'}</b></button>`).join('')}</div></div>`;
+  const card=`<div class="card" style="padding:8px"><div style="display:grid;grid-template-columns:repeat(9,1fr);gap:3px">${L.holes.map((x,k)=>`<button data-act="pGo" data-v="${k+1}" style="border:0;border-radius:6px;padding:5px 0;font-size:13px;background:${k===i?'var(--green)':'var(--bg2,#f3efe4)'};color:${k===i?'#fff':'inherit'}"><div style="opacity:.7;font-size:12px">${k+1}</div><b>${x!=null?x:'·'}</b></button>`).join('')}</div></div>`;
   let gps='';if(L.gps!==false&&typeof window.gpsView==='function'){try{gps=window.gpsView(null,persLiveRd(L),n).replace(/^<div class="hole-head">[\s\S]*?<\/button><\/div>/,'').replace(/<button[^>]*data-act="holeMode"[^>]*>[^<]*<\/button>/g,'').replace(/data-act="hole"/g,'data-act="pHole"')}catch(e){gps='<div class="card small muted">Distances aren\'t available just now.</div>'}}
   return head+score+`<div class="row" style="justify-content:space-between;align-items:center;margin:0 2px 6px"><b class="small">📍 Distances</b><a href="#" class="tiny" data-act="pGps">${L.gps===false?'Show':'Hide'}</a></div>${gps}${card}
   ${done?`<button class="btn block" data-act="pFinish">✅ Finish and save the round</button>`:`<p class="tiny muted" style="text-align:center">Enter all 18 holes to save it as a social round.</p>`}
