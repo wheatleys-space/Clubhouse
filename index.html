@@ -3464,7 +3464,7 @@ function scoreInner(t){
   }
   const i=UI.hole-1;const gps=UI.holeMode==='gps';
   h+=`<div class="seg2"><button class="${gps?'':'on'}" data-act="holeMode" data-v="card">📝 Scorecard</button><button class="${gps?'on':''}" data-act="holeMode" data-v="gps">📍 GPS</button></div>`;
-  if(gps){h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';return h}
+  if(gps){if(trackGet(rd)==null&&!scoreClosed(rd))setTimeout(()=>trackAsk(rd),0);h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';h+=trackToggleRow(rd,typeof feat==='function'&&feat(t,'ld'));return h}
   if(window.gpsStop)gpsStop(); // not on the GPS tab: stop using location
   if(scoreClosed(rd))return h+`<div class="card empty"><div class="big">🔒</div><h3>${esc(scoreLockMsg(rd))}</h3><p class="muted">Come back on the day to enter scores. Until then, have a look at the GPS for the course, or the draw under Groups.</p></div>`;
   h+=`<div class="hole-head"><button data-act="hole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${UI.hole}</div>Par ${rd.par[i]} · Index ${rd.si[i]}</div><button data-act="hole" data-v="1" aria-label="Next hole">›</button></div>`;
@@ -6354,6 +6354,21 @@ function planModal(id){const x=id?(PS.plans||{})[id]:null;const f=x||{date:today
 /* iPhone Calendar: a private link that calendar apps subscribe to */
 function calFeedUrl(tok){const C=window.CLUBHOUSE_CONFIG||{};const base=String(C.SUPABASE_URL||'').replace(/\/$/,'');return base&&tok?`${base}/functions/v1/calendar?t=${uid}.${tok}&apikey=${encodeURIComponent(C.SUPABASE_ANON_KEY||'')}`:''}
 
+
+/* Shot tracking is off unless you turn it on for a round. You're asked before each round; the longest-drive hole always measures your drive. */
+const TRK_KEY='clubhouse-track';
+function trkKey(rd){const t=typeof curTrip==='function'?curTrip():null;return (t&&t.id||'x')+'|'+(rd&&rd.id||'x')}
+function trackGet(rd){if(PERSONAL_APP){const L=lsGet('pers-live',null);return !!(L&&L.track)}const o=lsGet(TRK_KEY,{})||{};const v=o[trkKey(rd)];return v==null?null:!!v}
+function trackSet(rd,on){if(PERSONAL_APP){const L=lsGet('pers-live',null);if(L){L.track=!!on;lsSet('pers-live',L)}return}const o=lsGet(TRK_KEY,{})||{};o[trkKey(rd)]=!!on;const ks=Object.keys(o);if(ks.length>60)delete o[ks[0]];lsSet(TRK_KEY,o)}
+/* gps.js asks this before showing its Hit shot buttons. In the Personal app the club tracker does that job instead. */
+window.shotTrackOn=function(rdId){if(PERSONAL_APP)return false;return trackGet({id:rdId})===true};
+let TRK_ASKED='';
+function trackAsk(rd,force){const k=PERSONAL_APP?'personal':trkKey(rd);if(!force&&(TRK_ASKED===k||trackGet(rd)!=null&&!PERSONAL_APP))return;TRK_ASKED=k;
+  openModal(mHead('🏌️ Track your shots this round?')+`<p class="small" style="margin-top:0">${PERSONAL_APP?'Tap the club you just hit after each shot. The app measures each shot with GPS and builds up how far you hit every club, for club suggestions and your longest drive.':'Tap Hit shot when you hit and At my ball when you get there, and the GPS measures it.'}</p>
+  <p class="tiny muted">It uses a bit more battery. ${PERSONAL_APP?'':'On the longest-drive hole your drive is always measured, whatever you pick. '}You can switch it on or off any time under the distances.</p>
+  <div class="row" style="gap:8px;margin-top:10px"><button class="btn" style="flex:1" data-act="trackSet" data-v="1">✅ Yes, track shots</button><button class="btn sec" style="flex:1" data-act="trackSet" data-v="0">No thanks</button></div>`)}
+function trackToggleRow(rd,ld){const on=PERSONAL_APP?trackGet(rd):trackGet(rd)===true;
+  return `<div class="row tiny" style="justify-content:space-between;align-items:center;margin:0 2px 8px"><span class="muted">🏌️ Shot tracking: <b>${on?'On':'Off'}</b>${!on&&ld?' · on for the longest-drive hole':''}</span><a href="#" data-act="trackSet" data-v="${on?0:1}">${on?'Turn off':'Turn on'}</a></div>`}
 /* Once you've subscribed (or copied the link), the to-do comes off your list, on every device. */
 function calMarkDone(){const me=UI.me;if(!me||!S.players[me]||S.players[me].calSub)return;put('players',me,{...S.players[me],calSub:Date.now()})}
 document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href^="webcal:"]');if(a)try{calMarkDone()}catch(x){}},true);
@@ -6466,12 +6481,13 @@ function clubStats(){const by={};allShots().forEach(s=>{if(s.d==null||s.c==='Put
   const out={};Object.entries(by).forEach(([c,a])=>{const srt=a.slice().sort((x,y)=>x-y);const med=srt[Math.floor(srt.length/2)];const good=srt.filter(v=>v>=med*0.7);const m2=good[Math.floor(good.length/2)];out[c]={n:a.length,typ:Math.round(m2),long:Math.round(Math.max(...good))}});return out}
 function clubFor(d){const st=clubStats();const cs=myBag().filter(c=>c!=='Putter').map(c=>({c,t:clubDist(c,st)})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t);if(!cs.length||d==null)return null;
   const fit=cs.find(x=>x.t>=d-4);if(fit)return {club:fit.c,t:fit.t};const top=cs[cs.length-1];return {club:top.c,t:top.t,left:Math.round(d-top.t)}}
-function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};const sh=(L.shots||[]).map((s,i)=>({...s,i}));const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const u=pUl();
+function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const u=pUl();
   const st=clubStats();const gc=liveGreen(L,n);const tgt=G.target&&G.target.n===n?G.target:null;const pos=G.pos;
   const to=pos&&(tgt||gc)?Math.round(hav(pos,tgt||gc)):null;const sug=to!=null&&to>8?clubFor(to):null;
   const sugLine=to==null?'':sug?`<div class="small" style="margin-bottom:8px">🎯 <b>${esc(sug.club)}</b> for ${pDu(to)} ${u} ${tgt?'to your target':'to the middle'} <span class="tiny muted">(you hit it about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving about ${pDu(sug.left)} ${u}`:''})</span></div>`:myBag().some(c=>clubDist(c,st)!=null)?'':`<div class="tiny muted" style="margin-bottom:8px">🎯 Add your distances in <a href="#" data-act="bagEdit">My bag</a>, or log a few shots, and you'll get a club suggestion here.</div>`;
+  if(!L.track)return (sugLine&&sug?`<div class="card" style="padding:10px 12px">${sugLine.replace('margin-bottom:8px','margin:0')}</div>`:'')+trackToggleRow({id:'personal'},false);
   const drive=allShots().filter(s=>s.rid==='live'&&s.drive&&s.d!=null).sort((a,b)=>b.d-a.d)[0];
-  return `<div class="card" style="padding:10px 12px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><b class="small">🏌️ What did you just hit?</b>${here.length?`<a href="#" class="tiny" data-act="pShotUndo">Undo last</a>`:''}</div>
+  return `<div class="card" style="padding:10px 12px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><b class="small">🏌️ What did you just hit?</b><span class="tiny">${here.length?`<a href="#" data-act="pShotUndo">Undo last</a> · `:''}<a href="#" class="muted" data-act="trackSet" data-v="0">Turn off</a></span></div>
     ${sugLine}
     ${pos?`<div style="display:flex;flex-wrap:wrap;gap:5px">${myBag().map(c=>`<button class="chip" data-act="pShot" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:'<div class="tiny muted">📍 Waiting for GPS so the shot can be measured…</div>'}
     ${here.length?`<div class="tiny" style="margin-top:8px">${here.map((s,k)=>`${k+1}. ${esc(s.c)}${s.d!=null?` <b>${s.est?'~':''}${pDu(s.d)} ${u}</b>`:''}`).join(' · ')}</div>`:''}
@@ -6730,6 +6746,7 @@ Object.assign(ACT,{
     L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:el.dataset.v,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});lsSet('pers-live',L);
     toast(el.dataset.v==='Putter'?'Putter logged':`${el.dataset.v} logged. Tap the next club after your next shot.`);render()},
   pShotUndo:()=>{const L=lsGet('pers-live',null);if(!L||!L.shots||!L.shots.length)return;L.shots.pop();lsSet('pers-live',L);toast('Last shot removed');render()},
+  trackSet:(el)=>{const on=el.dataset.v==='1';const t=curTrip();const rd=PERSONAL_APP?{id:'personal'}:(t&&roundOf(t,UI.roundId))||null;if(!PERSONAL_APP&&!rd){closeModal();return}trackSet(rd,on);closeModal();toast(on?'🏌️ Shot tracking on':'Shot tracking off');render()},
   bagEdit:()=>bagModal(),
   bagMove:(el)=>{const r=el.closest('.bagrow');if(!r)return;const up=el.dataset.v==='-1';const o=up?r.previousElementSibling:r.nextElementSibling;if(!o)return;if(up)o.before(r);else o.after(r);const f=r.closest('form');if(f)f.order.value='custom';el.focus()},
   bagSortDist:(el)=>{const f=el.closest('form');const box=f&&f.querySelector('#bagRows');if(!box)return;const rows=[...box.querySelectorAll('.bagrow')];
@@ -6763,7 +6780,7 @@ Object.assign(ACT,{
 Object.assign(FORMS,{
   persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(!(Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18))return toast(c.name+' needs its par and index for all 18 holes first');if(hi==null)return toast('Add your handicap index');
     const rd={par:c.par.map(Number),si:c.si.map(Number),rating:num(c.rating)??sum(c.par),slope:num(c.slope)||113};
-    lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,ts:Date.now()});window.scrollTo(0,0);render()},
+    lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,track:false,ts:Date.now()});window.scrollTo(0,0);render();setTimeout(()=>trackAsk({id:'personal'},true),150)},
   persVirt:(fd)=>{let holes=null,holePars=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}try{const h=JSON.parse(fd.get('holePars')||'null');if(Array.isArray(h)&&h.length)holePars=h}catch(e){}
     const x={kind:fd.get('kind')||'other',date:fd.get('date')||todayStr(),app:String(fd.get('app')||'').trim(),course:String(fd.get('course')||'').trim(),gross:num(fd.get('gross')),par:num(fd.get('par')),tt:num(fd.get('tt')),notes:String(fd.get('notes')||'').trim(),...(holes?{holes}:{}),...(holePars?{holePars}:{})};
     if(x.kind==='round'){delete x.tt;if(x.gross==null)return toast('Add your gross score');if(x.par==null)return toast('Add the par for the course')}

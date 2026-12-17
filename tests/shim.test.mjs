@@ -1425,6 +1425,11 @@ async function page(live, noSession) {
     S.players[pid] = { ...old }; delete S.players[pid].calSub; const on = personalTodos(t, pid).some(x => x[2] === 'calSync' && /iPhone Calendar/.test(x[1]));
     calMarkDone(); const off = !personalTodos(t, pid).some(x => x[2] === 'calSync') && !!S.players[pid].calSub;
     S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add your golf to your iPhone Calendar" stays until you subscribe or copy the link');
+  ok(await pg.evaluate(() => { const old = lsGet('clubhouse-track', {}); const rd = { id: 'zz_trk' };
+    const def = trackGet(rd) === null && window.shotTrackOn('zz_trk') === false; trackSet(rd, true); const on = window.shotTrackOn('zz_trk') === true && /Turn off/.test(trackToggleRow(rd, false));
+    trackSet(rd, false); const off = window.shotTrackOn('zz_trk') === false && /on for the longest-drive hole/.test(trackToggleRow(rd, true)); lsSet('clubhouse-track', old);
+    const L = { gps: true, track: false, par: Array(18).fill(4), shots: [] }; const hidden = !/What did you just hit/.test(shotTracker(L, 1));
+    return def && on && off && hidden; }), 'Shot tracking: off unless turned on for the round (toggle under the distances); the longest-drive hole still measures drives');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
