@@ -1280,16 +1280,14 @@ async function page(live, noSession) {
       && c.date === '2026-11-30' && c.fileDate && !c.noDate && r.date === '2026-12-02' && !r.fileDate;
   }), "Personal app: when a screenshot shows no date, the image's own date is used (and flagged to check); a date on screen always wins");
   ok(await pg.evaluate(async () => {
-    const keep = { cs: window.ClubhouseSupabase, scan: socScan }; let got = null, sent = null;
+    const keep = SAMPLE; let seen = null;
     try {
-      window.ClubhouseSupabase = { functions: { invoke: async (n, o) => { sent = [n, o.body.url]; return { data: { image: btoa('fakepng'), media_type: 'image/png' }, error: null } } } };
-      socScan = (f) => { got = f };
-      await ACT.persLink(); const hasForm = !!document.querySelector('#sheet form[data-form=persLinkGo]');
-      const fd = new FormData(); fd.set('url', 'https://tourcaddie.onelink.me/abc'); await FORMS.persLinkGo(fd); await new Promise(r => setTimeout(r, 150));
-      const opened = !!document.querySelector('#sheet form[data-form=socialAdd]'); closeModal();
-      return hasForm && sent[0] === 'linkcard' && sent[1] === 'https://tourcaddie.onelink.me/abc' && opened && got && got.type === 'image/png' && got.size === 7;
-    } finally { window.ClubhouseSupabase = keep.cs; socScan = keep.scan }
-  }), 'Personal app: a pasted scorecard link is fetched by the server and its picture read like an uploaded card');
+      const fake = async () => ''; fake.json = async (q, o) => { if (/scorecard/.test(q)) seen = { n: (o.images || []).length, same: /parts of the SAME round/.test(q) }; return { players: [] } }; SAMPLE = fake;
+      modalSocial(); await socScan([new Blob(['a'], { type: 'image/png' }), new Blob(['b'], { type: 'image/png' })]); closeModal();
+      const one = { ...seen }; modalSocial(); await socScan(new Blob(['c'], { type: 'image/png' })); closeModal();
+      return one.n === 2 && one.same && seen.n === 1 && !seen.same && !/persLink|Paste a link/.test(VIEWS.personal ? (UI.pView = 'rounds', VIEWS.personal()) : '');
+    } finally { SAMPLE = keep }
+  }), 'Social round scan: several images of one card are read together as one round; the paste-a-link option is gone');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

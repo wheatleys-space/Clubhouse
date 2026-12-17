@@ -27,3 +27,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy --remote=lbllimydqbxkssyzdfko --use-api --no-verify-jwt --yes
+      - name: Remove retired functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions delete linkcard --project-ref lbllimydqbxkssyzdfko --yes || true

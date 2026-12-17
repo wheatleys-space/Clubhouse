@@ -1961,7 +1961,7 @@ function quickCourses(){const m={};Object.values(S.social||{}).filter(r=>!r.cour
 function socMode(el){const f=el.closest('form');const pm=el.value==='pts';f.querySelectorAll('.chips .chip').forEach(c=>{if(c.querySelector('input[name=mode]'))c.classList.toggle('on',c.contains(el))});
   f.querySelector('[data-sm=gross]').style.display=pm?'none':'';f.querySelector('[data-sm=pts]').style.display=pm?'':'none';f.gross.required=!pm;f.pts2.required=pm;f.ch.required=pm}
 function modalSocial(dr){dr=dr||{};const cs=Object.entries(S.courses||{}).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));const A=isMgr();const qc=quickCourses();
-  const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan your filled-in scorecard<input type="file" accept="image/*" capture="environment" id="socScanInput"></label><div class="tiny muted" id="socScanStatus" style="margin-top:6px">Snap your card after the round. Claude reads the course and your score on every hole, then works out your adjusted gross and points.</div></div>`:'';
+  const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan your filled-in scorecard<input type="file" accept="image/*" capture="environment" multiple id="socScanInput"></label><div class="tiny muted" id="socScanStatus" style="margin-top:6px">Snap your card after the round. Claude reads the course and your score on every hole, then works out your adjusted gross and points.</div></div>`:'';
   openModal(mHead('Add a social round')+scan+`<form data-form="socialAdd"><input type="hidden" name="holes" value="">${A?`<label class="f"><span>Golfer</span><select name="pid">${opts(Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b))),UI.me)}</select></label>`:''}
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(dr.date||todayStr())}" required></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" value="${esc(dr.tee||'')}" placeholder="White"></label></div>
   ${courseSearchHtml('select')}<label class="f"><span>Course</span><select name="courseId" onchange="document.getElementById('socOther').style.display=this.value==='other'?'block':'none'">${cs.map(([id,c])=>`<option value="${id}" ${dr.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}${qc.length?`<optgroup label="Added with rating and slope">${qc.map(c=>`<option value="q:${esc(c.name)}">${esc(c.name)} · ${num(c.rating)}/${num(c.slope)||113}</option>`).join('')}</optgroup>`:''}<option value="other">New course: just scratch rating and slope…</option></select></label>
@@ -4387,12 +4387,12 @@ function socialHoleCalc(pid,courseId,holes){const c=S.courses[courseId];if(!c||!
   const ch=Math.round(hi*slope/113+(rating-par));const ph=Math.round(ch*0.93);const rd={par:c.par,si:c.si||Array.from({length:18},(_,i)=>i+1)};
   let gross=0,ags=0,pts=0,n=0;holes.forEach((g,i)=>{if(g==null)return;n++;const sc=strokesOn(ch,rd.si[i]),sp=strokesOn(ph,rd.si[i]);const gg=g===0?rd.par[i]+2+sc:g;gross+=gg;ags+=Math.min(gg,rd.par[i]+2+sc);pts+=holePts(g,rd.par[i],sp)});
   return {gross,ags,pts,n,ph}}
-async function socScan(file){const st=$('#socScanStatus');const form=$('#sheet form[data-form=socialAdd]');if(!file||!form)return;const gr=form.querySelector('input[name=mode][value=gross]');if(gr&&!gr.checked){gr.checked=true;socMode(gr)}st.textContent='Reading your scorecard… this can take up to a minute.';
+async function socScan(file){const st=$('#socScanStatus');const form=$('#sheet form[data-form=socialAdd]');const files=(Array.isArray(file)?file:[file]).filter(Boolean);if(!files.length||!form)return;if(files.length>4)toast('Only the first 4 images are used');const imgs=files.slice(0,4);const gr=form.querySelector('input[name=mode][value=gross]');if(gr&&!gr.checked){gr.checked=true;socMode(gr)}st.textContent=imgs.length>1?`Reading your scorecard from ${imgs.length} images… this can take up to a minute.`:'Reading your scorecard… this can take up to a minute.';
   const me=P(UI.me);const names=[me.name,me.nick].filter(Boolean).join(' or ');
   const prompt=`This photo is a filled-in golf scorecard. Read the course and the hand-written scores.
 Reply with only JSON: {"course":"course name","tees":"tee name or null","date":"YYYY-MM-DD or null","par":[18 integers],"si":[18 integers 1-18],"rating":number or null,"slope":number or null,"players":[{"name":"name as written","scores":[18 integers, use null for a blank hole and 0 for a pick-up/X/NR]}]}
-Use the men's stroke index if there are two rows. The golfer we want is ${names?`"${names}"`:'the first player'}.`;
-  try{const r=await SAMPLE.json(prompt,{images:[file]});const okArr=a=>Array.isArray(a)&&a.length===18;
+Use the men's stroke index if there are two rows. The golfer we want is ${names?`"${names}"`:'the first player'}.${imgs.length>1?`\nThese ${imgs.length} images are all parts of the SAME round (for example the front nine and back nine, or the card and a summary screen). Combine them into one scorecard of 18 holes, each hole once.`:''}`;
+  try{const r=await SAMPLE.json(prompt,{images:imgs});const okArr=a=>Array.isArray(a)&&a.length===18;
     if(!r||!Array.isArray(r.players)||!r.players.length)throw {code:'bad'};
     const want=[me.name,me.nick].filter(Boolean).map(x=>String(x).toLowerCase());const row=r.players.find(p=>want.some(w=>String(p.name||'').toLowerCase().includes(w.split(' ')[0])))||r.players[0];
     const holes=(row.scores||[]).slice(0,18).map(x=>x==null||x===''?null:Number(x));while(holes.length<18)holes.push(null);
@@ -5066,7 +5066,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name
   if(e.target.dataset.actChange==='reqKind'){const m=e.target.value==='manual';$('#reqShots').style.display=m?'none':'';$('#reqManual').style.display=m?'':'none'}
   if(e.target.dataset.actChange==='tripState'){const f=e.target.form;const sel=f.country;const other=e.target.value==='OTHER';sel.disabled=!other;sel.required=other;sel.innerHTML=other?countryOpts(''):`<option value="AU">${flagOf('AU')} Australia</option>`}
   if(e.target.id==='scanInput'&&e.target.files&&e.target.files[0])scanCard(e.target.files[0]);
-  if(e.target.id==='socScanInput'&&e.target.files&&e.target.files[0])socScan(e.target.files[0]);
+  if(e.target.id==='socScanInput'&&e.target.files&&e.target.files[0])socScan([...e.target.files]);
   if(e.target.id==='hrScanInput'&&e.target.files&&e.target.files.length)hrScan([...e.target.files]);
   if(e.target.id==='hrpScanInput'&&e.target.files&&e.target.files.length)hrpScan([...e.target.files]);
 });
@@ -6161,8 +6161,8 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
 
 function persRounds(){const soc=mySocial();
   return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
-  <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload an image<input type="file" accept="image/*" id="persCardUp" style="display:none"></label><button class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="persLink"><span style="font-size:22px">🔗</span>Paste a link</button>`:''}</div>
-  ${SAMPLE&&SAMPLE_IMG?`<p class="tiny muted" style="margin:8px 0 0">Photo, image or a scorecard link from a golf app such as Golfshot (tap Share, then Copy). Claude reads the course and every hole for you to check. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>`}
+  <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload images<input type="file" accept="image/*" multiple id="persCardUp" style="display:none"></label>`:''}</div>
+  ${SAMPLE&&SAMPLE_IMG?`<p class="tiny muted" style="margin:8px 0 0">Upload several images if your card is split across them, such as the front and back nine. Claude reads the course and every hole for you to check. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>`}
 
 /* ---------- Live round, hole by hole, with GPS ---------- */
 function persCourses(){return Object.entries(S.courses||{}).filter(([id,c])=>Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)))}
@@ -6247,7 +6247,7 @@ Dates: the golfer is in Australia, so 03/12 means 3 December. If a date has no y
     catch(e){bad++;if(e&&e.code==='quota_exceeded'){toast('Claude is resting until next month (spending cap reached)');break}}}
   PS_BUSY=false;PS_PROG='';UI.pDrafts=(UI.pDrafts||[]).concat(found);UI.pEdit=null;
   if(bad)toast(found.length?`Read ${found.length}. ${bad} screenshot${bad===1?'':'s'} couldn't be read: try a clearer one, or type it in`:'Claude couldn\'t read that. Try a clearer screenshot, or type it in',7000);schedule()}
-document.addEventListener('change',e=>{const el=e.target;if(el&&(el.id==='persCardCam'||el.id==='persCardUp')&&el.files&&el.files[0]){const f=el.files[0];el.value='';modalSocial();setTimeout(()=>socScan(f),60)}});
+document.addEventListener('change',e=>{const el=e.target;if(el&&(el.id==='persCardCam'||el.id==='persCardUp')&&el.files&&el.files[0]){const fs=[...el.files];el.value='';modalSocial();setTimeout(()=>socScan(fs),60)}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.target.files&&e.target.files.length){persReadMany([...e.target.files]);e.target.value=''}});
 
 /* ---------- Coach chat ---------- */
@@ -6276,10 +6276,6 @@ async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coa
 Object.assign(ACT,{
   persSwitch:(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal('Sign out and sign in with a different account? On this phone\'s browser, The Clubhouse signs out too.','persSwitch','');closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())},
   persAddSoc:()=>modalSocial(),
-  persLink:async()=>{let clip='';try{clip=navigator.clipboard&&navigator.clipboard.readText?await navigator.clipboard.readText():''}catch(e){}
-    const m=String(clip||'').match(/https:\/\/\S+/);
-    openModal(mHead('🔗 Paste a scorecard link')+`<p class="small muted" style="margin:0 0 10px">In your golf app, open the scorecard, tap <b>Share</b>, then <b>Copy</b>. Paste the link here.</p>
-      <form data-form="persLinkGo"><label class="f"><span>Link</span><input type="url" name="url" value="${esc(m?m[0]:'')}" placeholder="https://…" required></label><button class="btn block">Read the scorecard</button></form><div class="tiny muted" id="persLinkSt" style="margin-top:8px"></div>`)},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
   persDraftOff:()=>{UI.pDrafts=null;UI.pEdit=null;render()},
@@ -6307,14 +6303,6 @@ Object.assign(FORMS,{
     if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add a score, an estimate or some notes');
     if(UI.pEdit!=null&&UI.pDrafts&&UI.pDrafts[UI.pEdit]){const D=UI.pDrafts.slice();D[UI.pEdit]={...x,src:'scan'};UI.pDrafts=D;UI.pEdit=null;render();return}
     const r=persSaveMany([{...x,src:'typed'}]);toast(r.merged?'Already saved: details combined':'Saved');render()},
-  persLinkGo:async(fd)=>{const url=String(fd.get('url')||'').trim();const st=$('#persLinkSt');const btn=$('#sheet form[data-form=persLinkGo] button');if(!url)return;
-    if(!window.ClubhouseSupabase)return toast('Not connected yet, try again in a moment');if(btn)btn.disabled=true;if(st)st.textContent='Opening the link…';
-    try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('linkcard',{body:{url}});
-      if(error){let d=null;try{d=await error.context.clone().json()}catch(e){}throw d&&d.message?d:{message:'Couldn\'t open that link. Try a screenshot instead.'}}
-      const bin=atob(data.image);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-      const f=new File([u8],'scorecard.'+(String(data.media_type).split('/')[1]||'jpg'),{type:data.media_type||'image/jpeg'});
-      closeModal();modalSocial();setTimeout(()=>socScan(f),60)}
-    catch(e){if(btn)btn.disabled=false;if(st){st.style.color='var(--red)';st.textContent=(e&&e.message)||'Couldn\'t open that link. Try a screenshot instead.'}}},
   persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });
