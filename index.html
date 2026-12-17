@@ -6161,7 +6161,10 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
 
 function persRounds(){const soc=mySocial();
   return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
-  <div class="row" style="gap:8px"><button class="btn" style="flex:1" data-act="subView" data-k="pView" data-v="play">⛳ Play one now</button><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add one I've played</button></div></div>
+  <button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Play a round</button>
+  ${SAMPLE&&SAMPLE_IMG?`<label class="btn sec block" style="cursor:pointer;margin-top:8px">📷 Take a photo of your card<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label>
+  <label class="btn sec block" style="cursor:pointer;margin-top:8px">🖼️ Upload an image of your card<input type="file" accept="image/*" id="persCardUp" style="display:none"></label>
+  <p class="tiny muted" style="margin:8px 0 0">Claude reads the course and your score on every hole, for you to check before saving. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>
   <div class="card">${soc.length?soc.map(x=>`${rowRound(x,0)}${x.addedBy===UI.me||isAdmin()?`<div style="text-align:right;margin:-4px 0 4px"><a href="#" class="tiny muted" data-act="persSocDel" data-v="${esc(x.id)}">Delete</a></div>`:''}`).join(''):'<p class="small muted" style="margin:0">No social rounds yet.</p>'}</div>`}
 
 /* ---------- Live round, hole by hole, with GPS ---------- */
@@ -6247,6 +6250,7 @@ Dates: the golfer is in Australia, so 03/12 means 3 December. If a date has no y
     catch(e){bad++;if(e&&e.code==='quota_exceeded'){toast('Claude is resting until next month (spending cap reached)');break}}}
   PS_BUSY=false;PS_PROG='';UI.pDrafts=(UI.pDrafts||[]).concat(found);UI.pEdit=null;
   if(bad)toast(found.length?`Read ${found.length}. ${bad} screenshot${bad===1?'':'s'} couldn't be read: try a clearer one, or type it in`:'Claude couldn\'t read that. Try a clearer screenshot, or type it in',7000);schedule()}
+document.addEventListener('change',e=>{const el=e.target;if(el&&(el.id==='persCardCam'||el.id==='persCardUp')&&el.files&&el.files[0]){const f=el.files[0];el.value='';modalSocial();setTimeout(()=>socScan(f),60)}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.target.files&&e.target.files.length){persReadMany([...e.target.files]);e.target.value=''}});
 
 /* ---------- Coach chat ---------- */
