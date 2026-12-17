@@ -5049,6 +5049,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name
         ${plan.err.length?`<div class="banner" style="background:#fdecea;border-color:#f3b4ad"><b>Fix these first (${plan.err.length})</b><ul style="margin:6px 0 0;padding-left:18px">${plan.err.slice(0,15).map(x=>`<li class="small">${esc(x)}</li>`).join('')}</ul>${plan.err.length>15?`<p class="tiny">and ${plan.err.length-15} more</p>`:''}</div>`:''}
         ${plan.warn.length?`<div class="banner"><b>Worth checking</b><ul style="margin:6px 0 0;padding-left:18px">${plan.warn.slice(0,10).map(x=>`<li class="small">${esc(x)}</li>`).join('')}</ul></div>`:''}
         ${plan.err.length?'<button class="btn sec block" data-act="close">Close</button>':'<button class="btn block" data-act="impGo">Import now</button>'}`)}).catch(err=>{openModal(mHead('Import')+`<p class="small">That file couldn't be read: ${esc(err.message||String(err))}. Save it as an Excel workbook (.xlsx) and try again.</p>`)});return}
+  if(e.target.dataset.change==='pvKind'){const fm=e.target.form;if(fm)fm.querySelectorAll('.pvk').forEach(d=>{d.hidden=!d.classList.contains('pvk-'+e.target.value)});return}
   if(e.target.dataset.change==='merchDeliver'){if(!merchTM())return render();merchSave({deliverTo:e.target.value})}
   if(e.target.dataset.change==='merchTrip'){if(!merchTM())return render();merchSave({tripId:e.target.value||null})}
   if(e.target.dataset.change==='merchCloseD'){if(!merchTM())return render();const o=MS_OVR;MS_OVR='tm';try{merchSave({closeDate:e.target.value||null})}finally{MS_OVR=o}}
@@ -6362,6 +6363,22 @@ function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFe
   <p class="tiny muted" style="margin:8px 0 0">The link is private to you: anyone who has it can see your golf calendar. <a href="#" data-act="calNew">Make a new link</a> (the old one stops working) or <a href="#" data-act="calOff">turn it off</a>.</p>`
   :`<button class="btn block" data-act="calNew">Create my calendar link</button><p class="tiny muted" style="margin:8px 0 0">${fd&&fd.off?'Your calendar link is turned off. ':''}This makes a private link only you have. ${PS_DENIED?'<br><b>The Personal app\'s private storage isn\'t switched on (database step 30), so this won\'t work yet.</b>':''}</p>`}`)}
 function calNewToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
+
+/* A virtual round or estimate, opened from the list. */
+function persVirtOpen(id){const x=myVirtual().find(v=>v.id===id);if(!x)return;const g=num(x.gross),par=num(x.par),tt=num(x.tt);
+  const rec=x.kind==='round'&&g!=null&&par!=null&&par>=27?(()=>{const nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;return r1(113/sl*(g-cr)*(nine?2:1))})():null;
+  const tile=(l,v)=>v==null||v===''?'':`<div style="flex:1;min-width:70px;text-align:center;padding:8px 4px;border:1px solid var(--line);border-radius:10px"><div class="tiny muted">${l}</div><div style="font-weight:700;font-size:20px">${esc(String(v))}</div></div>`;
+  const toPar=g!=null&&par!=null?(g-par===0?'E':(g-par>0?'+':'')+(g-par)):null;
+  const h=Array.isArray(x.holes)?x.holes:null;const hp=Array.isArray(x.holePars)?x.holePars:null;
+  const holes=h&&h.length?`<div style="overflow-x:auto;margin-top:10px"><table class="tiny" style="border-collapse:collapse;width:100%;text-align:center"><tr><td class="muted" style="text-align:left">Hole</td>${h.map((_,i)=>`<td>${i+1}</td>`).join('')}</tr>${hp?`<tr><td class="muted" style="text-align:left">Par</td>${hp.map(v=>`<td>${esc(String(v??''))}</td>`).join('')}</tr>`:''}<tr><td class="muted" style="text-align:left">Score</td>${h.map(v=>`<td><b>${esc(String(v??''))}</b></td>`).join('')}</tr></table></div>`:'';
+  const kind=(PV_KINDS.find(k=>k[0]===x.kind)||[,'Virtual'])[1];
+  openModal(`<h3 style="margin:0 0 2px">${esc(x.kind==='round'?(x.course||'Virtual round'):kind)}</h3>
+  <div class="small muted">${esc(fmtDate(x.date)||'')}${x.app?' · '+esc(x.app):''}${x.kind==='round'?' · 🎮 Virtual round':''}</div>
+  <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${tile('Gross',g)}${tile('Par',par)}${tile('To par',toPar)}${tile(x.kind==='tt'?'Handicap':'Toptracer30',tt)}${tile('Differential',rec)}</div>
+  ${holes}
+  ${x.notes?`<div style="margin-top:12px"><div class="tiny muted">Notes and stats</div><div class="small" style="white-space:pre-wrap">${esc(String(x.notes))}</div></div>`:''}
+  ${rec!=null?`<p class="tiny muted" style="margin:10px 0 0">Differential is the score against par${num(x.rating)!=null?' and the course rating':''}${par<=40?', doubled for 9 holes':''}. It feeds your virtual handicap.</p>`:''}
+  <div class="row" style="gap:8px;margin-top:14px"><button class="btn sec" style="flex:1" data-act="persVirtEdit" data-v="${esc(x.id)}">✏️ Edit</button><button class="btn" style="flex:1" data-act="close">Close</button></div>`)}
 /* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
 function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
   const hc=par?rdPtsHcp({...x,courseId:x.courseId}):null;return Array.isArray(x.holes)&&x.holes.length===18&&par?{date:x.date,course:x.course,holes:x.holes.map((v,i)=>v==null?null:num(v)===0?xScore(par,si,hc,i):num(v)),par,si,putts:Array.isArray(x.putts)?x.putts:null}:null}).filter(Boolean)}
@@ -6475,11 +6492,11 @@ const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],[
 function persVirtual(){const vir=myVirtual(),Ds=UI.pDrafts||[],E=UI.pEdit!=null?Ds[UI.pEdit]:null;
   const up=SAMPLE?`<label class="btn block" style="cursor:pointer">📷 Upload screenshots<input type="file" accept="image/*" multiple id="persShot" style="display:none"></label><div class="tiny muted" style="margin-top:6px">Pick as many as you like, from Toptracer, a simulator or any virtual golf app. A screenshot can show several rounds. Claude reads each one, including the date, for you to check.</div>`:'';
   const f=E||{kind:'round',date:todayStr()};
-  const form=`<form data-form="persVirt"><label class="f"><span>What is it?</span><select name="kind">${PV_KINDS.map(([k,l])=>`<option value="${k}" ${f.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  const form=`<form data-form="persVirt"><label class="f"><span>What is it?</span><select name="kind" data-change="pvKind">${PV_KINDS.map(([k,l])=>`<option value="${k}" ${f.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}"></label><label class="f"><span>App or venue</span><input type="text" name="app" value="${esc(f.app||'')}" placeholder="Toptracer, Trackman…"></label></div>
-    <label class="f"><span>Course (virtual rounds)</span><input type="text" name="course" value="${esc(f.course||'')}" placeholder="e.g. Pebble Beach"></label>
-    <div class="grid2"><label class="f"><span>Gross score</span><input type="number" name="gross" value="${f.gross!=null?esc(String(f.gross)):''}"></label><label class="f"><span>Par</span><input type="number" name="par" value="${f.par!=null?esc(String(f.par)):''}"></label></div>
-    <label class="f"><span>Toptracer30 or handicap estimate</span><input type="number" step="0.1" name="tt" value="${f.tt!=null?esc(String(f.tt)):''}"></label>
+    <div class="pvk pvk-round"${(f.kind||'round')==='round'?'':' hidden'}><label class="f"><span>Course</span><input type="text" name="course" value="${esc(f.course||'')}" placeholder="e.g. Pebble Beach"></label>
+    <div class="grid2"><label class="f"><span>Gross score</span><input type="number" name="gross" inputmode="numeric" value="${f.gross!=null?esc(String(f.gross)):''}"></label><label class="f"><span>Par</span><input type="number" name="par" inputmode="numeric" value="${f.par!=null?esc(String(f.par)):''}" placeholder="e.g. 72"></label></div></div>
+    <div class="pvk pvk-tt"${f.kind==='tt'?'':' hidden'}><label class="f"><span>Handicap</span><input type="number" step="0.1" name="tt" inputmode="decimal" value="${f.tt!=null?esc(String(f.tt)):''}" placeholder="e.g. 18.4"></label></div>
     <label class="f"><span>Notes and stats</span><textarea name="notes" rows="3" placeholder="Fairways, greens, longest drive…">${esc(f.notes||'')}</textarea></label>
     <input type="hidden" name="holes" value="${esc(JSON.stringify(f.holes||null))}">
     <button class="btn block">${E?'Done':'Save'}</button>${E?'<button type="button" class="btn ghost block" data-act="persEditOff" style="margin-top:6px">Cancel</button>':''}</form>`;
@@ -6489,8 +6506,8 @@ function persVirtual(){const vir=myVirtual(),Ds=UI.pDrafts||[],E=UI.pEdit!=null?
       <div class="tiny" style="margin-top:-2px">${d.noDate?'<span style="color:var(--red)">⚠️ No date on the screenshot: check it</span> · ':d.fileDate?'📅 No date on screen, so it\'s the screenshot\'s own date: check it · ':''}${dup?'🔁 Already saved: the details will be combined · ':twin?'🔁 Same as one above: combined into one · ':''}<a href="#" data-act="persEdit" data-v="${i}">Edit</a> · <a href="#" data-act="persDrop" data-v="${i}">Remove</a></div></div>`}).join('')}
     <button class="btn block" data-act="persSaveAll" style="margin-top:8px">✅ Save ${Ds.length===1?'it':'all '+Ds.length}</button><button class="btn ghost block" data-act="persDraftOff" style="margin-top:6px">Cancel</button>`:'';
   return `<div class="card"><h3 style="margin:0 0 6px">🎮 Add virtual golf</h3>${PS_BUSY?`<div class="small muted">🔎 Claude is reading your screenshots${PS_PROG?' ('+esc(PS_PROG)+')':''}…</div>`:up}
-  ${E?`<div class="banner" style="margin:10px 0">Fix anything that's off, then tap Done.</div>${form}`:review||`<details style="margin-top:10px"><summary class="small">✍️ Or type it in</summary>${form}</details>`}<p class="tiny muted" style="margin:10px 0 0">Private to you. Virtual rounds don't count towards your real handicap. Upload the same round twice and it's kept once, with the fullest details.</p></div>
-  <div class="card"><h3 style="margin:0 0 2px">My virtual golf</h3>${vir.length?vir.map(x=>`${rowRound(x,1)}${x.notes?`<div class="tiny muted" style="margin:-4px 0 4px">${esc(String(x.notes).slice(0,200))}</div>`:''}<div style="text-align:right;margin:-2px 0 4px"><a href="#" class="tiny muted" data-act="persVirtDel" data-v="${esc(x.id)}">Delete</a></div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet.</p>'}</div>`}
+  ${E?`<div class="banner" style="margin:10px 0">${UI.pVirtEditId?'Change anything, then tap Done.':'Fix anything that\'s off, then tap Done.'}</div>${form}`:review||`<details style="margin-top:10px"><summary class="small">✍️ Or type it in</summary>${form}</details>`}<p class="tiny muted" style="margin:10px 0 0">Private to you. Virtual rounds don't count towards your real handicap. Upload the same round twice and it's kept once, with the fullest details.</p></div>
+  <div class="card"><h3 style="margin:0 0 2px">My virtual golf</h3>${vir.length?vir.map(x=>`<div data-act="persVirtOpen" data-v="${esc(x.id)}" style="cursor:pointer">${rowRound(x,1)}${x.notes?`<div class="tiny muted" style="margin:-4px 0 4px">${esc(String(x.notes).slice(0,120))}${String(x.notes).length>120?'…':''}</div>`:''}</div><div style="text-align:right;margin:-2px 0 4px"><a href="#" class="tiny muted" data-act="persVirtDel" data-v="${esc(x.id)}">Delete</a></div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet.</p>'}</div>`}
 /* The same round or estimate, uploaded twice: same kind and date, and the same score or estimate (and course, where both have one). */
 const vNorm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function virtSame(a,b){if(!a||!b||a.kind!==b.kind||a.date!==b.date)return false;
@@ -6559,6 +6576,8 @@ Object.assign(ACT,{
   persFav:(el)=>{const f=el.closest('form');const sel=f&&f.querySelector('select[name=courseId]');if(!sel)return;sel.value=el.dataset.v;f.querySelectorAll('[data-act=persFav]').forEach(b=>b.classList.toggle('on',b===el));toast((S.courses[el.dataset.v]||{}).name+' selected')},
   pStat:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1,k=el.dataset.k;L[k]=L[k]||Array(18).fill(null);const v=k==='fir'?el.dataset.v:+el.dataset.v;L[k][i]=L[k][i]===v?null:v;lsSet('pers-live',L);render()},
   pTrend:(el)=>{UI.pTrend=el.dataset.v;render()},
+  persVirtOpen:(el,e)=>{if(e&&e.target&&e.target.closest&&e.target.closest('a'))return;persVirtOpen(el.dataset.v)},
+  persVirtEdit:(el)=>{const x=myVirtual().find(v=>v.id===el.dataset.v);if(!x)return;closeModal();UI.pDrafts=[{...x}];UI.pEdit=0;UI.pVirtEditId=x.id;UI.pView='virtual';render();scrollTo(0,0)},
   persCard:(el,e)=>{if(e&&e.target&&e.target.closest&&e.target.closest('a'))return;persCardOpen(el.dataset.v)},
   persCardEdit:(el)=>{closeModal();persCardEdit(el.dataset.v)},
   myUseRefresh:()=>{myUseLoad(true)},
@@ -6573,7 +6592,7 @@ Object.assign(ACT,{
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
   persDraftOff:()=>{UI.pDrafts=null;UI.pEdit=null;render()},
   persEdit:(el)=>{UI.pEdit=+el.dataset.v;render()},
-  persEditOff:()=>{UI.pEdit=null;render()},
+  persEditOff:()=>{if(UI.pVirtEditId){UI.pVirtEditId=null;UI.pDrafts=null}UI.pEdit=null;render()},
   persDrop:(el)=>{const D=(UI.pDrafts||[]).slice();D.splice(+el.dataset.v,1);UI.pDrafts=D.length?D:null;render()},
   persSaveAll:()=>{const D=UI.pDrafts||[];if(!D.length)return;const r=persSaveMany(D);UI.pDrafts=null;UI.pEdit=null;toast([r.added?`${r.added} saved`:'',r.merged?`${r.merged} already there, details combined`:''].filter(Boolean).join('. ')||'Saved');render()},
   persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
@@ -6593,7 +6612,10 @@ Object.assign(FORMS,{
     lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,ts:Date.now()});window.scrollTo(0,0);render()},
   persVirt:(fd)=>{let holes=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}
     const x={kind:fd.get('kind')||'other',date:fd.get('date')||todayStr(),app:String(fd.get('app')||'').trim(),course:String(fd.get('course')||'').trim(),gross:num(fd.get('gross')),par:num(fd.get('par')),tt:num(fd.get('tt')),notes:String(fd.get('notes')||'').trim(),...(holes?{holes}:{})};
-    if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add a score, an estimate or some notes');
+    if(x.kind==='round'){delete x.tt;if(x.gross==null)return toast('Add your gross score');if(x.par==null)return toast('Add the par for the course')}
+    else if(x.kind==='tt'){delete x.gross;delete x.par;if(!x.course)delete x.course;if(x.tt==null)return toast('Add the handicap')}
+    else if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add some notes or stats');
+    if(UI.pVirtEditId&&UI.pEdit===0){const id=UI.pVirtEditId,old=myVirtual().find(v=>v.id===id)||{};UI.pVirtEditId=null;UI.pEdit=null;UI.pDrafts=null;const o={...old,...x,id,updated:Date.now()};if(x.kind!=='round'){delete o.gross;delete o.par}if(x.kind!=='tt'&&x.kind!=='other')delete o.tt;pput('virtual',id,o);toast('Updated');render();setTimeout(()=>persVirtOpen(id),300);return}
     if(UI.pEdit!=null&&UI.pDrafts&&UI.pDrafts[UI.pEdit]){const D=UI.pDrafts.slice();D[UI.pEdit]={...x,src:'scan'};UI.pDrafts=D;UI.pEdit=null;render();return}
     const r=persSaveMany([{...x,src:'typed'}]);toast(r.merged?'Already saved: details combined':'Saved');render()},
   persCardSave:(fd)=>{const id=fd.get('id');const x=(S.social||{})[id];if(!canEditSoc(x))return toast('Only the golfer who played it can edit this round');const par=rdPar(x);if(!par)return;
