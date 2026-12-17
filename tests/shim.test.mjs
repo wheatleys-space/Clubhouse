@@ -1383,6 +1383,15 @@ async function page(live, noSession) {
     delete S.social[id]; delete S.courses.tc_h; closeModal();
     return r1 && m.includes('from your card') && m.includes('Adjusted for handicap: <b>75</b>') && y.phcp === 18 && y.phcpBy === 'me' && y.pts === 54 && list.includes('<b>72</b>');
   }), "Personal app: a card's handicap sets the points, can be changed on Edit, and the adjusted gross is shown separately");
+  ok(await pg.evaluate(async () => {
+    const fd = new FormData(); fd.set('kind', 'course'); fd.set('place', 'Long Reef GC'); fd.set('date', '2099-01-10'); fd.set('tee', '07:30'); fd.set('hole', '10'); fd.set('hours', '4.5'); fd.set('notes', 'With Stevo');
+    FORMS.planSave(fd); await new Promise(r => setTimeout(r, 200));
+    const p = myPlans().find(x => x.date === '2099-01-10');
+    const card = persCalCard(); const end = p && planEnd(p);
+    UI.pView = 'cal'; const v = VIEWS.personal();
+    if (p) pdel('plans', p.id);
+    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('iPhone Calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar');
+  }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My golf calendar");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

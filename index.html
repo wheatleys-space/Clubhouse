@@ -4304,7 +4304,7 @@ VIEWS.calendar=()=>{
   const list=items.filter(x=>x.date&&(showPast||x.date>=today)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   let h=back()+`<div class="spread" style="margin-bottom:6px"><h2>Calendar</h2><button class="btn sm" data-act="editEvent">＋ Add</button></div>${LG?'':`<p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove an event. ${esc(roleList('logistics').map(short).join(' or ')||'The trip manager')} approves it first.</p>`}
   <p class="tiny muted" style="margin:0 4px 8px">⛳ Rounds come from the round settings. Changes to golf (course, date, tee time) are made by ${esc(roleList('logistics').map(short).join(' or ')||'the trip manager')} in ⚙️ Settings › ✈️ Trip manager.</p>
-  <div class="chips"><button class="chip ${!showPast?'on':''}" data-act="calPast" data-v="0">Upcoming</button><button class="chip ${showPast?'on':''}" data-act="calPast" data-v="1">All</button></div>`;
+  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to iPhone Calendar</button><div class="chips"><button class="chip ${!showPast?'on':''}" data-act="calPast" data-v="0">Upcoming</button><button class="chip ${showPast?'on':''}" data-act="calPast" data-v="1">All</button></div>`;
   if(!list.length)return h+`<div class="card muted small">Nothing coming up. Tee times come from rounds in trip settings; add dinners or travel here.</div>`;
   let last='';
   list.forEach(x=>{if(x.date!==last){if(last)h+='</div>';h+=`<div class="cal-date">${fmtDate(x.date)}${x.date.slice(0,4)!==today.slice(0,4)?' '+x.date.slice(0,4):''}</div><div class="card flush list">`;last=x.date}
@@ -6117,8 +6117,8 @@ async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)
    social rounds (so the handicap committee and odds see them); everything else is private to you, in
    collections named p_<your login id>_... (database step 30). */
 const PERS_TABS=[['home','🏠','Home'],['play','⛳','Play'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['stats','📈','Analysis'],['coach','💬','Coach']];
-const PCOLS=['virtual','coach','notes'];
-let PS={virtual:{},coach:{},notes:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
+const PCOLS=['virtual','coach','notes','plans','cal'];
+let PS={virtual:{},coach:{},notes:{},plans:{},cal:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
 const pcol=c=>'p_'+uid+'_'+c;
 function persLoad(){if(PS_ON||MODE!=='live'||!db||!uid)return;PS_ON=true;
   PCOLS.forEach(c=>{try{db.collection(pcol(c)).onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());PS[c]=o;schedule()})}catch(e){}})}
@@ -6152,7 +6152,7 @@ function persChrome(){document.body.classList.remove('haslogo','chat');
 VIEWS.personal=()=>{persLoad();
   if(MODE==='live'&&!(UI.me&&S.players[UI.me]))return `<div class="card empty"><div class="big">⛳</div><h2>Who are you?</h2><p class="muted">Pick your golfer so your rounds are saved under your name.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>`;
   const deny=PS_DENIED?`<div class="banner">Your virtual rounds, Toptracer and Coach chat can't be saved yet: the Personal app's private storage needs switching on. Social rounds still save as normal.</div>`:'';
-  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='stats'?persStatsView():persHome())};
+  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='cal'?persCalView():v==='stats'?persStatsView():persHome())};
 
 function rowRound(x,virt){const pts=num(x.pts);const meta=[x.course||x.app||'',x.tee?x.tee+' tees':''].filter(Boolean).join(' · ');
   return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}</div></div>
@@ -6165,7 +6165,7 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
   ${live?`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Back to your round at ${esc(live.course||'the course')} (hole ${live.n||1})</button>`:`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Start a round</button>`}
   <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add a round</button><button class="btn sec" style="flex:1" data-act="subView" data-k="pView" data-v="virtual">🎮 Add virtual</button></div>
   <button class="btn ghost block" style="margin-top:6px" data-act="subView" data-k="pView" data-v="coach">💬 Ask Coach about my game</button></div>
-  ${persHcpCard()}
+  ${persCalCard()}${persHcpCard()}
   ${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
   <div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>rowRound(x,x._v)).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`}
 
@@ -6315,6 +6315,50 @@ function myUseCard(){if(MODE!=='live')return `<div class="card"><h3 style="margi
     <div class="tiny muted" style="margin-top:6px"><span style="display:inline-block;width:9px;height:9px;background:var(--green);border-radius:2px"></span> Personal app <span style="display:inline-block;width:9px;height:9px;background:var(--line,#d8d2c2);border-radius:2px;margin-left:8px"></span> Main app</div>`}
   h+=`<p class="tiny muted" style="margin:10px 0 0">Your own use only, from the Clubhouse's log of each call (${us(tot)} this month at A$1 = US$${rate.toFixed(2)}). It counts towards the app's monthly Claude cap, which resets on the 1st.</p></div>`;
   return h}
+/* ---------- Golf calendar: planned rounds, plus Clubhouse weekends, and a feed for iPhone Calendar ----------
+   Planned rounds are private (p_<login>_plans). The iPhone feed is the calendar function, unlocked
+   by a secret link the golfer creates in p_<login>_cal/feed. */
+const PLAN_HRS=4.5;
+function planTime(t){return t?fmtTime(t):''}
+function planEnd(x){if(!x.tee)return '';const [h,m]=String(x.tee).split(':').map(Number);const mins=h*60+m+Math.round((Number(x.hours)||PLAN_HRS)*60);return fmtTime(String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0'))}
+function myPlans(){return pList('plans').filter(x=>x.date).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
+/* Clubhouse rounds this golfer is on (from the comp they're signed in to) */
+function myTripRounds(){const out=[];Object.entries(S.trips||{}).forEach(([tid,t])=>{if(!t||t.approxDates||!(t.players||[]).includes(UI.me))return;rounds(t).forEach(r=>{if(r.date)out.push({date:r.date,tee:r.tee||'',title:r.name+(r.courseName&&!String(r.name).includes(r.courseName)?' · '+r.courseName:''),trip:t.name,_c:1})})});return out}
+function persCalItems(past){const today=todayStr();return [...myPlans().map(x=>({...x,_p:1})),...myTripRounds()].filter(x=>past?x.date<today:x.date>=today).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
+function calRow(x){const when=x.tee?`${planTime(x.tee)}${x._p?`<div class="tiny muted">to ${planEnd(x)}</div>`:''}`:'<span class="tiny muted">Any time</span>';
+  const t=x._p?`${x.kind==='sim'?'🎮':'⛳'} ${esc(x.place||(x.kind==='sim'?'Simulator golf':'Golf'))}`:`🏌️ ${esc(x.title)}`;
+  const sub=x._p?[x.kind!=='sim'&&x.hole?`Off the ${esc(String(x.hole))}${String(x.hole)==='1'?'st':String(x.hole)==='10'?'th':''}`:'',x.notes?esc(x.notes):''].filter(Boolean).join(' · '):esc(x.trip||'The Clubhouse');
+  return `<div class="row ${x._p?'click':''}" ${x._p?`data-act="planEdit" data-v="${esc(x.id)}"`:''} style="gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:flex-start;${x._p?'cursor:pointer':''}"><div style="width:62px;flex:none" class="small">${when}</div><div style="min-width:0;flex:1"><div class="small"><b>${t}</b></div>${sub?`<div class="tiny muted">${sub}</div>`:''}</div>${x._p?'<span class="muted">›</span>':''}</div>`}
+function calList(items){let h='',last='';items.forEach(x=>{if(x.date!==last){h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 2px">${esc(fmtDate(x.date))}${x.date.slice(0,4)!==todayStr().slice(0,4)?' '+x.date.slice(0,4):''}</div>`;last=x.date}h+=calRow(x)});return h}
+function persCalCard(full){const up=persCalItems(false);const show=full?up:up.slice(0,4);
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📅 My golf calendar</h3>${!full&&up.length>4?`<a href="#" class="tiny" data-act="subView" data-k="pView" data-v="cal">See all ${up.length}</a>`:''}</div>
+  ${show.length?calList(show):'<p class="small muted" style="margin:8px 0 0">Nothing planned yet.</p>'}
+  <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button><button class="btn sec" style="flex:1" data-act="calSync">📲 iPhone Calendar</button></div></div>`}
+function persCalView(){const past=persCalItems(true).reverse().slice(0,20);
+  return `<button class="btn ghost" data-act="subView" data-k="pView" data-v="home" style="padding-left:0;margin-bottom:6px">‹ Home</button>${persCalCard(true)}
+  ${past.length?`<div class="card"><h3 style="margin:0 0 4px">🕘 Recently</h3>${calList(past)}</div>`:''}`}
+function planModal(id){const x=id?(PS.plans||{})[id]:null;const f=x||{date:todayStr(),kind:'course',hole:1,hours:PLAN_HRS};const cs=persCourses();
+  openModal(mHead(x?'Edit planned round':'Plan a round')+`<form data-form="planSave"><input type="hidden" name="id" value="${esc(id||'')}">
+  <div class="chips" style="margin-bottom:10px">${[['course','⛳ On a course'],['sim','🎮 Simulator']].map(([k,l])=>`<label class="chip ${f.kind===k?'on':''}"><input type="radio" name="kind" value="${k}" ${f.kind===k?'checked':''} style="display:none" onchange="this.closest('form').querySelectorAll('.chips .chip').forEach(c=>c.classList.toggle('on',c.contains(this)));this.closest('form').querySelector('[data-pk=hole]').style.display=this.value==='sim'?'none':''">${l}</label>`).join('')}</div>
+  <label class="f"><span>Where</span><input type="text" name="place" list="planPlaces" value="${esc(f.place||'')}" placeholder="Course, or simulator venue" required></label>
+  <datalist id="planPlaces">${[...new Set([...persFavCourses().map(([cid])=>S.courses[cid].name),...cs.map(([,c])=>c.name),...myPlans().map(p=>p.place).filter(Boolean)])].slice(0,40).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}" required></label><label class="f"><span>Tee time</span><input type="time" name="tee" value="${esc(f.tee||'')}"></label></div>
+  <div class="grid2"><label class="f" data-pk="hole" style="${f.kind==='sim'?'display:none':''}"><span>Tee off hole</span><select name="hole">${[1,10,...[2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18]].map(n=>`<option value="${n}" ${String(f.hole||1)===String(n)?'selected':''}>${n}${n===1?' (front nine)':n===10?' (back nine)':' (shotgun)'}</option>`).join('')}</select></label>
+  <label class="f"><span>Hours</span><input type="number" name="hours" min="0.5" max="12" step="0.25" value="${esc(String(f.hours||PLAN_HRS))}"></label></div>
+  <label class="f"><span>Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Who you're playing with, booking number, cart…">${esc(f.notes||'')}</textarea></label>
+  <button class="btn block">${x?'Save changes':'Add to my calendar'}</button>${x?`<button type="button" class="btn ghost block" data-act="planDel" data-v="${esc(id)}" style="color:var(--red);margin-top:6px">Delete</button>`:''}</form>`)}
+/* iPhone Calendar: a private link that calendar apps subscribe to */
+function calFeedUrl(tok){const C=window.CLUBHOUSE_CONFIG||{};const base=String(C.SUPABASE_URL||'').replace(/\/$/,'');return base&&tok?`${base}/functions/v1/calendar?t=${uid}.${tok}&apikey=${encodeURIComponent(C.SUPABASE_ANON_KEY||'')}`:''}
+function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFeedUrl(fd.token):'';
+  if(MODE!=='live'||!uid)return openModal(mHead('📲 iPhone Calendar')+'<p class="small">Sign in first, then come back here.</p>');
+  openModal(mHead('📲 iPhone Calendar')+`<p class="small" style="margin-top:0">Subscribe once and your golf appears in the Calendar app on your iPhone, and keeps itself up to date:</p>
+  <ul class="small" style="margin:0 0 10px;padding-left:20px"><li>rounds you plan here</li><li>Clubhouse weekends you're on, with every round's tee time</li><li>each weekend's events, like dinners and travel</li></ul>
+  ${url?`<a class="btn block" href="${esc(url.replace(/^https:/,'webcal:'))}">📲 Subscribe on this iPhone</a>
+  <button class="btn sec block" style="margin-top:8px" data-act="calCopy">📋 Copy the link</button>
+  <p class="tiny muted" style="margin:10px 0 0">Tap Subscribe, then <b>Subscribe</b> and <b>Add</b>. Your iPhone checks for changes every hour or so; to make it quicker, go to Settings › Calendar › Accounts › Subscribed Calendars › The Clubhouse golf › Fetch. On a computer, paste the link into Google Calendar (From URL) or Outlook (Subscribe from web).</p>
+  <p class="tiny muted" style="margin:8px 0 0">The link is private to you: anyone who has it can see your golf calendar. <a href="#" data-act="calNew">Make a new link</a> (the old one stops working) or <a href="#" data-act="calOff">turn it off</a>.</p>`
+  :`<button class="btn block" data-act="calNew">Create my calendar link</button><p class="tiny muted" style="margin:8px 0 0">${fd&&fd.off?'Your calendar link is turned off. ':''}This makes a private link only you have. ${PS_DENIED?'<br><b>The Personal app\'s private storage isn\'t switched on (database step 30), so this won\'t work yet.</b>':''}</p>`}`)}
+function calNewToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
 /* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
 function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
   const hc=par?rdPtsHcp({...x,courseId:x.courseId}):null;return Array.isArray(x.holes)&&x.holes.length===18&&par?{date:x.date,course:x.course,holes:x.holes.map((v,i)=>v==null?null:num(v)===0?xScore(par,si,hc,i):num(v)),par,si,putts:Array.isArray(x.putts)?x.putts:null}:null}).filter(Boolean)}
@@ -6399,7 +6443,7 @@ function persFavCourses(){const ok=new Set(persCourses().map(([id])=>id)),n={};
 function persPlay(){const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
-    ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=(persFavCourses()[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
+    ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&p.kind!=='sim');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
     <button class="btn block">⛳ Tee off</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
@@ -6515,6 +6559,12 @@ Object.assign(ACT,{
   persCard:(el,e)=>{if(e&&e.target&&e.target.closest&&e.target.closest('a'))return;persCardOpen(el.dataset.v)},
   persCardEdit:(el)=>{closeModal();persCardEdit(el.dataset.v)},
   myUseRefresh:()=>{myUseLoad(true)},
+  planEdit:(el)=>planModal(el.dataset.v||null),
+  planDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this planned round?','planDel',el.dataset.v);pdel('plans',el.dataset.v);closeModal();toast('Deleted')},
+  calSync:()=>{persLoad();setTimeout(calSyncModal,PS.cal&&PS.cal.feed?0:700)},
+  calNew:async()=>{const tok=calNewToken();await pput('cal','feed',{token:tok,at:Date.now()});calSyncModal();toast('Your private calendar link is ready')},
+  calOff:async()=>{const fd=PS.cal&&PS.cal.feed;if(!fd)return;await pput('cal','feed',{...fd,off:true,token:calNewToken()});calSyncModal();toast('Calendar link turned off')},
+  calCopy:()=>{const fd=PS.cal&&PS.cal.feed;const u=fd&&calFeedUrl(fd.token);if(!u)return;try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast(u,10000))}catch(e){toast(u,10000)}},
   persDeepDive:()=>{UI.pView='coach';window.scrollTo(0,0);render();coachAsk('Give me a deep dive into my game: my key stats, what is costing me the most shots, what is going well, and a simple 4-week practice plan.')},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
@@ -6549,6 +6599,9 @@ Object.assign(FORMS,{
     const ph=num(fd.get('phcp'));const o={...x,updated:Date.now()};if(ph!=null&&ph!==rdPtsHcp(x)){o.phcp=ph;o.phcpBy='me'}[['holes',holes],['putts',putts],['fir',fir],['sand',sand],['pen',pen]].forEach(([k,v])=>{if(v)o[k]=v;else delete o[k]});if(putts)delete o.gir;
     if(holes&&holes.every(v=>v!=null)){const calc=x.courseId?socialHoleCalc(x.pid,x.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts;else if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}else if(num(o.phcp)!=null){const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts}
     put('social',id,o);closeModal();toast('Round updated');setTimeout(()=>persCardOpen(id),300)},
+  planSave:(fd)=>{const id=fd.get('id')||newId();const place=String(fd.get('place')||'').trim().slice(0,120);const date=fd.get('date');if(!place||!date)return toast('Add where and when');
+    const kind=fd.get('kind')==='sim'?'sim':'course';const hours=Math.min(12,Math.max(0.5,num(fd.get('hours'))||PLAN_HRS));const c=kind==='course'?findCourse(place):null;
+    pput('plans',id,{date,kind,place,courseId:c||null,tee:String(fd.get('tee')||''),hole:kind==='sim'?null:num(fd.get('hole'))||1,hours,notes:String(fd.get('notes')||'').trim().slice(0,1000),ts:Date.now()});closeModal();toast(fd.get('id')?'Updated':'Added to your calendar')},
   persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });
