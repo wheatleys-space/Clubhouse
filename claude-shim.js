@@ -460,6 +460,8 @@
   async function callClaude(body) {
     if (typeof window.CLUBHOUSE_COMP_BASE === 'string') body.comp = window.CLUBHOUSE_COMP_BASE;
     if (window.CLUBHOUSE_TRIP_ID) body.trip = String(window.CLUBHOUSE_TRIP_ID);
+    // The Personal app's calls are tagged by feature, so golfers (and the Owner app) can see them separately
+    if (window.PERSONAL_APP) body.trip = 'personal-' + String(window.PERS_TAG || 'other').replace(/[^a-z]/g, '').slice(0, 20);
     var r = await sb.functions.invoke('claude', { body: body });
     if (r.error) {
       var detail = null;

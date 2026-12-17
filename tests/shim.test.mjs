@@ -1348,6 +1348,14 @@ async function page(live, noSession) {
     delete S.social.dup_a; delete S.courses.tc_shot; UI.me = wasMe;
     return okDup && okEdit && hasBtn;
   }), "Personal app: re-uploading a round updates it, and scorecards can be edited");
+  ok(await pg.evaluate(() => {
+    const wasMode = MODE, wasLoad = window.myUseLoad; MODE = 'live'; myUseLoad = () => {};
+    MYUSE = { month: '2026-12', usd_per_aud: 0.65, by_kind: [{ kind: 'personal-coach', calls: 4, cost: 0.13 }, { kind: 'clubhouse', calls: 2, cost: 0.065 }],
+      months: [{ month: '2026-12', calls: 6, cost: 0.195, personal: 0.13 }, { month: '2026-11', calls: 3, cost: 0.1, personal: 0.05 }] }; MYUSE_ERR = '';
+    const h = myUseCard(); MYUSE_ERR = 'setup'; const h2 = myUseCard(); MYUSE_ERR = ''; MYUSE = null; MODE = wasMode; myUseLoad = wasLoad;
+    UI.pView = 'coach'; const coach = VIEWS.personal();
+    return h.includes('A$0.30') && h.includes('💬 Coach') && h.includes('A$0.05') && h.includes('By month') && h2.includes('step 31') && coach.includes('My Claude usage');
+  }), "Personal app: My Claude usage shows this month by feature, per question and by month");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

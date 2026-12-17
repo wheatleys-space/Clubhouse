@@ -4387,7 +4387,7 @@ function socialHoleCalc(pid,courseId,holes){const c=S.courses[courseId];if(!c||!
   const ch=Math.round(hi*slope/113+(rating-par));const ph=Math.round(ch*0.93);const rd={par:c.par,si:c.si||Array.from({length:18},(_,i)=>i+1)};
   let gross=0,ags=0,pts=0,n=0;holes.forEach((g,i)=>{if(g==null)return;n++;const sc=strokesOn(ch,rd.si[i]),sp=strokesOn(ph,rd.si[i]);const gg=g===0?rd.par[i]+2+sc:g;gross+=gg;ags+=Math.min(gg,rd.par[i]+2+sc);pts+=holePts(g,rd.par[i],sp)});
   return {gross,ags,pts,n,ph}}
-async function socScan(file){const st=$('#socScanStatus');const form=$('#sheet form[data-form=socialAdd]');const files=(Array.isArray(file)?file:[file]).filter(Boolean);if(!files.length||!form)return;if(files.length>4)toast('Only the first 4 images are used');const imgs=files.slice(0,4);const gr=form.querySelector('input[name=mode][value=gross]');if(gr&&!gr.checked){gr.checked=true;socMode(gr)}st.textContent=imgs.length>1?`Reading your scorecard from ${imgs.length} images… this can take up to a minute.`:'Reading your scorecard… this can take up to a minute.';
+async function socScan(file){if(PERSONAL_APP){window.PERS_TAG='scan';MYUSE_AT=0}const st=$('#socScanStatus');const form=$('#sheet form[data-form=socialAdd]');const files=(Array.isArray(file)?file:[file]).filter(Boolean);if(!files.length||!form)return;if(files.length>4)toast('Only the first 4 images are used');const imgs=files.slice(0,4);const gr=form.querySelector('input[name=mode][value=gross]');if(gr&&!gr.checked){gr.checked=true;socMode(gr)}st.textContent=imgs.length>1?`Reading your scorecard from ${imgs.length} images… this can take up to a minute.`:'Reading your scorecard… this can take up to a minute.';
   const me=P(UI.me);const names=[me.name,me.nick].filter(Boolean).join(' or ');
   const prompt=`This photo is a filled-in golf scorecard. Read the course and the hand-written scores.
 Reply with only JSON: {"course":"course name","tees":"tee name or null","date":"YYYY-MM-DD or null","par":[18 integers],"si":[18 integers 1-18],"rating":number or null,"slope":number or null,"players":[{"name":"name as written","scores":[18 integers, use null for a blank hole and 0 for a pick-up/X/NR],"putts":[18 integers or null],"fir":[18 of "hit","l","r","s" or null],"gir":[18 true/false/null],"sand":[18 integers or null],"pen":[18 integers or null]}]}
@@ -5648,7 +5648,7 @@ function anRoll(p){const S0=OSTATS;if(!S0)return null;const from=anFrom(p);const
   const add=(o,f,v)=>{o[f]+=v};
   S0.passes.forEach(x=>{if(from&&!(x.ts>=from))return;const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'fees',x.amount);if(x.method==='card')add(o,'card',fee(x.amount));if(x.paying!=null)add(o,'paying',x.paying)})});
   S0.shop.forEach(x=>{if(from&&!(x.ts>=from))return;const sup=x.lines.reduce((a,l)=>a+l.n*pc(l.k),0);const c=comp(x.key),t=trip(x.key,x.trip);[c,t,tot].forEach(o=>{add(o,'merch',x.amount);add(o,'supply',sup);add(o,'card',fee(x.amount))})});
-  S0.claude.forEach(x=>{if(fromM&&x.month<fromM)return;const k=x.key==='bot'||x.key==='other'?'_other':x.key;const c=comp(k);const t=x.trip?trip(k,x.trip):null;[c,t,tot].filter(Boolean).forEach(o=>{add(o,'claudeUsd',x.usd);add(o,'claude',x.usd/rate);add(o,'calls',x.calls)})});
+  S0.claude.forEach(x=>{if(fromM&&x.month<fromM)return;const k=x.key==='bot'||x.key==='other'?'_other':x.key;const c=comp(k);const t=x.trip?trip(k,/^personal/.test(x.trip)?'personal':x.trip):null;[c,t,tot].filter(Boolean).forEach(o=>{add(o,'claudeUsd',x.usd);add(o,'claude',x.usd/rate);add(o,'calls',x.calls)})});
   const prof=o=>{o.rev=o.fees+o.merch;o.cost=o.supply+o.card+o.claude;o.profit=o.rev-o.cost;return o};prof(tot);Object.values(by).forEach(c=>{prof(c);Object.values(c.trips).forEach(prof)});
   const months={};S0.claude.forEach(x=>{months[x.month]=months[x.month]||{usd:0,calls:0};months[x.month].usd+=x.usd;months[x.month].calls+=x.calls});
   return {tot,by,months,rate}}
@@ -5679,7 +5679,7 @@ function ownerStatsHtml(){if(!OSTATS&&!OSTATS_BUSY&&!OSTATS_ERR)setTimeout(()=>o
         const line=(nm,sub,t)=>`<div class="item" style="display:block;padding-left:26px;background:var(--bg2,#f3f0e6)"><div class="spread" style="gap:8px"><span class="small" style="min-width:0">${nm}</span><b class="small" style="color:${t.profit<0?'var(--red)':'inherit'}">${audf(t.profit)}</b></div><div class="tiny muted">${sub}${t.fees?' · fee '+audf(t.fees):''}${t.merch?' · Pro Shop '+audf(t.merch)+(t.supply?' (supplier '+audf(t.supply)+')':''):''}${t.claude?' · Claude '+audf(t.claude):''}${!t.rev&&!t.cost?' · nothing in this period':''}</div></div>`;
         x+=ts.slice(0,UI.anOpenAll?999:12).map(t=>{const r=c.trips[t.id]||{fees:0,merch:0,supply:0,claude:0,rev:0,cost:0,profit:0};return line(esc(t.name),`${t.start?esc(fmtDate(t.start)):'No date'} · ${t.golfers} golfer${t.golfers===1?'':'s'}${r.paying?` (${r.paying} paying)`:''}`,r)}).join('');
         if(ts.length>12&&!UI.anOpenAll)x+=`<a href="#" class="item small" data-act="anOpenAll" style="padding-left:26px">Show all ${ts.length} weekends</a>`;
-        extra.forEach(t=>{x+=line(t.id?'A deleted weekend':'Not on a weekend','Claude used outside a weekend, e.g. setting up',t)});
+        extra.forEach(t=>{x+=t.id==='personal'?line('📒 Personal app','Coach, scorecard scans and virtual uploads',t):line(t.id?'A deleted weekend':'Not on a weekend','Claude used outside a weekend, e.g. setting up',t)});
         if(!ts.length&&!extra.length)x+=`<div class="item tiny muted" style="padding-left:26px">No weekends yet.</div>`}
       return x}).join('')||'<div class="item small muted">No comps match.</div>'}</div>
     ${rows.length>lim?`<button class="btn sec block" style="margin-top:8px" data-act="anAll">Show all ${rows.length} comps</button>`:''}`;
@@ -6272,6 +6272,33 @@ function persCardEdit(id){const x=(S.social||{})[id];if(!canEditSoc(x))return to
   <form data-form="persCardSave"><input type="hidden" name="id" value="${esc(id)}">
   <div style="display:grid;grid-template-columns:44px 1.1fr 1fr 1.1fr 1fr 1fr;gap:4px;font-size:13px;text-align:center" class="muted"><div style="text-align:left">Hole</div><div>Score</div><div>Putts</div><div>Fairway</div><div>Bunker</div><div>Penalty</div></div>
   ${rows}<button class="btn block" style="margin-top:12px">Save changes</button></form>`)}
+/* ---------- My Claude usage (Personal app) ----------
+   The same figures the Owner app uses (the claude_calls log), but only your own, via step 31.
+   The Personal app tags its calls 'personal-coach', 'personal-virtual' and 'personal-scan'. */
+var MYUSE=null,MYUSE_AT=0,MYUSE_BUSY=false,MYUSE_ERR='';
+async function myUseLoad(force){if(MODE!=='live'||!window.ClubhouseSupabase||MYUSE_BUSY||(!force&&Date.now()-MYUSE_AT<60000))return;MYUSE_BUSY=true;MYUSE_AT=Date.now();
+  try{const {data,error}=await window.ClubhouseSupabase.rpc('my_claude_usage');if(error)MYUSE_ERR=/my_claude_usage|function|PGRST202/i.test(String(error.message||error.code||''))?'setup':'error';else{MYUSE=data||{months:[],by_kind:[]};MYUSE_ERR=''}}
+  catch(e){MYUSE_ERR='error'}finally{MYUSE_BUSY=false;render()}}
+const MYUSE_KIND={'personal-coach':'💬 Coach','personal-virtual':'🎮 Virtual uploads','personal-scan':'📷 Scorecard scans','personal-other':'📒 Other (Personal app)',clubhouse:'⛳ Main app (roasts, reports, scans)'};
+function myUseCard(){if(MODE!=='live')return `<div class="card"><h3 style="margin:0 0 4px">🤖 My Claude usage</h3><p class="small muted" style="margin:0">Shows once you're signed in.</p></div>`;myUseLoad();
+  const head=`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">🤖 My Claude usage</h3><a href="#" class="tiny" data-act="myUseRefresh">Refresh</a></div>`;
+  if(MYUSE_ERR==='setup')return head+`<p class="small muted" style="margin:6px 0 0">Not switched on yet: it needs database step 31 ("See your own Claude usage") from the setup page.</p></div>`;
+  if(MYUSE_ERR)return head+`<p class="small muted" style="margin:6px 0 0">Couldn't load your usage just now. Tap Refresh to try again.</p></div>`;
+  if(!MYUSE)return head+`<p class="small muted" style="margin:6px 0 0">Loading…</p></div>`;
+  const rate=Number(MYUSE.usd_per_aud)>0?Number(MYUSE.usd_per_aud):0.65;const aud=u=>'A$'+((Number(u)||0)/rate).toFixed(2);const us=u=>'US$'+(Number(u)||0).toFixed(2);
+  const ks=MYUSE.by_kind||[];const tot=ks.reduce((a,k)=>a+(Number(k.cost)||0),0),calls=ks.reduce((a,k)=>a+(Number(k.calls)||0),0);
+  const pers=ks.filter(k=>String(k.kind).startsWith('personal')).reduce((a,k)=>a+(Number(k.cost)||0),0);
+  const mon=new Date((MYUSE.month||todayStr().slice(0,7))+'-01T00:00:00').toLocaleDateString('en-AU',{month:'long'});
+  const coach=ks.find(k=>k.kind==='personal-coach');
+  let h=head+`<div style="display:flex;gap:6px;margin:10px 0">${[[mon,aud(tot),`${calls} use${calls===1?'':'s'}`],['Personal app',aud(pers),'this month'],['Per Coach question',coach&&coach.calls?aud(coach.cost/coach.calls):'–','average']].map(([l,v,s])=>`<div style="flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted" style="line-height:1.2">${l}</div><div style="font-size:21px;font-weight:800">${v}</div><div class="tiny muted">${s}</div></div>`).join('')}</div>`;
+  h+=ks.length?`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:4px 0">${mon} by feature</div>`+ks.map(k=>`<div class="row small" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)"><span>${MYUSE_KIND[k.kind]||esc(k.kind)}</span><span class="muted" style="white-space:nowrap">${k.calls} · <b style="color:var(--ink,inherit)">${aud(k.cost)}</b></span></div>`).join(''):`<p class="small muted">Nothing yet this month.</p>`;
+  const ms=(MYUSE.months||[]).slice(0,12).reverse();
+  if(ms.length>1){const mx=Math.max(...ms.map(m=>Number(m.cost)||0))||1;const H=90;
+    h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:14px 0 6px">By month</div><div style="display:flex;gap:6px"><div style="position:relative;width:44px;height:${H}px;flex:none">${[mx,mx/2,0].map(t=>`<div class="tiny muted" style="position:absolute;right:0;bottom:${H*t/mx-9}px;line-height:18px">${aud(t).replace('.00','')}</div>`).join('')}</div><div style="flex:1;display:flex;align-items:flex-end;gap:4px;height:${H}px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:0 2px">${ms.map(m=>{const c=Number(m.cost)||0,p=Number(m.personal)||0;return `<div title="${esc(m.month)}: ${aud(c)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:${Math.round(H*(c-p)/mx)}px;background:var(--line,#d8d2c2)"></div><div style="height:${Math.round(H*p/mx)}px;background:var(--green);border-radius:${c-p>0?0:3}px ${c-p>0?0:3}px 0 0"></div></div>`}).join('')}</div></div>
+    <div class="row tiny muted" style="justify-content:space-between;margin:4px 0 0 50px"><span>${esc(new Date(ms[0].month+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'}))}</span><span>${esc(new Date(ms[ms.length-1].month+'-01T00:00:00').toLocaleDateString('en-AU',{month:'short',year:'2-digit'}))}</span></div>
+    <div class="tiny muted" style="margin-top:6px"><span style="display:inline-block;width:9px;height:9px;background:var(--green);border-radius:2px"></span> Personal app <span style="display:inline-block;width:9px;height:9px;background:var(--line,#d8d2c2);border-radius:2px;margin-left:8px"></span> Main app</div>`}
+  h+=`<p class="tiny muted" style="margin:10px 0 0">Your own use only, from the Clubhouse's log of each call (${us(tot)} this month at A$1 = US$${rate.toFixed(2)}). It counts towards the app's monthly Claude cap, which resets on the 1st.</p></div>`;
+  return h}
 /* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
 function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
   return Array.isArray(x.holes)&&x.holes.length===18&&par?{date:x.date,course:x.course,holes:x.holes.map(v=>v==null?null:num(v)),par,si,putts:Array.isArray(x.putts)?x.putts:null}:null}).filter(Boolean)}
@@ -6427,7 +6454,7 @@ async function fileShotDate(f){try{const buf=await f.slice(0,1048576).arrayBuffe
     m=t.match(/(\d{4}):(\d\d):(\d\d) \d\d:\d\d:\d\d/);if(m&&ok(`${m[1]}-${m[2]}-${m[3]}`))return {date:`${m[1]}-${m[2]}-${m[3]}`,from:'image'};}catch(e){}
   const lm=num(f&&f.lastModified);if(lm&&Date.now()-lm>15*60000&&lm<=Date.now()){const d=new Date(lm);const ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(ds>='2000-01-01')return {date:ds,from:'file'}}
   return null}
-async function persReadMany(files){if(!SAMPLE||PS_BUSY||!files.length)return;PS_BUSY=true;let found=[],bad=0;
+async function persReadMany(files){if(PERSONAL_APP){window.PERS_TAG='virtual';MYUSE_AT=0}if(!SAMPLE||PS_BUSY||!files.length)return;PS_BUSY=true;let found=[],bad=0;
   for(let i=0;i<files.length;i++){PS_PROG=files.length>1?`${i+1} of ${files.length}`:'';schedule();const fdt=await fileShotDate(files[i]);
     try{const r=await SAMPLE.json(`This is a screenshot from a golf simulator, Toptracer, or a virtual golf app. It may show ONE result or SEVERAL (for example a list of past rounds or sessions). Return JSON only, one item for every separate round or handicap estimate you can see:
 {"items":[{"kind":"round" (a round on a virtual course) or "tt" (a Toptracer30 or other handicap estimate) or "other","date":"YYYY-MM-DD, the date that round or estimate was played, read off the screen, or null","app":"app or venue name or null","course":"virtual course name or null","gross":total strokes or null,"par":course par or null,"holes":[strokes for each hole] or null,"tt":the Toptracer30 or handicap estimate as a number or null,"notes":"one or two lines of the key stats shown for that item"}]}
@@ -6448,7 +6475,7 @@ function persCoach(){const ms=coachMsgs();const notes=(PS.notes.me&&PS.notes.me.
   <form data-form="persAsk" class="row" style="gap:8px;margin-top:8px"><input type="text" name="q" placeholder="Ask Coach…" style="flex:1" required><button class="btn">Ask</button></form>
   ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>
   <div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
-  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div></div>`}
+  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div></div>${myUseCard()}`}
 function coachContext(){const hi=hcpOf(UI.me);
   const soc=mySocial().slice(0,25).map(x=>`${x.date}: ${x.course}${x.tee?' ('+x.tee+')':''}, gross ${x.gross}${x.pts!=null?', '+x.pts+' pts':''}, rating ${x.rating}/${x.slope}${x.holes?', holes '+x.holes.join(' '):''}`).join('\n');
   const vir=myVirtual().slice(0,25).map(x=>`${x.date}: ${x.kind==='tt'?'Toptracer30/handicap estimate':x.kind==='round'?'virtual round':'stats'}${x.app?' on '+x.app:''}${x.course?', '+x.course:''}${x.gross!=null?', gross '+x.gross:''}${x.par!=null?' (par '+x.par+')':''}${x.tt!=null?', estimate '+x.tt:''}${x.notes?'. '+String(x.notes).slice(0,200):''}`).join('\n');
@@ -6456,7 +6483,7 @@ function coachContext(){const hi=hcpOf(UI.me);
   let un=null,vi=null;try{un=socialIndex(UI.me).hi}catch(e){}try{vi=virtIndex().hi}catch(e){}
   return `Golfer: ${nameOf(UI.me)}. Golf Australia handicap index: ${hi!=null?hi:'unknown'}. Unofficial handicap from their real rounds: ${un!=null?un:'not enough rounds'}. Virtual handicap from simulator rounds and Toptracer30: ${vi!=null?vi:'not enough data'}. Today: ${todayStr()}.
 Real social rounds (newest first):\n${soc||'none'}\nVirtual golf and Toptracer (newest first):\n${vir||'none'}\nStats worked out by the app:\n${(()=>{try{return persStatsText()}catch(e){return 'n/a'}})()}${notes?'\nThe golfer\'s own notes:\n'+notes:''}`}
-async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coach',id,{who:'me',text:q,ts:Date.now()});PS_BUSY=true;schedule();
+async function coachAsk(q){if(PERSONAL_APP){window.PERS_TAG='coach';MYUSE_AT=0}if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coach',id,{who:'me',text:q,ts:Date.now()});PS_BUSY=true;schedule();
   const prev=coachMsgs().slice(-9,-1).map(m=>(m.who==='me'?'Golfer: ':'Coach: ')+String(m.text).slice(0,500)).join('\n');
   try{const {text}=await SAMPLE(`You are Coach, a friendly, practical golf coach inside The Clubhouse app. Australian English, no em dashes. Keep answers under 180 words, with concrete practice ideas where useful. Only use the data below; if it's not enough, say what would help. Virtual and simulator scores usually run lower than real golf, so treat them as a rough guide.\n\n${coachContext()}${prev?'\n\nEarlier in this chat:\n'+prev:''}\n\nGolfer's question: ${q}`,{cache:false});
     const a=String(text||'').trim().slice(0,2000);if(a)await pput('coach',newId(),{who:'claude',text:a,re:id,ts:Date.now()})}
@@ -6471,6 +6498,7 @@ Object.assign(ACT,{
   pTrend:(el)=>{UI.pTrend=el.dataset.v;render()},
   persCard:(el,e)=>{if(e&&e.target&&e.target.closest&&e.target.closest('a'))return;persCardOpen(el.dataset.v)},
   persCardEdit:(el)=>{closeModal();persCardEdit(el.dataset.v)},
+  myUseRefresh:()=>{myUseLoad(true)},
   persDeepDive:()=>{UI.pView='coach';window.scrollTo(0,0);render();coachAsk('Give me a deep dive into my game: my key stats, what is costing me the most shots, what is going well, and a simple 4-week practice plan.')},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
