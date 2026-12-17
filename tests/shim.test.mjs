@@ -1318,6 +1318,19 @@ async function page(live, noSession) {
     ids.forEach(id => delete S.social[id]); window.syncMe = wasSync;
     return fv[0][0] === b && fv[0][1] >= 2 && h.includes('Your favourites') && h.includes('class="csearch"');
   }) !== false, "Personal app: Play has course search and favourites, most played first");
+  ok(await pg.evaluate(() => {
+    const cid = Object.keys(S.courses).find(id => { const c = S.courses[id]; return Array.isArray(c.par) && c.par.length === 18; }); if (!cid) return 'skip';
+    const par = S.courses[cid].par.map(Number);
+    const x = { pid: UI.me, courseId: cid, date: '2026-11-01', gross: 90, holes: par.map(p => p + 1), putts: par.map(() => 2),
+      fir: par.map((p, i) => p >= 4 ? (i % 2 ? 'hit' : 'l') : null), sand: par.map((p, i) => i === 3 ? 1 : 0), pen: par.map((p, i) => i === 5 ? 2 : 0) };
+    const o = shotStats({ ...x, id: 'z' });
+    // every hole is one over with 2 putts, so no greens in regulation
+    const okStats = o && o.putts === 36 && o.gir && o.gir[0] === 0 && o.gir[1] === 18 && o.sand === 1 && o.pen === 2 && o.fir && o.fir[1] === par.filter(p => p >= 4).length;
+    S.social.shot_t = x; const card = persShotCard(); persCardOpen('shot_t');
+    const modal = (document.querySelector('#sheet') || document.body).innerHTML;
+    delete S.social.shot_t; closeModal();
+    return okStats && card.includes('Fairways hit') && card.includes('Greens in reg') && modal.includes('Bunker') && modal.includes('Penalty') && modal.includes('Putts');
+  }) !== false, "Personal app: shot stats (fairways, greens, putts, bunkers, penalties) and the scorecard view");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
