@@ -6255,10 +6255,15 @@ function persStatsText(){const T=persStats();const tips=persTips(T);const L=[];
 function persCourses(){return Object.entries(S.courses||{}).filter(([id,c])=>Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)))}
 function persLiveRd(L){return {id:'personal',courseId:L.courseId,courseName:L.course,par:L.par,si:L.si,rating:L.rating,slope:L.slope}}
 function persTotals(L){let g=0,p=0,vp=0,n=0;(L.holes||[]).forEach((x,i)=>{if(x==null)return;n++;g+=x;vp+=x-L.par[i];p+=holePts(x,L.par[i],strokesOn(L.ch,L.si[i]))});return {g,p,vp,n}}
+/* Favourite courses: the 3 full-scorecard courses this golfer has played most (social rounds, plus trip rounds they were in). */
+function persFavCourses(){const ok=new Set(persCourses().map(([id])=>id)),n={};
+  Object.values(S.social||{}).forEach(r=>{if(r&&r.pid===UI.me&&r.courseId&&ok.has(r.courseId))n[r.courseId]=(n[r.courseId]||0)+1});
+  Object.values(S.trips||{}).forEach(t=>{if(!t||!(t.players||[]).includes(UI.me))return;(t.rounds||[]).forEach(r=>{if(r&&r.courseId&&ok.has(r.courseId)&&(!r.date||r.date<=todayStr()))n[r.courseId]=(n[r.courseId]||0)+1})});
+  return Object.entries(n).sort((a,b)=>b[1]-a[1]||String(S.courses[a[0]].name).localeCompare(String(S.courses[b[0]].name))).slice(0,3)}
 function persPlay(){const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
-    ${cs.length?`<form data-form="persStart"><label class="f"><span>Course</span><select name="courseId">${cs.map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')}</select></label>
+    ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=(persFavCourses()[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
     <button class="btn block">⛳ Tee off</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
@@ -6364,6 +6369,7 @@ async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coa
 Object.assign(ACT,{
   persSwitch:(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal('Sign out and sign in with a different account? On this phone\'s browser, The Clubhouse signs out too.','persSwitch','');closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())},
   persAddSoc:()=>modalSocial(),
+  persFav:(el)=>{const f=el.closest('form');const sel=f&&f.querySelector('select[name=courseId]');if(!sel)return;sel.value=el.dataset.v;f.querySelectorAll('[data-act=persFav]').forEach(b=>b.classList.toggle('on',b===el));toast((S.courses[el.dataset.v]||{}).name+' selected')},
   persDeepDive:()=>{UI.pView='coach';window.scrollTo(0,0);render();coachAsk('Give me a deep dive into my game: my key stats, what is costing me the most shots, what is going well, and a simple 4-week practice plan.')},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
@@ -6384,7 +6390,7 @@ Object.assign(ACT,{
     try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render()}
 });
 Object.assign(FORMS,{
-  persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(hi==null)return toast('Add your handicap index');
+  persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(!(Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18))return toast(c.name+' needs its par and index for all 18 holes first');if(hi==null)return toast('Add your handicap index');
     const rd={par:c.par.map(Number),si:c.si.map(Number),rating:num(c.rating)??sum(c.par),slope:num(c.slope)||113};
     lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,ts:Date.now()});window.scrollTo(0,0);render()},
   persVirt:(fd)=>{let holes=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}

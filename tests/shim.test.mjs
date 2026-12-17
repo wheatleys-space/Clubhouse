@@ -1307,6 +1307,17 @@ async function page(live, noSession) {
     const T = persStats(); const tips = persTips(T);
     return typeof empty === 'string' && empty.length > 0 && T && typeof T === 'object' && Array.isArray(tips);
   }), "Personal app: Analysis tab works out stats and tips without errors");
+  ok(await pg.evaluate(() => {
+    const wasSync = window.syncMe; window.syncMe = () => {};
+    const cs = persCourses(); if (cs.length < 2) { window.syncMe = wasSync; return 'skip'; }
+    const [a, b] = [cs[0][0], cs[1][0]]; const ids = [];
+    const add = (cid) => { const id = 'favt_' + ids.length; ids.push(id); S.social[id] = { pid: UI.me, courseId: cid, date: '2026-01-0' + ids.length, gross: 90 }; };
+    add(b); add(b); add(a);
+    const fv = persFavCourses();
+    UI.pView = 'play'; const h = VIEWS.personal();
+    ids.forEach(id => delete S.social[id]); window.syncMe = wasSync;
+    return fv[0][0] === b && fv[0][1] >= 2 && h.includes('Your favourites') && h.includes('class="csearch"');
+  }) !== false, "Personal app: Play has course search and favourites, most played first");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
