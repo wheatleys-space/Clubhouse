@@ -1279,6 +1279,17 @@ async function page(live, noSession) {
     return exif.date === '2026-11-30' && xmp.date === '2026-10-04' && old.date === '2026-09-20' && fresh === null
       && c.date === '2026-11-30' && c.fileDate && !c.noDate && r.date === '2026-12-02' && !r.fileDate;
   }), "Personal app: when a screenshot shows no date, the image's own date is used (and flagged to check); a date on screen always wins");
+  ok(await pg.evaluate(async () => {
+    const keep = { cs: window.ClubhouseSupabase, scan: socScan }; let got = null, sent = null;
+    try {
+      window.ClubhouseSupabase = { functions: { invoke: async (n, o) => { sent = [n, o.body.url]; return { data: { image: btoa('fakepng'), media_type: 'image/png' }, error: null } } } };
+      socScan = (f) => { got = f };
+      await ACT.persLink(); const hasForm = !!document.querySelector('#sheet form[data-form=persLinkGo]');
+      const fd = new FormData(); fd.set('url', 'https://tourcaddie.onelink.me/abc'); await FORMS.persLinkGo(fd); await new Promise(r => setTimeout(r, 150));
+      const opened = !!document.querySelector('#sheet form[data-form=socialAdd]'); closeModal();
+      return hasForm && sent[0] === 'linkcard' && sent[1] === 'https://tourcaddie.onelink.me/abc' && opened && got && got.type === 'image/png' && got.size === 7;
+    } finally { window.ClubhouseSupabase = keep.cs; socScan = keep.scan }
+  }), 'Personal app: a pasted scorecard link is fetched by the server and its picture read like an uploaded card');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

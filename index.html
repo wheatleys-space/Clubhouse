@@ -6161,11 +6161,8 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
 
 function persRounds(){const soc=mySocial();
   return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
-  <button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Play a round</button>
-  ${SAMPLE&&SAMPLE_IMG?`<label class="btn sec block" style="cursor:pointer;margin-top:8px">📷 Take a photo of your card<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label>
-  <label class="btn sec block" style="cursor:pointer;margin-top:8px">🖼️ Upload an image of your card<input type="file" accept="image/*" id="persCardUp" style="display:none"></label>
-  <p class="tiny muted" style="margin:8px 0 0">Claude reads the course and your score on every hole, for you to check before saving. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>
-  <div class="card">${soc.length?soc.map(x=>`${rowRound(x,0)}${x.addedBy===UI.me||isAdmin()?`<div style="text-align:right;margin:-4px 0 4px"><a href="#" class="tiny muted" data-act="persSocDel" data-v="${esc(x.id)}">Delete</a></div>`:''}`).join(''):'<p class="small muted" style="margin:0">No social rounds yet.</p>'}</div>`}
+  <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload an image<input type="file" accept="image/*" id="persCardUp" style="display:none"></label><button class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="persLink"><span style="font-size:22px">🔗</span>Paste a link</button>`:''}</div>
+  ${SAMPLE&&SAMPLE_IMG?`<p class="tiny muted" style="margin:8px 0 0">Photo, image or a scorecard link from a golf app such as Golfshot (tap Share, then Copy). Claude reads the course and every hole for you to check. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>`}
 
 /* ---------- Live round, hole by hole, with GPS ---------- */
 function persCourses(){return Object.entries(S.courses||{}).filter(([id,c])=>Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)))}
@@ -6279,6 +6276,10 @@ async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coa
 Object.assign(ACT,{
   persSwitch:(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal('Sign out and sign in with a different account? On this phone\'s browser, The Clubhouse signs out too.','persSwitch','');closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())},
   persAddSoc:()=>modalSocial(),
+  persLink:async()=>{let clip='';try{clip=navigator.clipboard&&navigator.clipboard.readText?await navigator.clipboard.readText():''}catch(e){}
+    const m=String(clip||'').match(/https:\/\/\S+/);
+    openModal(mHead('🔗 Paste a scorecard link')+`<p class="small muted" style="margin:0 0 10px">In your golf app, open the scorecard, tap <b>Share</b>, then <b>Copy</b>. Paste the link here.</p>
+      <form data-form="persLinkGo"><label class="f"><span>Link</span><input type="url" name="url" value="${esc(m?m[0]:'')}" placeholder="https://…" required></label><button class="btn block">Read the scorecard</button></form><div class="tiny muted" id="persLinkSt" style="margin-top:8px"></div>`)},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
   persDraftOff:()=>{UI.pDrafts=null;UI.pEdit=null;render()},
@@ -6306,6 +6307,14 @@ Object.assign(FORMS,{
     if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add a score, an estimate or some notes');
     if(UI.pEdit!=null&&UI.pDrafts&&UI.pDrafts[UI.pEdit]){const D=UI.pDrafts.slice();D[UI.pEdit]={...x,src:'scan'};UI.pDrafts=D;UI.pEdit=null;render();return}
     const r=persSaveMany([{...x,src:'typed'}]);toast(r.merged?'Already saved: details combined':'Saved');render()},
+  persLinkGo:async(fd)=>{const url=String(fd.get('url')||'').trim();const st=$('#persLinkSt');const btn=$('#sheet form[data-form=persLinkGo] button');if(!url)return;
+    if(!window.ClubhouseSupabase)return toast('Not connected yet, try again in a moment');if(btn)btn.disabled=true;if(st)st.textContent='Opening the link…';
+    try{const {data,error}=await window.ClubhouseSupabase.functions.invoke('linkcard',{body:{url}});
+      if(error){let d=null;try{d=await error.context.clone().json()}catch(e){}throw d&&d.message?d:{message:'Couldn\'t open that link. Try a screenshot instead.'}}
+      const bin=atob(data.image);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      const f=new File([u8],'scorecard.'+(String(data.media_type).split('/')[1]||'jpg'),{type:data.media_type||'image/jpeg'});
+      closeModal();modalSocial();setTimeout(()=>socScan(f),60)}
+    catch(e){if(btn)btn.disabled=false;if(st){st.style.color='var(--red)';st.textContent=(e&&e.message)||'Couldn\'t open that link. Try a screenshot instead.'}}},
   persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });
