@@ -1300,6 +1300,13 @@ async function page(live, noSession) {
       return empty && v.fromRounds === 8 && v.tt === 12.6 && v.hi === 10.3 && v.rounds === 3 && only.hi === 13 && /My handicaps/.test(persHcpCard());
     } finally { PS.virtual = keep }
   }), 'Personal app: a virtual handicap from virtual rounds (WHS sums) blended with Toptracer30, and an unofficial one from real rounds');
+  ok(await pg.evaluate(() => {
+    const wasMe = UI.me, wasSync = window.syncMe; window.syncMe = () => {};
+    const empty = (() => { UI.me = 'nobody_x'; UI.pView = 'stats'; return VIEWS.personal(); })();
+    UI.me = wasMe; window.syncMe = wasSync;
+    const T = persStats(); const tips = persTips(T);
+    return typeof empty === 'string' && empty.length > 0 && T && typeof T === 'object' && Array.isArray(tips);
+  }), "Personal app: Analysis tab works out stats and tips without errors");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

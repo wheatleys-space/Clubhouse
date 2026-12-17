@@ -6114,7 +6114,7 @@ async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)
    Your own rounds, virtual golf, Toptracer and a Coach chat. Real social rounds are saved into your comp's
    social rounds (so the handicap committee and odds see them); everything else is private to you, in
    collections named p_<your login id>_... (database step 30). */
-const PERS_TABS=[['home','🏠','Home'],['play','⛳','Play'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['coach','💬','Coach']];
+const PERS_TABS=[['home','🏠','Home'],['play','⛳','Play'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['stats','📈','Analysis'],['coach','💬','Coach']];
 const PCOLS=['virtual','coach','notes'];
 let PS={virtual:{},coach:{},notes:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
 const pcol=c=>'p_'+uid+'_'+c;
@@ -6150,7 +6150,7 @@ function persChrome(){document.body.classList.remove('haslogo','chat');
 VIEWS.personal=()=>{persLoad();
   if(MODE==='live'&&!(UI.me&&S.players[UI.me]))return `<div class="card empty"><div class="big">⛳</div><h2>Who are you?</h2><p class="muted">Pick your golfer so your rounds are saved under your name.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>`;
   const deny=PS_DENIED?`<div class="banner">Your virtual rounds, Toptracer and Coach chat can't be saved yet: the Personal app's private storage needs switching on. Social rounds still save as normal.</div>`:'';
-  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():persHome())};
+  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='stats'?persStatsView():persHome())};
 
 function rowRound(x,virt){const pts=num(x.pts);const meta=[x.course||x.app||'',x.tee?x.tee+' tees':''].filter(Boolean).join(' · ');
   return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}</div></div>
@@ -6179,6 +6179,75 @@ function persRounds(){const soc=mySocial();
   <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload images<input type="file" accept="image/*" multiple id="persCardUp" style="display:none"></label>`:''}</div>
   ${SAMPLE&&SAMPLE_IMG?`<p class="tiny muted" style="margin:8px 0 0">Upload several images if your card is split across them, such as the front and back nine. Claude reads the course and every hole for you to check. <a href="#" data-act="persAddSoc">Or type it in</a>.</p>`:`<button class="btn sec block" style="margin-top:8px" data-act="persAddSoc">＋ Add one I've played</button>`}</div>
   <div class="card">${soc.length?soc.map(x=>`${rowRound(x,0)}${x.addedBy===UI.me||isAdmin()?`<div style="text-align:right;margin:-4px 0 4px"><a href="#" class="tiny muted" data-act="persSocDel" data-v="${esc(x.id)}">Delete</a></div>`:''}`).join(''):'<p class="small muted" style="margin:0">No social rounds yet.</p>'}</div>`}
+
+/* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
+function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
+  return Array.isArray(x.holes)&&x.holes.length===18&&par?{date:x.date,course:x.course,holes:x.holes.map(v=>v==null?null:num(v)),par,si,putts:Array.isArray(x.putts)?x.putts:null}:null}).filter(Boolean)}
+function persStats(){const real=[...roundRecords(UI.me),...socialRecords(UI.me)].sort((a,b)=>(b.date||'').localeCompare(a.date||''));const virt=virtRecords();
+  const H=persHoleRounds();const out={real,virt,H,nHoles:0};
+  const avg=a=>a.length?r1(sum(a)/a.length):null;
+  out.diffAvg=avg(real.slice(0,10).map(x=>x.d));out.diffPrev=avg(real.slice(10,20).map(x=>x.d));
+  out.grossAvg=avg(real.slice(0,10).map(x=>num(x.gross)).filter(v=>v!=null));out.best=real.length?real.reduce((a,b)=>b.d<a.d?b:a):null;
+  out.pts=avg(real.slice(0,10).map(x=>x.pts).filter(v=>v!=null));out.vDiff=avg(virt.slice(0,10).map(x=>x.d));
+  const byPar={3:[],4:[],5:[]},band={a:[],b:[],c:[]},fb={f:[],b:[]};const dist={eagle:0,birdie:0,par:0,bogey:0,double:0,worse:0};let putts=[],three=0,puttHoles=0,zeroes=0;
+  H.forEach(r=>{let f=0,b=0,fn=0,bn=0;r.holes.forEach((g,i)=>{if(g==null)return;if(g===0){zeroes++;return}const p=r.par[i],o=g-p;out.nHoles++;
+      (byPar[p]||(byPar[p]=[])).push(o);if(r.si){const s=r.si[i];(s<=6?band.a:s<=12?band.b:band.c).push(o)}
+      if(i<9){f+=o;fn++}else{b+=o;bn++}
+      if(o<=-2)dist.eagle++;else if(o===-1)dist.birdie++;else if(o===0)dist.par++;else if(o===1)dist.bogey++;else if(o===2)dist.double++;else dist.worse++;
+      if(r.putts&&r.putts[i]!=null){puttHoles++;if(r.putts[i]>=3)three++}});
+    if(fn===9&&bn===9){fb.f.push(f);fb.b.push(b)}
+    if(r.putts&&r.putts.filter(v=>v!=null).length>=14)putts.push(sum(r.putts.filter(v=>v!=null))*18/r.putts.filter(v=>v!=null).length)});
+  out.byPar=Object.fromEntries([3,4,5].map(p=>[p,byPar[p].length?Math.round(sum(byPar[p])/byPar[p].length*100)/100:null]));
+  out.band={a:avg(band.a),b:avg(band.b),c:avg(band.c)};out.front=avg(fb.f);out.back=avg(fb.b);out.dist=dist;
+  out.putts=avg(putts);out.three=puttHoles?Math.round(three/puttHoles*100):null;out.puttRounds=putts.length;
+  const cs={};real.forEach(x=>{const k=x.src||'Unknown';(cs[k]=cs[k]||[]).push(x.d)});out.courses=Object.entries(cs).filter(([k,v])=>v.length>=2).map(([k,v])=>({course:k,n:v.length,d:avg(v)})).sort((a,b)=>a.d-b.d);
+  return out}
+function persTips(T){const tips=[];const n=T.nHoles||0;const pct=k=>n?Math.round(T.dist[k]/n*100):0;
+  const pars=[3,4,5].filter(p=>T.byPar[p]!=null);if(pars.length>=2){const w=pars.reduce((a,b)=>T.byPar[b]>T.byPar[a]?b:a);const exp=T.byPar[w];
+    tips.push([`Par ${w}s cost you the most`,`You average +${exp.toFixed(2)} on par ${w}s. ${w===3?'Work on iron play from 130 to 180m and picking the fat part of the green.':w===5?'Plan the lay-up: leave a full wedge, not an awkward half shot, and keep the big miss out of play.':'Focus on keeping the tee shot in play and hitting the green in regulation.'}`])}
+  if(n>=36&&pct('worse')>=8)tips.push(['Blow-up holes',`${pct('worse')}% of your holes are triple bogey or worse. Taking your medicine after a bad shot (chip out, aim for the middle) saves more shots than any swing change.`]);
+  if(T.front!=null&&T.back!=null&&T.back-T.front>=1.5)tips.push(['Back-nine fade',`You're ${r1(T.back-T.front)} shots worse on the back nine. Fitness, fuel and focus: eat at the turn and reset with a simple routine.`]);
+  if(T.front!=null&&T.back!=null&&T.front-T.back>=1.5)tips.push(['Slow starts',`You're ${r1(T.front-T.back)} shots worse on the front nine. A proper warm-up with a few chips and putts before teeing off should help.`]);
+  if(T.band.a!=null&&T.band.c!=null&&T.band.c>=1.2)tips.push(['Easy holes leaking shots',`You average +${T.band.c} on the easiest holes (stroke index 13 to 18). These are your best chances for pars: play them conservatively and let the putter do the work.`]);
+  if(T.putts!=null&&T.putts>=34)tips.push(['Putting',`About ${T.putts} putts a round${T.three!=null?` and three-putts on ${T.three}% of holes`:''}. Lag putting from 10m+ is the quickest fix: aim to finish inside a metre.`]);
+  else if(T.three!=null&&T.three>=12)tips.push(['Three-putts',`You three-putt on ${T.three}% of holes. Practise long lag putts to a tee peg target.`]);
+  if(T.diffAvg!=null&&T.diffPrev!=null){const d=r1(T.diffAvg-T.diffPrev);if(d>=1.5)tips.push(['Recent form has dipped',`Your last 10 rounds are ${d} shots worse than the 10 before. Worth asking Coach what changed.`]);}
+  if(T.vDiff!=null&&T.diffAvg!=null&&T.diffAvg-T.vDiff>=5)tips.push(['Simulator vs real golf',`You score about ${r1(T.diffAvg-T.vDiff)} shots better on the simulator. Sims are kind to short game and lies, so spend real-course practice time on chipping and putting.`]);
+  return tips}
+function persStatsView(){const T=persStats();const has=T.real.length||T.virt.length;
+  if(!has)return `<div class="card empty"><div class="big">📈</div><h2>Nothing to analyse yet</h2><p class="muted">Add some rounds or virtual golf and your stats will appear here.</p></div>`;
+  const tile=(l,v,sub)=>`<div style="flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><div style="font-size:21px;font-weight:800">${v!=null?v:'–'}</div>${sub?`<div class="tiny muted" style="line-height:1.2">${sub}</div>`:''}</div>`;
+  const sg=v=>v==null?null:(v>0?'+':'')+v;
+  const trend=T.diffAvg!=null&&T.diffPrev!=null?(T.diffAvg<T.diffPrev?`📉 ${r1(T.diffPrev-T.diffAvg)} better than the 10 before`:T.diffAvg>T.diffPrev?`📈 ${r1(T.diffAvg-T.diffPrev)} worse than the 10 before`:'Same as the 10 before'):'';
+  const bars=(rs,lbl)=>{const a=rs.slice(0,20).reverse();if(a.length<2)return '';const mx=Math.max(...a.map(x=>x.d)),mn=Math.min(...a.map(x=>x.d));const rg=Math.max(1,mx-mn);
+    return `<div class="tiny muted" style="margin:8px 0 4px">${lbl} (oldest to newest, shorter is better)</div><div style="display:flex;align-items:flex-end;gap:3px;height:70px">${a.map(x=>`<div title="${esc(x.date||'')}: ${x.d}" style="flex:1;background:var(--green);opacity:.85;border-radius:3px 3px 0 0;height:${Math.round(12+58*(x.d-mn)/rg)}px"></div>`).join('')}</div>`};
+  const n=T.nHoles;const pct=k=>n?Math.round(T.dist[k]/n*100):0;
+  const distRow=[['eagle','Eagle+','#1f4e8c'],['birdie','Birdie','#2f8f5b'],['par','Par','#7fb069'],['bogey','Bogey','#e0b31f'],['double','Double','#e07a1f'],['worse','Triple+','#c2412d']];
+  const tips=persTips(T);
+  return `<div class="card"><h3 style="margin:0 0 8px">📈 Your scoring</h3><div style="display:flex;gap:6px">
+      ${tile('Avg gross',T.grossAvg,'last 10 real')}${tile('Avg differential',T.diffAvg,'last 10 real')}${tile('Avg points',T.pts,'last 10 real')}</div>
+    ${trend?`<div class="small" style="margin-top:8px;text-align:center">${trend}</div>`:''}
+    ${T.best?`<div class="tiny muted" style="margin-top:6px;text-align:center">Best round: <b>${esc(String(T.best.gross??''))}</b> at ${esc(T.best.src||'')} (${esc(fmtDate(T.best.date)||'')}), differential ${T.best.d}</div>`:''}
+    ${bars(T.real,'Real rounds: score differentials')}${bars(T.virt,'Virtual rounds: score differentials')}
+    ${T.vDiff!=null&&T.diffAvg!=null?`<div class="tiny muted" style="margin-top:8px">Virtual average differential <b>${T.vDiff}</b> vs real <b>${T.diffAvg}</b>.</div>`:''}</div>
+  ${n?`<div class="card"><h3 style="margin:0 0 4px">⛳ Hole by hole</h3><p class="tiny muted" style="margin:0 0 8px">From ${T.H.length} round${T.H.length===1?'':'s'} with every hole recorded (${n} holes).</p>
+    <div style="display:flex;gap:6px">${[3,4,5].map(p=>tile('Par '+p+'s',sg(T.byPar[p]!=null?T.byPar[p].toFixed(2):null),'avg to par')).join('')}</div>
+    <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin:12px 0 6px">${distRow.map(([k,l,c])=>pct(k)?`<div style="width:${pct(k)}%;background:${c}"></div>`:'').join('')}</div>
+    <div class="tiny" style="display:flex;flex-wrap:wrap;gap:4px 10px">${distRow.map(([k,l,c])=>`<span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:3px"></span>${l} ${pct(k)}%</span>`).join('')}</div>
+    ${T.front!=null?`<div style="display:flex;gap:6px;margin-top:10px">${tile('Front nine',sg(T.front),'avg to par')}${tile('Back nine',sg(T.back),'avg to par')}</div>`:''}
+    ${T.band.a!=null?`<div style="display:flex;gap:6px;margin-top:6px">${tile('Hardest holes',sg(T.band.a),'index 1–6')}${tile('Middle',sg(T.band.b),'index 7–12')}${tile('Easiest',sg(T.band.c),'index 13–18')}</div>`:''}
+    ${T.putts!=null||T.three!=null?`<div style="display:flex;gap:6px;margin-top:6px">${tile('Putts a round',T.putts,`${T.puttRounds} round${T.puttRounds===1?'':'s'}`)}${tile('Three-putts',T.three!=null?T.three+'%':null,'of holes')}</div>`:''}</div>`
+    :`<div class="card small muted">⛳ Hole-by-hole stats appear once you have rounds with every hole recorded: play one in the app, or scan or upload your card.</div>`}
+  ${T.courses.length?`<div class="card"><h3 style="margin:0 0 4px">🗺️ By course</h3><p class="tiny muted" style="margin:0 0 6px">Average score differential (lower is better), courses played twice or more.</p>${T.courses.map(c=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)"><span class="small">${esc(c.course)} <span class="tiny muted">× ${c.n}</span></span><b>${c.d}</b></div>`).join('')}</div>`:''}
+  <div class="card"><h3 style="margin:0 0 6px">🎯 Areas to work on</h3>${tips.length?tips.map(([h,b])=>`<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="small"><b>${esc(h)}</b></div><div class="small muted">${esc(b)}</div></div>`).join(''):'<p class="small muted" style="margin:0">Nothing stands out yet. More rounds with every hole recorded will sharpen this.</p>'}
+    ${SAMPLE?`<button class="btn block" style="margin-top:10px" data-act="persDeepDive">🧠 Ask Coach for a deep dive</button>`:''}</div>`}
+function persStatsText(){const T=persStats();const tips=persTips(T);const L=[];
+  L.push(`Real rounds counted: ${T.real.length}. Avg gross (last 10): ${T.grossAvg??'n/a'}. Avg differential last 10: ${T.diffAvg??'n/a'}, the 10 before: ${T.diffPrev??'n/a'}. Avg stableford: ${T.pts??'n/a'}.`);
+  L.push(`Virtual rounds: ${T.virt.length}, avg differential ${T.vDiff??'n/a'}.`);
+  if(T.nHoles)L.push(`Hole by hole (${T.nHoles} holes): par 3s ${T.byPar[3]}, par 4s ${T.byPar[4]}, par 5s ${T.byPar[5]} avg to par. Distribution: ${Object.entries(T.dist).map(([k,v])=>k+' '+Math.round(v/T.nHoles*100)+'%').join(', ')}. Front nine ${T.front??'n/a'}, back nine ${T.back??'n/a'} to par. By stroke index: 1-6 ${T.band.a??'n/a'}, 7-12 ${T.band.b??'n/a'}, 13-18 ${T.band.c??'n/a'}. Putts a round ${T.putts??'n/a'}, three-putt ${T.three??'n/a'}%.`);
+  if(T.courses.length)L.push('By course (avg differential): '+T.courses.map(c=>`${c.course} ${c.d} (${c.n})`).join('; '));
+  if(tips.length)L.push('Flags: '+tips.map(t=>t[0]).join('; '));
+  return L.join('\n')}
 
 /* ---------- Live round, hole by hole, with GPS ---------- */
 function persCourses(){return Object.entries(S.courses||{}).filter(([id,c])=>Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)))}
@@ -6282,7 +6351,7 @@ function coachContext(){const hi=hcpOf(UI.me);
   const notes=String((PS.notes.me&&PS.notes.me.text)||'').slice(0,4000);
   let un=null,vi=null;try{un=socialIndex(UI.me).hi}catch(e){}try{vi=virtIndex().hi}catch(e){}
   return `Golfer: ${nameOf(UI.me)}. Golf Australia handicap index: ${hi!=null?hi:'unknown'}. Unofficial handicap from their real rounds: ${un!=null?un:'not enough rounds'}. Virtual handicap from simulator rounds and Toptracer30: ${vi!=null?vi:'not enough data'}. Today: ${todayStr()}.
-Real social rounds (newest first):\n${soc||'none'}\nVirtual golf and Toptracer (newest first):\n${vir||'none'}${notes?'\nThe golfer\'s own notes:\n'+notes:''}`}
+Real social rounds (newest first):\n${soc||'none'}\nVirtual golf and Toptracer (newest first):\n${vir||'none'}\nStats worked out by the app:\n${(()=>{try{return persStatsText()}catch(e){return 'n/a'}})()}${notes?'\nThe golfer\'s own notes:\n'+notes:''}`}
 async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coach',id,{who:'me',text:q,ts:Date.now()});PS_BUSY=true;schedule();
   const prev=coachMsgs().slice(-9,-1).map(m=>(m.who==='me'?'Golfer: ':'Coach: ')+String(m.text).slice(0,500)).join('\n');
   try{const {text}=await SAMPLE(`You are Coach, a friendly, practical golf coach inside The Clubhouse app. Australian English, no em dashes. Keep answers under 180 words, with concrete practice ideas where useful. Only use the data below; if it's not enough, say what would help. Virtual and simulator scores usually run lower than real golf, so treat them as a rough guide.\n\n${coachContext()}${prev?'\n\nEarlier in this chat:\n'+prev:''}\n\nGolfer's question: ${q}`,{cache:false});
@@ -6293,6 +6362,7 @@ async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coa
 Object.assign(ACT,{
   persSwitch:(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal('Sign out and sign in with a different account? On this phone\'s browser, The Clubhouse signs out too.','persSwitch','');closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())},
   persAddSoc:()=>modalSocial(),
+  persDeepDive:()=>{UI.pView='coach';window.scrollTo(0,0);render();coachAsk('Give me a deep dive into my game: my key stats, what is costing me the most shots, what is going well, and a simple 4-week practice plan.')},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
   persDraftOff:()=>{UI.pDrafts=null;UI.pEdit=null;render()},
