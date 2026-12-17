@@ -1270,6 +1270,15 @@ async function page(live, noSession) {
         && tt.length === 1 && /driver carry/.test(tt[0].notes) && tt[0].app === 'Toptracer Range';
     } finally { PS.virtual = keep.virtual; SAMPLE = keep.sample; UI.pDrafts = keep.drafts }
   }), 'Personal app: several screenshots with several rounds each are read in one go, with their dates; a round uploaded twice is kept once with the fuller details');
+  ok(await pg.evaluate(async () => {
+    const exif = await fileShotDate(new Blob(['xx Exif MM 2026:11:30 14:22:01 yy']));
+    const xmp = await fileShotDate(new Blob(['<x:xmpmeta photoshop:DateCreated="2026-10-04T09:15:00">']));
+    const old = await fileShotDate(new File(['plain'], 'a.png', { lastModified: new Date('2026-09-20T10:00:00').getTime() }));
+    const fresh = await fileShotDate(new File(['plain'], 'b.png', { lastModified: Date.now() }));
+    const c = virtClean({ kind: 'round', date: null, gross: 80 }, 'scan', exif), r = virtClean({ kind: 'round', date: '2026-12-02', gross: 80 }, 'scan', exif);
+    return exif.date === '2026-11-30' && xmp.date === '2026-10-04' && old.date === '2026-09-20' && fresh === null
+      && c.date === '2026-11-30' && c.fileDate && !c.noDate && r.date === '2026-12-02' && !r.fileDate;
+  }), "Personal app: when a screenshot shows no date, the image's own date is used (and flagged to check); a date on screen always wins");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

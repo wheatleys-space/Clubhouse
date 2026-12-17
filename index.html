@@ -6207,7 +6207,7 @@ function persVirtual(){const vir=myVirtual(),Ds=UI.pDrafts||[],E=UI.pEdit!=null?
   const all=myVirtual();
   const review=Ds.length&&!E?`<div class="banner" style="margin:10px 0">Claude found <b>${Ds.length}</b>. Check each one, then save.</div>${Ds.map((d,i)=>{const dup=all.find(x=>virtSame(x,d));const twin=Ds.findIndex(x=>virtSame(x,d))!==i;
       return `<div style="border-top:1px solid var(--line);padding:8px 0">${rowRound(d,1).replace('border-top:1px solid var(--line)','')}
-      <div class="tiny" style="margin-top:-2px">${d.noDate?'<span style="color:var(--red)">⚠️ No date on the screenshot: check it</span> · ':''}${dup?'🔁 Already saved: the details will be combined · ':twin?'🔁 Same as one above: combined into one · ':''}<a href="#" data-act="persEdit" data-v="${i}">Edit</a> · <a href="#" data-act="persDrop" data-v="${i}">Remove</a></div></div>`}).join('')}
+      <div class="tiny" style="margin-top:-2px">${d.noDate?'<span style="color:var(--red)">⚠️ No date on the screenshot: check it</span> · ':d.fileDate?'📅 No date on screen, so it\'s the screenshot\'s own date: check it · ':''}${dup?'🔁 Already saved: the details will be combined · ':twin?'🔁 Same as one above: combined into one · ':''}<a href="#" data-act="persEdit" data-v="${i}">Edit</a> · <a href="#" data-act="persDrop" data-v="${i}">Remove</a></div></div>`}).join('')}
     <button class="btn block" data-act="persSaveAll" style="margin-top:8px">✅ Save ${Ds.length===1?'it':'all '+Ds.length}</button><button class="btn ghost block" data-act="persDraftOff" style="margin-top:6px">Cancel</button>`:'';
   return `<div class="card"><h3 style="margin:0 0 6px">🎮 Add virtual golf</h3>${PS_BUSY?`<div class="small muted">🔎 Claude is reading your screenshots${PS_PROG?' ('+esc(PS_PROG)+')':''}…</div>`:up}
   ${E?`<div class="banner" style="margin:10px 0">Fix anything that's off, then tap Done.</div>${form}`:review||`<details style="margin-top:10px"><summary class="small">✍️ Or type it in</summary>${form}</details>`}<p class="tiny muted" style="margin:10px 0 0">Private to you. Virtual rounds don't count towards your real handicap. Upload the same round twice and it's kept once, with the fullest details.</p></div>
@@ -6220,23 +6220,30 @@ function virtSame(a,b){if(!a||!b||a.kind!==b.kind||a.date!==b.date)return false;
   if(a.tt!=null&&b.tt!=null)return a.tt===b.tt;
   if(a.gross!=null||b.gross!=null||a.tt!=null||b.tt!=null)return false;
   return !!(a.notes&&b.notes&&vNorm(a.notes)===vNorm(b.notes))}
-function virtScore(x){let n=0;['app','course','notes'].forEach(k=>{if(x[k])n+=k==='notes'?Math.min(3,String(x[k]).length/60):1});['gross','par','tt'].forEach(k=>{if(x[k]!=null)n+=2});if(Array.isArray(x.holes))n+=x.holes.filter(v=>v!=null).length/3;if(!x.noDate)n+=1;return n}
+function virtScore(x){let n=0;['app','course','notes'].forEach(k=>{if(x[k])n+=k==='notes'?Math.min(3,String(x[k]).length/60):1});['gross','par','tt'].forEach(k=>{if(x[k]!=null)n+=2});if(Array.isArray(x.holes))n+=x.holes.filter(v=>v!=null).length/3;if(!x.noDate)n+=x.fileDate?0.5:1;return n}
 function virtMerge(a,b){const [hi,lo]=virtScore(b)>virtScore(a)?[b,a]:[a,b];const out={...lo,...Object.fromEntries(Object.entries(hi).filter(([k,v])=>v!=null&&v!==''))};
   if(String(lo.notes||'').length>String(hi.notes||'').length&&!String(hi.notes||'').includes(String(lo.notes||'')))out.notes=hi.notes?hi.notes+' · '+lo.notes:lo.notes;
-  delete out.id;out.noDate=!!(hi.noDate&&lo.noDate);if(!out.noDate)delete out.noDate;return out}
+  delete out.id;out.noDate=!!(hi.noDate&&lo.noDate);if(!out.noDate)delete out.noDate;if(!(hi.fileDate&&lo.fileDate))delete out.fileDate;return out}
 function persSaveMany(list){const have=myVirtual();let added=0,merged=0;const batch=[];
   list.forEach(d=>{const x={...d};delete x.id;const tw=batch.find(b=>virtSame(b.x,x));if(tw){tw.x=virtMerge(tw.x,x);merged++;return}
     const ex=have.find(h=>virtSame(h,x));if(ex){batch.push({id:ex.id,x:virtMerge(ex,x)});merged++;return}batch.push({id:newId(),x});added++});
   batch.forEach(b=>pput('virtual',b.id,{...b.x,ts:b.x.ts||Date.now()}));return {added,merged}}
-function virtClean(r,src){const d=String(r&&r.date||'');const ok=/^\d{4}-\d\d-\d\d$/.test(d)&&d<=todayStr();
-  return {kind:['round','tt','other'].includes(r&&r.kind)?r.kind:'other',date:ok?d:todayStr(),...(ok?{}:{noDate:true}),app:String(r&&r.app||'').slice(0,80),course:String(r&&r.course||'').slice(0,80),gross:num(r&&r.gross),par:num(r&&r.par),tt:num(r&&r.tt),notes:String(r&&r.notes||'').slice(0,600),...(Array.isArray(r&&r.holes)&&r.holes.some(v=>num(v)!=null)?{holes:r.holes.map(num).slice(0,18)}:{}),src}}
+function virtClean(r,src,fd){const d=String(r&&r.date||'');const ok=/^\d{4}-\d\d-\d\d$/.test(d)&&d<=todayStr();
+  return {kind:['round','tt','other'].includes(r&&r.kind)?r.kind:'other',date:ok?d:fd?fd.date:todayStr(),...(ok?{}:fd?{fileDate:true}:{noDate:true}),app:String(r&&r.app||'').slice(0,80),course:String(r&&r.course||'').slice(0,80),gross:num(r&&r.gross),par:num(r&&r.par),tt:num(r&&r.tt),notes:String(r&&r.notes||'').slice(0,600),...(Array.isArray(r&&r.holes)&&r.holes.some(v=>num(v)!=null)?{holes:r.holes.map(num).slice(0,18)}:{}),src}}
 let PS_PROG='';
+/* When a screenshot shows no date: use the date saved inside the image (EXIF/XMP, which iPhone screenshots and photos keep), else the file's own date if it's clearly older than now. */
+async function fileShotDate(f){try{const buf=await f.slice(0,1048576).arrayBuffer();const u=new Uint8Array(buf);let t='';for(let i=0;i<u.length;i+=65536)t+=String.fromCharCode.apply(null,u.subarray(i,i+65536));
+    const ok=d=>d&&d>='2000-01-01'&&d<=todayStr()?d:null;
+    let m=t.match(/(?:DateTimeOriginal|DateCreated|CreateDate)[^0-9]{0,40}(\d{4})-(\d\d)-(\d\d)/);if(m&&ok(`${m[1]}-${m[2]}-${m[3]}`))return {date:`${m[1]}-${m[2]}-${m[3]}`,from:'image'};
+    m=t.match(/(\d{4}):(\d\d):(\d\d) \d\d:\d\d:\d\d/);if(m&&ok(`${m[1]}-${m[2]}-${m[3]}`))return {date:`${m[1]}-${m[2]}-${m[3]}`,from:'image'};}catch(e){}
+  const lm=num(f&&f.lastModified);if(lm&&Date.now()-lm>15*60000&&lm<=Date.now()){const d=new Date(lm);const ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(ds>='2000-01-01')return {date:ds,from:'file'}}
+  return null}
 async function persReadMany(files){if(!SAMPLE||PS_BUSY||!files.length)return;PS_BUSY=true;let found=[],bad=0;
-  for(let i=0;i<files.length;i++){PS_PROG=files.length>1?`${i+1} of ${files.length}`:'';schedule();
+  for(let i=0;i<files.length;i++){PS_PROG=files.length>1?`${i+1} of ${files.length}`:'';schedule();const fdt=await fileShotDate(files[i]);
     try{const r=await SAMPLE.json(`This is a screenshot from a golf simulator, Toptracer, or a virtual golf app. It may show ONE result or SEVERAL (for example a list of past rounds or sessions). Return JSON only, one item for every separate round or handicap estimate you can see:
 {"items":[{"kind":"round" (a round on a virtual course) or "tt" (a Toptracer30 or other handicap estimate) or "other","date":"YYYY-MM-DD, the date that round or estimate was played, read off the screen, or null","app":"app or venue name or null","course":"virtual course name or null","gross":total strokes or null,"par":course par or null,"holes":[strokes for each hole] or null,"tt":the Toptracer30 or handicap estimate as a number or null,"notes":"one or two lines of the key stats shown for that item"}]}
 Dates: the golfer is in Australia, so 03/12 means 3 December. If a date has no year, use the most recent one that isn't after ${todayStr()}. Words like "Today" or "Yesterday" are relative to ${todayStr()}. Use null for anything you can't see. Don't guess.`,{images:[files[i]]});
-      const items=Array.isArray(r&&r.items)?r.items:r&&typeof r==='object'?[r]:[];const got=items.slice(0,30).map(x=>virtClean(x,'scan')).filter(x=>x.gross!=null||x.tt!=null||x.notes);if(!got.length)bad++;found=found.concat(got)}
+      const items=Array.isArray(r&&r.items)?r.items:r&&typeof r==='object'?[r]:[];const got=items.slice(0,30).map(x=>virtClean(x,'scan',fdt)).filter(x=>x.gross!=null||x.tt!=null||x.notes);if(!got.length)bad++;found=found.concat(got)}
     catch(e){bad++;if(e&&e.code==='quota_exceeded'){toast('Claude is resting until next month (spending cap reached)');break}}}
   PS_BUSY=false;PS_PROG='';UI.pDrafts=(UI.pDrafts||[]).concat(found);UI.pEdit=null;
   if(bad)toast(found.length?`Read ${found.length}. ${bad} screenshot${bad===1?'':'s'} couldn't be read: try a clearer one, or type it in`:'Claude couldn\'t read that. Try a clearer screenshot, or type it in',7000);schedule()}
