@@ -1229,6 +1229,10 @@ async function page(live, noSession) {
     const r = { chat: /💬 Clubhouse Chat/.test(open) && /data-form="meChat"/.test(open), help: /❓ How do I…\?/.test(open) && /data-form="meHelp"/.test(open) && /data-room="help"/.test(open),
       hide: /Hide/.test(open) && /Show/.test(shut) && !/data-form="meChat"/.test(shut) && !/data-form="meHelp"/.test(shut) };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Me › 19th Hole: Clubhouse Chat and How do I…? sections, and it can be hidden');
+  ok(await pg.evaluate(() => { const was = { a: S.askbot, me: UI.me, h: lsGet('me19Hide', false) }; lsSet('me19Hide', false); const [p1, p2] = Object.keys(S.players); UI.me = p1; const now = Date.now();
+    S.askbot = { q1: { pid: p1, text: 'My question', ts: now - 9000 }, a1: { pid: 'claude', bot: true, re: 'q1', text: 'Answer to me', ts: now - 8000 }, q2: { pid: p2, text: 'Their question', ts: now - 5000 }, a2: { pid: 'claude', bot: true, re: 'q2', text: 'Answer to them', ts: now - 4000 } };
+    const h = me19th(); S.askbot = was.a; UI.me = was.me; lsSet('me19Hide', was.h);
+    return /Answer to me/.test(h) && !/Answer to them/.test(h) && !/Their question/.test(h) }), 'Me › How do I…? shows only the answer to your own last question');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
