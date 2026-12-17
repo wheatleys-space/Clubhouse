@@ -1392,6 +1392,15 @@ async function page(live, noSession) {
     if (p) pdel('plans', p.id);
     return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('iPhone Calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar');
   }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My golf calendar");
+  ok(await pg.evaluate(async () => {
+    const was = UI.tab, ob = VIEWS.board; UI.tab = 'board'; VIEWS.board = () => '<div class="card"><details><summary>✍️ Or type it in</summary><p>form</p></details></div>';
+    const find = () => [...document.querySelectorAll('#view details')].find(x => /Or type it in/.test(x.textContent));
+    render(); await new Promise(r => setTimeout(r, 50)); if (!find()) { VIEWS.board = ob; UI.tab = was; render(); return 'none'; }
+    find().open = true; render(); await new Promise(r => setTimeout(r, 50));
+    const still = find() && find().open; find().open = false; render(); await new Promise(r => setTimeout(r, 50));
+    const shut = find() && find().open === false; VIEWS.board = ob; UI.tab = was; render();
+    return still === true && shut;
+  }) === true, "Fold-out sections (like Or type it in) stay open when the page redraws");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

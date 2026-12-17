@@ -1607,8 +1607,11 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
   /* Keep anything typed or picked in an unsaved form when the page redraws. */
   const keepF=[...v.querySelectorAll('form[data-form] [name]')].filter(e=>e.dataset.dirty).map(e=>({f:e.form.dataset.form,n:e.name,v:e.type==='checkbox'?e.checked:e.value,cb:e.type==='checkbox'}));
   const XSEL='.sc,[style*="overflow-x:auto"]';const xkey=(c,i)=>(c.closest('.card')&&c.closest('.card').querySelector('h3')?c.closest('.card').querySelector('h3').textContent:'')+'#'+i;const keepX2={};[...v.querySelectorAll(XSEL)].forEach((c,i)=>{if(c.scrollLeft)keepX2[xkey(c,i)]=c.scrollLeft});
+  /* Keep fold-out sections (details) open or closed as the golfer left them. */
+  const dkey=d=>{const sm=d.querySelector('summary');return sm?sm.textContent.trim().slice(0,80):''};const keepD=new Map([...v.querySelectorAll('details')].map(d=>[dkey(d),d.open]).filter(([k])=>k));
   const keepImg=new Map([...v.querySelectorAll('img[data-v]')].filter(i=>i.complete&&i.naturalWidth>1).map(i=>[i.getAttribute('src'),i]));
   v.innerHTML=h;
+  v.querySelectorAll('details').forEach(d=>{const k=dkey(d);if(keepD.has(k))d.open=keepD.get(k)});
   /* Put back photos that were already showing, so they don't flicker on every redraw. */
   v.querySelectorAll('img[data-v]').forEach(n=>{const o=keepImg.get(n.getAttribute('src'));if(o){keepImg.delete(n.getAttribute('src'));n.replaceWith(o)}});
   /* Keep sideways chip rows where they were, and make sure the selected chip is on screen. */
