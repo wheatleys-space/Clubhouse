@@ -1248,7 +1248,8 @@ async function page(live, noSession) {
       const okSave = Object.keys(S.social).length === beforeFinish + 1 && saved && saved.gross === 72 && saved.holes.length === 18 && saved.courseId === 'zc1' && saved.pts === persTotals({ holes: saved.holes, par: S.courses.zc1.par, si: S.courses.zc1.si, ch }).p && !lsGet('pers-live', null);
       UI.tab = 'personal'; normTab(); const okNorm = UI.tab === 'board';
       const okTabs = ['home', 'rounds', 'virtual', 'coach'].every(v => { UI.pView = v; return VIEWS.personal().length > 100 });
-      return okView && okSave && okNorm && okTabs;
+      UI.pView = 'rounds'; const okList = VIEWS.personal().includes('Test Links') && VIEWS.personal().includes('persSocDel');
+      return okView && okSave && okNorm && okTabs && okList;
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses, social: keep.social }); UI.me = keep.me; UI.tab = keep.tab; try { localStorage.removeItem('pers-live') } catch (e) {} }
   }), 'Personal app: a live round scored hole by hole saves as a social round in the comp; every tab draws; the main app never opens on it');
   ok(await pg.evaluate(async () => {
