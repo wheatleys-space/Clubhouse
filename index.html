@@ -1962,7 +1962,7 @@ function socMode(el){const f=el.closest('form');const pm=el.value==='pts';f.quer
   f.querySelector('[data-sm=gross]').style.display=pm?'none':'';f.querySelector('[data-sm=pts]').style.display=pm?'':'none';f.gross.required=!pm;f.pts2.required=pm;f.ch.required=pm}
 function modalSocial(dr){dr=dr||{};const cs=Object.entries(S.courses||{}).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));const A=isMgr();const qc=quickCourses();
   const scan=SAMPLE&&SAMPLE_IMG?`<div class="scanbox"><label class="btn" style="cursor:pointer">📷 Scan your filled-in scorecard<input type="file" accept="image/*" capture="environment" multiple id="socScanInput"></label><div class="tiny muted" id="socScanStatus" style="margin-top:6px">Snap your card after the round. Claude reads the course and your score on every hole, then works out your adjusted gross and points.</div></div>`:'';
-  openModal(mHead('Add a social round')+scan+`<form data-form="socialAdd"><input type="hidden" name="holes" value=""><input type="hidden" name="extra" value="">${A?`<label class="f"><span>Golfer</span><select name="pid">${opts(Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b))),UI.me)}</select></label>`:''}
+  openModal(mHead('Add a social round')+scan+`<form data-form="socialAdd" onchange="socDupNote(this)"><input type="hidden" name="holes" value=""><input type="hidden" name="extra" value=""><div class="socdup small" style="display:none;padding:8px 10px;border-radius:10px;background:#fff4d6;margin-bottom:10px"></div>${A?`<label class="f"><span>Golfer</span><select name="pid">${opts(Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b))),UI.me)}</select></label>`:''}
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(dr.date||todayStr())}" required></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" value="${esc(dr.tee||'')}" placeholder="White"></label></div>
   ${courseSearchHtml('select')}<label class="f"><span>Course</span><select name="courseId" onchange="document.getElementById('socOther').style.display=this.value==='other'?'block':'none'">${cs.map(([id,c])=>`<option value="${id}" ${dr.courseId===id?'selected':''}>${esc(c.name)}</option>`).join('')}${qc.length?`<optgroup label="Added with rating and slope">${qc.map(c=>`<option value="q:${esc(c.name)}">${esc(c.name)} · ${num(c.rating)}/${num(c.slope)||113}</option>`).join('')}</optgroup>`:''}<option value="other">New course: just scratch rating and slope…</option></select></label>
   <div class="card" style="padding:10px 12px;margin:-4px 0 12px;background:var(--bg2,#f3efe4);box-shadow:none"><div class="small" style="margin-bottom:6px"><b>Course not in the list?</b></div>
@@ -4403,7 +4403,7 @@ Use the men's stroke index if there are two rows. The golfer we want is ${names?
     await new Promise(r2=>setTimeout(r2,50));
     const sel=form.courseId;if(!Array.from(sel.options).some(o=>o.value===cid)){const o=document.createElement('option');o.value=cid;o.textContent=S.courses[cid].name;sel.insertBefore(o,sel.firstChild)}sel.value=cid;$('#socOther').style.display='none';
     if(r.tees&&!form.tee.value)form.tee.value=r.tees;if(r.date&&/^\d{4}-\d\d-\d\d$/.test(r.date))form.date.value=r.date;
-    {const ex={};['putts','fir','gir','sand','pen'].forEach(k=>{if(Array.isArray(row[k])&&row[k].length===18&&row[k].some(v=>v!=null))ex[k]=row[k]});if(form.extra)form.extra.value=JSON.stringify(ex)}form.holes.value=JSON.stringify(holes);const calc=socialHoleCalc(form.pid?form.pid.value:UI.me,cid,holes);
+    {const ex={};['putts','fir','gir','sand','pen'].forEach(k=>{if(Array.isArray(row[k])&&row[k].length===18&&row[k].some(v=>v!=null))ex[k]=row[k]});if(form.extra)form.extra.value=JSON.stringify(ex)}socDupNote(form);form.holes.value=JSON.stringify(holes);const calc=socialHoleCalc(form.pid?form.pid.value:UI.me,cid,holes);
     if(calc&&calc.ags!=null){form.gross.value=calc.ags;if(form.pts)form.pts.value=calc.pts}else form.gross.value=sum(holes.filter(x=>x!=null));
     const holesTxt=holes.map((g,i)=>`<span style="display:inline-block;min-width:22px;text-align:center">${g==null?'·':g===0?'X':g}</span>`).join('');
     st.innerHTML=`✓ Read ${row.name?esc(row.name)+"'s ":''}card at <b>${esc(S.courses[cid].name)}</b>${added?' (new course, added to the app. Check its rating and slope)':''}.<div style="margin:6px 0;font-family:ui-monospace,monospace;font-size:14px;line-height:1.6">${holesTxt}</div>${calc&&calc.ags!=null?`Gross ${calc.gross} → adjusted <b>${calc.ags}</b> · <b>${calc.pts} pts</b> off ${calc.ph}. `:''}Check against your card, then save.`;
@@ -5168,7 +5168,7 @@ const FORMS={
     const pm=fd.get('mode')==='pts';let gross,pts,ch=null;
     if(pm){pts=num(fd.get('pts2'));ch=num(fd.get('ch'));if(pts==null||ch==null)return toast('Add your points and course handicap');gross=Math.round((par||72)+ch+36-pts)}
     else{gross=num(fd.get('gross'));pts=num(fd.get('pts'));if(gross==null)return toast('Add the gross score')}let holes=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length===18)holes=h}catch(e){}
-    put('social',newId(),{pid,date:fd.get('date')||todayStr(),courseId:(cid_==='other'||String(cid_).startsWith('q:'))?null:cid_,course,tee:(fd.get('tee')||'').trim(),rating,slope:slope||113,...(par?{par}:{}),gross,...(holes?{holes,scanned:true,...(()=>{try{const e=JSON.parse(fd.get('extra')||'{}')||{};const o={};['putts','fir','gir','sand','pen'].forEach(k=>{if(Array.isArray(e[k])&&e[k].length===18)o[k]=e[k].map(v=>v===''?null:v)});return o}catch(_){return {}}})()}:{}),pts,...(ch!=null?{ch,entry:'pts'}:{}),addedBy:UI.me||null,ts:Date.now()});closeModal();const on=oddsLine(pid,ob);toast(on?'Social round saved. '+on:'Social round saved',on?8000:undefined)},
+    {const _o={pid,date:fd.get('date')||todayStr(),courseId:(cid_==='other'||String(cid_).startsWith('q:'))?null:cid_,course,tee:(fd.get('tee')||'').trim(),rating,slope:slope||113,...(par?{par}:{}),gross,...(holes?{holes,scanned:true,...(()=>{try{const e=JSON.parse(fd.get('extra')||'{}')||{};const o={};['putts','fir','gir','sand','pen'].forEach(k=>{if(Array.isArray(e[k])&&e[k].length===18)o[k]=e[k].map(v=>v===''?null:v)});return o}catch(_){return {}}})()}:{}),pts,...(ch!=null?{ch,entry:'pts'}:{}),addedBy:UI.me||null,ts:Date.now()};const _d=socFindDup(pid,_o.date,_o.courseId,_o.course);put('social',_d||newId(),_d?socMerge(S.social[_d],_o):_o);closeModal();const on=oddsLine(pid,ob);toast((_d?'Round updated with the new details':'Social round saved')+(on?'. '+on:''),on?8000:undefined)}},
   aceAdd:async(fd)=>{const f=fd.get('photo');let img=null;if(f&&f.size){try{toast('Uploading photo…');img=await aceUpload(f)}catch(e){toast(String(e.message||e))}}
     put('aces','ace_'+newId(),{pid:fd.get('pid'),course:String(fd.get('course')||'').trim(),hole:num(fd.get('hole')),par:num(fd.get('par')),metres:num(fd.get('metres')),date:fd.get('date')||'',img,addedBy:UI.me||null,ts:Date.now()});closeModal();toast('Added to the honour roll')},
   compUnits:(fd)=>{if(!isGolfPro()&&!isAdmin())return toast('Only the golf pro or an admin can change this');const ld=fd.get('ld')==='yd'?'yd':'m',ntp=fd.get('ntp')==='m'?'m':'ft';saveCfg({units:{ld,ntp}});toast('Saved')},
@@ -6227,9 +6227,10 @@ function persShotText(){const R=persShotRounds();if(!R.length)return '';const la
   return 'Shot stats (last '+last.length+' rounds with stats): '+SHOT_STATS.map(([k,,l,f,u])=>{const xs=last.map(f).filter(v=>v!=null);return xs.length?`${l} ${r1(sum(xs)/xs.length)}${u} (${xs.length} rounds)`:null}).filter(Boolean).join(', ')}
 /* One social round's scorecard */
 function persCardOpen(id){const x=(S.social||{})[id];if(!x)return;const par=rdPar(x),si=rdSi(x),h=arr18(x.holes);const p=arr18(x.putts),f=arr18(x.fir),sd=arr18(x.sand),pn=arr18(x.pen);const o=shotStats({...x,id});
+  const edit=canEditSoc(x)?`<button class="btn sec block" data-act="persCardEdit" data-v="${esc(id)}" style="margin:10px 0 0">✏️ Edit this round</button>`:'';
   const head=`<div class="small" style="margin:-4px 0 10px">${esc(fmtDate(x.date)||'')}${x.tee?' · '+esc(x.tee)+' tees':''}${x.rating!=null?` · Rating ${esc(String(x.rating))}/${esc(String(x.slope||113))}`:''}</div>
     <div style="display:flex;gap:6px;margin-bottom:10px">${[['Gross',x.gross],['Points',x.pts],['Putts',o&&o.putts],['Fairways',o&&o.fir?o.fir[0]+'/'+o.fir[1]:null],['Greens',o&&o.gir?o.gir[0]+'/'+o.gir[1]:null]].map(([l,v])=>`<div style="flex:1;min-width:0;text-align:center;padding:6px 2px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><b style="font-size:18px">${v!=null?esc(String(v)):'–'}</b></div>`).join('')}</div>`;
-  if(!h)return openModal(mHead(esc(x.course||'Round'))+head+`<p class="small muted">Only the total was recorded for this round, so there's no hole-by-hole card.</p>`);
+  if(!h)return openModal(mHead(esc(x.course||'Round'))+head+`<p class="small muted">Only the total was recorded for this round, so there's no hole-by-hole card. Tap Edit to add your hole-by-hole scores and stats.</p>`+edit);
   const cell=(i)=>{const s=num(h[i]);if(s==null)return '·';if(s===0)return 'X';const d=par?s-par[i]:0;
     const st=d<=-2?'background:#1f4e8c;color:#fff;border-radius:50%':d===-1?'border:2px solid #2f8f5b;border-radius:50%':d===1?'border:1.5px solid #b08a1a':d>=2?'background:#c2412d;color:#fff':'';return `<span style="display:inline-block;min-width:21px;line-height:20px;padding:1px 0;${st}">${s}</span>`};
   const fw=v=>v==='hit'||v===true?'✓':v==='l'?'←':v==='r'?'→':v==='s'?'↓':'';
@@ -6238,7 +6239,39 @@ function persCardOpen(id){const x=(S.social||{})[id];if(!x)return;const par=rdPa
       p&&['Putts',i=>p[i]??'',()=>tot(i=>num(p[i]))],f&&['Fairway',i=>par&&par[i]>=4?fw(f[i]):'',()=>''],par&&['GIR',i=>{const g=holeGir(x,par,i);return g==null?'':g?'✓':'✗'},()=>''],
       sd&&['Bunker',i=>num(sd[i])?sd[i]:'',()=>tot(i=>num(sd[i]))||''],pn&&['Penalty',i=>num(pn[i])?pn[i]:'',()=>tot(i=>num(pn[i]))||'']].filter(Boolean);
     return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:10px;font-size:14px;text-align:center">${rows.map(([l,fn,t],r)=>`<tr style="${r===0?'background:var(--green);color:#fff;font-weight:700':r%2?'background:var(--bg2,#f3efe4)':''}"><td style="text-align:left;padding:3px 4px;width:76px" class="tiny">${l}</td>${idx.map(i=>`<td style="padding:3px 0">${fn(i)}</td>`).join('')}<td style="padding:3px 0;width:34px;font-weight:700">${t()}</td></tr>`).join('')}</table>`};
-  openModal(mHead(esc(x.course||'Round'))+head+nine(0)+nine(9)+`<div class="tiny muted">Score: <span style="border:2px solid #2f8f5b;border-radius:50%;padding:0 5px">3</span> birdie, <span style="background:#1f4e8c;color:#fff;border-radius:50%;padding:0 5px">2</span> eagle, <span style="border:1.5px solid #b08a1a;padding:0 5px">5</span> bogey, <span style="background:#c2412d;color:#fff;padding:0 5px">6</span> double or worse. Fairway ✓ hit, ← missed left, → missed right, ↓ short.${p?'':' Add putts when you play in the app to see greens in regulation.'}</div>`)}
+  openModal(mHead(esc(x.course||'Round'))+head+nine(0)+nine(9)+`<div class="tiny muted">Score: <span style="border:2px solid #2f8f5b;border-radius:50%;padding:0 5px">3</span> birdie, <span style="background:#1f4e8c;color:#fff;border-radius:50%;padding:0 5px">2</span> eagle, <span style="border:1.5px solid #b08a1a;padding:0 5px">5</span> bogey, <span style="background:#c2412d;color:#fff;padding:0 5px">6</span> double or worse. Fairway ✓ hit, ← missed left, → missed right, ↓ short.${p?'':' Add putts to see greens in regulation.'}</div>`+edit)}
+/* ---------- Social rounds: re-uploading updates the round you already have ----------
+   Same golfer, same date, same course (by course id, or by name) = the same round. */
+const SOC_HOLE_KEYS=['putts','fir','gir','sand','pen'];
+function socFindDup(pid,date,courseId,course){if(!pid||!date)return null;const nm=normName(course);
+  const hit=Object.entries(S.social||{}).find(([,r])=>r&&r.pid===pid&&r.date===date&&((courseId&&r.courseId===courseId)||(nm&&normName(r.course)===nm)));return hit?hit[0]:null}
+function socMerge(old,nw){const o={...old};
+  Object.keys(nw).forEach(k=>{if(SOC_HOLE_KEYS.includes(k)||k==='holes')return;if(o[k]==null||o[k]==='')o[k]=nw[k]});
+  const oh=arr18(old.holes),nh=arr18(nw.holes);
+  if(nh){if(!oh||oh.filter(v=>v!=null).length<nh.filter(v=>v!=null).length){o.holes=nh.slice();if(nw.gross!=null)o.gross=nw.gross;if(nw.pts!=null)o.pts=nw.pts;if(nw.scanned)o.scanned=true}}
+  SOC_HOLE_KEYS.forEach(k=>{const a=arr18(old[k]),b=arr18(nw[k]);if(!b)return;o[k]=a?a.map((v,i)=>v!=null?v:b[i]):b.slice()});
+  o.ts=old.ts||nw.ts;o.updated=Date.now();return o}
+function socDupNote(form){const st=form&&form.querySelector('.socdup');if(!st)return;const pid=(form.pid&&form.pid.value)||UI.me;const cid=form.courseId&&form.courseId.value;
+  const c=cid&&S.courses[cid];const id=socFindDup(pid,form.date&&form.date.value,c?cid:null,c?c.name:(form.cname&&form.cname.value));
+  st.innerHTML=id?'🔁 You already have this round. Saving will update it, adding anything new without losing what\'s there.':'';st.style.display=id?'':'none'}
+
+/* ---------- Edit a saved social round, hole by hole ---------- */
+function canEditSoc(x){return x&&(x.pid===UI.me||x.addedBy===UI.me||isAdmin())}
+function persCardEdit(id){const x=(S.social||{})[id];if(!canEditSoc(x))return toast('Only the golfer who played it can edit this round');const par=rdPar(x);
+  if(!par)return openModal(mHead('Edit round')+`<p class="small">This round's course doesn't have a full scorecard (par for every hole), so it can't be edited hole by hole. Add the course's par and index in the main app first.</p>`);
+  const h=arr18(x.holes)||Array(18).fill(null),p=arr18(x.putts)||Array(18).fill(null),f=arr18(x.fir)||Array(18).fill(null),sd=arr18(x.sand)||Array(18).fill(null),pn=arr18(x.pen)||Array(18).fill(null);
+  const sel=(nm,v,opts)=>`<select name="${nm}" style="width:100%;min-width:0;padding:6px 2px;font-size:16px">${opts.map(([k,l])=>`<option value="${k}" ${String(v??'')===String(k)?'selected':''}>${l}</option>`).join('')}</select>`;
+  const nums=n=>[['','–'],...[...Array(n)].map((_,k)=>[k,String(k)])];
+  const rows=par.map((pp,i)=>`<div style="display:grid;grid-template-columns:44px 1.1fr 1fr 1.1fr 1fr 1fr;gap:4px;align-items:center;padding:4px 0;border-top:1px solid var(--line)">
+    <div class="tiny"><b>${i+1}</b><div class="muted" style="font-size:13px">Par ${pp}</div></div>
+    <input type="number" name="h${i}" min="0" max="20" inputmode="numeric" value="${h[i]??''}" style="width:100%;min-width:0;padding:6px 4px;font-size:16px;text-align:center">
+    ${sel('p'+i,p[i],nums(6))}
+    ${pp>=4?sel('f'+i,f[i]===true?'hit':f[i],[['','–'],['hit','✓'],['l','←'],['r','→'],['s','↓']]):'<div class="tiny muted" style="text-align:center">–</div>'}
+    ${sel('s'+i,sd[i],nums(5))}${sel('n'+i,pn[i],nums(5))}</div>`).join('');
+  openModal(mHead('Edit '+esc(x.course||'round'))+`<p class="tiny muted" style="margin:-4px 0 8px">${esc(fmtDate(x.date)||'')}. Fill in what you know; leave the rest blank. Greens in regulation are worked out from score and putts. Enter 0 for a pick-up.</p>
+  <form data-form="persCardSave"><input type="hidden" name="id" value="${esc(id)}">
+  <div style="display:grid;grid-template-columns:44px 1.1fr 1fr 1.1fr 1fr 1fr;gap:4px;font-size:13px;text-align:center" class="muted"><div style="text-align:left">Hole</div><div>Score</div><div>Putts</div><div>Fairway</div><div>Bunker</div><div>Penalty</div></div>
+  ${rows}<button class="btn block" style="margin-top:12px">Save changes</button></form>`)}
 /* ---------- Analysis: key stats and areas to work on, from every round and virtual entry ---------- */
 function persHoleRounds(){return mySocial().map(x=>{const c=x.courseId&&S.courses[x.courseId];const par=Array.isArray(x.holePar)?x.holePar:c&&Array.isArray(c.par)&&c.par.length===18?c.par.map(Number):null;const si=c&&Array.isArray(c.si)&&c.si.length===18?c.si.map(Number):null;
   return Array.isArray(x.holes)&&x.holes.length===18&&par?{date:x.date,course:x.course,holes:x.holes.map(v=>v==null?null:num(v)),par,si,putts:Array.isArray(x.putts)?x.putts:null}:null}).filter(Boolean)}
@@ -6437,6 +6470,7 @@ Object.assign(ACT,{
   pStat:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1,k=el.dataset.k;L[k]=L[k]||Array(18).fill(null);const v=k==='fir'?el.dataset.v:+el.dataset.v;L[k][i]=L[k][i]===v?null:v;lsSet('pers-live',L);render()},
   pTrend:(el)=>{UI.pTrend=el.dataset.v;render()},
   persCard:(el,e)=>{if(e&&e.target&&e.target.closest&&e.target.closest('a'))return;persCardOpen(el.dataset.v)},
+  persCardEdit:(el)=>{closeModal();persCardEdit(el.dataset.v)},
   persDeepDive:()=>{UI.pView='coach';window.scrollTo(0,0);render();coachAsk('Give me a deep dive into my game: my key stats, what is costing me the most shots, what is going well, and a simple 4-week practice plan.')},
   persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
   persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
@@ -6465,6 +6499,12 @@ Object.assign(FORMS,{
     if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add a score, an estimate or some notes');
     if(UI.pEdit!=null&&UI.pDrafts&&UI.pDrafts[UI.pEdit]){const D=UI.pDrafts.slice();D[UI.pEdit]={...x,src:'scan'};UI.pDrafts=D;UI.pEdit=null;render();return}
     const r=persSaveMany([{...x,src:'typed'}]);toast(r.merged?'Already saved: details combined':'Saved');render()},
+  persCardSave:(fd)=>{const id=fd.get('id');const x=(S.social||{})[id];if(!canEditSoc(x))return toast('Only the golfer who played it can edit this round');const par=rdPar(x);if(!par)return;
+    const g=(k,f)=>{const a=par.map((_,i)=>{const v=fd.get(k+i);return v==null||v===''?null:f(v)});return a.some(v=>v!=null)?a:null};
+    const holes=g('h',v=>num(v)),putts=g('p',v=>num(v)),fir=g('f',v=>v),sand=g('s',v=>num(v)),pen=g('n',v=>num(v));
+    const o={...x,updated:Date.now()};[['holes',holes],['putts',putts],['fir',fir],['sand',sand],['pen',pen]].forEach(([k,v])=>{if(v)o[k]=v;else delete o[k]});if(putts)delete o.gir;
+    if(holes&&holes.every(v=>v!=null)){const calc=x.courseId?socialHoleCalc(x.pid,x.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}
+    put('social',id,o);closeModal();toast('Round updated');setTimeout(()=>persCardOpen(id),300)},
   persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });

@@ -1319,7 +1319,7 @@ async function page(live, noSession) {
     return fv[0][0] === b && fv[0][1] >= 2 && h.includes('Your favourites') && h.includes('class="csearch"');
   }) !== false, "Personal app: Play has course search and favourites, most played first");
   ok(await pg.evaluate(() => {
-    const cid = Object.keys(S.courses).find(id => { const c = S.courses[id]; return Array.isArray(c.par) && c.par.length === 18; }); if (!cid) return 'skip';
+    S.courses.tc_shot = { name: 'Test Links', rating: 71, slope: 125, par: [4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,4,5], si: [7,3,15,1,11,5,17,9,13,8,16,4,2,12,6,18,10,14] }; const cid = 'tc_shot';
     const par = S.courses[cid].par.map(Number);
     const x = { pid: UI.me, courseId: cid, date: '2026-11-01', gross: 90, holes: par.map(p => p + 1), putts: par.map(() => 2),
       fir: par.map((p, i) => p >= 4 ? (i % 2 ? 'hit' : 'l') : null), sand: par.map((p, i) => i === 3 ? 1 : 0), pen: par.map((p, i) => i === 5 ? 2 : 0) };
@@ -1328,9 +1328,26 @@ async function page(live, noSession) {
     const okStats = o && o.putts === 36 && o.gir && o.gir[0] === 0 && o.gir[1] === 18 && o.sand === 1 && o.pen === 2 && o.fir && o.fir[1] === par.filter(p => p >= 4).length;
     S.social.shot_t = x; const card = persShotCard(); persCardOpen('shot_t');
     const modal = (document.querySelector('#sheet') || document.body).innerHTML;
-    delete S.social.shot_t; closeModal();
+    delete S.social.shot_t; delete S.courses.tc_shot; closeModal();
     return okStats && card.includes('Fairways hit') && card.includes('Greens in reg') && modal.includes('Bunker') && modal.includes('Penalty') && modal.includes('Putts');
-  }) !== false, "Personal app: shot stats (fairways, greens, putts, bunkers, penalties) and the scorecard view");
+  }), "Personal app: shot stats (fairways, greens, putts, bunkers, penalties) and the scorecard view");
+  ok(await pg.evaluate(async () => {
+    S.courses.tc_shot = { name: 'Test Links', rating: 71, slope: 125, par: [4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,4,5], si: [7,3,15,1,11,5,17,9,13,8,16,4,2,12,6,18,10,14] }; const cid = 'tc_shot';
+    const par = S.courses[cid].par.map(Number); const me = UI.me || Object.keys(S.players)[0]; const wasMe = UI.me; UI.me = me;
+    const before = Object.keys(S.social).length;
+    S.social.dup_a = { pid: me, date: '2026-10-10', courseId: cid, course: S.courses[cid].name, gross: 95, rating: 70, slope: 120, addedBy: me, ts: 1 };
+    const fd = new FormData(); fd.set('pid', me); fd.set('date', '2026-10-10'); fd.set('courseId', cid); fd.set('mode', 'gross'); fd.set('gross', '92');
+    fd.set('holes', JSON.stringify(par.map(p => p + 1))); fd.set('extra', JSON.stringify({ putts: par.map(() => 2) }));
+    FORMS.socialAdd(fd); await new Promise(r => setTimeout(r, 300));
+    const ids = Object.keys(S.social).filter(k => S.social[k].pid === me && S.social[k].date === '2026-10-10');
+    const merged = S.social.dup_a; const okDup = ids.length === 1 && Array.isArray(merged.holes) && Array.isArray(merged.putts) && merged.putts[0] === 2;
+    const ed = new FormData(); ed.set('id', 'dup_a'); par.forEach((p, i) => { ed.set('h' + i, String(p)); ed.set('p' + i, '2'); ed.set('s' + i, i === 0 ? '1' : ''); ed.set('n' + i, ''); if (p >= 4) ed.set('f' + i, 'hit'); });
+    FORMS.persCardSave(ed); await new Promise(r => setTimeout(r, 400));
+    const e = S.social.dup_a; const okEdit = e.holes[0] === par[0] && e.sand && e.sand[0] === 1 && !e.pen && e.fir && e.fir.includes('hit');
+    persCardOpen('dup_a'); const hasBtn = document.body.innerHTML.includes('Edit this round'); closeModal();
+    delete S.social.dup_a; delete S.courses.tc_shot; UI.me = wasMe;
+    return okDup && okEdit && hasBtn;
+  }), "Personal app: re-uploading a round updates it, and scorecards can be edited");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
