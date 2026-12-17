@@ -6121,7 +6121,7 @@ async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)
    Your own rounds, virtual golf, Toptracer and a Coach chat. Real social rounds are saved into your comp's
    social rounds (so the handicap committee and odds see them); everything else is private to you, in
    collections named p_<your login id>_... (database step 30). */
-const PERS_TABS=[['home','🏠','Home'],['play','⛳','Play'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['stats','📈','Analysis'],['coach','💬','Coach']];
+const PERS_TABS=[['home','🏠','Home'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['stats','📈','Analysis'],['coach','💬','Coach']];
 const PCOLS=['virtual','coach','notes','plans','cal','drives','shots','clubs'];
 let PS={virtual:{},coach:{},notes:{},plans:{},cal:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
 const pcol=c=>'p_'+uid+'_'+c;
@@ -6135,7 +6135,7 @@ const pList=c=>Object.entries(PS[c]||{}).map(([id,x])=>({...x,id}));
 function mySocial(){return Object.entries(S.social||{}).map(([id,x])=>({...x,id})).filter(x=>x.pid===UI.me).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
 function myVirtual(){return pList('virtual').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
 function ttLatest(){return myVirtual().find(v=>num(v.tt)!=null)||null}
-const pTab=()=>UI.pView==='cal'||PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
+const pTab=()=>UI.pView==='cal'||UI.pView==='play'||PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
 /* Virtual handicap: World Handicap System maths on virtual rounds (rating = par and slope 113 unless the screen gave them;
    a 9-hole round counts double), blended evenly with the average of your last 3 Toptracer30 estimates when you have both. */
 function virtRecords(){return myVirtual().filter(x=>x.kind==='round'&&num(x.gross)!=null&&num(x.par)!=null&&num(x.par)>=27).map(x=>{const par=num(x.par),nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;
@@ -6151,7 +6151,7 @@ function persChrome(){document.body.classList.remove('haslogo','chat');
   const pills=me?`<span class="pill">GA <b>${hi!=null?hi:'–'}</b></span><span class="pill">Unofficial <b>${un!=null?un:'–'}</b></span><span class="pill">Virtual <b>${vi!=null?vi:'–'}</b></span><span class="pill">${n} round${n===1?'':'s'} in ${yr}</span>`:'';
   const h=`<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">⛳ My Clubhouse</span><span class="tiny" style="opacity:.95">${me?'<b>'+esc(nameOf(UI.me))+'</b> · ':''}${MY_EMAIL?esc(MY_EMAIL)+' · ':''}<a href="#" data-act="persSwitch" style="color:inherit">Switch account</a></span>${pills?`<span style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:2px">${pills}</span>`:''}</div>`;
   if($('#sub').dataset.h!==h){$('#sub').innerHTML=h;$('#sub').dataset.h=h}
-  const v=pTab();const nv=PERS_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="pView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
+  const v=pTab();const nv=PERS_TABS.map(([k,ic,l])=>`<button class="${v===k||(k==='home'&&(v==='play'||v==='cal'))?'on':''}" data-act="subView" data-k="pView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
   if($('#nav').dataset.h!==nv){$('#nav').innerHTML=nv;$('#nav').dataset.h=nv}}
 
 VIEWS.personal=()=>{persLoad();
