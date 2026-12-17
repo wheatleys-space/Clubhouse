@@ -2912,7 +2912,7 @@ function boardInner(){
   ME_TODO_N=todo.length+ra.length;
   const early=['hcpCheck','pickNow'];const tRow=([em,txt,act,sub])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b>${sub?`<div class="tiny muted" style="margin-top:2px">${sub}</div>`:''}</div><span class="muted">›</span></a>`;
   {const td=todayStr();const L=[...todo.filter(x=>early.includes(x[2])).map(x=>({d:todoDue(t,x),h:x=>tRow(x),x})),...ra.map(a=>({d:a.due===undefined?td:a.due,h:actRow,x:a})),...todo.filter(x=>!early.includes(x[2])).map(x=>({d:todoDue(t,x),h:x=>tRow(x),x}))]
-    .map((r,i)=>({...r,i,k:Array.isArray(r.x)&&r.x[2]==='homeScreen'?'0000':r.d?(r.d<td?td:r.d):'9999'})).sort((a,b)=>a.k.localeCompare(b.k)||a.i-b.i);
+    .map((r,i)=>({...r,i,k:Array.isArray(r.x)&&r.x[2]==='homeScreen'?'0000':Array.isArray(r.x)&&r.x[2]==='calSync'?'0001':r.d?(r.d<td?td:r.d):'9999'})).sort((a,b)=>a.k.localeCompare(b.k)||a.i-b.i);
   h+=`<div class="sec-title">To do</div><div class="card flush list">${L.map(r=>r.h(r.x).replace(/<span class="muted">›<\/span><\/a>$/,dueTag(r.d)+'<span class="muted">›</span></a>')).join('')}<a href="#" class="item" data-act="goMore" data-v="alerts" style="text-decoration:none;color:inherit"><span class="em">🔔</span><div class="grow small"><b>My alerts</b><div class="tiny muted">Choose which pop-ups you get</div></div><span class="muted">›</span></a></div>`}
   h+='<!--G:round-->';
   if(inTrip&&!comp&&me&&!t.virtual){const rs=rounds(t);
@@ -3005,6 +3005,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
   if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
+  if(!TODO_AS&&me&&me===UI.me&&!PERSONAL_APP&&!OWNER_APP&&!(S.players[me]||{}).calSub)todo.unshift(['📅','Add your golf to your iPhone Calendar','calSync','Your weekends, tee times and events appear in the Calendar app and stay up to date.']);
   if(!TODO_AS&&me&&me===UI.me&&wantsHomeScreen(me))todo.unshift(['📲','Add the Clubhouse to your Home Screen','homeScreen','Opens like an app, full screen. On an iPhone it\'s needed for phone notifications.']);
   /* Social rounds before the trip help the handicaps and the form guide. Always on the list until 5 days out. */
   {const o=MS_OVR;try{const srcs=['tm','club'].filter(x=>{MS_OVR=x;return MERCH_ITEMS.some(([k])=>merchOn(k))});const x=srcs[0]||'club';MS_OVR=x;const mt=merchTrip();const mine=mMine(me);if(mt&&tripPlayers(mt).includes(me)&&!merchClosed()&&!Object.keys(mine).length)todo.push(['👕','Order from the Pro Shop','merch:'+x,`${x==='tm'?'The trip manager\'s order':'Caps and polos'}${merchCloseDate()?`. Orders close ${fmtDate(merchCloseDate())}`:''}.`])}catch(e){}finally{MS_OVR=o}}
@@ -6134,7 +6135,7 @@ const pList=c=>Object.entries(PS[c]||{}).map(([id,x])=>({...x,id}));
 function mySocial(){return Object.entries(S.social||{}).map(([id,x])=>({...x,id})).filter(x=>x.pid===UI.me).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
 function myVirtual(){return pList('virtual').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
 function ttLatest(){return myVirtual().find(v=>num(v.tt)!=null)||null}
-const pTab=()=>PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
+const pTab=()=>UI.pView==='cal'||PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
 /* Virtual handicap: World Handicap System maths on virtual rounds (rating = par and slope 113 unless the screen gave them;
    a 9-hole round counts double), blended evenly with the average of your last 3 Toptracer30 estimates when you have both. */
 function virtRecords(){return myVirtual().filter(x=>x.kind==='round'&&num(x.gross)!=null&&num(x.par)!=null&&num(x.par)>=27).map(x=>{const par=num(x.par),nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;
@@ -6169,9 +6170,8 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
   ${live?`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Back to your round at ${esc(live.course||'the course')} (hole ${live.n||1})</button>`:`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Start a round</button>`}
   <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add a round</button><button class="btn sec" style="flex:1" data-act="subView" data-k="pView" data-v="virtual">🎮 Add virtual</button></div>
   <button class="btn ghost block" style="margin-top:6px" data-act="subView" data-k="pView" data-v="coach">💬 Ask Coach about my game</button></div>
-  ${persCalCard()}${persHcpCard()}
-  ${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
-  <div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>rowRound(x,x._v)).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`}
+  ${subBtns(`<!--G:hcp-->${persHcpCard()}${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
+<!--G:cal-->${persCalCard()}<!--G:recent--><div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>rowRound(x,x._v)).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`,[['hcp','🎯 Handicap'],['cal','📅 Calendar'],['recent','🕘 Recent']],'pHomeSub')}`}
 
 function persHcpCard(){const ga=hcpOf(UI.me);let U={hi:null,n:0,social:0};try{U=socialIndex(UI.me)}catch(e){}const V=virtIndex();
   const tile=(l,v,sub)=>`<div style="flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><div style="font-size:24px;font-weight:800">${v!=null?v:'–'}</div><div class="tiny muted" style="line-height:1.2">${sub}</div></div>`;
@@ -6353,6 +6353,10 @@ function planModal(id){const x=id?(PS.plans||{})[id]:null;const f=x||{date:today
   <button class="btn block">${x?'Save changes':'Add to my calendar'}</button>${x?`<button type="button" class="btn ghost block" data-act="planDel" data-v="${esc(id)}" style="color:var(--red);margin-top:6px">Delete</button>`:''}</form>`)}
 /* iPhone Calendar: a private link that calendar apps subscribe to */
 function calFeedUrl(tok){const C=window.CLUBHOUSE_CONFIG||{};const base=String(C.SUPABASE_URL||'').replace(/\/$/,'');return base&&tok?`${base}/functions/v1/calendar?t=${uid}.${tok}&apikey=${encodeURIComponent(C.SUPABASE_ANON_KEY||'')}`:''}
+
+/* Once you've subscribed (or copied the link), the to-do comes off your list, on every device. */
+function calMarkDone(){const me=UI.me;if(!me||!S.players[me]||S.players[me].calSub)return;put('players',me,{...S.players[me],calSub:Date.now()})}
+document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href^="webcal:"]');if(a)try{calMarkDone()}catch(x){}},true);
 function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFeedUrl(fd.token):'';
   if(MODE!=='live'||!uid)return openModal(mHead('📲 iPhone Calendar')+'<p class="small">Sign in first, then come back here.</p>');
   openModal(mHead('📲 iPhone Calendar')+`<p class="small" style="margin-top:0">Subscribe once and your golf appears in the Calendar app on your iPhone, and keeps itself up to date:</p>
@@ -6360,6 +6364,7 @@ function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFe
   ${url?`<a class="btn block" href="${esc(url.replace(/^https:/,'webcal:'))}">📲 Subscribe on this iPhone</a>
   <button class="btn sec block" style="margin-top:8px" data-act="calCopy">📋 Copy the link</button>
   <p class="tiny muted" style="margin:10px 0 0">Tap Subscribe, then <b>Subscribe</b> and <b>Add</b>. Your iPhone checks for changes every hour or so; to make it quicker, go to Settings › Calendar › Accounts › Subscribed Calendars › The Clubhouse golf › Fetch. On a computer, paste the link into Google Calendar (From URL) or Outlook (Subscribe from web).</p>
+  ${UI.me&&!(S.players[UI.me]||{}).calSub?'<p class="tiny" style="margin:10px 0 0"><a href="#" data-act="calDone">✅ I\'ve already added it</a></p>':''}
   <p class="tiny muted" style="margin:8px 0 0">The link is private to you: anyone who has it can see your golf calendar. <a href="#" data-act="calNew">Make a new link</a> (the old one stops working) or <a href="#" data-act="calOff">turn it off</a>.</p>`
   :`<button class="btn block" data-act="calNew">Create my calendar link</button><p class="tiny muted" style="margin:8px 0 0">${fd&&fd.off?'Your calendar link is turned off. ':''}This makes a private link only you have. ${PS_DENIED?'<br><b>The Personal app\'s private storage isn\'t switched on (database step 30), so this won\'t work yet.</b>':''}</p>`}`)}
 function calNewToken(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -6531,13 +6536,13 @@ function persStatsView(){const T=persStats();const has=T.real.length||T.virt.len
   const n=T.nHoles;const pct=k=>n?Math.round(T.dist[k]/n*100):0;
   const distRow=[['eagle','Eagle+','#1f4e8c'],['birdie','Birdie','#2f8f5b'],['par','Par','#7fb069'],['bogey','Bogey','#e0b31f'],['double','Double','#e07a1f'],['worse','Triple+','#c2412d']];
   const tips=persTips(T);
-  return `<div class="card"><h3 style="margin:0 0 8px">📈 Your scoring</h3><div style="display:flex;gap:6px">
+  return subBtns(`<!--G:score--><div class="card"><h3 style="margin:0 0 8px">📈 Your scoring</h3><div style="display:flex;gap:6px">
       ${tile('Avg gross',T.grossAvg,'last 10 real')}${tile('Avg differential',T.diffAvg,'last 10 real')}${tile('Avg points',T.pts,'last 10 real')}</div>
     ${trend?`<div class="small" style="margin-top:8px;text-align:center">${trend}</div>`:''}
     ${T.best?`<div class="tiny muted" style="margin-top:6px;text-align:center">Best round: <b>${esc(String(T.best.gross??''))}</b> at ${esc(T.best.src||'')} (${esc(fmtDate(T.best.date)||'')}), differential ${T.best.d}</div>`:''}
     ${bars(T.real,'Real rounds: score differentials')}${bars(T.virt,'Virtual rounds: score differentials')}
     ${T.vDiff!=null&&T.diffAvg!=null?`<div class="tiny muted" style="margin-top:8px">Virtual average differential <b>${T.vDiff}</b> vs real <b>${T.diffAvg}</b>.</div>`:''}</div>
-  ${n?`<div class="card"><h3 style="margin:0 0 4px">⛳ Hole by hole</h3><p class="tiny muted" style="margin:0 0 8px">From ${T.H.length} round${T.H.length===1?'':'s'} with every hole recorded (${n} holes).</p>
+<!--G:holes-->${n?`<div class="card"><h3 style="margin:0 0 4px">⛳ Hole by hole</h3><p class="tiny muted" style="margin:0 0 8px">From ${T.H.length} round${T.H.length===1?'':'s'} with every hole recorded (${n} holes).</p>
     <div style="display:flex;gap:6px">${[3,4,5].map(p=>tile('Par '+p+'s',sg(T.byPar[p]!=null?T.byPar[p].toFixed(2):null),'avg to par')).join('')}</div>
     <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin:12px 0 6px">${distRow.map(([k,l,c])=>pct(k)?`<div style="width:${pct(k)}%;background:${c}"></div>`:'').join('')}</div>
     <div class="tiny" style="display:flex;flex-wrap:wrap;gap:4px 10px">${distRow.map(([k,l,c])=>`<span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:3px"></span>${l} ${pct(k)}%</span>`).join('')}</div>
@@ -6545,10 +6550,9 @@ function persStatsView(){const T=persStats();const has=T.real.length||T.virt.len
     ${T.band.a!=null?`<div style="display:flex;gap:6px;margin-top:6px">${tile('Hardest holes',sg(T.band.a),'index 1–6')}${tile('Middle',sg(T.band.b),'index 7–12')}${tile('Easiest',sg(T.band.c),'index 13–18')}</div>`:''}
     ${T.putts!=null||T.three!=null?`<div style="display:flex;gap:6px;margin-top:6px">${tile('Putts a round',T.putts,`${T.puttRounds} round${T.puttRounds===1?'':'s'}`)}${tile('Three-putts',T.three!=null?T.three+'%':null,'of holes')}</div>`:''}</div>`
     :`<div class="card small muted">⛳ Hole-by-hole stats appear once you have rounds with every hole recorded: play one in the app, or scan or upload your card.</div>`}
-  ${persShotCard()}${persClubsCard()}
-  ${T.courses.length?`<div class="card"><h3 style="margin:0 0 4px">🗺️ By course</h3><p class="tiny muted" style="margin:0 0 6px">Average score differential (lower is better), courses played twice or more.</p>${T.courses.map(c=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)"><span class="small">${esc(c.course)} <span class="tiny muted">× ${c.n}</span></span><b>${c.d}</b></div>`).join('')}</div>`:''}
-  <div class="card"><h3 style="margin:0 0 6px">🎯 Areas to work on</h3>${tips.length?tips.map(([h,b])=>`<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="small"><b>${esc(h)}</b></div><div class="small muted">${esc(b)}</div></div>`).join(''):'<p class="small muted" style="margin:0">Nothing stands out yet. More rounds with every hole recorded will sharpen this.</p>'}
-    ${SAMPLE?`<button class="btn block" style="margin-top:10px" data-act="persDeepDive">🧠 Ask Coach for a deep dive</button>`:''}</div>`}
+<!--G:shots-->${persShotCard()}<!--G:bag-->${persClubsCard()}<!--G:score-->${T.courses.length?`<div class="card"><h3 style="margin:0 0 4px">🗺️ By course</h3><p class="tiny muted" style="margin:0 0 6px">Average score differential (lower is better), courses played twice or more.</p>${T.courses.map(c=>`<div class="row" style="justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)"><span class="small">${esc(c.course)} <span class="tiny muted">× ${c.n}</span></span><b>${c.d}</b></div>`).join('')}</div>`:''}
+<!--G:work--><div class="card"><h3 style="margin:0 0 6px">🎯 Areas to work on</h3>${tips.length?tips.map(([h,b])=>`<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="small"><b>${esc(h)}</b></div><div class="small muted">${esc(b)}</div></div>`).join(''):'<p class="small muted" style="margin:0">Nothing stands out yet. More rounds with every hole recorded will sharpen this.</p>'}
+    ${SAMPLE?`<button class="btn block" style="margin-top:10px" data-act="persDeepDive">🧠 Ask Coach for a deep dive</button>`:''}</div>`,[['score','📈 Scoring'],['holes','⛳ Holes'],['shots','📊 Shots'],['bag','🏌️ My bag'],['work','🎯 Work on']],'pStatSub')}
 function persStatsText(){const T=persStats();const tips=persTips(T);const L=[];{const st=persShotText();if(st)L.push(st)}
   L.push(`Real rounds counted: ${T.real.length}. Avg gross (last 10): ${T.grossAvg??'n/a'}. Avg differential last 10: ${T.diffAvg??'n/a'}, the 10 before: ${T.diffPrev??'n/a'}. Avg stableford: ${T.pts??'n/a'}.`);
   L.push(`Virtual rounds: ${T.virt.length}, avg differential ${T.vDiff??'n/a'}.`);
@@ -6611,9 +6615,10 @@ function persVirtual(){const vir=myVirtual(),Ds=UI.pDrafts||[],E=UI.pEdit!=null?
       return `<div style="border-top:1px solid var(--line);padding:8px 0">${rowRound(d,1).replace('border-top:1px solid var(--line)','')}
       <div class="tiny" style="margin-top:-2px">${d.noDate?'<span style="color:var(--red)">⚠️ No date on the screenshot: check it</span> · ':d.fileDate?'📅 No date on screen, so it\'s the screenshot\'s own date: check it · ':''}${dup?'🔁 Already saved: the details will be combined · ':twin?'🔁 Same as one above: combined into one · ':''}<a href="#" data-act="persEdit" data-v="${i}">Edit</a> · <a href="#" data-act="persDrop" data-v="${i}">Remove</a></div></div>`}).join('')}
     <button class="btn block" data-act="persSaveAll" style="margin-top:8px">✅ Save ${Ds.length===1?'it':'all '+Ds.length}</button><button class="btn ghost block" data-act="persDraftOff" style="margin-top:6px">Cancel</button>`:'';
-  return `<div class="card"><h3 style="margin:0 0 6px">🎮 Add virtual golf</h3>${PS_BUSY?`<div class="small muted">🔎 Claude is reading your screenshots${PS_PROG?' ('+esc(PS_PROG)+')':''}…</div>`:up}
+  if(Ds.length||E)UI.pvSub='add';else if((UI.drDrafts&&UI.drDrafts.length)||DR_BUSY)UI.pvSub='drive';
+  return subBtns(`<!--G:add--><div class="card"><h3 style="margin:0 0 6px">🎮 Add virtual golf</h3>${PS_BUSY?`<div class="small muted">🔎 Claude is reading your screenshots${PS_PROG?' ('+esc(PS_PROG)+')':''}…</div>`:up}
   ${E?`<div class="banner" style="margin:10px 0">${UI.pVirtEditId?'Change anything, then tap Done.':'Fix anything that\'s off, then tap Done.'}</div>${form}`:review||`<details style="margin-top:10px"><summary class="small">✍️ Or type it in</summary>${form}</details>`}<p class="tiny muted" style="margin:10px 0 0">Private to you. Virtual rounds don't count towards your real handicap. Upload the same round twice and it's kept once, with the fullest details.</p></div>
-  ${persDrivesCard()}<div class="card"><h3 style="margin:0 0 2px">My virtual golf</h3>${vir.length?vir.map(x=>`<div data-act="persVirtOpen" data-v="${esc(x.id)}" style="cursor:pointer">${rowRound(x,1)}${x.notes?`<div class="tiny muted" style="margin:-4px 0 4px">${esc(String(x.notes).slice(0,120))}${String(x.notes).length>120?'…':''}</div>`:''}</div><div style="text-align:right;margin:-2px 0 4px"><a href="#" class="tiny muted" data-act="persVirtDel" data-v="${esc(x.id)}">Delete</a></div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet.</p>'}</div>`}
+<!--G:drive-->${persDrivesCard()}<!--G:list--><div class="card"><h3 style="margin:0 0 2px">My virtual golf</h3>${vir.length?vir.map(x=>`<div data-act="persVirtOpen" data-v="${esc(x.id)}" style="cursor:pointer">${rowRound(x,1)}${x.notes?`<div class="tiny muted" style="margin:-4px 0 4px">${esc(String(x.notes).slice(0,120))}${String(x.notes).length>120?'…':''}</div>`:''}</div><div style="text-align:right;margin:-2px 0 4px"><a href="#" class="tiny muted" data-act="persVirtDel" data-v="${esc(x.id)}">Delete</a></div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet.</p>'}</div>`,(vir.length?[['list','📋 My rounds'],['add','＋ Add'],['drive','🚀 Drives']]:[['add','＋ Add'],['drive','🚀 Drives'],['list','📋 My rounds']]),'pvSub')}
 /* The same round or estimate, uploaded twice: same kind and date, and the same score or estimate (and course, where both have one). */
 const vNorm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function virtSame(a,b){if(!a||!b||a.kind!==b.kind||a.date!==b.date)return false;
@@ -6655,13 +6660,13 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.
 /* ---------- Coach chat ---------- */
 function coachMsgs(){return pList('coach').sort((a,b)=>(a.ts||0)-(b.ts||0))}
 function persCoach(){const ms=coachMsgs();const notes=(PS.notes.me&&PS.notes.me.text)||'';
-  return `<div class="coach"><div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
+  return `<div class="coach">`+subBtns(`<!--G:chat--><div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
   ${ms.length?ms.slice(-30).map(m=>`<div style="margin:8px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:92%;padding:10px 13px;border-radius:14px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`).join(''):'<p class="small muted">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?"</p>'}
   ${PS_BUSY?'<div class="small muted">Coach is thinking…</div>':''}
   <form data-form="persAsk" class="row" style="gap:8px;margin-top:8px"><input type="text" name="q" placeholder="Ask Coach…" style="flex:1" required><button class="btn">Ask</button></form>
   ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>
-  <div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
-  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div></div>${myUseCard()}`}
+<!--G:notes--><div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
+  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div><!--G:use-->${myUseCard()}`,[['chat','💬 Chat'],['notes','📝 Notes'],['use','💳 Usage']],'pCoachSub')+`</div>`}
 
 /* Coach gets every hole with its par and the result named by the app, so it never guesses. */
 const RES_NAME=d=>d<=-3?'albatross':d===-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':d===2?'double bogey':'+'+d;
@@ -6698,7 +6703,8 @@ Object.assign(ACT,{
   calSync:()=>{persLoad();setTimeout(calSyncModal,PS.cal&&PS.cal.feed?0:700)},
   calNew:async()=>{const tok=calNewToken();await pput('cal','feed',{token:tok,at:Date.now()});calSyncModal();toast('Your private calendar link is ready')},
   calOff:async()=>{const fd=PS.cal&&PS.cal.feed;if(!fd)return;await pput('cal','feed',{...fd,off:true,token:calNewToken()});calSyncModal();toast('Calendar link turned off')},
-  calCopy:()=>{const fd=PS.cal&&PS.cal.feed;const u=fd&&calFeedUrl(fd.token);if(!u)return;try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast(u,10000))}catch(e){toast(u,10000)}},
+  calDone:()=>{calMarkDone();closeModal();toast('Ticked off your to-do list')},
+  calCopy:()=>{const fd=PS.cal&&PS.cal.feed;const u=fd&&calFeedUrl(fd.token);if(!u)return;calMarkDone();try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast(u,10000))}catch(e){toast(u,10000)}},
   pShot:(el)=>{const L=lsGet('pers-live',null);const G=window.GPSS;if(!L||!G||!G.pos)return toast('Waiting for GPS');const n=Math.min(18,Math.max(1,L.n||1));
     L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:el.dataset.v,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});lsSet('pers-live',L);
     toast(el.dataset.v==='Putter'?'Putter logged':`${el.dataset.v} logged. Tap the next club after your next shot.`);render()},

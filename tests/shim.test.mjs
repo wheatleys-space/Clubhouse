@@ -1353,7 +1353,7 @@ async function page(live, noSession) {
     MYUSE = { month: '2026-12', usd_per_aud: 0.65, by_kind: [{ kind: 'personal-coach', calls: 4, cost: 0.13 }, { kind: 'clubhouse', calls: 2, cost: 0.065 }],
       months: [{ month: '2026-12', calls: 6, cost: 0.195, personal: 0.13 }, { month: '2026-11', calls: 3, cost: 0.1, personal: 0.05 }] }; MYUSE_ERR = '';
     const h = myUseCard(); MYUSE_ERR = 'setup'; const h2 = myUseCard(); MYUSE_ERR = ''; MYUSE = null; MODE = wasMode; myUseLoad = wasLoad;
-    UI.pView = 'coach'; const coach = VIEWS.personal();
+    UI.pView = 'coach'; UI.pCoachSub = 'use'; const coach = VIEWS.personal(); UI.pCoachSub = null;
     return h.includes('A$0.30') && h.includes('💬 Coach') && h.includes('A$0.05') && h.includes('By month') && h2.includes('step 31') && coach.includes('My Claude usage');
   }), "Personal app: My Claude usage shows this month by feature, per question and by month");
   ok(await pg.evaluate(() => {
@@ -1421,6 +1421,10 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const old = PS.clubs; PS.clubs = { bag: { list: ['PW', 'Putter', 'Driver', '7 iron'], dist: { Driver: 230, '7 iron': 140, PW: 105 } } };
     const a = myBag().join(','); PS.clubs.bag.order = 'custom'; const c = myBag().join(','); PS.clubs = old;
     return a === 'Driver,7 iron,PW,Putter' && c === 'PW,Putter,Driver,7 iron'; }), 'My bag: longest club first with Putter last, unless you set your own order');
+  ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; const pid = Object.keys(S.players)[0]; if (!pid) return true; const was = UI.me, old = { ...S.players[pid] }; UI.me = pid;
+    S.players[pid] = { ...old }; delete S.players[pid].calSub; const on = personalTodos(t, pid).some(x => x[2] === 'calSync' && /iPhone Calendar/.test(x[1]));
+    calMarkDone(); const off = !personalTodos(t, pid).some(x => x[2] === 'calSync') && !!S.players[pid].calSub;
+    S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add your golf to your iPhone Calendar" stays until you subscribe or copy the link');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
