@@ -1367,6 +1367,22 @@ async function page(live, noSession) {
     // handicap 18 gets a shot on every hole, so the X on the par-4 1st counts as 4 + 2 + 1 = 7 (Out 39, total 75), and every par is 3 points (Out 24, total 51)
     return m.includes('X7') && m.includes('>Points<') && m.includes('<b>39</b>') && m.includes('<b>24</b>') && m.includes('>75</b>') && m.includes('>51</b>') && H && H.holes[0] === 7 && putts === 36;
   }), "Personal app: scorecards show Stableford points, and a pick-up counts as its zero-point score (X7)");
+  ok(await pg.evaluate(async () => {
+    S.courses.tc_h = { name: 'H Links', rating: 72, slope: 113, par: [4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,4,5], si: [7,3,15,1,11,5,17,9,13,8,16,4,2,12,6,18,10,14] };
+    const me = UI.me; const par = S.courses.tc_h.par;
+    const fd = new FormData(); fd.set('pid', me); fd.set('date', '2026-08-08'); fd.set('courseId', 'tc_h'); fd.set('mode', 'gross'); fd.set('gross', '75');
+    fd.set('holes', JSON.stringify(par.slice())); fd.set('extra', JSON.stringify({ phcp: 24 }));
+    FORMS.socialAdd(fd); await new Promise(r => setTimeout(r, 300));
+    const id = Object.keys(S.social).find(k => S.social[k].pid === me && S.social[k].date === '2026-08-08'); const x = S.social[id];
+    // handicap 24: two shots on index 1-6, one elsewhere, so pars score 4 points on six holes and 3 on twelve = 60
+    const r1 = x && x.phcp === 24 && x.phcpBy === 'card' && x.pts === 60;
+    persCardOpen(id); const m = document.body.innerHTML; closeModal();
+    const ed = new FormData(); ed.set('id', id); ed.set('phcp', '18'); par.forEach((p, i) => ed.set('h' + i, String(p)));
+    FORMS.persCardSave(ed); await new Promise(r => setTimeout(r, 400)); const y = S.social[id];
+    UI.pView = 'rounds'; const list = VIEWS.personal(); // the list shows the card total (72), not the adjusted 75
+    delete S.social[id]; delete S.courses.tc_h; closeModal();
+    return r1 && m.includes('from your card') && m.includes('Adjusted for handicap: <b>75</b>') && y.phcp === 18 && y.phcpBy === 'me' && y.pts === 54 && list.includes('<b>72</b>');
+  }), "Personal app: a card's handicap sets the points, can be changed on Edit, and the adjusted gross is shown separately");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
