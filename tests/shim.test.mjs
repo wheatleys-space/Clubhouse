@@ -1233,6 +1233,24 @@ async function page(live, noSession) {
     S.askbot = { q1: { pid: p1, text: 'My question', ts: now - 9000 }, a1: { pid: 'claude', bot: true, re: 'q1', text: 'Answer to me', ts: now - 8000 }, q2: { pid: p2, text: 'Their question', ts: now - 5000 }, a2: { pid: 'claude', bot: true, re: 'q2', text: 'Answer to them', ts: now - 4000 } };
     const h = me19th(); S.askbot = was.a; UI.me = was.me; lsSet('me19Hide', was.h);
     return /Answer to me/.test(h) && !/Answer to them/.test(h) && !/Their question/.test(h) }), 'Me › How do I…? shows only the answer to your own last question');
+  ok(await pg.evaluate(() => {
+    const keep = { me: UI.me, players: S.players, courses: S.courses, social: S.social, tab: UI.tab }; const sm = syncMe; syncMe = () => {};
+    try {
+      S.players = { ...S.players, zp1: { name: 'Pers Tester', ga: 14.2 } }; UI.me = 'zp1';
+      S.courses = { ...S.courses, zc1: { name: 'Test Links', par: [4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,4,5], si: [7,3,15,1,11,5,17,9,13,8,16,4,2,12,6,18,10,14], rating: 70, slope: 120 } };
+      const fd = new FormData(); fd.set('courseId', 'zc1'); fd.set('hi', '14.2'); fd.set('date', '2026-12-01'); FORMS.persStart(fd);
+      let L = lsGet('pers-live', null); const ch = L && L.ch;
+      for (let i = 0; i < 18; i++) { L = lsGet('pers-live', null); L.n = i + 1; lsSet('pers-live', L); ACT.pScore({ dataset: { v: '1' } }); }
+      const beforeFinish = Object.keys(S.social || {}).length;
+      UI.pView = 'play'; const html = VIEWS.personal(); const okView = /Finish and save the round/.test(html) && /Distances/.test(html);
+      ACT.pFinish();
+      const saved = Object.values(S.social || {}).find(x => x.pid === 'zp1' && x.src === 'personal');
+      const okSave = Object.keys(S.social).length === beforeFinish + 1 && saved && saved.gross === 72 && saved.holes.length === 18 && saved.courseId === 'zc1' && saved.pts === persTotals({ holes: saved.holes, par: S.courses.zc1.par, si: S.courses.zc1.si, ch }).p && !lsGet('pers-live', null);
+      UI.tab = 'personal'; normTab(); const okNorm = UI.tab === 'board';
+      const okTabs = ['home', 'rounds', 'virtual', 'coach'].every(v => { UI.pView = v; return VIEWS.personal().length > 100 });
+      return okView && okSave && okNorm && okTabs;
+    } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses, social: keep.social }); UI.me = keep.me; UI.tab = keep.tab; try { localStorage.removeItem('pers-live') } catch (e) {} }
+  }), 'Personal app: a live round scored hole by hole saves as a social round in the comp; every tab draws; the main app never opens on it');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -62,6 +62,22 @@ jobs:
           grep -c 'owner/manifest.webmanifest' _site/owner/index.html
           grep -c 'src="owner/logo.png"' _site/owner/index.html
           grep -c 'href="owner/icon-180.png"' _site/owner/index.html
+      - name: Make the Personal app (theclubhousegolfweekend.com/personal)
+        run: |
+          mkdir -p _site/personal
+          cp personal/manifest.webmanifest personal/logo.png personal/icon-180.png personal/icon-192.png personal/icon-512.png _site/personal/
+          sed -e 's|<head>|<head><base href="../"><script>window.PERSONAL_APP=true</script>|' \
+              -e 's|<title>The Clubhouse</title>|<title>My Clubhouse</title>|' \
+              -e 's|<link rel="manifest" href="manifest.webmanifest">|<link rel="manifest" href="personal/manifest.webmanifest">|' \
+              -e 's|content="The Clubhouse">|content="My Clubhouse">|' \
+              -e 's|name="theme-color" content="#0f6b40"|name="theme-color" content="#a87a00"|' \
+              -e 's|<img class="flag" src="logo.png"|<img class="flag" src="personal/logo.png"|' \
+              -e 's|<link rel="apple-touch-icon" href="icon-180.png">|<link rel="apple-touch-icon" href="personal/icon-180.png">|' \
+              _site/index.html > _site/personal/index.html
+          grep -c 'window.PERSONAL_APP=true' _site/personal/index.html
+          grep -c 'personal/manifest.webmanifest' _site/personal/index.html
+          grep -c 'src="personal/logo.png"' _site/personal/index.html
+          grep -c 'href="personal/icon-180.png"' _site/personal/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

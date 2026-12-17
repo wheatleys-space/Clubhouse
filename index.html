@@ -68,6 +68,11 @@ header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:1
 .pill.gold{background:var(--gold);color:#1d1606}
 .tripsel{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px;max-width:60vw;font-weight:600}
 html.ownerapp #ctxbar{display:none!important}
+html.persapp #ctxbar{display:none!important}
+html.persapp{--green:#a87a00;--green2:#c99a06;--fairway:#d9a90f}
+html.persapp header{background:linear-gradient(180deg,rgba(60,42,0,.5),rgba(120,86,0,.86)),url(banner.jpg) 60% 40%/cover,#a87a00}
+html.persapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center}
+html.persapp .ownhd .pill{background:rgba(255,255,255,.2);padding:3px 9px;white-space:nowrap}
 html.ownerapp{--green:#1f4e8c;--green2:#2a64ad;--fairway:#2f6fbf}
 html.ownerapp header{background:linear-gradient(180deg,rgba(8,26,60,.55),rgba(14,44,98,.86)),url(banner.jpg) 60% 40%/cover,#1f4e8c}
 html.ownerapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center}
@@ -1482,7 +1487,8 @@ function lineChart(series,opt={}){
 const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betting'],['money','💸','Money'],['hall','🏅','Hall'],['chat','💬','19th Hole'],['merch','👕','Pro Shop'],['more','⚙️','Settings']];
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
 const OWNER_APP=!!window.OWNER_APP;if(OWNER_APP)document.documentElement.classList.add('ownerapp');
-function normTab(){if(OWNER_APP)UI.tab='owner';else if(UI.tab==='owner'||(UI.tab==='more'&&(UI.more==='owners'||UI.setTab==='owners'))){UI.tab='board';UI.more=null;UI.setTab=null}if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
+const PERSONAL_APP=!!window.PERSONAL_APP;if(PERSONAL_APP)document.documentElement.classList.add('persapp');
+function normTab(){if(PERSONAL_APP){UI.tab='personal';return}if(UI.tab==='personal')UI.tab='board';if(OWNER_APP)UI.tab='owner';else if(UI.tab==='owner'||(UI.tab==='more'&&(UI.more==='owners'||UI.setTab==='owners'))){UI.tab='board';UI.more=null;UI.setTab=null}if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function meBanner(t){
   if(!UI.me||!S.players[UI.me])return '';const pid=UI.me;let hcp='',score='';
@@ -1536,7 +1542,7 @@ function ownerChrome(){document.body.classList.remove('haslogo','chat');
   if($('#sub').dataset.h!==h){$('#sub').innerHTML=h;$('#sub').dataset.h=h}
   const v=OWN_TABS.some(([k])=>k===UI.ownView)?UI.ownView:'stats';
   const n=OWN_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="ownView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');if($('#nav').dataset.h!==n){$('#nav').innerHTML=n;$('#nav').dataset.h=n}}
-function renderChrome(){normTab();if(OWNER_APP)return ownerChrome();try{obPill()}catch(e){}
+function renderChrome(){normTab();if(OWNER_APP)return ownerChrome();if(PERSONAL_APP)return persChrome();try{obPill()}catch(e){}
   const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
@@ -1590,9 +1596,9 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
     if(STALE)h+=`<div class="banner">Can't reach the scoreboard yet. What you see may be out of date.</div>`;
     if(DBERR==='revoked')h+=`<div class="banner red">Access to this app has changed. Reload to continue.</div>`;
     if(CAN_WRITE===false)h+=`<div class="banner">You have view-only access. Ask the organiser to add you as an editor to enter scores.</div>`;
-    if(MODE==='live'&&!OWNER_APP&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
-    if(UI.tab!=='board'&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
-    try{h+=passBanner(curTrip())}catch(e){}
+    if(MODE==='live'&&!OWNER_APP&&!PERSONAL_APP&&!UI.me&&Object.keys(S.players).length)h+=`<div class="banner">Tap <b>Who are you?</b> at the top to link your account to your player.</div>`;
+    if(UI.tab!=='board'&&!PERSONAL_APP&&UI.me&&S.players[UI.me]&&!(P(UI.me).country&&P(UI.me).city))h+=`<div class="banner">Please add the country you represent and where you live. <a href="#" data-act="editPlayer" data-v="${UI.me}">Add details</a></div>`;
+    if(!PERSONAL_APP)try{h+=passBanner(curTrip())}catch(e){}
     if(UI.tab==='board')try{h+=setupCard()+fbCard(curTrip())}catch(e){}
     const vt=curTrip();const fn=vt&&vt.virtual&&!['hall','more','chat','settings','merch','owner'].includes(UI.tab)&&!(UI.tab==='score'&&UI.golfView==='hall')?()=>pastTripView(vt):VIEWS[UI.tab==='more'&&UI.more?UI.more:UI.tab==='hall'?'history':UI.tab==='hcp'?(UI.tab='score',UI.golfView='hcp','score'):UI.tab]||VIEWS.board;
     try{h+=mainLocked()&&COMP==='main'?noCompHtml():fn()}catch(err){console.error(err);h+=`<div class="card" style="border-color:var(--red)"><b>Something went wrong showing this page.</b><p class="small muted" style="margin:6px 0 0">Please screenshot this for Mel: ${esc(String(err&&err.message||err)).slice(0,200)} ${esc(String(err&&err.stack||'').split('\n')[1]||'').slice(0,120)}</p></div>`}
@@ -6103,6 +6109,163 @@ function pushQueue(ev){if(MODE!=='live'||TEST||!window.ClubhouseSupabase)return;
 async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)return;
   try{await window.ClubhouseSupabase.functions.invoke('push',{body:{kind:'alerts',prefix:CP,events}})}catch(e){}
   if(pushPend.length)pushT=setTimeout(pushFlush,1000)}
+
+/* ================= Personal app (theclubhousegolfweekend.com/personal) =================
+   Your own rounds, virtual golf, Toptracer and a Coach chat. Real social rounds are saved into your comp's
+   social rounds (so the handicap committee and odds see them); everything else is private to you, in
+   collections named p_<your login id>_... (database step 30). */
+const PERS_TABS=[['home','🏠','Home'],['play','⛳','Play'],['rounds','📋','Rounds'],['virtual','🎮','Virtual'],['coach','💬','Coach']];
+const PCOLS=['virtual','coach','notes'];
+let PS={virtual:{},coach:{},notes:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
+const pcol=c=>'p_'+uid+'_'+c;
+function persLoad(){if(PS_ON||MODE!=='live'||!db||!uid)return;PS_ON=true;
+  PCOLS.forEach(c=>{try{db.collection(pcol(c)).onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());PS[c]=o;schedule()})}catch(e){}})}
+function pput(c,id,data){PS[c]={...PS[c],[id]:data};schedule();if(MODE!=='live'||!db||!uid)return Promise.resolve();
+  return db.collection(pcol(c)).doc(id).set(JSON.parse(JSON.stringify(data))).catch(e=>{if(e&&e.code==='forbidden'){PS_DENIED=true;toast('Saved on this screen only for now: the Personal app\'s private storage isn\'t switched on yet');schedule()}else toast('Save failed, please retry')})}
+function pdel(c,id){const o={...PS[c]};delete o[id];PS[c]=o;schedule();if(MODE!=='live'||!db||!uid)return Promise.resolve();
+  return db.collection(pcol(c)).doc(id).delete().catch(()=>toast('Delete failed'))}
+const pList=c=>Object.entries(PS[c]||{}).map(([id,x])=>({...x,id}));
+function mySocial(){return Object.entries(S.social||{}).map(([id,x])=>({...x,id})).filter(x=>x.pid===UI.me).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
+function myVirtual(){return pList('virtual').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
+function ttLatest(){return myVirtual().find(v=>num(v.tt)!=null)||null}
+const pTab=()=>PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
+
+function persChrome(){document.body.classList.remove('haslogo','chat');
+  ['#complogo','#mename','#hdrow2','#mepill'].forEach(q=>{const el=$(q);if(el&&el.innerHTML)el.innerHTML=''});
+  const me=UI.me&&S.players[UI.me];const hi=me?hcpOf(UI.me):null;const tt=ttLatest();const yr=String(new Date().getFullYear());
+  const n=mySocial().filter(x=>String(x.date||'').startsWith(yr)).length+myVirtual().filter(x=>x.kind==='round'&&String(x.date||'').startsWith(yr)).length;
+  const pills=me?`<span class="pill">Handicap <b>${hi!=null?hi:'–'}</b></span>${tt?`<span class="pill">Toptracer30 <b>${esc(String(tt.tt))}</b></span>`:''}<span class="pill">${n} round${n===1?'':'s'} in ${yr}</span>`:'';
+  const h=`<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">⛳ My Clubhouse</span><span class="tiny" style="opacity:.95">${me?'<b>'+esc(nameOf(UI.me))+'</b> · ':''}${esc(MY_EMAIL||'')} · <a href="#" data-act="persSwitch" style="color:inherit">Switch account</a></span>${pills?`<span style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:2px">${pills}</span>`:''}</div>`;
+  if($('#sub').dataset.h!==h){$('#sub').innerHTML=h;$('#sub').dataset.h=h}
+  const v=pTab();const nv=PERS_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="pView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
+  if($('#nav').dataset.h!==nv){$('#nav').innerHTML=nv;$('#nav').dataset.h=nv}}
+
+VIEWS.personal=()=>{persLoad();
+  if(MODE==='live'&&!(UI.me&&S.players[UI.me]))return `<div class="card empty"><div class="big">⛳</div><h2>Who are you?</h2><p class="muted">Pick your golfer so your rounds are saved under your name.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>`;
+  const deny=PS_DENIED?`<div class="banner">Your virtual rounds, Toptracer and Coach chat can't be saved yet: the Personal app's private storage needs switching on. Social rounds still save as normal.</div>`:'';
+  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():persHome())};
+
+function rowRound(x,virt){const pts=num(x.pts);const meta=[x.course||x.app||'',x.tee?x.tee+' tees':''].filter(Boolean).join(' · ');
+  return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}</div></div>
+  <div style="text-align:right;white-space:nowrap">${x.gross!=null?`<b>${esc(String(x.gross))}</b>`:''}${pts!=null?` <span class="tiny muted">${pts} pts</span>`:''}${virt&&num(x.tt)!=null?`<div class="tiny">Toptracer30 <b>${esc(String(x.tt))}</b></div>`:''}</div></div>`}
+
+function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-live',null);
+  const recent=[...soc.map(x=>({...x,_v:0})),...vir.map(x=>({...x,_v:1}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6);
+  const tts=vir.filter(v=>num(v.tt)!=null).slice(0,6).reverse();
+  return `<div class="card"><h3 style="margin:0 0 4px">G'day ${esc(nameOf(UI.me).split(' ')[0])} 👋</h3><p class="small muted" style="margin:0 0 10px">Your own golf, all in one place. Social rounds also count for your comp's handicap committee and betting odds. Virtual golf and Toptracer stay private to you.</p>
+  ${live?`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Back to your round at ${esc(live.course||'the course')} (hole ${live.n||1})</button>`:`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Start a round</button>`}
+  <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add a round</button><button class="btn sec" style="flex:1" data-act="subView" data-k="pView" data-v="virtual">🎮 Add virtual</button></div>
+  <button class="btn ghost block" style="margin-top:6px" data-act="subView" data-k="pView" data-v="coach">💬 Ask Coach about my game</button></div>
+  ${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
+  <div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>rowRound(x,x._v)).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`}
+
+function persRounds(){const soc=mySocial();
+  return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
+  <div class="row" style="gap:8px"><button class="btn" style="flex:1" data-act="subView" data-k="pView" data-v="play">⛳ Play one now</button><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add one I've played</button></div></div>
+  <div class="card">${soc.length?soc.map(x=>`${rowRound(x,0)}${x.addedBy===UI.me||isAdmin()?`<div style="text-align:right;margin:-4px 0 4px"><a href="#" class="tiny muted" data-act="persSocDel" data-v="${esc(x.id)}">Delete</a></div>`:''}`).join(''):'<p class="small muted" style="margin:0">No social rounds yet.</p>'}</div>`}
+
+/* ---------- Live round, hole by hole, with GPS ---------- */
+function persCourses(){return Object.entries(S.courses||{}).filter(([id,c])=>Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)))}
+function persLiveRd(L){return {id:'personal',courseId:L.courseId,courseName:L.course,par:L.par,si:L.si,rating:L.rating,slope:L.slope}}
+function persTotals(L){let g=0,p=0,vp=0,n=0;(L.holes||[]).forEach((x,i)=>{if(x==null)return;n++;g+=x;vp+=x-L.par[i];p+=holePts(x,L.par[i],strokesOn(L.ch,L.si[i]))});return {g,p,vp,n}}
+function persPlay(){const L=lsGet('pers-live',null);
+  if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
+    return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
+    ${cs.length?`<form data-form="persStart"><label class="f"><span>Course</span><select name="courseId">${cs.map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
+    <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
+    <button class="btn block">⛳ Tee off</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
+    <p class="tiny muted" style="margin:10px 0 0">Course not listed? <a href="#" data-act="persAddSoc">Add the round afterwards</a> instead, where you can add a new course.</p></div>`}
+  const n=Math.min(18,Math.max(1,L.n||1)),i=n-1,par=L.par[i],st=strokesOn(L.ch,L.si[i]),g=L.holes[i],T=persTotals(L);
+  const pts=g!=null?holePts(g,par,st):null;
+  const done=L.holes.every(x=>x!=null);
+  const head=`<div class="hole-head"><button data-act="pHole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${n}</div>Par ${par} · Index ${L.si[i]}${st?` · ${st>0?'+'.repeat(Math.min(st,3)):'−'} shot${Math.abs(st)===1?'':'s'}`:''}</div><button data-act="pHole" data-v="1" aria-label="Next hole">›</button></div>`;
+  const score=`<div class="card" style="text-align:center"><div class="tiny muted">${esc(L.course)}${L.tee?' · '+esc(L.tee):''} · CH ${L.ch}</div>
+    <div class="row" style="justify-content:center;align-items:center;gap:18px;margin:8px 0"><button class="btn sec" data-act="pScore" data-v="-1" style="width:56px;height:56px;font-size:26px;padding:0">−</button><div style="font-size:46px;font-weight:800;min-width:70px">${g!=null?g:'–'}</div><button class="btn sec" data-act="pScore" data-v="1" style="width:56px;height:56px;font-size:26px;padding:0">+</button></div>
+    <div class="small">${pts!=null?`<b>${pts}</b> point${pts===1?'':'s'}`:'Tap + or − to start this hole at par'}</div>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Putts</span>${[0,1,2,3,4].map(p=>`<button class="chip ${L.putts&&L.putts[i]===p?'on':''}" data-act="pPutt" data-v="${p}">${p}</button>`).join('')}</div>
+    <div class="tiny muted" style="margin-top:10px">After ${T.n} hole${T.n===1?'':'s'}: <b>${T.g}</b> (${T.vp>0?'+':''}${T.vp}) · <b>${T.p}</b> pts</div></div>`;
+  const card=`<div class="card" style="padding:8px"><div style="display:grid;grid-template-columns:repeat(9,1fr);gap:3px">${L.holes.map((x,k)=>`<button data-act="pGo" data-v="${k+1}" style="border:0;border-radius:6px;padding:5px 0;font-size:12px;background:${k===i?'var(--green)':'var(--bg2,#f3efe4)'};color:${k===i?'#fff':'inherit'}"><div style="opacity:.7;font-size:10px">${k+1}</div><b>${x!=null?x:'·'}</b></button>`).join('')}</div></div>`;
+  let gps='';if(L.gps!==false&&typeof window.gpsView==='function'){try{gps=window.gpsView(null,persLiveRd(L),n).replace(/^<div class="hole-head">[\s\S]*?<\/button><\/div>/,'').replace(/<button[^>]*data-act="holeMode"[^>]*>[^<]*<\/button>/g,'').replace(/data-act="hole"/g,'data-act="pHole"')}catch(e){gps='<div class="card small muted">Distances aren\'t available just now.</div>'}}
+  return head+score+`<div class="row" style="justify-content:space-between;align-items:center;margin:0 2px 6px"><b class="small">📍 Distances</b><a href="#" class="tiny" data-act="pGps">${L.gps===false?'Show':'Hide'}</a></div>${gps}${card}
+  ${done?`<button class="btn block" data-act="pFinish">✅ Finish and save the round</button>`:`<p class="tiny muted" style="text-align:center">Enter all 18 holes to save it as a social round.</p>`}
+  <button class="btn ghost block" data-act="pQuit" style="margin-top:6px">Abandon this round</button>`}
+
+/* ---------- Virtual rounds and Toptracer ---------- */
+const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],['tt','🎯 Toptracer30 handicap estimate'],['other','📊 Other stats']];
+function persVirtual(){const vir=myVirtual(),D=UI.pDraft;
+  const up=SAMPLE?`<label class="btn block" style="cursor:pointer">📷 Upload a screenshot<input type="file" accept="image/*" id="persShot" style="display:none"></label><div class="tiny muted" style="margin-top:6px">Toptracer, a simulator or any virtual golf app. Claude reads it and fills in the details for you to check.</div>`:'';
+  const f=D||{kind:'round',date:todayStr()};
+  const form=`<form data-form="persVirt"><label class="f"><span>What is it?</span><select name="kind">${PV_KINDS.map(([k,l])=>`<option value="${k}" ${f.kind===k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}"></label><label class="f"><span>App or venue</span><input type="text" name="app" value="${esc(f.app||'')}" placeholder="Toptracer, Trackman…"></label></div>
+    <label class="f"><span>Course (virtual rounds)</span><input type="text" name="course" value="${esc(f.course||'')}" placeholder="e.g. Pebble Beach"></label>
+    <div class="grid2"><label class="f"><span>Gross score</span><input type="number" name="gross" value="${f.gross!=null?esc(String(f.gross)):''}"></label><label class="f"><span>Par</span><input type="number" name="par" value="${f.par!=null?esc(String(f.par)):''}"></label></div>
+    <label class="f"><span>Toptracer30 or handicap estimate</span><input type="number" step="0.1" name="tt" value="${f.tt!=null?esc(String(f.tt)):''}"></label>
+    <label class="f"><span>Notes and stats</span><textarea name="notes" rows="3" placeholder="Fairways, greens, longest drive…">${esc(f.notes||'')}</textarea></label>
+    <input type="hidden" name="holes" value="${esc(JSON.stringify(f.holes||null))}">
+    <button class="btn block">${D?'✅ Looks right, save it':'Save'}</button>${D?'<button type="button" class="btn ghost block" data-act="persDraftOff" style="margin-top:6px">Cancel</button>':''}</form>`;
+  return `<div class="card"><h3 style="margin:0 0 6px">🎮 Add virtual golf</h3>${PS_BUSY?'<div class="small muted">🔎 Claude is reading your screenshot…</div>':up}
+  ${D?`<div class="banner" style="margin:10px 0">Check what Claude read, fix anything that's off, then save.</div>${form}`:`<details style="margin-top:10px"><summary class="small">✍️ Or type it in</summary>${form}</details>`}<p class="tiny muted" style="margin:10px 0 0">Private to you. Virtual rounds don't count towards your real handicap.</p></div>
+  <div class="card"><h3 style="margin:0 0 2px">My virtual golf</h3>${vir.length?vir.map(x=>`${rowRound(x,1)}${x.notes?`<div class="tiny muted" style="margin:-4px 0 4px">${esc(String(x.notes).slice(0,200))}</div>`:''}<div style="text-align:right;margin:-2px 0 4px"><a href="#" class="tiny muted" data-act="persVirtDel" data-v="${esc(x.id)}">Delete</a></div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet.</p>'}</div>`}
+async function persRead(file){if(!SAMPLE||PS_BUSY)return;PS_BUSY=true;schedule();
+  try{const r=await SAMPLE.json(`This is a screenshot from a golf simulator, Toptracer, or a virtual golf app. Read it carefully and return JSON only:
+{"kind":"round" (a round on a virtual course) or "tt" (a Toptracer30 or other handicap estimate) or "other","date":"YYYY-MM-DD or null","app":"the app or venue name or null","course":"virtual course name or null","gross":total strokes or null,"par":course par or null,"holes":[strokes for each hole] or null,"tt":the Toptracer30 or handicap estimate as a number or null,"notes":"one or two lines of the key stats shown (fairways, greens, carry, club speed, etc.)"}
+Use null for anything you can't see. Don't guess.`,{images:[file]});
+    UI.pDraft={kind:['round','tt','other'].includes(r&&r.kind)?r.kind:'other',date:/^\d{4}-\d\d-\d\d$/.test(r&&r.date||'')?r.date:todayStr(),app:r&&r.app||'',course:r&&r.course||'',gross:num(r&&r.gross),par:num(r&&r.par),tt:num(r&&r.tt),notes:String(r&&r.notes||'').slice(0,600),holes:Array.isArray(r&&r.holes)?r.holes.map(num).slice(0,18):null,src:'scan'}}
+  catch(e){toast(e&&e.code==='quota_exceeded'?'Claude is resting until next month (spending cap reached)':'Claude couldn\'t read that one. Try a clearer screenshot, or type it in')}
+  finally{PS_BUSY=false;schedule()}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.target.files&&e.target.files[0]){persRead(e.target.files[0]);e.target.value=''}});
+
+/* ---------- Coach chat ---------- */
+function coachMsgs(){return pList('coach').sort((a,b)=>(a.ts||0)-(b.ts||0))}
+function persCoach(){const ms=coachMsgs();const notes=(PS.notes.me&&PS.notes.me.text)||'';
+  return `<div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
+  ${ms.length?ms.slice(-30).map(m=>`<div style="margin:8px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:86%;padding:8px 11px;border-radius:12px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`).join(''):'<p class="small muted">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?"</p>'}
+  ${PS_BUSY?'<div class="small muted">Coach is thinking…</div>':''}
+  <form data-form="persAsk" class="row" style="gap:8px;margin-top:8px"><input type="text" name="q" placeholder="Ask Coach…" style="flex:1" required><button class="btn">Ask</button></form>
+  ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>
+  <div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
+  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div>`}
+function coachContext(){const hi=hcpOf(UI.me);
+  const soc=mySocial().slice(0,25).map(x=>`${x.date}: ${x.course}${x.tee?' ('+x.tee+')':''}, gross ${x.gross}${x.pts!=null?', '+x.pts+' pts':''}, rating ${x.rating}/${x.slope}${x.holes?', holes '+x.holes.join(' '):''}`).join('\n');
+  const vir=myVirtual().slice(0,25).map(x=>`${x.date}: ${x.kind==='tt'?'Toptracer30/handicap estimate':x.kind==='round'?'virtual round':'stats'}${x.app?' on '+x.app:''}${x.course?', '+x.course:''}${x.gross!=null?', gross '+x.gross:''}${x.par!=null?' (par '+x.par+')':''}${x.tt!=null?', estimate '+x.tt:''}${x.notes?'. '+String(x.notes).slice(0,200):''}`).join('\n');
+  const notes=String((PS.notes.me&&PS.notes.me.text)||'').slice(0,4000);
+  return `Golfer: ${nameOf(UI.me)}. Golf Australia handicap index: ${hi!=null?hi:'unknown'}. Today: ${todayStr()}.
+Real social rounds (newest first):\n${soc||'none'}\nVirtual golf and Toptracer (newest first):\n${vir||'none'}${notes?'\nThe golfer\'s own notes:\n'+notes:''}`}
+async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coach',id,{who:'me',text:q,ts:Date.now()});PS_BUSY=true;schedule();
+  const prev=coachMsgs().slice(-9,-1).map(m=>(m.who==='me'?'Golfer: ':'Coach: ')+String(m.text).slice(0,500)).join('\n');
+  try{const {text}=await SAMPLE(`You are Coach, a friendly, practical golf coach inside The Clubhouse app. Australian English, no em dashes. Keep answers under 180 words, with concrete practice ideas where useful. Only use the data below; if it's not enough, say what would help. Virtual and simulator scores usually run lower than real golf, so treat them as a rough guide.\n\n${coachContext()}${prev?'\n\nEarlier in this chat:\n'+prev:''}\n\nGolfer's question: ${q}`,{cache:false});
+    const a=String(text||'').trim().slice(0,2000);if(a)await pput('coach',newId(),{who:'claude',text:a,re:id,ts:Date.now()})}
+  catch(e){toast(e&&e.code==='quota_exceeded'?'Coach is resting until next month (spending cap reached)':'Coach is out on the course. Try again in a moment')}
+  finally{PS_BUSY=false;schedule()}}
+
+Object.assign(ACT,{
+  persSwitch:(el,e)=>{if(e&&e.preventDefault)e.preventDefault();if(!el.dataset.confirmed)return confirmModal('Sign out and sign in with a different account? On this phone\'s browser, The Clubhouse signs out too.','persSwitch','');closeModal();Promise.resolve(window.clubhouseSignOut&&window.clubhouseSignOut()).catch(()=>{}).then(()=>location.reload())},
+  persAddSoc:()=>modalSocial(),
+  persSocDel:(el)=>{const id=el.dataset.v;if(!S.social[id])return;if(!el.dataset.confirmed)return confirmModal('Delete this social round? It comes out of your comp\'s social rounds too.','persSocDel',id);closeModal();del('social',id);toast('Deleted')},
+  persVirtDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this one?','persVirtDel',el.dataset.v);closeModal();pdel('virtual',el.dataset.v)},
+  persDraftOff:()=>{UI.pDraft=null;render()},
+  persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
+  pHole:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));lsSet('pers-live',L);window.scrollTo(0,0);render()},
+  pGo:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=+el.dataset.v;lsSet('pers-live',L);window.scrollTo(0,0);render()},
+  pScore:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;const d=+el.dataset.v;L.holes[i]=L.holes[i]==null?L.par[i]:Math.max(1,Math.min(15,L.holes[i]+d));lsSet('pers-live',L);render()},
+  pPutt:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.putts=L.putts||Array(18).fill(null);const p=+el.dataset.v;L.putts[i]=L.putts[i]===p?null:p;lsSet('pers-live',L);render()},
+  pGps:()=>{const L=lsGet('pers-live',null);if(!L)return;L.gps=L.gps===false;lsSet('pers-live',L);if(!L.gps&&window.gpsStop)window.gpsStop();render()},
+  pQuit:(el)=>{if(!el.dataset.confirmed)return confirmModal('Abandon this round? Nothing will be saved.','pQuit','');closeModal();try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();render()},
+  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const ob=oddsFor(UI.me);
+    put('social',newId(),{pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
+    try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render()}
+});
+Object.assign(FORMS,{
+  persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(hi==null)return toast('Add your handicap index');
+    const rd={par:c.par.map(Number),si:c.si.map(Number),rating:num(c.rating)??sum(c.par),slope:num(c.slope)||113};
+    lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,ts:Date.now()});window.scrollTo(0,0);render()},
+  persVirt:(fd)=>{let holes=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}
+    const x={kind:fd.get('kind')||'other',date:fd.get('date')||todayStr(),app:String(fd.get('app')||'').trim(),course:String(fd.get('course')||'').trim(),gross:num(fd.get('gross')),par:num(fd.get('par')),tt:num(fd.get('tt')),notes:String(fd.get('notes')||'').trim(),...(holes?{holes}:{}),src:UI.pDraft?'scan':'typed',ts:Date.now()};
+    if(x.gross==null&&x.tt==null&&!x.notes)return toast('Add a score, an estimate or some notes');pput('virtual',newId(),x);UI.pDraft=null;toast('Saved');render()},
+  persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
+  persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
+});
 
 render();connect();
 if(TEST){const iv=setInterval(()=>{if(MODE==='local'){clearInterval(iv);return}if(MODE!=='live'||loaded.size<COLS.length)return;clearInterval(iv);
