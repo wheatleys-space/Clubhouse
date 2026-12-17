@@ -1401,6 +1401,19 @@ async function page(live, noSession) {
     const shut = find() && find().open === false; VIEWS.board = ob; UI.tab = was; render();
     return still === true && shut;
   }) === true, "Fold-out sections (like Or type it in) stay open when the page redraws");
+  ok(await pg.evaluate(() => { const old = { shots: PS.shots, drives: PS.drives, clubs: PS.clubs };
+    const par = Array(18).fill(4); const at = m => ({ lat: -33.74 + m / 111195, lon: 151.31 });
+    PS.clubs = {}; PS.shots = { r1: { date: '2026-12-01', course: 'Test', par, shots: [
+      { h: 1, c: 'Driver', ...at(0) }, { h: 1, c: '7 iron', ...at(230) }, { h: 1, c: 'Putter', ...at(370) },
+      { h: 2, c: 'Driver', ...at(1000) }, { h: 2, c: '8 iron', ...at(1240), gc: at(1370) } ] } };
+    const st = clubStats(); const a = clubFor(140), b = clubFor(300), d = allShots().filter(s => s.drive && s.d != null).map(s => s.d);
+    PS.drives = {}; const r1 = drSaveMany([{ date: '2026-12-02', venue: 'Swing Factory', dist: 250 }, { date: '2026-12-02', venue: 'Swing Factory', dist: 250, carry: 231 }]);
+    const r2 = drSaveMany([{ date: '2026-12-02', venue: 'swing factory', dist: 250.2 }]); const dv = Object.values(PS.drives);
+    PS.shots = old.shots; PS.drives = old.drives; PS.clubs = old.clubs;
+    return st.Driver && st.Driver.n === 2 && Math.abs(st.Driver.typ - 240) <= 1 && Math.abs(st['7 iron'].typ - 140) <= 1 && Math.abs(st['8 iron'].typ - 130) <= 1 && !st.Putter
+      && a && a.club === '7 iron' && b && b.club === 'Driver' && b.left > 50 && d.length === 2
+      && r1.added === 1 && r1.merged === 1 && r2.added === 0 && dv.length === 1 && dv[0].carry === 231; }),
+    'Clubs: shot lengths from where the next shot was hit (last shot to the green), typical distance per club, a club suggestion, drives on each hole; virtual drives kept once');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
