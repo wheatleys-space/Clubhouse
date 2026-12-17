@@ -1251,6 +1251,25 @@ async function page(live, noSession) {
       return okView && okSave && okNorm && okTabs;
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses, social: keep.social }); UI.me = keep.me; UI.tab = keep.tab; try { localStorage.removeItem('pers-live') } catch (e) {} }
   }), 'Personal app: a live round scored hole by hole saves as a social round in the comp; every tab draws; the main app never opens on it');
+  ok(await pg.evaluate(async () => {
+    const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
+    try {
+      PS.virtual = { old1: { kind: 'round', date: '2026-12-01', course: 'Pebble Beach', gross: 82, src: 'typed', ts: 1 } };
+      const replies = [
+        { items: [ { kind: 'round', date: '2026-12-01', app: 'Toptracer', course: 'Pebble Beach', gross: 82, par: 72, holes: [4,5,4,4,3,5,3,4,5,4,4,3,4,5,4,4,3,5], notes: 'FIR 8/14' },
+                   { kind: 'tt', date: '2026-12-05', app: 'Toptracer', tt: 12.8, notes: '' } ] },
+        { items: [ { kind: 'tt', date: '2026-12-05', app: 'Toptracer Range', tt: 12.8, notes: '30 shots, driver carry 215m' },
+                   { kind: 'round', date: null, course: 'St Andrews', gross: 90 } ] } ];
+      let n = 0; const fake = async () => ''; fake.json = async () => replies[n++]; SAMPLE = fake;
+      await persReadMany([new Blob(['a']), new Blob(['b'])]);
+      const found = (UI.pDrafts || []).length, noDate = UI.pDrafts.filter(d => d.noDate).length;
+      ACT.persSaveAll();
+      const v = Object.values(PS.virtual);
+      const pb = v.filter(x => x.course === 'Pebble Beach'), tt = v.filter(x => x.kind === 'tt');
+      return found === 4 && noDate === 1 && v.length === 3 && pb.length === 1 && pb[0].holes && pb[0].holes.length === 18 && pb[0].par === 72 && PS.virtual.old1 && PS.virtual.old1.holes
+        && tt.length === 1 && /driver carry/.test(tt[0].notes) && tt[0].app === 'Toptracer Range';
+    } finally { PS.virtual = keep.virtual; SAMPLE = keep.sample; UI.pDrafts = keep.drafts }
+  }), 'Personal app: several screenshots with several rounds each are read in one go, with their dates; a round uploaded twice is kept once with the fuller details');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
