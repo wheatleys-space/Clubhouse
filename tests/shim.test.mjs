@@ -1359,12 +1359,13 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => {
     S.courses.tc_x = { name: 'X Links', rating: 72, slope: 113, par: [4,4,3,5,4,4,3,4,5,4,3,4,5,4,4,3,4,5], si: [7,3,15,1,11,5,17,9,13,8,16,4,2,12,6,18,10,14] };
     const par = S.courses.tc_x.par; const holes = par.slice(); holes[0] = 0; // pick-up on the 1st, pars everywhere else
-    S.social.x_t = { pid: UI.me, date: '2026-09-09', courseId: 'tc_x', course: 'X Links', src: 'personal', ch: 18, gross: 90, holes };
+    S.social.x_t = { pid: UI.me, date: '2026-09-09', courseId: 'tc_x', course: 'X Links', src: 'personal', ch: 18, gross: 90, holes, putts: par.map((_, i) => i === 0 ? null : 2) };
+    const putts = shotStats({ ...S.social.x_t, id: 'x_t' }).putts;
     persCardOpen('x_t'); const m = document.body.innerHTML; closeModal();
     const H = persHoleRounds().find(r => r.date === '2026-09-09');
     delete S.social.x_t; delete S.courses.tc_x;
     // handicap 18 gets a shot on every hole, so the X on the par-4 1st counts as 4 + 2 + 1 = 7 (Out 39, total 75), and every par is 3 points (Out 24, total 51)
-    return m.includes('X7') && m.includes('>Points<') && m.includes('<b>39</b>') && m.includes('<b>24</b>') && m.includes('>75</b>') && m.includes('>51</b>') && H && H.holes[0] === 7;
+    return m.includes('X7') && m.includes('>Points<') && m.includes('<b>39</b>') && m.includes('<b>24</b>') && m.includes('>75</b>') && m.includes('>51</b>') && H && H.holes[0] === 7 && putts === 36;
   }), "Personal app: scorecards show Stableford points, and a pick-up counts as its zero-point score (X7)");
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
