@@ -1289,6 +1289,17 @@ async function page(live, noSession) {
       return one.n === 2 && one.same && seen.n === 1 && !seen.same && !/persLink|Paste a link/.test(VIEWS.personal ? (UI.pView = 'rounds', VIEWS.personal()) : '');
     } finally { SAMPLE = keep }
   }), 'Social round scan: several images of one card are read together as one round; the paste-a-link option is gone');
+  ok(await pg.evaluate(() => {
+    const keep = PS.virtual;
+    try {
+      PS.virtual = {}; const empty = virtIndex().hi === null;
+      PS.virtual = { a: { kind: 'round', date: '2026-12-01', gross: 82, par: 72 }, b: { kind: 'round', date: '2026-12-02', gross: 86, par: 72 }, c: { kind: 'round', date: '2026-12-03', gross: 41, par: 36 }, d: { kind: 'tt', date: '2026-12-04', tt: 12.6 } };
+      const v = virtIndex(); // diffs 10, 14, 10 (9 holes doubled) -> 3 rounds: lowest 1, minus 2 = 8; blended with 12.6 -> 10.3
+      PS.virtual = { d: { kind: 'tt', date: '2026-12-04', tt: 12.6 }, e: { kind: 'tt', date: '2026-12-05', tt: 13.4 } };
+      const only = virtIndex();
+      return empty && v.fromRounds === 8 && v.tt === 12.6 && v.hi === 10.3 && v.rounds === 3 && only.hi === 13 && /My handicaps/.test(persHcpCard());
+    } finally { PS.virtual = keep }
+  }), 'Personal app: a virtual handicap from virtual rounds (WHS sums) blended with Toptracer30, and an unofficial one from real rounds');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

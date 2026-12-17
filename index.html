@@ -6129,12 +6129,19 @@ function mySocial(){return Object.entries(S.social||{}).map(([id,x])=>({...x,id}
 function myVirtual(){return pList('virtual').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.ts||0)-(a.ts||0))}
 function ttLatest(){return myVirtual().find(v=>num(v.tt)!=null)||null}
 const pTab=()=>PERS_TABS.some(([k])=>k===UI.pView)?UI.pView:'home';
+/* Virtual handicap: World Handicap System maths on virtual rounds (rating = par and slope 113 unless the screen gave them;
+   a 9-hole round counts double), blended evenly with the average of your last 3 Toptracer30 estimates when you have both. */
+function virtRecords(){return myVirtual().filter(x=>x.kind==='round'&&num(x.gross)!=null&&num(x.par)!=null&&num(x.par)>=27).map(x=>{const par=num(x.par),nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;
+  return {date:x.date||'',d:r1(113/sl*(num(x.gross)-cr)*(nine?2:1))}}).sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
+function virtIndex(){const rs=virtRecords(),rd=whsIndex(rs);const tts=myVirtual().filter(x=>num(x.tt)!=null).slice(0,3).map(x=>num(x.tt));const tt=tts.length?r1(sum(tts)/tts.length):null;
+  const hi=rd!=null&&tt!=null?r1((rd+tt)/2):rd!=null?rd:tt;return {hi,rounds:rs.length,fromRounds:rd,tt,ttN:tts.length}}
 
 function persChrome(){document.body.classList.remove('haslogo','chat');
   ['#complogo','#mename','#hdrow2','#mepill'].forEach(q=>{const el=$(q);if(el&&el.innerHTML)el.innerHTML=''});
   const me=UI.me&&S.players[UI.me];const hi=me?hcpOf(UI.me):null;const tt=ttLatest();const yr=String(new Date().getFullYear());
   const n=mySocial().filter(x=>String(x.date||'').startsWith(yr)).length+myVirtual().filter(x=>x.kind==='round'&&String(x.date||'').startsWith(yr)).length;
-  const pills=me?`<span class="pill">Handicap <b>${hi!=null?hi:'–'}</b></span>${tt?`<span class="pill">Toptracer30 <b>${esc(String(tt.tt))}</b></span>`:''}<span class="pill">${n} round${n===1?'':'s'} in ${yr}</span>`:'';
+  let un=null,vi=null;if(me){try{un=socialIndex(UI.me).hi}catch(e){}try{vi=virtIndex().hi}catch(e){}}
+  const pills=me?`<span class="pill">GA <b>${hi!=null?hi:'–'}</b></span><span class="pill">Unofficial <b>${un!=null?un:'–'}</b></span><span class="pill">Virtual <b>${vi!=null?vi:'–'}</b></span><span class="pill">${n} round${n===1?'':'s'} in ${yr}</span>`:'';
   const h=`<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">⛳ My Clubhouse</span><span class="tiny" style="opacity:.95">${me?'<b>'+esc(nameOf(UI.me))+'</b> · ':''}${MY_EMAIL?esc(MY_EMAIL)+' · ':''}<a href="#" data-act="persSwitch" style="color:inherit">Switch account</a></span>${pills?`<span style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:2px">${pills}</span>`:''}</div>`;
   if($('#sub').dataset.h!==h){$('#sub').innerHTML=h;$('#sub').dataset.h=h}
   const v=pTab();const nv=PERS_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="pView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');
@@ -6156,9 +6163,17 @@ function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-
   ${live?`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Back to your round at ${esc(live.course||'the course')} (hole ${live.n||1})</button>`:`<button class="btn block" data-act="subView" data-k="pView" data-v="play">⛳ Start a round</button>`}
   <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" style="flex:1" data-act="persAddSoc">＋ Add a round</button><button class="btn sec" style="flex:1" data-act="subView" data-k="pView" data-v="virtual">🎮 Add virtual</button></div>
   <button class="btn ghost block" style="margin-top:6px" data-act="subView" data-k="pView" data-v="coach">💬 Ask Coach about my game</button></div>
+  ${persHcpCard()}
   ${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
   <div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>rowRound(x,x._v)).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`}
 
+function persHcpCard(){const ga=hcpOf(UI.me);let U={hi:null,n:0,social:0};try{U=socialIndex(UI.me)}catch(e){}const V=virtIndex();
+  const tile=(l,v,sub)=>`<div style="flex:1;min-width:0;text-align:center;padding:8px 4px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><div style="font-size:24px;font-weight:800">${v!=null?v:'–'}</div><div class="tiny muted" style="line-height:1.2">${sub}</div></div>`;
+  return `<div class="card"><h3 style="margin:0 0 8px">📊 My handicaps</h3><div style="display:flex;gap:6px">
+    ${tile('Golf Australia',ga,'Official')}
+    ${tile('Unofficial',U.hi,U.hi!=null?`Best of your last ${U.n} real round${U.n===1?'':'s'}`:'Needs 3 real rounds')}
+    ${tile('Virtual',V.hi,V.hi!=null?[V.rounds?`${V.rounds} round${V.rounds===1?'':'s'}`:'',V.ttN?'Toptracer30':''].filter(Boolean).join(' + '):'Needs 3 virtual rounds or a Toptracer30')}</div>
+    <details style="margin-top:8px"><summary class="tiny muted">How these are worked out</summary><p class="tiny muted" style="margin:6px 0 0"><b>Unofficial</b> uses the World Handicap System sums (the best 8 of your last 20 score differentials, fewer when you have under 20) on your trip rounds, historic rounds and social rounds. It's a guide, not your official GA handicap.<br><b>Virtual</b> uses the same sums on your virtual rounds, treating the course rating as par and the slope as 113 unless the screenshot showed them (9-hole rounds count double)${V.fromRounds!=null&&V.tt!=null?`, then averages that (${V.fromRounds}) with your last ${V.ttN} Toptracer30 estimate${V.ttN===1?'':'s'} (${V.tt})`:', and averages it with your last 3 Toptracer30 estimates when you have both'}.</p></details></div>`}
 function persRounds(){const soc=mySocial();
   return `<div class="card"><h3 style="margin:0 0 4px">📋 My social rounds</h3><p class="tiny muted" style="margin:0 0 10px">These are shared with your comp, so the handicap committee and betting odds use them.</p>
   <div style="display:flex;gap:6px"><button class="btn" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0" data-act="subView" data-k="pView" data-v="play"><span style="font-size:22px">⛳</span>Play a round</button>${SAMPLE&&SAMPLE_IMG?`<label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">📷</span>Take a photo<input type="file" accept="image/*" capture="environment" id="persCardCam" style="display:none"></label><label class="btn sec" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;font-size:13px;line-height:1.15;text-align:center;cursor:pointer;margin:0"><span style="font-size:22px">🖼️</span>Upload images<input type="file" accept="image/*" multiple id="persCardUp" style="display:none"></label>`:''}</div>
@@ -6265,7 +6280,8 @@ function coachContext(){const hi=hcpOf(UI.me);
   const soc=mySocial().slice(0,25).map(x=>`${x.date}: ${x.course}${x.tee?' ('+x.tee+')':''}, gross ${x.gross}${x.pts!=null?', '+x.pts+' pts':''}, rating ${x.rating}/${x.slope}${x.holes?', holes '+x.holes.join(' '):''}`).join('\n');
   const vir=myVirtual().slice(0,25).map(x=>`${x.date}: ${x.kind==='tt'?'Toptracer30/handicap estimate':x.kind==='round'?'virtual round':'stats'}${x.app?' on '+x.app:''}${x.course?', '+x.course:''}${x.gross!=null?', gross '+x.gross:''}${x.par!=null?' (par '+x.par+')':''}${x.tt!=null?', estimate '+x.tt:''}${x.notes?'. '+String(x.notes).slice(0,200):''}`).join('\n');
   const notes=String((PS.notes.me&&PS.notes.me.text)||'').slice(0,4000);
-  return `Golfer: ${nameOf(UI.me)}. Golf Australia handicap index: ${hi!=null?hi:'unknown'}. Today: ${todayStr()}.
+  let un=null,vi=null;try{un=socialIndex(UI.me).hi}catch(e){}try{vi=virtIndex().hi}catch(e){}
+  return `Golfer: ${nameOf(UI.me)}. Golf Australia handicap index: ${hi!=null?hi:'unknown'}. Unofficial handicap from their real rounds: ${un!=null?un:'not enough rounds'}. Virtual handicap from simulator rounds and Toptracer30: ${vi!=null?vi:'not enough data'}. Today: ${todayStr()}.
 Real social rounds (newest first):\n${soc||'none'}\nVirtual golf and Toptracer (newest first):\n${vir||'none'}${notes?'\nThe golfer\'s own notes:\n'+notes:''}`}
 async function coachAsk(q){if(!SAMPLE||PS_BUSY)return;const id=newId();pput('coach',id,{who:'me',text:q,ts:Date.now()});PS_BUSY=true;schedule();
   const prev=coachMsgs().slice(-9,-1).map(m=>(m.who==='me'?'Golfer: ':'Coach: ')+String(m.text).slice(0,500)).join('\n');
