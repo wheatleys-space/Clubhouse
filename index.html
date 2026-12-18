@@ -6626,12 +6626,23 @@ function persFavCourses(){const ok=new Set(persCourses().map(([id])=>id)),n={};
   Object.values(S.social||{}).forEach(r=>{if(r&&r.pid===UI.me&&r.courseId&&ok.has(r.courseId))n[r.courseId]=(n[r.courseId]||0)+1});
   Object.values(S.trips||{}).forEach(t=>{if(!t||!(t.players||[]).includes(UI.me))return;(t.rounds||[]).forEach(r=>{if(r&&r.courseId&&ok.has(r.courseId)&&(!r.date||r.date<=todayStr()))n[r.courseId]=(n[r.courseId]||0)+1})});
   return Object.entries(n).sort((a,b)=>b[1]-a[1]||String(S.courses[a[0]].name).localeCompare(String(S.courses[b[0]].name))).slice(0,3)}
+
+/* Test round in the Social app: buttons to put the pretend GPS position anywhere on the hole. */
+function simCard(L,n){const G=window.gpsSim;if(!G)return '';if(!G.active())G.on(L.course,'',n);const st=G.status();
+  const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd'),u=yd?'yd':'m';
+  const b=(v,l)=>`<button type="button" class="chip" data-act="pSim" data-v="${v}">${l}</button>`;
+  const body=st==='err'?`<div class="tiny" style="color:var(--red)">${esc(G.error()||'')}</div><button type="button" class="chip" style="margin-top:6px" data-act="pSim" data-v="retry">Try again</button>`
+    :st==='finding'?`<div class="tiny muted">🔎 Finding ${esc(L.course)} on the map…</div>`
+    :st==='nohole'?`<div class="tiny muted">The ${ordinalN(n)} isn't on the map, so there's nowhere to put you. Try another hole, or just score this one.</div>`
+    :`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${b('tee','Tee')}${[250,200,150,100,50].map(d=>b(d,d+' '+u)).join('')}${b('green','Green')}${b('fwd','Walk on ›')}</div>`;
+  return `<div class="card" style="border:2px dashed #7b4fd6;padding:10px 12px"><div class="small"><b>🧪 Put me at</b> <span class="tiny muted">(distance to the green centre)</span></div>${body}</div>`}
 function persPlay(){const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
     ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&p.kind!=='sim');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
+    <label class="row" style="gap:8px;align-items:flex-start;margin:4px 0 12px;padding:10px;border:2px dashed #7b4fd6;border-radius:12px;cursor:pointer"><input type="checkbox" name="test" value="1" style="margin-top:3px;width:20px;height:20px"><span class="small"><b>🧪 Test round</b><br><span class="tiny muted">Try a round away from the course. You move a pretend GPS position around each hole by hand, and nothing is saved.</span></span></label>
     <button class="btn block">⛳ Tee off</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
     <p class="tiny muted" style="margin:10px 0 0">Course not listed? <a href="#" data-act="persAddSoc">Add the round afterwards</a> instead, where you can add a new course.</p></div>`}
   const n=Math.min(18,Math.max(1,L.n||1)),i=n-1,par=L.par[i],st=strokesOn(L.ch,L.si[i]),g=L.holes[i],T=persTotals(L);
@@ -6649,8 +6660,9 @@ function persPlay(){const L=lsGet('pers-live',null);
     <div class="tiny muted" style="margin-top:10px">After ${T.n} hole${T.n===1?'':'s'}: <b>${T.g}</b> (${T.vp>0?'+':''}${T.vp}) · <b>${T.p}</b> pts</div></div>`;
   const card=`<div class="card" style="padding:8px"><div style="display:grid;grid-template-columns:repeat(9,1fr);gap:3px">${L.holes.map((x,k)=>`<button data-act="pGo" data-v="${k+1}" style="border:0;border-radius:6px;padding:5px 0;font-size:13px;background:${k===i?'var(--green)':'var(--bg2,#f3efe4)'};color:${k===i?'#fff':'inherit'}"><div style="opacity:.7;font-size:12px">${k+1}</div><b>${x!=null?x:'·'}</b></button>`).join('')}</div></div>`;
   let gps='';if(L.gps!==false&&typeof window.gpsView==='function'){try{gps=window.gpsView(null,persLiveRd(L),n).replace(/^<div class="hole-head">[\s\S]*?<\/button><\/div>/,'').replace(/<button[^>]*data-act="holeMode"[^>]*>[^<]*<\/button>/g,'').replace(/data-act="hole"/g,'data-act="pHole"')}catch(e){gps='<div class="card small muted">Distances aren\'t available just now.</div>'}}
-  return head+score+`<div class="row" style="justify-content:space-between;align-items:center;margin:0 2px 6px"><b class="small">📍 Distances</b><a href="#" class="tiny" data-act="pGps">${L.gps===false?'Show':'Hide'}</a></div>${gps}${shotTracker(L,n)}${card}
-  ${done?`<button class="btn block" data-act="pFinish">✅ Finish and save the round</button>`:`<p class="tiny muted" style="text-align:center">Enter all 18 holes to save it as a social round.</p>`}
+  const tb=L.test?`<div class="card small" style="background:#7b4fd6;color:#fff;border:0;text-align:center">🧪 <b>Test round</b>: pretend GPS, nothing is saved. <a href="#" data-act="pQuit" style="color:#fff">End test</a></div>`:'';
+  return tb+head+score+(L.test?simCard(L,n):'')+`<div class="row" style="justify-content:space-between;align-items:center;margin:0 2px 6px"><b class="small">📍 Distances</b><a href="#" class="tiny" data-act="pGps">${L.gps===false?'Show':'Hide'}</a></div>${gps}${shotTracker(L,n)}${card}
+  ${done?`<button class="btn block" data-act="pFinish">${L.test?'🧪 Finish the test round':'✅ Finish and save the round'}</button>`:`<p class="tiny muted" style="text-align:center">Enter all 18 holes to save it as a social round.</p>`}
   <button class="btn ghost block" data-act="pQuit" style="margin-top:6px">Abandon this round</button>`}
 
 /* ---------- Virtual rounds and Toptracer ---------- */
@@ -6787,13 +6799,18 @@ Object.assign(ACT,{
   persDrop:(el)=>{const D=(UI.pDrafts||[]).slice();D.splice(+el.dataset.v,1);UI.pDrafts=D.length?D:null;render()},
   persSaveAll:()=>{const D=UI.pDrafts||[];if(!D.length)return;const r=persSaveMany(D);UI.pDrafts=null;UI.pEdit=null;toast([r.added?`${r.added} saved`:'',r.merged?`${r.merged} already there, details combined`:''].filter(Boolean).join('. ')||'Saved');render()},
   persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
-  pHole:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));lsSet('pers-live',L);window.scrollTo(0,0);render()},
+  pHole:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));lsSet('pers-live',L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
   pGo:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=+el.dataset.v;lsSet('pers-live',L);window.scrollTo(0,0);render()},
   pScore:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;const d=+el.dataset.v;L.holes[i]=L.holes[i]==null?L.par[i]:Math.max(1,Math.min(15,L.holes[i]+d));lsSet('pers-live',L);render()},
   pPutt:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.putts=L.putts||Array(18).fill(null);const p=+el.dataset.v;L.putts[i]=L.putts[i]===p?null:p;lsSet('pers-live',L);render()},
   pGps:()=>{const L=lsGet('pers-live',null);if(!L)return;L.gps=L.gps===false;lsSet('pers-live',L);if(!L.gps&&window.gpsStop)window.gpsStop();render()},
-  pQuit:(el)=>{if(!el.dataset.confirmed)return confirmModal('Abandon this round? Nothing will be saved.','pQuit','');closeModal();try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();render()},
-  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const ob=oddsFor(UI.me);const sid=newId();
+  pQuit:(el)=>{if(!el.dataset.confirmed)return confirmModal('Abandon this round? Nothing will be saved.','pQuit','');closeModal();try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();render()},
+  pSim:(el)=>{const L=lsGet('pers-live',null);if(!L||!L.test||!window.gpsSim)return;const v=el.dataset.v;
+    if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1);return render()}
+    const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd');const w=/^\d+$/.test(v)?String(Math.round(yd?+v*0.9144:+v)):v;
+    if(!window.gpsSim.move(L.n||1,w))toast('Still loading the map…');render()},
+  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);
+    if(L.test){try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();toast(`Test round finished: ${T.g}, ${T.p} points. Nothing was saved.`,8000);render();return}const ob=oddsFor(UI.me);const sid=newId();
     if(L.shots&&L.shots.length)pput('shots',sid,{date:L.date||todayStr(),course:L.course,courseId:L.courseId||null,par:L.par,shots:L.shots,ts:Date.now()});
     put('social',sid,{pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
     try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render()}
@@ -6801,7 +6818,8 @@ Object.assign(ACT,{
 Object.assign(FORMS,{
   persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(!(Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18))return toast(c.name+' needs its par and index for all 18 holes first');if(hi==null)return toast('Add your handicap index');
     const rd={par:c.par.map(Number),si:c.si.map(Number),rating:num(c.rating)??sum(c.par),slope:num(c.slope)||113};
-    lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,track:false,ts:Date.now()});window.scrollTo(0,0);render();setTimeout(()=>trackAsk({id:'personal'},true),150)},
+    lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,track:false,...(fd.get('test')?{test:true}:{}),ts:Date.now()});
+    if(window.gpsSim){window.gpsSim.off();if(fd.get('test'))window.gpsSim.on(c.name,'',1)}window.scrollTo(0,0);render();setTimeout(()=>trackAsk({id:'personal'},true),150)},
   persVirt:(fd)=>{let holes=null,holePars=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}try{const h=JSON.parse(fd.get('holePars')||'null');if(Array.isArray(h)&&h.length)holePars=h}catch(e){}
     const x={kind:fd.get('kind')||'other',date:fd.get('date')||todayStr(),app:String(fd.get('app')||'').trim(),course:String(fd.get('course')||'').trim(),gross:num(fd.get('gross')),par:num(fd.get('par')),tt:num(fd.get('tt')),notes:String(fd.get('notes')||'').trim(),...(holes?{holes}:{}),...(holePars?{holePars}:{})};
     if(x.kind==='round'){delete x.tt;if(x.gross==null)return toast('Add your gross score');if(x.par==null)return toast('Add the par for the course')}

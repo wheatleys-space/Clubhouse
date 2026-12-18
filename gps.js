@@ -97,6 +97,7 @@
   }
   window.gpsSteady = function (raw) { return steady(raw); };
   function startWatch() {
+    if (G.sim) return;
     if (G.watch !== null || !('geolocation' in navigator)) { if (!('geolocation' in navigator)) G.err = 'This phone can\'t share its location.'; return; }
     G.watch = navigator.geolocation.watchPosition(function (p) {
       var raw = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ts: Date.now() };
@@ -114,6 +115,75 @@
     }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   }
   // Stop using GPS when you leave the GPS tab (saves battery).
+  // Test rounds: a pretend position you move by hand, so a round can be tried away from the course.
+  function simSet(p) {
+    var moved = !G.pos || dist(G.pos, p) >= 1;
+    G.pos = { lat: p.lat, lon: p.lon, acc: 4, rawAcc: 4, ts: Date.now(), sim: true }; G.err = null; G.steady = true;
+    loadIfNeeded(); if (moved && typeof schedule === 'function') schedule();
+  }
+  function simHole(n) {
+    if (!G.data || !G.pos) return null;
+    var info = holeInfo(n, G.pos, G.data, null);
+    return info.line ? info : null;
+  }
+  function simPointAt(info, d) {
+    // The point on the hole's line that's closest to d metres from the green centre.
+    var line = info.line, c = info.centre, best = line[0], be = Infinity;
+    for (var i = 0; i < line.length - 1; i++) {
+      var a = line[i], b = line[i + 1], k = Math.max(1, Math.ceil(dist(a, b) / 2));
+      for (var j = 0; j <= k; j++) {
+        var p = { lat: a.lat + (b.lat - a.lat) * j / k, lon: a.lon + (b.lon - a.lon) * j / k };
+        var e = Math.abs(dist(p, c) - d); if (e < be) { be = e; best = p; }
+      }
+    }
+    return best;
+  }
+  function simPlace(n, where) {
+    var info = simHole(n);
+    if (!info) { G.sim.pending = { n: n, where: where }; return false; }
+    G.sim.pending = null; G.sim.n = n;
+    var c = info.centre, p;
+    if (where === 'tee') p = info.line[0];
+    else if (where === 'green') p = c;
+    else if (where === 'fwd') { var d0 = dist(G.pos, c); p = d0 <= 30 ? c : simPointAt(info, Math.max(0, d0 - 25)); }
+    else p = simPointAt(info, +where || 0);
+    simSet(p); return true;
+  }
+  window.gpsSim = {
+    active: function () { return !!G.sim; },
+    status: function () {
+      if (!G.sim) return 'off';
+      if (G.sim.err) return 'err';
+      if (G.sim.finding || G.loading || (G.sim.pending && !G.data)) return 'finding';
+      if (G.sim.pending) return 'nohole';
+      return 'ok';
+    },
+    error: function () { return G.sim && G.sim.err; },
+    on: function (name, near, n) {
+      if (window.gpsStop) window.gpsStop();
+      G.sim = { finding: true, pending: { n: n || 1, where: 'tee' } }; G.mark = null; G.target = null; G.data = null; G.pos = null;
+      var bare = String(name || '').replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
+      var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf'].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
+      var search = function (i) {
+        if (i >= tries.length) return Promise.resolve(null);
+        var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
+        return fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
+          var golf = (res || []).filter(function (r) { return r.type === 'golf_course' || /golf/i.test((r.name || '') + ' ' + (r.display_name || '')); });
+          return golf[0] || search(i + 1);
+        });
+      };
+      search(0).then(function (pick) {
+        if (!G.sim) return;
+        if (!pick) { G.sim.err = 'Couldn\'t find ' + name + ' on the map, so the pretend GPS can\'t place you. You can still score the test round.'; return; }
+        G.sim.finding = false; simSet({ lat: +pick.lat, lon: +pick.lon });
+        var pend = G.sim.pending; if (pend && G.data) simPlace(pend.n, pend.where);
+      }).catch(function () { if (G.sim) G.sim.err = 'Couldn\'t reach the map just now. Check your signal and try again.'; })
+        .then(function () { if (G.sim) G.sim.finding = false; if (typeof schedule === 'function') schedule(); });
+    },
+    move: function (n, where) { if (!G.sim) return false; return simPlace(n, where); },
+    off: function () { G.sim = null; G.pos = null; G.mark = null; G.target = null; },
+    _place: simPlace, _set: simSet
+  };
   window.gpsStop = function () { if (G.watch !== null) { try { navigator.geolocation.clearWatch(G.watch); } catch (x) {} G.watch = null; } };
 
   /* ---------------- course map (OpenStreetMap) ---------------- */
@@ -124,7 +194,7 @@
     var key = cacheKey(G.pos);
     try {
       var c = JSON.parse(localStorage.getItem(key) || 'null');
-      if (c && Date.now() - c.at < CACHE_DAYS * 864e5) { G.data = c.data; return; }
+      if (c && Date.now() - c.at < CACHE_DAYS * 864e5) { G.data = c.data; if (G.sim && G.sim.pending) setTimeout(function () { if (G.sim && G.sim.pending) simPlace(G.sim.pending.n, G.sim.pending.where); }, 0); return; }
     } catch (e) {}
     G.loading = true; G.loadErr = null;
     fetchMap(G.pos)
@@ -133,7 +203,7 @@
         try { localStorage.setItem(cacheKey(G.pos), JSON.stringify({ at: Date.now(), data: G.data })); } catch (e) {}
       })
       .catch(function () { G.loadErr = 'Couldn\'t load the course map. Check your signal; it will try again.'; setTimeout(function () { G.loadErr = null; }, 30000); })
-      .then(function () { G.loading = false; if (typeof schedule === 'function') schedule(); });
+      .then(function () { G.loading = false; if (G.sim && G.sim.pending && G.data) simPlace(G.sim.pending.n, G.sim.pending.where); if (typeof schedule === 'function') schedule(); });
   }
   function fetchMap(p) {
     var q = '[out:json][timeout:25];(' +
