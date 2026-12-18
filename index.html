@@ -6688,11 +6688,13 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   // Test round: where did that shot finish?
   if(L.test&&L.stage==='land'){const last=here[here.length-1];const from=to||0;const cd=last&&(last.c==='Trouble'?Math.min(from,50):isShort(last.c)?from:clubDist(last.c));
     const guess=cd!=null?Math.max(0,from-cd):Math.round(from/2);const step=pYd()?10*0.9144:10;
-    const opts=[];for(let m=step;m<from-1&&opts.length<45;m+=step)opts.push(Math.round(m));
-    const auto=guess<=12?'green':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]||0));
-    const pick=UI.pLandSel&&(UI.pLandSel==='green'||UI.pLandSel==='holed'||opts.map(String).includes(UI.pLandSel))?UI.pLandSel:auto;
+    const opts=[];for(let m=3*step;m<from-1&&opts.length<45;m+=step)opts.push(Math.round(m));
+    const auto=guess<=12?'green':guess<3*step||!opts.length?'near':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]));
+    const fixed=['green','near','over','stay','holed'];
+    const pick=UI.pLandSel&&(fixed.includes(UI.pLandSel)||opts.map(String).includes(UI.pLandSel))?UI.pLandSel:auto;
+    const fo=(v,l)=>`<option value="${v}"${pick===v?' selected':''}>${l}</option>`;
     return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?(last.c==='Trouble'?'trouble shot':shotLbl(last.c).replace(/^\S+ /,'').toLowerCase()):last.c):'shot')} finish?</b></div>
-      <select id="pLandSel" data-keep="pLandSel" style="width:100%">${`<option value="green"${pick==='green'?' selected':''}>On the green</option>`}${opts.map(m=>`<option value="${m}"${String(m)===pick?' selected':''}>${pDu(m)} ${u} from the green</option>`).join('')}<option value="holed"${pick==='holed'?' selected':''}>In the hole!</option></select>
+      <select id="pLandSel" data-keep="pLandSel" style="width:100%">${fo('green','On the green')}${fo('near',`Just short, under ${pDu(Math.round(3*step))} ${u} from the green`)}${fo('over','Over the back of the green')}${fo('stay',last&&last.c==='Bunker'?'Still in the bunker':'Didn\'t go anywhere (same spot)')}${opts.map(m=>fo(String(m),`${pDu(m)} ${u} from the green`)).join('')}${fo('holed','In the hole!')}</select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
   // Ready for the next shot.
   const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const sug=to!=null&&to>12?clubFor(to):null;
@@ -6896,7 +6898,7 @@ Object.assign(ACT,{
     if(!lsGet('pers-live',{}).test)toast(shotLbl(club)+' logged. Walk to your ball.');render()},
   pLand:()=>{const v=(document.getElementById('pLandSel')||{}).value;UI.pLandSel=null;UI.pClubSel=null;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
     if(v==='holed'){const here=(L.shots||[]).filter(s=>s.h===n).length;liveSet(X=>{X.holes[i]=here+((X.pen&&X.pen[i])||0);X.putts=X.putts||Array(18).fill(null);X.putts[i]=0;X.stage='done'});toast('In the hole! 🎉');return render()}
-    if(window.gpsSim)window.gpsSim.move(n,v==='green'?'green':v);liveSet(X=>{X.stage=v==='green'?'green':null});render()},
+    if(window.gpsSim&&v!=='stay')window.gpsSim.move(n,v==='green'?'green':v==='near'?'15':v);liveSet(X=>{X.stage=v==='green'?'green':null});render()},
   pStage:(el)=>{liveSet(L=>{L.stage=el.dataset.v||null});render()},
   pPen:()=>{liveSet(L=>{const i=(L.n||1)-1;L.pen=L.pen||Array(18).fill(null);L.pen[i]=((L.pen[i])||0)+1});toast('Penalty added');render()},
   pPutts:(el)=>{const p=+el.dataset.v;liveSet(L=>{const n=L.n||1,i=n-1;const here=(L.shots||[]).filter(s=>s.h===n).length;L.putts=L.putts||Array(18).fill(null);L.putts[i]=p;L.holes[i]=Math.max(1,here+((L.pen&&L.pen[i])||0)+p);L.stage='done'});render()},

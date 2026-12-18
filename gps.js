@@ -145,6 +145,8 @@
     var c = info.centre, p;
     if (where === 'tee') p = info.line[0];
     else if (where === 'green') p = c;
+    else if (where === 'over') { var ln = info.line, A = ln[Math.max(0, ln.length - 2)], B = ln[ln.length - 1], dd = dist(A, B) || 1; p = { lat: c.lat + (B.lat - A.lat) * 18 / dd, lon: c.lon + (B.lon - A.lon) * 18 / dd }; }
+    else if (where === 'stay') p = G.pos;
     else if (where === 'fwd') { var d0 = dist(G.pos, c); p = d0 <= 30 ? c : simPointAt(info, Math.max(0, d0 - 25)); }
     else p = simPointAt(info, +where || 0);
     simSet(p); return true;
