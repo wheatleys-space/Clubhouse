@@ -1475,6 +1475,17 @@ async function page(live, noSession) {
     const L={par:Array(18).fill(4),si:[...Array(18)].map((_,i)=>i+1),ch:18,holes:Array(18).fill(4)};L.holes[0]=0;
     const T=persTotals(L);return T.g===4*17+7&&T.p===3*17;
   }), 'Personal round: a pick-up scores 0 points and counts as the zero-point score in the gross');
+  ok(await pg.evaluate(() => {
+    const L={n:1,par:Array(18).fill(4),si:[...Array(18)].map((_,i)=>i+1),ch:10,holes:Array(18).fill(null),shots:[{h:1,c:'7 iron',lat:-33.7,lon:151.3,ts:1}],pen:Array(18).fill(null)};
+    lsSet('pers-live',L);
+    document.body.insertAdjacentHTML('beforeend','<select id="pMissClub"><option>Driver</option></select><select id="pMissAt"><option value="0" selected>0</option></select>');
+    ACT.pMissed();document.getElementById('pMissClub').remove();document.getElementById('pMissAt').remove();
+    const a=lsGet('pers-live');const okAdd=a.shots.length===2&&a.shots[0].c==='Driver'&&a.shots[0].miss&&a.shots[1].c==='7 iron';
+    ACT.pUndoShot();const b=lsGet('pers-live');const okUndo=b.shots.length===1&&b.shots[0].c==='Driver';
+    liveSet(X=>{X.holes[0]=4;X.putts=Array(18).fill(null);X.putts[0]=2;X.stage='done'});ACT.pReopen();const c=lsGet('pers-live');
+    localStorage.removeItem('pers-live');
+    return okAdd&&okUndo&&c.holes[0]==null&&c.stage==null;
+  }), 'Live round fixes: add a missed tee shot, undo the last shot, reopen a finished hole');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
