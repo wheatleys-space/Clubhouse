@@ -1145,6 +1145,7 @@ const shownOnce=new Set((()=>{try{return JSON.parse(localStorage.getItem('clubho
 function alertKey(list){return list.map(e=>e.key||e.k||((e.em||'')+(e.msg||''))).join('|')}
 function pumpAlerts(){
   if(isRetired(UI.me)){alertQ.length=0;return}
+  if(PERSONAL_APP)for(let k=alertQ.length-1;k>=0;k--){if(![].concat(alertQ[k]).every(e=>e&&e.pers))alertQ.splice(k,1)}
   if(alertBusy||!alertQ.length)return;let list=[].concat(alertQ.shift());const ak='a:'+alertKey(list);
   if(shownOnce.has(ak))return pumpAlerts();shownOnce.add(ak);try{localStorage.setItem('clubhouse-shown',JSON.stringify([...shownOnce].slice(-400)))}catch(e){}
   alertBusy=true;const el=$('#alert');
@@ -1237,8 +1238,8 @@ function modalExpDue(){const t=curTrip();if(!t||!isFinance())return toast('Only 
 function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTimer=setTimeout(()=>{socTimer=null;const t=curTrip();if(!t||MODE==='connecting'||!UI.me)return;
   if(!(MODE==='local'||loaded.size>=COLS.length))return;
   const items=[];
-  hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap committee.`}));
-  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
+  hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({self:x.pid===UI.me,key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap committee.`}));
+  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({self:z.p===UI.me,key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
   /* Everyone sees these in chat (posted once, with a fixed id so no duplicates). Only the committee gets the pop-up. */
   /* Tidy up: hide any earlier sandbagger alert whose round no longer counts (e.g. from before the margin rule). */
   {const ok=new Set(sandbags(t).map(z=>'al_'+t.id+'_sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,'')));
@@ -1246,7 +1247,7 @@ function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTim
   items.forEach(it=>{const id='al_'+t.id+'_'+it.key;if(!S.messages[id])put('messages',id,{pid:'claude',bot:true,ruling:'alert',text:it.em+' '+it.msg,ts:Date.now(),tripId:t.id,reactions:{}})});
   if(!isCommittee())return;
   const seen=lsGet('clubhouse-socseen',{});let ch=false;
-  items.forEach(it=>{if(seen[it.key]||shownOnce.has(it.key))return;seen[it.key]=1;shownOnce.add(it.key);ch=true;alertQ.push({em:it.em,msg:it.msg,rd:{name:'Handicap committee'},key:it.key});pumpAlerts();osNotify({em:it.em,msg:it.msg})});
+  items.forEach(it=>{if(seen[it.key]||shownOnce.has(it.key))return;seen[it.key]=1;if(it.self){ch=true;return}shownOnce.add(it.key);ch=true;alertQ.push({em:it.em,msg:it.msg,rd:{name:'Handicap committee'},key:it.key});pumpAlerts();osNotify({em:it.em,msg:it.msg})});
   if(ch)lsSet('clubhouse-socseen',{...seen})},1200)}
 let hcpPopTimer=null;
 function checkHcpPop(){if(hcpPopTimer||MODE==='connecting'||!UI.me||!S.players[UI.me])return;hcpPopTimer=setTimeout(()=>{hcpPopTimer=null;
@@ -1277,7 +1278,7 @@ function checkRoleAlerts(){if(roleTimer||MODE==='connecting'||!UI.me||!S.players
   openModal(h);
   {const rs=cfg().roleResign||{};const quit=removed.length&&removed.every(k=>rs[k]&&rs[k].pid===me);osNotify({em:added.length?'📣':'🪦',msg:added.length?`Step up. You're the new ${added.map(nm).join(' and ')}`:quit?`You've resigned as ${removed.map(nm).join(' and ')}`:`You've been sacked as ${removed.map(nm).join(' and ')}`})}
 },1500)}
-function osNotify(e){try{if(PUSH.on)return;if('Notification' in window&&Notification.permission==='granted')new Notification('The Clubhouse',{body:e.em+' '+e.msg})}catch(x){}}
+function osNotify(e){try{if(PERSONAL_APP&&!(e&&e.pers))return;if(PUSH.on)return;if('Notification' in window&&Notification.permission==='granted')new Notification('The Clubhouse',{body:e.em+' '+e.msg})}catch(x){}}
 
 /* ---------- Calcutta: golfer always keeps 25%; sales are for the other 75% ---------- */
 /* A percentage slider with its value shown as you drag. */
@@ -6511,7 +6512,7 @@ function shotList(rec){const out=[];const sh=(rec&&rec.shots)||[];const par=rec&
     out.push({...s,i,d:d!=null&&d>=3?Math.round(d):null,est,drive:first&&par&&par[s.h-1]>=4&&s.c!=='Putter'&&!isShort(s.c)})});return out}
 function allShots(){const recs=pList('shots').map(r=>({...r}));const L=lsGet('pers-live',null);if(L&&L.shots&&L.shots.length)recs.push({id:'live',date:L.date||todayStr(),course:L.course,par:L.par,shots:L.shots});
   return recs.flatMap(r=>shotList(r).map(s=>({...s,date:r.date,course:r.course,rid:r.id})))}
-function clubStats(){const by={};allShots().forEach(s=>{if(s.d==null||s.c==='Putter'||isShort(s.c))return;(by[s.c]=by[s.c]||[]).push(s.d)});
+function clubStats(list){const by={};(list||allShots()).forEach(s=>{if(s.d==null||s.c==='Putter'||isShort(s.c))return;(by[s.c]=by[s.c]||[]).push(s.d)});
   const out={};Object.entries(by).forEach(([c,a])=>{const srt=a.slice().sort((x,y)=>x-y);const med=srt[Math.floor(srt.length/2)];const good=srt.filter(v=>v>=med*0.7);const m2=good[Math.floor(good.length/2)];out[c]={n:a.length,typ:Math.round(m2),long:Math.round(Math.max(...good))}});return out}
 function clubFor(d){const st=clubStats();const cs=myBag().filter(c=>c!=='Putter').map(c=>({c,t:clubDist(c,st)})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t);if(!cs.length||d==null)return null;
   const fit=cs.find(x=>x.t>=d-4);if(fit)return {club:fit.c,t:fit.t};const top=cs[cs.length-1];return {club:top.c,t:top.t,left:Math.round(d-top.t)}}
@@ -6753,8 +6754,8 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
     <div id="pStartMap" class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">${startMapBox(UI.pStartTop)}</div>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
-    <label class="row" style="gap:8px;align-items:flex-start;margin:4px 0 12px;padding:10px;border:2px dashed #7b4fd6;border-radius:12px;cursor:pointer"><input type="checkbox" name="test" value="1" style="margin-top:3px;width:20px;height:20px"><span class="small"><b>🧪 Test round</b><br><span class="tiny muted">Try a round away from the course. You move a pretend GPS position around each hole by hand, and nothing is saved.</span></span></label>
-    <button class="btn block"${UI.mapBusy==='start'?' disabled':''}>${UI.mapBusy==='start'?'📥 Downloading the map…':'⛳ Tee off'}</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
+    <button class="btn block"${UI.mapBusy==='start'?' disabled':''}>${UI.mapBusy==='start'?'📥 Downloading the map…':'⛳ Tee off'}</button>
+    <label class="row" style="gap:8px;align-items:flex-start;margin:14px 0 0;padding:10px;border:2px dashed #7b4fd6;border-radius:12px;cursor:pointer"><input type="checkbox" name="test" value="1" style="margin-top:3px;width:20px;height:20px"><span class="small"><b>🧪 Test round</b><br><span class="tiny muted">Try a round away from the course. You move a pretend GPS position around each hole by hand, and nothing is saved.</span></span></label></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
     <p class="tiny muted" style="margin:10px 0 0">Course not listed? <a href="#" data-act="persAddSoc">Add the round afterwards</a> instead, where you can add a new course.</p></div>${mapsCard(true)}`}
   const n=Math.min(18,Math.max(1,L.n||1)),i=n-1,par=L.par[i],st=strokesOn(L.ch,L.si[i]),g=L.holes[i],T=persTotals(L);
   const pts=g!=null?holePts(g,par,st):null;
@@ -6956,12 +6957,18 @@ Object.assign(ACT,{
     if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1,L.courseId);return render()}
     const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd');const w=/^\d+$/.test(v)?String(Math.round(yd?+v*0.9144:+v)):v;
     if(!window.gpsSim.move(L.n||1,w))toast('Still loading the map…');render()},
-  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);
+  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const prevShots=allShots().filter(s=>s.rid!=='live');
     if(L.test){try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();toast(`Test round finished: ${T.g}, ${T.p} points. Nothing was saved.`,8000);render();return}const ob=oddsFor(UI.me);const sid=newId();
     if(L.shots&&L.shots.length)pput('shots',sid,{date:L.date||todayStr(),course:L.course,courseId:L.courseId||null,par:L.par,shots:L.shots,ts:Date.now()});
     put('social',sid,{pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
-    try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render()}
+    try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render();setTimeout(()=>persRoundAlerts(prevShots),1500)}
 });
+/* Social app pop-ups: only your own news after a round. A new longest drive, and clubs whose usual distance moved by 5 m or more. */
+function persRoundAlerts(prev){try{const now=allShots();const u=pUl();const best=a=>a.filter(s=>s.drive&&s.d!=null).reduce((m,s)=>Math.max(m,s.d),0);
+  const b0=best(prev),b1=best(now);const out=[];if(b1>b0&&b1>=100)out.push({pers:true,rd:{name:'Social'},em:'🚀',msg:`New longest drive: ${pDu(b1)} ${u}${b0?` (was ${pDu(b0)} ${u})`:''}.`,key:'pld_'+b1});
+  const s0=clubStats(prev),s1=clubStats(now);Object.entries(s1).forEach(([c,x])=>{const o=s0[c];if(x.n<3)return;if(!o||o.n<3){out.push({pers:true,rd:{name:'Social'},em:'🏌️',msg:`Your ${c} now has a distance from your shots: about ${pDu(x.typ)} ${u}.`,key:'pcl_'+c+'_'+x.typ});return}
+    if(Math.abs(x.typ-o.typ)>=5)out.push({pers:true,rd:{name:'Social'},em:'🏌️',msg:`Your ${c} is now about ${pDu(x.typ)} ${u} (was ${pDu(o.typ)} ${u}). Club suggestions use the new distance.`,key:'pcl_'+c+'_'+x.typ})});
+  if(out.length){alertQ.push(out);pumpAlerts()}}catch(e){}}
 /* ---------- Main app: the shot screen on trip rounds (shot tracking on), and the cut-down
    longest drive and nearest the pin cards (shot tracking off). The shot screen is the Social one,
    run on its own saved state for this round; your score only goes on the group card when that
