@@ -1242,7 +1242,7 @@ async function page(live, noSession) {
       let L = lsGet('pers-live', null); const ch = L && L.ch;
       for (let i = 0; i < 18; i++) { L = lsGet('pers-live', null); L.n = i + 1; lsSet('pers-live', L); ACT.pScore({ dataset: { v: '1' } }); }
       const beforeFinish = Object.keys(S.social || {}).length;
-      UI.pView = 'play'; const html = VIEWS.personal(); const okView = /Finish and save the round/.test(html) && /Distances/.test(html);
+      UI.pView = 'play'; const html = VIEWS.personal(); const okView = /Finish and save the round/.test(html) && /data-act="pLiveTab" data-v="gps"/.test(html) && /data-act="pLiveTab" data-v="score"/.test(html);
       ACT.pFinish();
       const saved = Object.values(S.social || {}).find(x => x.pid === 'zp1' && x.src === 'personal');
       const okSave = Object.keys(S.social).length === beforeFinish + 1 && saved && saved.gross === 72 && saved.holes.length === 18 && saved.courseId === 'zc1' && saved.pts === persTotals({ holes: saved.holes, par: S.courses.zc1.par, si: S.courses.zc1.si, ch }).p && !lsGet('pers-live', null);
@@ -1430,6 +1430,23 @@ async function page(live, noSession) {
     trackSet(rd, false); const off = window.shotTrackOn('zz_trk') === false && /on for the longest-drive hole/.test(trackToggleRow(rd, true)); lsSet('clubhouse-track', old);
     const L = { gps: true, track: false, par: Array(18).fill(4), shots: [] }; const hidden = !/What did you just hit/.test(shotTracker(L, 1));
     return def && on && off && hidden; }), 'Shot tracking: off unless turned on for the round (toggle under the distances); the longest-drive hole still measures drives');
+  ok(await pg.evaluate(() => {
+    const keep = { me: UI.me, players: S.players, courses: S.courses, clubs: PS.clubs, pl: UI.pLive }; const sm = syncMe; syncMe = () => {};
+    try {
+      S.players = { ...S.players, zp2: { name: 'Flow Tester', ga: 18 } }; UI.me = 'zp2'; PS.clubs = { bag: { list: ['Driver', '7 iron', 'Putter'], dist: { Driver: 220, '7 iron': 140 } } };
+      S.courses = { ...S.courses, zc2: { name: 'Flow Links', par: Array(18).fill(4), si: Array.from({ length: 18 }, (_, i) => i + 1), rating: 72, slope: 113 } };
+      const fd = new FormData(); fd.set('courseId', 'zc2'); fd.set('hi', '18'); FORMS.persStart(fd); closeModal();
+      // two shots and two putts score the hole by themselves
+      let L = lsGet('pers-live'); L.shots = [{ h: 1, c: 'Driver', lat: -33.7, lon: 151.3 }, { h: 1, c: '7 iron', lat: -33.702, lon: 151.3 }]; lsSet('pers-live', L);
+      ACT.pStage({ dataset: { v: 'green' } }); ACT.pPutts({ dataset: { v: '2' } }); L = lsGet('pers-live');
+      const scored = L.holes[0] === 4 && L.putts[0] === 2 && L.stage === 'done';
+      ACT.pPen(); L = lsGet('pers-live'); const pen = L.pen[0] === 1;
+      ACT.pHole({ dataset: { v: '1' } }); L = lsGet('pers-live'); const next = L.n === 2 && !L.stage;
+      UI.pView = 'play'; const tabs = ['gps', 'shots', 'score', 'card'].every(k => { UI.pLive = k; return VIEWS.personal().length > 200 });
+      UI.pLive = 'shots'; L.n = 1; lsSet('pers-live', L); const sh = VIEWS.personal(); const shotsTab = /data-shotclub="0"/.test(sh) && /Clubs used today/.test(sh);
+      const r = { scored, pen, next, tabs, shotsTab }; return Object.values(r).every(Boolean) || JSON.stringify(r);
+    } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses }); PS.clubs = keep.clubs; UI.me = keep.me; UI.pLive = keep.pl; try { localStorage.removeItem('pers-live') } catch (e) {} }
+  }) === true, 'Personal app live round: GPS / Shots / Score / Card tabs; on the green, putts score the hole; penalties count');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
