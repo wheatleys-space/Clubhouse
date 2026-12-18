@@ -145,8 +145,46 @@ Deno.serve(async (req) => {
   }
 
   // Everything below needs a signed-in, approved person.
+  // ------------------------------------------- Social: tee time reminders, the evening before
+  // Called every hour by the database (pg_cron). Only does anything between 6pm and 7pm Sydney time,
+  // and each reminder is sent once. Planned rounds live in each golfer's private p_<uid>_plans.
+  if (body.kind === "tees") {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false })
+      .formatToParts(new Date()).map((x) => [x.type, x.value]));
+    if (Number(parts.hour) !== 18 && !body.force) return reply(200, { sent: 0, notNow: true });
+    const today = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00Z`);
+    const tmr = new Date(today.getTime() + 864e5).toISOString().slice(0, 10);
+    const { data: rows } = await admin.from("docs").select("collection,id,data").like("collection", "p\\_%\\_plans").eq("data->>date", tmr);
+    let sent = 0;
+    for (const r of rows || []) {
+      const m = /^p_([0-9a-f-]{36})_plans$/i.exec(r.collection);
+      const x = r.data || {};
+      if (!m || !x.place) continue;
+      if (!(await claim(admin, `tee:${m[1]}:${r.id}:${tmr}`))) continue;
+      const sim = x.kind === "sim";
+      const text = `${sim ? "🎮" : "⛳"} Golf tomorrow${x.tee ? " at " + String(x.tee).slice(0, 5) : ""}: ${String(x.place).slice(0, 80)}.` +
+        (sim ? "" : " Download the course map tonight on Start a round, so GPS works with no signal.");
+      sent += await sendTo(admin, [m[1]], { title: "Social", body: text, url: APP + "personal/", tag: "tee-" + r.id });
+    }
+    return reply(200, { sent });
+  }
+
   const uid = await signedIn(admin, req);
   if (!uid) return reply(401, { code: "unauthenticated" });
+
+  // ------------------------------------------- Social: your own news, to your own phones
+  // Personal bests, handicap moves, new club distances, an unfinished round. Each key is sent once.
+  if (body.kind === "personal") {
+    const events = (Array.isArray(body.events) ? body.events : []).slice(0, 10);
+    let sent = 0;
+    for (const e of events) {
+      const key = String(e.key || "").slice(0, 150), text = String(e.text || "").slice(0, 300);
+      if (!key || !text) continue;
+      if (!(await claim(admin, `p:${uid}:${key}`))) continue;
+      sent += await sendTo(admin, [uid], { title: "Social", body: text, url: APP + "personal/", tag: "p-" + key });
+    }
+    return reply(200, { sent });
+  }
 
   // ---------------------------------------- score alerts from an open phone
   if (body.kind === "alerts") {
