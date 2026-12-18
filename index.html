@@ -6361,8 +6361,8 @@ function calRow(x){const when=x.tee?`${planTime(x.tee)}${x._p?`<div class="tiny 
 function calList(items){let h='',last='';items.forEach(x=>{if(x.date!==last){h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 2px">${esc(fmtDate(x.date))}${x.date.slice(0,4)!==todayStr().slice(0,4)?' '+x.date.slice(0,4):''}</div>`;last=x.date}h+=calRow(x)});return h}
 function persCalCard(full){const up=persCalItems(false);const show=full?up:up.slice(0,4);
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📅 My golf calendar</h3>${!full&&up.length>4?`<a href="#" class="tiny" data-act="subView" data-k="pView" data-v="cal">See all ${up.length}</a>`:''}</div>
-  ${show.length?calList(show):'<p class="small muted" style="margin:8px 0 0">Nothing planned yet.</p>'}
-  <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button><button class="btn sec" style="flex:1" data-act="calSync">📲 iPhone Calendar</button></div></div>`}
+  <div class="row" style="gap:8px;margin:10px 0 4px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button><button class="btn sec" style="flex:1" data-act="calSync">📲 iPhone Calendar</button></div>
+  ${show.length?calList(show):'<p class="small muted" style="margin:8px 0 0">Nothing planned yet.</p>'}</div>`}
 function persCalView(){const past=persCalItems(true).reverse().slice(0,20);
   return `<button class="btn ghost" data-act="subView" data-k="pView" data-v="home" style="padding-left:0;margin-bottom:6px">‹ Home</button>${persCalCard(true)}
   ${past.length?`<div class="card"><h3 style="margin:0 0 4px">🕘 Recently</h3>${calList(past)}</div>`:''}`}
