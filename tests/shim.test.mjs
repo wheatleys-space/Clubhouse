@@ -1453,7 +1453,7 @@ async function page(live, noSession) {
     const rec = { par: Array(18).fill(4), shots: [{ h: 1, c: '9 iron', lat: -33.7, lon: 151.3 }, { h: 1, c: 'Chip', lat: -33.701, lon: 151.3 }, { h: 1, c: 'Putter', lat: -33.7012, lon: 151.3 }] };
     const sl = shotList(rec); const st = (() => { const was = PS.shots; PS.shots = { x: { ...rec } }; try { return clubStats() } finally { PS.shots = was } })();
     PS.clubs = keep.clubs;
-    const r = { chipCounted: sl.length === 3, chipNotDrive: !sl[1].drive, notInStats: !st.Chip && !!st['9 iron'], labels: shotLbl('Bunker') === '🏖️ Greenside bunker' && isShort('Pitch') && !isShort('PW') };
+    const r = { chipCounted: sl.length === 3, chipNotDrive: !sl[1].drive, notInStats: !st.Chip && !!st['9 iron'], labels: shotLbl('Bunker') === '🏖️ Greenside bunker' && isShort('Pitch') && isShort('Trouble') && !isShort('PW') };
     return Object.values(r).every(Boolean) || JSON.stringify(r);
   }) === true, 'Short game: chips, pitches and greenside bunker shots count as shots but stay out of club distances');
   // Social golf gives both reasons
