@@ -740,7 +740,7 @@ function schedule(){
     render();
   });
 }
-document.addEventListener('focusout',()=>{if(deferred)setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){deferred=false;render()}},0)});
+document.addEventListener('focusout',()=>{if(deferred)setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){deferred=false;render()}},350)});
 
 /* ---------- roles ---------- */
 const ROLES={
@@ -5039,6 +5039,8 @@ const ACT={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;if(['alertToggle','roasterToggle','roastGroupToggle','pushKind'].includes(el.dataset.act))return;const f=ACT[el.dataset.act];if(f){if(el.tagName==='A')e.preventDefault();f(el,e)}});
 document.addEventListener('input',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1'},true);
+/* Fields marked data-keep remember what was picked or typed in UI, so a redraw (or reload) can't lose it. */
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const el=e.target;if(el&&el.dataset&&el.dataset.keep){UI[el.dataset.keep]=el.value;try{saveUI()}catch(x){}}},true));
 document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1';
   if(e.target.id==='tripsel'){UI.tripId=e.target.value;UI.roundId=null;UI.boardRound='all';saveUI();render()}
   if(e.target.dataset.actChange==='saleGolfer')saleOwnerNote();
@@ -5973,7 +5975,7 @@ async function updCheck(){
     if(!v||v===APP_VERSION)return;
     let tried='';try{tried=sessionStorage.getItem('updTried')||''}catch(e){}
     if(tried===v)return; // already reloaded once for this version; don't loop
-    const busy=document.querySelector('#modal.open')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
+    const busy=document.querySelector('#modal.open')||document.querySelector('#view [data-dirty]')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
     if(busy){UPD_AT=0;return} // try again next time, not while someone is typing
     try{sessionStorage.setItem('updTried',v)}catch(e){}
     location.reload();
@@ -6645,13 +6647,13 @@ function mapsCard(){const M=window.gpsMaps;if(!M)return '';const saved=M.list().
     <div class="row" style="gap:4px;flex-shrink:0">${busy===m.id?'<span class="tiny muted">Updating…</span>':`<button class="chip" data-act="mapGet" data-id="${esc(m.id)}">Update</button><button class="chip" data-act="mapDel" data-id="${esc(m.id)}">Remove</button>`}</div></div>`).join('');
   const fav=new Set(persFavCourses().map(([id])=>id));
   const cs=Object.entries(S.courses||{}).filter(([id,c])=>c&&c.name&&!have.has(id)).sort((a,b)=>(fav.has(b[0])-fav.has(a[0]))||String(a[1].name).localeCompare(String(b[1].name)));
-  const add=cs.length?`<form data-form="mapGet" style="margin-top:10px"><label class="f"><span>Download a course</span><select name="id">${cs.map(([id,c])=>`<option value="${esc(id)}">${fav.has(id)?'⭐ ':''}${esc(c.name)}</option>`).join('')}</select></label>
-    <label class="f"><span>Suburb or town (helps find it)</span><input type="text" name="near" placeholder="e.g. Collaroy"></label>
+  const add=cs.length?`<form data-form="mapGet" style="margin-top:10px"><label class="f"><span>Download a course</span><select name="id" data-keep="mapSel">${cs.map(([id,c])=>`<option value="${esc(id)}"${UI.mapSel===id?' selected':''}>${fav.has(id)?'⭐ ':''}${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Suburb or town (helps find it)</span><input type="text" name="near" data-keep="mapNear" value="${esc(UI.mapNear||'')}" placeholder="e.g. Collaroy"></label>
     <button class="btn block"${busy==='new'?' disabled':''}>${busy==='new'?'📥 Downloading…':'📥 Download map'}</button></form>`:'';
   return `<div class="card"><h3 style="margin:0 0 4px">🗺️ Course maps</h3><p class="tiny muted" style="margin:0 0 8px">Download a course's map before you go, so GPS distances work even with no signal. Maps stay on this phone until you remove them.</p>
     ${saved.length?`<div class="list">${rows}</div>`:'<p class="small muted" style="margin:0">No maps downloaded yet.</p>'}${add}${UI.mapErr?`<p class="tiny" style="color:var(--red);margin:8px 0 0">${esc(UI.mapErr)}</p>`:''}</div>`}
 async function mapDownload(id,near,busy){const c=S.courses[id];if(!c||!window.gpsMaps)return;UI.mapBusy=busy;UI.mapErr='';render();
-  try{const r=await window.gpsMaps.download(id,c.name,near||'');toast(`Map saved: ${r.holes} of 18 holes, ${r.greens} greens`+(r.holes<18?'. Holes not on the map won\'t show distances.':''),7000)}
+  try{const r=await window.gpsMaps.download(id,c.name,near||'');UI.mapSel=null;UI.mapNear='';toast(`Map saved: ${r.holes} of 18 holes, ${r.greens} greens`+(r.holes<18?'. Holes not on the map won\'t show distances.':''),7000)}
   catch(e){UI.mapErr=(e&&e.msg)||'Couldn\'t download the map just now. Check your signal and try again.'}
   UI.mapBusy=null;render()}
 function persPlay(){const L=lsGet('pers-live',null);
