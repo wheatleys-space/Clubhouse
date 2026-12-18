@@ -472,6 +472,23 @@ async function page(live, noSession) {
     return before === after && /Scoring opens on [^<]*, the day of the round/.test(h) && !/data-act="gross"/.test(h); }), "scores, putts, fairways, pick-ups and comp distances can't be entered before the day of the round");
   ok(await pg.evaluate(() => !scoreClosed({ date: todayStr() }) && !scoreClosed({ date: addDays(todayStr(), -1) }) && scoreClosed({ date: addDays(todayStr(), 1) }) && !scoreClosed({})), 'they open on the day (and stay open after); rounds with no date are open');
 
+  ok(await pg.evaluate(() => { const t = curTrip(); const rd = roundOf(t, 'rc'); const me0 = UI.me, r0 = UI.roundId, h0 = UI.hole; UI.me = 'pa'; UI.roundId = 'rc'; UI.hole = 2;
+    const id = cid('tc', 'rc', 'pa'); const keep = S.scores[id]; const c = ensureCard(t, 'rc', 'pa'); const g = [...c.gross]; g[1] = null; S.scores[id] = { ...c, gross: g };
+    const L = tripLive(t, rd); liveSet(X => { X.holes[1] = 5; X.putts[1] = 2; }); tripSync(); const okEmpty = S.scores[id].gross[1] === 5 && S.scores[id].putts[1] === 2;
+    const g2 = [...S.scores[id].gross]; g2[1] = 6; S.scores[id] = { ...S.scores[id], gross: g2 }; tripSync(); const kept = S.scores[id].gross[1] === 6;
+    const warn = /Your shots say <b>5<\/b>, but your card says <b>6<\/b>/.test(tripConflict(t, rd, lsGet(LIVE_K))); ACT.tripUseMine(); const used = S.scores[id].gross[1] === 5;
+    try { localStorage.removeItem(LIVE_K) } catch (e) {} LIVE_K = 'pers-live'; if (keep) S.scores[id] = keep; else delete S.scores[id]; UI.me = me0; UI.roundId = r0; UI.hole = h0;
+    return okEmpty && kept && warn && used; }), 'trip shot tracking: your score fills an empty hole on your card, never overwrites your scorer, and asks which is right');
+
+  ok(await pg.evaluate(() => { const t = curTrip(); const rd = roundOf(t, 'rc'); const me0 = UI.me, r0 = UI.roundId, h0 = UI.hole, m0 = UI.holeMode, v0 = UI.scoreView; UI.me = 'pa'; UI.roundId = 'rc'; UI.scoreView = 'hole';
+    const nh = compHole(t, rd, 'ntp'), lh = compHole(t, rd, 'ld'); let ok1 = true, ok2 = true, ok3 = true;
+    if (feat(t, 'ntp') && nh != null) { UI.hole = nh + 1; ok1 = /Nearest the pin hole/.test(tripCompCards(t, rd)) && /data-form="tripNtp"/.test(tripCompCards(t, rd)); }
+    if (feat(t, 'ld') && lh != null) { UI.hole = lh + 1; ok2 = /Longest drive hole/.test(tripCompCards(t, rd)) && /Missed the fairway/.test(tripCompCards(t, rd)); }
+    UI.holeMode = 'gps'; trackSet(rd, false); let h = scoreInner(t); ok3 = !/Track your shots this round/.test(document.getElementById('sheet').innerHTML);
+    trackSet(rd, true); try { scoreInner(t); } catch (e) { ok3 = false; } trackSet(rd, false);
+    try { localStorage.removeItem(tripLiveKey(t, rd)) } catch (e) {} LIVE_K = 'pers-live'; UI.me = me0; UI.roundId = r0; UI.hole = h0; UI.holeMode = m0; UI.scoreView = v0;
+    return ok1 && ok2 && ok3; }), 'trip GPS: nearest the pin and longest drive cards show on their holes, tracking starts off with no pop-up, and the shot screen draws');
+
   // Suggestion box on the 19th Hole
   await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'chat'; UI.room = 'club'; render(); });
   await pg.evaluate(() => ACT.room({ dataset: { v: 'ideas' } }));

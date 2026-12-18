@@ -427,7 +427,7 @@
       (G.target && G.target.n === n ? '<button data-act="gpsClear" aria-label="Clear target" style="background:#6b726c;color:#fff;font-size:18px">✕</button>' : '') + '</div>' +
       '<div class="gpstag">' + esc(bigLbl) + '</div></div></div>' +
       (POS.preview ? '<div class="banner" style="margin:0 0 8px">👀 Preview of ' + esc(G.preview.label) + ' from the ' + ordinal(n) + ' tee. <a href="#" data-act="gpsPreviewOff">Back to live</a></div>' : '') +
-      (POS.preview || !(ldHere || typeof window.shotTrackOn !== 'function' || window.shotTrackOn(rd.id)) ? '' : shotButtons(n, ldHere)) +
+      (POS.preview || !ldHere || (typeof window.shotTrackOn === 'function' && window.shotTrackOn(rd.id)) ? '' : shotButtons(n, ldHere)) +
       '<p class="tiny muted" style="margin:0 4px 10px">Metres. Tap the hole to set a target.' + (info.source === 'saved' ? ' Distance is to the green\'s middle, saved by the group.' : ' Map from OpenStreetMap.') + '</p>';
     return h + saveBtn + back;
   };
