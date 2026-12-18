@@ -6293,6 +6293,30 @@ function persShotCard(){const R=persShotRounds();
 function persShotText(){const R=persShotRounds();if(!R.length)return '';const last=R.slice(0,10);
   return 'Shot stats (last '+last.length+' rounds with stats): '+SHOT_STATS.map(([k,,l,f,u])=>{const xs=last.map(f).filter(v=>v!=null);return xs.length?`${l} ${r1(sum(xs)/xs.length)}${u} (${xs.length} rounds)`:null}).filter(Boolean).join(', ')}
 /* One social round's scorecard */
+/* Scorecard commentary: the round's highlights and lowlights, worked out from the card (no Claude cost). */
+function cardNotes(x,par,si,hc,h,hv,hp,p,pn,sd,f){if(!h||!par)return '';const good=[],bad=[];const n18=[...Array(18).keys()];
+  const sc=n18.map(i=>num(h[i])),pts=n18.map(i=>hp(i));const played=n18.filter(i=>sc[i]!=null);if(played.length<9)return '';
+  const name=i=>`the ${ordinalN(i+1)}`,list=a=>a.length<=2?a.join(' and '):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  const by=d=>played.filter(i=>sc[i]>0&&sc[i]-par[i]===d);
+  const eag=played.filter(i=>sc[i]>0&&sc[i]-par[i]<=-2),bir=by(-1);
+  const ace=played.filter(i=>sc[i]===1);if(ace.length)good.push(`🕳️ Hole in one on ${list(ace.map(name))}!`);
+  else if(eag.length)good.push(`🦅 Eagle on ${list(eag.map(name))}.`);
+  if(bir.length)good.push(`🐦 ${bir.length===1?'Birdie':bir.length+' birdies'} on ${list(bir.map(name))}.`);
+  const net=played.filter(i=>sc[i]>0&&pts[i]!=null&&pts[i]>=3&&sc[i]-par[i]>=0);if(net.length>=2)good.push(`🎯 Net birdie or better on ${net.length} more holes, using your shots.`);
+  // best stretch: most points over 3 holes in a row
+  if(hc!=null){let best=-1,at=0;for(let i=0;i<=15;i++){const v=[0,1,2].map(k=>pts[i+k]);if(v.some(z=>z==null))continue;const t=sum(v);if(t>best){best=t;at=i}}if(best>=8)good.push(`🔥 Best run: ${best} points over holes ${at+1} to ${at+3}.`)}
+  const zero=hc!=null?played.filter(i=>pts[i]===0):[];const pick=played.filter(i=>sc[i]===0);
+  if(zero.length)bad.push(`💥 No points on ${list(zero.map(name))}${pick.length?` (${pick.length} pick-up${pick.length>1?'s':''})`:''}.`);
+  if(hc==null){const dbl=played.filter(i=>sc[i]>0&&sc[i]-par[i]>=2);if(dbl.length)bad.push(dbl.length<=4?`😬 Double bogey or worse on ${list(dbl.map(name))}.`:`😬 ${dbl.length} double bogeys or worse.`)}
+  else{const one=played.filter(i=>sc[i]>0&&pts[i]===1);if(one.length>=3)bad.push(`😕 Net bogey on ${one.length} holes${one.length<=4?` (${list(one.map(name))})`:''}.`)}
+  if(p){const tp=played.filter(i=>num(p[i])>=3);if(tp.length)bad.push(`🥶 ${tp.length===1?'A three-putt':tp.length+' three-putts'} (${list(tp.map(name))}).`);const tot=sum(played.map(i=>num(p[i])||0));if(tot&&tot<=30&&played.length===18)good.push(`⛳ Hot putter: ${tot} putts.`)}
+  if(pn){const t=sum(n18.map(i=>num(pn[i])||0));if(t)bad.push(`🌊 ${t} penalty shot${t>1?'s':''}.`)}
+  if(f){const fh=n18.filter(i=>par[i]>=4&&f[i]!=null);const hit=fh.filter(i=>f[i]==='hit'||f[i]===true).length;if(fh.length>=7){const pc=Math.round(hit/fh.length*100);(pc>=60?good:pc<=35?bad:[]).push(`${pc>=60?'🎯':'🌲'} ${hit} of ${fh.length} fairways (${pc}%).`)}}
+  if(hc!=null&&played.length===18){const fr=sum(n18.slice(0,9).map(i=>pts[i]||0)),bk=sum(n18.slice(9).map(i=>pts[i]||0));if(Math.abs(fr-bk)>=5)(bk>fr?good:bad).push(bk>fr?`💪 Strong finish: ${bk} points on the back nine after ${fr} on the front.`:`📉 Faded late: ${bk} points on the back nine after ${fr} on the front.`)}
+  if(hc!=null){const by3=k=>{const ix=played.filter(i=>par[i]===k&&pts[i]!=null);return ix.length?sum(ix.map(i=>pts[i]))/ix.length:null};const a=[[3,by3(3)],[4,by3(4)],[5,by3(5)]].filter(z=>z[1]!=null);if(a.length>=2){const hi=a.reduce((m,z)=>z[1]>m[1]?z:m),lo=a.reduce((m,z)=>z[1]<m[1]?z:m);if(hi[1]-lo[1]>=0.7){good.push(`👍 Par ${hi[0]}s were your strength (${r1(hi[1])} points a hole).`);bad.push(`👎 Par ${lo[0]}s cost you (${r1(lo[1])} points a hole).`)}}}
+  if(!good.length&&!bad.length)return '';
+  const blk=(t,a,c)=>a.length?`<div style="margin-top:6px"><div class="tiny" style="font-weight:700;color:${c}">${t}</div>${a.slice(0,4).map(z=>`<div class="small" style="margin-top:2px">${esc(z)}</div>`).join('')}</div>`:'';
+  return `<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px"><b class="small">📝 The round in brief</b>${blk('HIGHLIGHTS',good,'var(--green)')}${blk('LOWLIGHTS',bad,'var(--red)')}</div>`}
 function persCardOpen(id){const x=(S.social||{})[id];if(!x)return;const par=rdPar(x),si=rdSi(x),h=arr18(x.holes);const hc=rdPtsHcp(x);const p0=arr18(x.putts);
   const hv=i=>{const s=num(h&&h[i]);return s===0&&par?xScore(par,si,hc,i):s};const hp=i=>{const s=num(h&&h[i]);if(s==null||!par)return null;return s===0?0:holePts(s,par[i],si&&hc!=null?strokesOn(hc,si[i]):0)};
   const ptsTot=h&&par&&hc!=null?sum(par.map((_,i)=>hp(i)||0)):null;const p=puttsOf(x),f=arr18(x.fir),sd=arr18(x.sand),pn=arr18(x.pen);const o=shotStats({...x,id});
@@ -6304,11 +6328,11 @@ function persCardOpen(id){const x=(S.social||{})[id];if(!x)return;const par=rdPa
     const st=d<=-2?'background:#1f4e8c;color:#fff;border-radius:50%':d===-1?'border:2px solid #2f8f5b;border-radius:50%':d===1?'border:1.5px solid #b08a1a':d>=2?'background:#c2412d;color:#fff':'';return `<span style="display:inline-block;min-width:21px;line-height:20px;padding:1px 0;${st}">${s}</span>`};
   const fw=v=>v==='hit'||v===true?'✓':v==='l'?'←':v==='r'?'→':v==='s'?'↓':'';
   const nine=(a)=>{const idx=[...Array(9)].map((_,k)=>a+k);const tot=f=>{const xs=idx.map(f).filter(v=>v!=null);return xs.length?sum(xs):''};
-    const rows=[['Hole',i=>i+1,()=>a?'In':'Out'],par&&['Par',i=>par[i],()=>tot(i=>par[i])],si&&['Index',i=>si[i],()=>''],['Score',cell,()=>`<b>${tot(i=>hv(i))}</b>`],par&&hc!=null&&['Points',i=>{const v=hp(i);return v==null?'':v},()=>`<b>${tot(i=>hp(i))}</b>`],
+    const rows=[['Hole',i=>i+1,()=>a?'In':'Out'],par&&['Par',i=>par[i],()=>tot(i=>par[i])],si&&['Index',i=>si[i],()=>''],si&&hc!=null&&['Shots',i=>{const k=strokesOn(hc,si[i]);return k>0?'●'.repeat(Math.min(k,3)):k<0?'+'+(-k):''},()=>`<span class="tiny">${hc}</span>`],['Score',cell,()=>`<b>${tot(i=>hv(i))}</b>`],par&&hc!=null&&['Points',i=>{const v=hp(i);return v==null?'':v},()=>`<b>${tot(i=>hp(i))}</b>`],
       p&&['Putts',i=>p[i]==null?'':p0&&p0[i]==null?`<span class="muted">${p[i]}</span>`:p[i],()=>tot(i=>num(p[i]))],f&&['Fairway',i=>par&&par[i]>=4?fw(f[i]):'',()=>''],par&&['GIR',i=>{const g=holeGir(x,par,i);return g==null?'':g?'✓':'✗'},()=>''],
       sd&&['Bunker',i=>num(sd[i])?sd[i]:'',()=>tot(i=>num(sd[i]))||''],pn&&['Penalty',i=>num(pn[i])?pn[i]:'',()=>tot(i=>num(pn[i]))||'']].filter(Boolean);
     return `<table style="width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:10px;font-size:14px;text-align:center">${rows.map(([l,fn,t],r)=>`<tr style="${r===0?'background:var(--green);color:#fff;font-weight:700':r%2?'background:var(--bg2,#f3efe4)':''}"><td style="text-align:left;padding:3px 4px;width:76px" class="tiny">${l}</td>${idx.map(i=>`<td style="padding:3px 0">${fn(i)}</td>`).join('')}<td style="padding:3px 0;width:34px;font-weight:700">${t()}</td></tr>`).join('')}</table>`};
-  openModal(mHead(esc(x.course||'Round'))+head+nine(0)+nine(9)+`<div class="tiny muted">Score: <span style="border:2px solid #2f8f5b;border-radius:50%;padding:0 5px">3</span> birdie, <span style="background:#1f4e8c;color:#fff;border-radius:50%;padding:0 5px">2</span> eagle, <span style="border:1.5px solid #b08a1a;padding:0 5px">5</span> bogey, <span style="background:#c2412d;color:#fff;padding:0 5px">6</span> double or worse. X8 = picked up, counted as 8: the lowest score that gives zero points${p?', with 2 putts (shown in grey) unless you recorded them':''}.${hc!=null?` Points are off a handicap of ${hc} (${rdPtsSrc(x)}).`:''} Fairway ✓ hit, ← missed left, → missed right, ↓ short.${p?'':' Add putts to see greens in regulation.'}</div>`+edit)}
+  openModal(mHead(esc(x.course||'Round'))+head+cardNotes(x,par,si,hc,h,hv,hp,p,pn,sd,f)+nine(0)+nine(9)+`<div class="tiny muted">Shots: ● = one shot you get on that hole, +1 = one you give back. Score: <span style="border:2px solid #2f8f5b;border-radius:50%;padding:0 5px">3</span> birdie, <span style="background:#1f4e8c;color:#fff;border-radius:50%;padding:0 5px">2</span> eagle, <span style="border:1.5px solid #b08a1a;padding:0 5px">5</span> bogey, <span style="background:#c2412d;color:#fff;padding:0 5px">6</span> double or worse. X8 = picked up, counted as 8: the lowest score that gives zero points${p?', with 2 putts (shown in grey) unless you recorded them':''}.${hc!=null?` Points are off a handicap of ${hc} (${rdPtsSrc(x)}).`:''} Fairway ✓ hit, ← missed left, → missed right, ↓ short.${p?'':' Add putts to see greens in regulation.'}</div>`+edit)}
 /* ---------- Social rounds: re-uploading updates the round you already have ----------
    Same golfer, same date, same course (by course id, or by name) = the same round. */
 const SOC_HOLE_KEYS=['putts','fir','gir','sand','pen'];
