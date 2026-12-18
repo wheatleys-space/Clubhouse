@@ -159,9 +159,11 @@
       return 'ok';
     },
     error: function () { return G.sim && G.sim.err; },
-    on: function (name, near, n) {
+    on: function (name, near, n, id) {
       if (window.gpsStop) window.gpsStop();
       G.sim = { finding: true, pending: { n: n || 1, where: 'tee' } }; G.mark = null; G.target = null; G.data = null; G.pos = null;
+      var dlm = id && window.gpsMaps.get(id);
+      if (dlm) { G.sim.finding = false; G.data = dlm.data; simSet(dlm.data.center); simPlace(n || 1, 'tee'); return; }
       var bare = String(name || '').replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
       var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf'].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
       var search = function (i) {
@@ -191,6 +193,8 @@
   function loadIfNeeded() {
     if (!G.pos || G.loading) return;
     if (G.data && dist(G.data.center, G.pos) < 2000) return;
+    var dl = savedNear(G.pos);
+    if (dl) { G.data = dl; if (G.sim && G.sim.pending) setTimeout(function () { if (G.sim && G.sim.pending) simPlace(G.sim.pending.n, G.sim.pending.where); }, 0); return; }
     var key = cacheKey(G.pos);
     try {
       var c = JSON.parse(localStorage.getItem(key) || 'null');
@@ -229,6 +233,60 @@
     });
     return d;
   }
+
+
+  /* ---------------- downloaded course maps ----------------
+     Saved on the phone per course, kept until removed, and used before any download on the day. */
+  var MAPS_KEY = 'ch-osmc:';
+  function mapsAll() {
+    var out = [];
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(MAPS_KEY) === 0) { var v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.data) out.push(v); } } } catch (e) {}
+    return out;
+  }
+  function savedNear(p) {
+    var best = null, bd = 2500;
+    mapsAll().forEach(function (m) { var d = dist(m.data.center, p); if (d < bd) { bd = d; best = m.data; } });
+    return best;
+  }
+  function findCourse(name, near) {
+    var bare = String(name || '').replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
+    var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf' + (near ? ' ' + near : '')].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
+    var search = function (i) {
+      if (i >= tries.length) return Promise.resolve(null);
+      var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
+      return fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
+        var golf = (res || []).filter(function (r) { return r.type === 'golf_course' || /golf/i.test((r.name || '') + ' ' + (r.display_name || '')); });
+        var pick = golf.filter(function (r) { return near && (r.display_name || '').toLowerCase().indexOf(near.toLowerCase()) >= 0; })[0] || golf[0];
+        return pick || search(i + 1);
+      });
+    };
+    return search(0);
+  }
+  window.gpsMaps = {
+    get: function (id) { try { return JSON.parse(localStorage.getItem(MAPS_KEY + id) || 'null'); } catch (e) { return null; } },
+    list: mapsAll,
+    remove: function (id) { try { localStorage.removeItem(MAPS_KEY + id); } catch (e) {} },
+    download: function (id, name, near) {
+      return findCourse(name, near).then(function (pick) {
+        if (!pick) throw { msg: 'Couldn\'t find ' + name + ' on the online golf map.' };
+        var c = { lat: +pick.lat, lon: +pick.lon };
+        return fetchMap(c).then(function (j) {
+          var d = parse(j, c);
+          var mine = d.holes.filter(function (h) { return dist(c, h.pts[0]) < 1500 || dist(c, h.pts[h.pts.length - 1]) < 1500; });
+          // Centre the saved map on this course's own holes, so it's found from anywhere on it.
+          if (mine.length) { var la = 0, lo = 0; mine.forEach(function (h) { la += h.pts[0].lat; lo += h.pts[0].lon; }); d.center = { lat: la / mine.length, lon: lo / mine.length }; }
+          var refs = {}; mine.forEach(function (h) { refs[h.n] = 1; });
+          var greens = d.greens.filter(function (g) { return dist(c, centroid(g)) < 1500; }).length;
+          var rec = { id: id, name: name, label: String(pick.name || pick.display_name || name).split(',')[0], at: Date.now(), holes: Object.keys(refs).length, greens: greens, data: d };
+          if (!rec.holes && !greens) throw { msg: 'The map around ' + rec.label + ' has no holes or greens yet, so there\'s nothing to download.' };
+          try { localStorage.setItem(MAPS_KEY + id, JSON.stringify(rec)); }
+          catch (e) { throw { msg: 'Your phone is out of room for maps. Remove one you don\'t need and try again.' }; }
+          if (G.data && dist(G.data.center, d.center) < 2500) G.data = d;
+          return rec;
+        });
+      });
+    }
+  };
 
   /* ---------------- the hole you're on ---------------- */
   window.gpsHole = holeInfo;

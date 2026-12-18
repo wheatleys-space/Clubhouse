@@ -6628,7 +6628,7 @@ function persFavCourses(){const ok=new Set(persCourses().map(([id])=>id)),n={};
   return Object.entries(n).sort((a,b)=>b[1]-a[1]||String(S.courses[a[0]].name).localeCompare(String(S.courses[b[0]].name))).slice(0,3)}
 
 /* Test round in the Social app: buttons to put the pretend GPS position anywhere on the hole. */
-function simCard(L,n){const G=window.gpsSim;if(!G)return '';if(!G.active())G.on(L.course,'',n);const st=G.status();
+function simCard(L,n){const G=window.gpsSim;if(!G)return '';if(!G.active())G.on(L.course,'',n,L.courseId);const st=G.status();
   const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd'),u=yd?'yd':'m';
   const b=(v,l)=>`<button type="button" class="chip" data-act="pSim" data-v="${v}">${l}</button>`;
   const body=st==='err'?`<div class="tiny" style="color:var(--red)">${esc(G.error()||'')}</div><button type="button" class="chip" style="margin-top:6px" data-act="pSim" data-v="retry">Try again</button>`
@@ -6636,6 +6636,24 @@ function simCard(L,n){const G=window.gpsSim;if(!G)return '';if(!G.active())G.on(
     :st==='nohole'?`<div class="tiny muted">The ${ordinalN(n)} isn't on the map, so there's nowhere to put you. Try another hole, or just score this one.</div>`
     :`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${b('tee','Tee')}${[250,200,150,100,50].map(d=>b(d,d+' '+u)).join('')}${b('green','Green')}${b('fwd','Walk on ›')}</div>`;
   return `<div class="card" style="border:2px dashed #7b4fd6;padding:10px 12px"><div class="small"><b>🧪 Put me at</b> <span class="tiny muted">(distance to the green centre)</span></div>${body}</div>`}
+
+/* Course maps saved on the phone, so GPS distances work with no signal. */
+function mapsCard(){const M=window.gpsMaps;if(!M)return '';const saved=M.list().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const have=new Set(saved.map(m=>m.id));const busy=UI.mapBusy;
+  const ago=ts=>{const d=Math.floor((Date.now()-ts)/864e5);return d<1?'today':d===1?'yesterday':d+' days ago'};
+  const rows=saved.map(m=>`<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div><div class="tiny muted">${m.holes} of 18 holes · ${m.greens} greens on the map · saved ${ago(m.at)}${m.label&&m.label!==m.name?' · found as '+esc(m.label):''}</div></div>
+    <div class="row" style="gap:4px;flex-shrink:0">${busy===m.id?'<span class="tiny muted">Updating…</span>':`<button class="chip" data-act="mapGet" data-id="${esc(m.id)}">Update</button><button class="chip" data-act="mapDel" data-id="${esc(m.id)}">Remove</button>`}</div></div>`).join('');
+  const fav=new Set(persFavCourses().map(([id])=>id));
+  const cs=Object.entries(S.courses||{}).filter(([id,c])=>c&&c.name&&!have.has(id)).sort((a,b)=>(fav.has(b[0])-fav.has(a[0]))||String(a[1].name).localeCompare(String(b[1].name)));
+  const add=cs.length?`<form data-form="mapGet" style="margin-top:10px"><label class="f"><span>Download a course</span><select name="id">${cs.map(([id,c])=>`<option value="${esc(id)}">${fav.has(id)?'⭐ ':''}${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Suburb or town (helps find it)</span><input type="text" name="near" placeholder="e.g. Collaroy"></label>
+    <button class="btn block"${busy==='new'?' disabled':''}>${busy==='new'?'📥 Downloading…':'📥 Download map'}</button></form>`:'';
+  return `<div class="card"><h3 style="margin:0 0 4px">🗺️ Course maps</h3><p class="tiny muted" style="margin:0 0 8px">Download a course's map before you go, so GPS distances work even with no signal. Maps stay on this phone until you remove them.</p>
+    ${saved.length?`<div class="list">${rows}</div>`:'<p class="small muted" style="margin:0">No maps downloaded yet.</p>'}${add}${UI.mapErr?`<p class="tiny" style="color:var(--red);margin:8px 0 0">${esc(UI.mapErr)}</p>`:''}</div>`}
+async function mapDownload(id,near,busy){const c=S.courses[id];if(!c||!window.gpsMaps)return;UI.mapBusy=busy;UI.mapErr='';render();
+  try{const r=await window.gpsMaps.download(id,c.name,near||'');toast(`Map saved: ${r.holes} of 18 holes, ${r.greens} greens`+(r.holes<18?'. Holes not on the map won\'t show distances.':''),7000)}
+  catch(e){UI.mapErr=(e&&e.msg)||'Couldn\'t download the map just now. Check your signal and try again.'}
+  UI.mapBusy=null;render()}
 function persPlay(){const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
@@ -6644,7 +6662,7 @@ function persPlay(){const L=lsGet('pers-live',null);
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
     <label class="row" style="gap:8px;align-items:flex-start;margin:4px 0 12px;padding:10px;border:2px dashed #7b4fd6;border-radius:12px;cursor:pointer"><input type="checkbox" name="test" value="1" style="margin-top:3px;width:20px;height:20px"><span class="small"><b>🧪 Test round</b><br><span class="tiny muted">Try a round away from the course. You move a pretend GPS position around each hole by hand, and nothing is saved.</span></span></label>
     <button class="btn block">⛳ Tee off</button></form>`:'<p class="small muted">No courses with a full scorecard yet.</p>'}
-    <p class="tiny muted" style="margin:10px 0 0">Course not listed? <a href="#" data-act="persAddSoc">Add the round afterwards</a> instead, where you can add a new course.</p></div>`}
+    <p class="tiny muted" style="margin:10px 0 0">Course not listed? <a href="#" data-act="persAddSoc">Add the round afterwards</a> instead, where you can add a new course.</p></div>${mapsCard()}`}
   const n=Math.min(18,Math.max(1,L.n||1)),i=n-1,par=L.par[i],st=strokesOn(L.ch,L.si[i]),g=L.holes[i],T=persTotals(L);
   const pts=g!=null?holePts(g,par,st):null;
   const done=L.holes.every(x=>x!=null);
@@ -6805,8 +6823,10 @@ Object.assign(ACT,{
   pPutt:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.putts=L.putts||Array(18).fill(null);const p=+el.dataset.v;L.putts[i]=L.putts[i]===p?null:p;lsSet('pers-live',L);render()},
   pGps:()=>{const L=lsGet('pers-live',null);if(!L)return;L.gps=L.gps===false;lsSet('pers-live',L);if(!L.gps&&window.gpsStop)window.gpsStop();render()},
   pQuit:(el)=>{if(!el.dataset.confirmed)return confirmModal('Abandon this round? Nothing will be saved.','pQuit','');closeModal();try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();render()},
+  mapGet:(el)=>mapDownload(el.dataset.id,'',el.dataset.id),
+  mapDel:(el)=>{const id=el.dataset.id||el.dataset.v;if(!el.dataset.confirmed)return confirmModal('Remove this course map from your phone? You can download it again any time.','mapDel',id);closeModal();window.gpsMaps&&window.gpsMaps.remove(id);toast('Map removed');render()},
   pSim:(el)=>{const L=lsGet('pers-live',null);if(!L||!L.test||!window.gpsSim)return;const v=el.dataset.v;
-    if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1);return render()}
+    if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1,L.courseId);return render()}
     const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd');const w=/^\d+$/.test(v)?String(Math.round(yd?+v*0.9144:+v)):v;
     if(!window.gpsSim.move(L.n||1,w))toast('Still loading the map…');render()},
   pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);
@@ -6816,10 +6836,11 @@ Object.assign(ACT,{
     try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render()}
 });
 Object.assign(FORMS,{
+  mapGet:(fd)=>mapDownload(fd.get('id'),String(fd.get('near')||'').trim(),'new'),
   persStart:(fd)=>{const c=S.courses[fd.get('courseId')];const hi=num(fd.get('hi'));if(!c)return toast('Pick a course');if(!(Array.isArray(c.par)&&c.par.length===18&&Array.isArray(c.si)&&c.si.length===18))return toast(c.name+' needs its par and index for all 18 holes first');if(hi==null)return toast('Add your handicap index');
     const rd={par:c.par.map(Number),si:c.si.map(Number),rating:num(c.rating)??sum(c.par),slope:num(c.slope)||113};
     lsSet('pers-live',{courseId:fd.get('courseId'),course:c.name,tee:String(fd.get('tee')||'').trim(),date:fd.get('date')||todayStr(),hi,ch:courseHcp(hi,rd),...rd,holes:Array(18).fill(null),putts:Array(18).fill(null),n:1,gps:true,track:false,...(fd.get('test')?{test:true}:{}),ts:Date.now()});
-    if(window.gpsSim){window.gpsSim.off();if(fd.get('test'))window.gpsSim.on(c.name,'',1)}window.scrollTo(0,0);render();setTimeout(()=>trackAsk({id:'personal'},true),150)},
+    if(window.gpsSim){window.gpsSim.off();if(fd.get('test'))window.gpsSim.on(c.name,'',1,fd.get('courseId'))}window.scrollTo(0,0);render();setTimeout(()=>trackAsk({id:'personal'},true),150)},
   persVirt:(fd)=>{let holes=null,holePars=null;try{const h=JSON.parse(fd.get('holes')||'null');if(Array.isArray(h)&&h.length)holes=h}catch(e){}try{const h=JSON.parse(fd.get('holePars')||'null');if(Array.isArray(h)&&h.length)holePars=h}catch(e){}
     const x={kind:fd.get('kind')||'other',date:fd.get('date')||todayStr(),app:String(fd.get('app')||'').trim(),course:String(fd.get('course')||'').trim(),gross:num(fd.get('gross')),par:num(fd.get('par')),tt:num(fd.get('tt')),notes:String(fd.get('notes')||'').trim(),...(holes?{holes}:{}),...(holePars?{holePars}:{})};
     if(x.kind==='round'){delete x.tt;if(x.gross==null)return toast('Add your gross score');if(x.par==null)return toast('Add the par for the course')}
