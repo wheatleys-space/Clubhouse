@@ -164,17 +164,7 @@
       G.sim = { finding: true, pending: { n: n || 1, where: 'tee' } }; G.mark = null; G.target = null; G.data = null; G.pos = null;
       var dlm = id && window.gpsMaps.get(id);
       if (dlm) { G.sim.finding = false; G.data = dlm.data; simSet(dlm.data.center); simPlace(n || 1, 'tee'); return; }
-      var bare = String(name || '').replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
-      var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf'].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
-      var search = function (i) {
-        if (i >= tries.length) return Promise.resolve(null);
-        var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
-        return fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
-          var golf = (res || []).filter(function (r) { return r.type === 'golf_course' || /golf/i.test((r.name || '') + ' ' + (r.display_name || '')); });
-          return golf[0] || search(i + 1);
-        });
-      };
-      search(0).then(function (pick) {
+      findCourse(name, near).then(function (pick) {
         if (!G.sim) return;
         if (!pick) { G.sim.err = 'Couldn\'t find ' + name + ' on the map, so the pretend GPS can\'t place you. You can still score the test round.'; return; }
         G.sim.finding = false; simSet({ lat: +pick.lat, lon: +pick.lon });
@@ -248,14 +238,17 @@
     mapsAll().forEach(function (m) { var d = dist(m.data.center, p); if (d < bd) { bd = d; best = m.data; } });
     return best;
   }
-  function findCourse(name, near) {
+  function findCourse(raw, near) {
+    // Course names in the app often carry tees or short forms ("Long Reef GC – White"): search on the tidy name.
+    var td = tidyCourse(raw), name = td.name || String(raw || ''); near = near || td.place || '';
     var bare = String(name || '').replace(/\b(country club|golf club|golf course|golf links|golf resort)\b/ig, '').replace(/\s+/g, ' ').trim();
-    var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf' + (near ? ' ' + near : '')].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
+    var tries = [name + (near ? ' ' + near : ''), name, bare + ' golf' + (near ? ' ' + near : ''), bare + ' golf', bare + (near ? ' ' + near : '')].filter(function (x, i, a) { return x && x.trim() && a.indexOf(x) === i; });
     var search = function (i) {
       if (i >= tries.length) return Promise.resolve(null);
-      var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '8', countrycodes: 'au,nz' });
+      var q = new URLSearchParams({ q: tries[i], format: 'jsonv2', limit: '10', countrycodes: 'au,nz' });
       return fetch(NOMINATIM + '?' + q).then(function (r) { return r.json(); }).then(function (res) {
         var golf = (res || []).filter(function (r) { return r.type === 'golf_course' || /golf/i.test((r.name || '') + ' ' + (r.display_name || '')); });
+        golf.sort(function (a, b) { return (b.type === 'golf_course') - (a.type === 'golf_course'); });
         var pick = golf.filter(function (r) { return near && (r.display_name || '').toLowerCase().indexOf(near.toLowerCase()) >= 0; })[0] || golf[0];
         return pick || search(i + 1);
       });
@@ -268,7 +261,7 @@
     remove: function (id) { try { localStorage.removeItem(MAPS_KEY + id); } catch (e) {} },
     download: function (id, name, near) {
       return findCourse(name, near).then(function (pick) {
-        if (!pick) throw { msg: 'Couldn\'t find ' + name + ' on the online golf map.' };
+        if (!pick) throw { msg: 'Couldn\'t find ' + (tidyCourse(name).name || name) + ' on the online golf map. Check the suburb or town and try again.' };
         var c = { lat: +pick.lat, lon: +pick.lon };
         return fetchMap(c).then(function (j) {
           var d = parse(j, c);
