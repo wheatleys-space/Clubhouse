@@ -6686,17 +6686,18 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   if(L.test&&L.stage==='land'){const last=here[here.length-1];const cd=last&&clubDist(last.c);const from=to||0;
     const guess=cd!=null?Math.max(0,from-cd):Math.round(from/2);const step=pYd()?10*0.9144:10;
     const opts=[];for(let m=step;m<from-1&&opts.length<45;m+=step)opts.push(Math.round(m));
-    const pick=guess<=12?'green':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]||0));
+    const auto=guess<=12?'green':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]||0));
+    const pick=UI.pLandSel&&(UI.pLandSel==='green'||UI.pLandSel==='holed'||opts.map(String).includes(UI.pLandSel))?UI.pLandSel:auto;
     return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?last.c:'shot')} finish?</b></div>
-      <select id="pLandSel" style="width:100%">${`<option value="green"${pick==='green'?' selected':''}>On the green</option>`}${opts.map(m=>`<option value="${m}"${String(m)===pick?' selected':''}>${pDu(m)} ${u} from the green</option>`).join('')}<option value="holed">In the hole!</option></select>
+      <select id="pLandSel" data-keep="pLandSel" style="width:100%">${`<option value="green"${pick==='green'?' selected':''}>On the green</option>`}${opts.map(m=>`<option value="${m}"${String(m)===pick?' selected':''}>${pDu(m)} ${u} from the green</option>`).join('')}<option value="holed"${pick==='holed'?' selected':''}>In the hole!</option></select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
   // Ready for the next shot.
   const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const sug=to!=null&&to>12?clubFor(to):null;
-  const def=sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0]);
+  const def=UI.pClubSel&&bag.includes(UI.pClubSel)?UI.pClubSel:sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0]);
   const near=to!=null&&to<=25;
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><b class="small">🏌️ Shot ${shotNo}</b><span class="small">${to!=null?`<b>${pDu(to)} ${u}</b> to the middle`:''}</span></div>
     ${sug?`<div class="tiny muted" style="margin:4px 0 8px">🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving about ${pDu(sug.left)} ${u}`:''})</div>`:'<div style="height:8px"></div>'}
-    <select id="pClubSel" style="width:100%">${bag.map(c=>{const d=clubDist(c,st);return `<option value="${esc(c)}"${c===def?' selected':''}>${esc(c)}${d!=null?` · ${pDu(d)} ${u}`:''}</option>`}).join('')}</select>
+    <select id="pClubSel" data-keep="pClubSel" style="width:100%">${bag.map(c=>{const d=clubDist(c,st);return `<option value="${esc(c)}"${c===def?' selected':''}>${esc(c)}${d!=null?` · ${pDu(d)} ${u}`:''}</option>`}).join('')}</select>
     <button class="btn block" style="margin-top:8px" data-act="pHit">${L.test?'🏌️ Hit it':'✅ I\'ve hit it'}</button>
     <div class="row" style="gap:6px;margin-top:8px">${here.length||near?`<button class="btn sec grow" data-act="pStage" data-v="green">⛳ I'm on the green</button>`:''}<button class="btn sec grow" data-act="pPen">+1 penalty${pen?` (${pen})`:''}</button></div>
     ${L.test?'':`<div class="tiny muted" style="margin-top:6px">Tap "I've hit it" straight after the shot, before you walk off, so it's measured from here.</div>`}</div>`}
@@ -6877,8 +6878,8 @@ Object.assign(ACT,{
   persDrop:(el)=>{const D=(UI.pDrafts||[]).slice();D.splice(+el.dataset.v,1);UI.pDrafts=D.length?D:null;render()},
   persSaveAll:()=>{const D=UI.pDrafts||[];if(!D.length)return;const r=persSaveMany(D);UI.pDrafts=null;UI.pEdit=null;toast([r.added?`${r.added} saved`:'',r.merged?`${r.merged} already there, details combined`:''].filter(Boolean).join('. ')||'Saved');render()},
   persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
-  pHole:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));L.stage=null;UI.pLive=null;lsSet('pers-live',L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
-  pGo:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=+el.dataset.v;L.stage=null;UI.pLive=null;lsSet('pers-live',L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
+  pHole:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet('pers-live',L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
+  pGo:(el)=>{const L=lsGet('pers-live',null);if(!L)return;L.n=+el.dataset.v;L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet('pers-live',L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
   pScore:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;const d=+el.dataset.v;L.holes[i]=L.holes[i]==null?L.par[i]:Math.max(1,Math.min(15,L.holes[i]+d));lsSet('pers-live',L);render()},
   pPutt:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.putts=L.putts||Array(18).fill(null);const p=+el.dataset.v;L.putts[i]=L.putts[i]===p?null:p;lsSet('pers-live',L);render()},
   pGps:()=>{const L=lsGet('pers-live',null);if(!L)return;L.gps=L.gps===false;lsSet('pers-live',L);if(!L.gps&&window.gpsStop)window.gpsStop();render()},
@@ -6886,10 +6887,10 @@ Object.assign(ACT,{
   mapGet:(el)=>mapDownload(el.dataset.id,'',el.dataset.id),
   mapDel:(el)=>{const id=el.dataset.id||el.dataset.v;if(!el.dataset.confirmed)return confirmModal('Remove this course map from your phone? You can download it again any time.','mapDel',id);closeModal();window.gpsMaps&&window.gpsMaps.remove(id);toast('Map removed');render()},
   pLiveTab:(el)=>{UI.pLive=el.dataset.v;window.scrollTo(0,0);render()},
-  pHit:()=>{const sel=document.getElementById('pClubSel');const club=sel&&sel.value;const G=window.GPSS;if(!club)return toast('Pick a club');if(!G||!G.pos)return toast('Waiting for GPS');
+  pHit:()=>{const sel=document.getElementById('pClubSel');const club=sel&&sel.value;UI.pClubSel=null;UI.pLandSel=null;const G=window.GPSS;if(!club)return toast('Pick a club');if(!G||!G.pos)return toast('Waiting for GPS');
     liveSet(L=>{const n=Math.min(18,Math.max(1,L.n||1));L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:club,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});if(L.test)L.stage='land'});
     if(!lsGet('pers-live',{}).test)toast(club+' logged. Walk to your ball.');render()},
-  pLand:()=>{const v=(document.getElementById('pLandSel')||{}).value;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
+  pLand:()=>{const v=(document.getElementById('pLandSel')||{}).value;UI.pLandSel=null;UI.pClubSel=null;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
     if(v==='holed'){const here=(L.shots||[]).filter(s=>s.h===n).length;liveSet(X=>{X.holes[i]=here+((X.pen&&X.pen[i])||0);X.putts=X.putts||Array(18).fill(null);X.putts[i]=0;X.stage='done'});toast('In the hole! 🎉');return render()}
     if(window.gpsSim)window.gpsSim.move(n,v==='green'?'green':v);liveSet(X=>{X.stage=v==='green'?'green':null});render()},
   pStage:(el)=>{liveSet(L=>{L.stage=el.dataset.v||null});render()},
