@@ -1456,6 +1456,21 @@ async function page(live, noSession) {
     const r = { chipCounted: sl.length === 3, chipNotDrive: !sl[1].drive, notInStats: !st.Chip && !!st['9 iron'], labels: shotLbl('Bunker') === '🏖️ Greenside bunker' && isShort('Pitch') && isShort('Trouble') && !isShort('PW') };
     return Object.values(r).every(Boolean) || JSON.stringify(r);
   }) === true, 'Short game: chips, pitches and greenside bunker shots count as shots but stay out of club distances');
+  ok(await pg.evaluate(() => {
+    const keep = { me: UI.me, players: S.players, courses: S.courses }; const sm = syncMe; syncMe = () => {};
+    try {
+      S.players = { ...S.players, zp3: { name: 'Lie Tester', ga: 18 } }; UI.me = 'zp3';
+      S.courses = { ...S.courses, zc3: { name: 'Lie Links', par: Array(18).fill(4), si: Array.from({ length: 18 }, (_, i) => i + 1), rating: 72, slope: 113 } };
+      const fd = new FormData(); fd.set('courseId', 'zc3'); fd.set('hi', '18'); FORMS.persStart(fd); closeModal();
+      let L = lsGet('pers-live'); L.shots = [{ h: 1, c: 'Driver', lat: -33.7, lon: 151.3 }]; lsSet('pers-live', L);
+      ACT.pLie({ dataset: { v: 'fairway' } }); L = lsGet('pers-live'); const fir = L.fir[0] === 'hit' && L.shots[0].lie === 'fairway';
+      ACT.pLie({ dataset: { v: 'rough' } }); L = lsGet('pers-live'); const rough = L.fir[0] !== 'hit' && L.shots[0].lie === 'rough';
+      ACT.pLie({ dataset: { v: 'ob' } }); L = lsGet('pers-live'); const ob = L.pen[0] === 1;
+      ACT.pLie({ dataset: { v: 'ob' } }); L = lsGet('pers-live'); const undo = !L.pen[0] && !L.shots[0].lie;
+      ACT.pLie({ dataset: { v: 'gbunker' } }); L = lsGet('pers-live'); const bunker = L.lie === 'Bunker';
+      const r = { fir, rough, ob, undo, bunker }; return Object.values(r).every(Boolean) || JSON.stringify(r);
+    } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses }); UI.me = keep.me; try { localStorage.removeItem('pers-live') } catch (e) {} }
+  }) === true, 'Live round: where it finished (fairway sets fairway hit, rough, penalties added and taken back, bunker sets the next shot)');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
