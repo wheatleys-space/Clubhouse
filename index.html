@@ -6499,7 +6499,7 @@ function liveGreen(L,n){try{const c=L.courseId&&S.courses[L.courseId];const save
 /* Short-game and trouble shots: they count in the score but never in club distances. */
 const SHORT=[['Chip','🪶 Chip'],['Pitch','🎯 Pitch'],['Bunker','🏖️ Greenside bunker'],['Trouble','🌲 Trouble (punch out, fairway bunker)']];const isShort=c=>c==='Chip'||c==='Pitch'||c==='Bunker'||c==='Trouble';
 const shotLbl=c=>{const x=SHORT.find(([k])=>k===c);return x?x[1]:c};
-const LIES=[['fairway','🟩 Fairway'],['rough','🌾 Rough'],['fbunker','🏖️ Fairway bunker'],['gbunker','🏖️ Greenside bunker'],['pen','🌊 Penalty area (+1)'],['ob','🚫 Out of bounds / lost (+1)']];
+const LIES=[['fairway','🟩 Fairway'],['rough','🌾 Rough'],['fringe','🟢 Around the green'],['fbunker','🏖️ Fairway bunker'],['gbunker','🏖️ Greenside bunker'],['pen','🌊 Penalty area (+1)'],['ob','🚫 Out of bounds / lost (+1)']];
 /* Where the last shot on this hole finished: saved on the shot, with penalties and the next club to match. */
 function lieSet(X,n,lie){const i=n-1;const sh=(X.shots||[]).filter(s=>s.h===n);const last=sh[sh.length-1];if(!last)return;const was=last.lie||'';const pen=v=>v==='pen'||v==='ob';
   if(lie)last.lie=lie;else delete last.lie;X.pen=X.pen||Array(18).fill(null);X.pen[i]=Math.max(0,(X.pen[i]||0)+(pen(lie)?1:0)-(pen(was)?1:0))||null;
@@ -6700,9 +6700,9 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     const autoLie=guess<=12?'green':'fairway';const lie=UI.pLieSel||autoLie;
     const pick=UI.pLandSel&&dists.includes(UI.pLandSel)?UI.pLandSel:(auto==='green'?'near':auto);
     const fo=(v,l)=>`<option value="${v}"${pick===v?' selected':''}>${l}</option>`;
-    const noDist=['green','holed','ob'].includes(lie);
+    const noDist=['green','holed','ob','fringe','gbunker'].includes(lie);
     return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?(last.c==='Trouble'?'trouble shot':shotLbl(last.c).replace(/^\S+ /,'').toLowerCase()):last.c):'shot')} finish?</b></div>
-      <select id="pLieSel" data-keep="pLieSel" style="width:100%" onchange="document.getElementById('pLandSel').style.display=['green','holed','ob'].includes(this.value)?'none':''">${[['green','⛳ On the green'],['fairway','🟩 In the fairway'],['rough','🌾 In the rough'],['fbunker','🏖️ In a fairway bunker'],['gbunker','🏖️ In a greenside bunker'],['pen','🌊 In a penalty area (+1, drop)'],['ob','🚫 Out of bounds or lost (+1, replay)'],['holed','🎉 In the hole!']].map(([k,l])=>`<option value="${k}"${lie===k?' selected':''}>${l}</option>`).join('')}</select>
+      <select id="pLieSel" data-keep="pLieSel" style="width:100%" onchange="document.getElementById('pLandSel').style.display=['green','holed','ob','fringe','gbunker'].includes(this.value)?'none':''">${[['green','⛳ On the green'],['fringe','🟢 Around the green (under 30 m)'],['fairway','🟩 In the fairway'],['rough','🌾 In the rough'],['fbunker','🏖️ In a fairway bunker'],['gbunker','🏖️ In a greenside bunker (under 30 m)'],['pen','🌊 In a penalty area (+1, drop)'],['ob','🚫 Out of bounds or lost (+1, replay)'],['holed','🎉 In the hole!']].map(([k,l])=>`<option value="${k}"${lie===k?' selected':''}>${l}</option>`).join('')}</select>
       <select id="pLandSel" data-keep="pLandSel" style="width:100%;margin-top:8px;${noDist?'display:none':''}">${fo('near',`Just short, under ${pDu(Math.round(3*step))} ${u} from the green`)}${fo('over','Over the back of the green')}${fo('stay',last&&last.c==='Bunker'?'Still in the bunker (same spot)':'Didn\'t go anywhere (same spot)')}${opts.map(m=>fo(String(m),`${pDu(m)} ${u} from the green`)).join('')}</select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
   // Ready for the next shot.
@@ -6912,7 +6912,7 @@ Object.assign(ACT,{
     liveSet(X=>{lieSet(X,n,lie);X.stage=null});
     if(lie==='ob'){toast('Out of bounds: 1 penalty shot. Play again from the same spot.',5000);return render()}
     if(lie==='pen')toast('Penalty area: 1 penalty shot, then drop and play on.',5000);
-    if(window.gpsSim&&v&&v!=='stay')window.gpsSim.move(n,v==='near'?'15':v);render()},
+    if(window.gpsSim&&(lie==='fringe'||lie==='gbunker'))window.gpsSim.move(n,'15');else if(window.gpsSim&&v&&v!=='stay')window.gpsSim.move(n,v==='near'?'15':v);render()},
   pLie:(el)=>{const v=el.dataset.v;let msg='';liveSet(L=>{const n=L.n||1;const sh=(L.shots||[]).filter(s=>s.h===n);const cur=sh.length&&sh[sh.length-1].lie;const nv=cur===v?'':v;lieSet(L,n,nv);
     msg=nv==='ob'?'Out of bounds: 1 penalty shot. Replay from where you hit it.':nv==='pen'?'Penalty area: 1 penalty shot, then drop and play on.':''});if(msg)toast(msg,5000);render()},
   pStage:(el)=>{liveSet(L=>{L.stage=el.dataset.v||null});render()},
