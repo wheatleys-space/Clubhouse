@@ -1471,6 +1471,10 @@ async function page(live, noSession) {
       const r = { fir, rough, ob, undo, bunker }; return Object.values(r).every(Boolean) || JSON.stringify(r);
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses }); UI.me = keep.me; try { localStorage.removeItem('pers-live') } catch (e) {} }
   }) === true, 'Live round: where it finished (fairway sets fairway hit, rough, penalties added and taken back, bunker sets the next shot)');
+  ok(await pg.evaluate(() => {
+    const L={par:Array(18).fill(4),si:[...Array(18)].map((_,i)=>i+1),ch:18,holes:Array(18).fill(4)};L.holes[0]=0;
+    const T=persTotals(L);return T.g===4*17+7&&T.p===3*17;
+  }), 'Personal round: a pick-up scores 0 points and counts as the zero-point score in the gross');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
