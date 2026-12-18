@@ -6696,12 +6696,14 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     const guess=cd!=null?Math.max(0,from-cd):Math.round(from/2);const step=pYd()?10*0.9144:10;
     const opts=[];for(let m=3*step;m<from-1&&opts.length<45;m+=step)opts.push(Math.round(m));
     const auto=guess<=12?'green':guess<3*step||!opts.length?'near':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]));
-    const fixed=['green','near','over','stay','holed'];
-    const pick=UI.pLandSel&&(fixed.includes(UI.pLandSel)||opts.map(String).includes(UI.pLandSel))?UI.pLandSel:auto;
+    const dists=['near','over','stay',...opts.map(String)];
+    const autoLie=guess<=12?'green':'fairway';const lie=UI.pLieSel||autoLie;
+    const pick=UI.pLandSel&&dists.includes(UI.pLandSel)?UI.pLandSel:(auto==='green'?'near':auto);
     const fo=(v,l)=>`<option value="${v}"${pick===v?' selected':''}>${l}</option>`;
+    const noDist=['green','holed','ob'].includes(lie);
     return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?(last.c==='Trouble'?'trouble shot':shotLbl(last.c).replace(/^\S+ /,'').toLowerCase()):last.c):'shot')} finish?</b></div>
-      <select id="pLandSel" data-keep="pLandSel" style="width:100%">${fo('green','On the green')}${fo('near',`Just short, under ${pDu(Math.round(3*step))} ${u} from the green`)}${fo('over','Over the back of the green')}${fo('stay',last&&last.c==='Bunker'?'Still in the bunker':'Didn\'t go anywhere (same spot)')}${opts.map(m=>fo(String(m),`${pDu(m)} ${u} from the green`)).join('')}${fo('holed','In the hole!')}</select>
-      <select id="pLieSel" data-keep="pLieSel" style="width:100%;margin-top:8px">${[['fairway','🟩 In the fairway'],['rough','🌾 In the rough'],['fbunker','🏖️ In a fairway bunker'],['gbunker','🏖️ In a greenside bunker'],['pen','🌊 In a penalty area (+1, drop)'],['ob','🚫 Out of bounds or lost (+1, replay)']].map(([k,l])=>`<option value="${k}"${(UI.pLieSel||'fairway')===k?' selected':''}>${l}</option>`).join('')}</select>
+      <select id="pLieSel" data-keep="pLieSel" style="width:100%" onchange="document.getElementById('pLandSel').style.display=['green','holed','ob'].includes(this.value)?'none':''">${[['green','⛳ On the green'],['fairway','🟩 In the fairway'],['rough','🌾 In the rough'],['fbunker','🏖️ In a fairway bunker'],['gbunker','🏖️ In a greenside bunker'],['pen','🌊 In a penalty area (+1, drop)'],['ob','🚫 Out of bounds or lost (+1, replay)'],['holed','🎉 In the hole!']].map(([k,l])=>`<option value="${k}"${lie===k?' selected':''}>${l}</option>`).join('')}</select>
+      <select id="pLandSel" data-keep="pLandSel" style="width:100%;margin-top:8px;${noDist?'display:none':''}">${fo('near',`Just short, under ${pDu(Math.round(3*step))} ${u} from the green`)}${fo('over','Over the back of the green')}${fo('stay',last&&last.c==='Bunker'?'Still in the bunker (same spot)':'Didn\'t go anywhere (same spot)')}${opts.map(m=>fo(String(m),`${pDu(m)} ${u} from the green`)).join('')}</select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
   // Ready for the next shot.
   const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const sug=to!=null&&to>12?clubFor(to):null;
@@ -6904,14 +6906,13 @@ Object.assign(ACT,{
   pHit:()=>{const sel=document.getElementById('pClubSel');const club=sel&&sel.value;UI.pClubSel=null;UI.pLandSel=null;const G=window.GPSS;if(!club)return toast('Pick a club');if(!G||!G.pos)return toast('Waiting for GPS');
     liveSet(L=>{const n=Math.min(18,Math.max(1,L.n||1));L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:club,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});L.lie=null;if(club==='Bunker'){L.sand=L.sand||Array(18).fill(null);L.sand[n-1]=(L.sand[n-1]||0)+1}if(L.test)L.stage='land'});
     if(!lsGet('pers-live',{}).test)toast(shotLbl(club)+' logged. Walk to your ball.');render()},
-  pLand:()=>{let v=(document.getElementById('pLandSel')||{}).value;const lie=(document.getElementById('pLieSel')||{}).value||'';UI.pLandSel=null;UI.pClubSel=null;UI.pLieSel=null;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
-    const onGreen=['green','near','over','holed'].includes(v)&&!['gbunker','pen','ob'].includes(lie);
-    if(lie&&!onGreen){liveSet(X=>{lieSet(X,n,lie);if(lie==='ob')X.stage=null})}
+  pLand:()=>{const v=(document.getElementById('pLandSel')||{}).value;const lie=(document.getElementById('pLieSel')||{}).value||'fairway';UI.pLandSel=null;UI.pClubSel=null;UI.pLieSel=null;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
+    if(lie==='holed'){const here=(L.shots||[]).filter(s=>s.h===n).length;liveSet(X=>{X.holes[i]=here+((X.pen&&X.pen[i])||0);X.putts=X.putts||Array(18).fill(null);X.putts[i]=0;X.stage='done'});toast('In the hole! 🎉');return render()}
+    if(lie==='green'){if(window.gpsSim)window.gpsSim.move(n,'green');liveSet(X=>{X.stage='green'});return render()}
+    liveSet(X=>{lieSet(X,n,lie);X.stage=null});
     if(lie==='ob'){toast('Out of bounds: 1 penalty shot. Play again from the same spot.',5000);return render()}
     if(lie==='pen')toast('Penalty area: 1 penalty shot, then drop and play on.',5000);
-    if(!onGreen&&(v==='holed'||v==='green'))v='near';
-    if(v==='holed'){const here=(L.shots||[]).filter(s=>s.h===n).length;liveSet(X=>{X.holes[i]=here+((X.pen&&X.pen[i])||0);X.putts=X.putts||Array(18).fill(null);X.putts[i]=0;X.stage='done'});toast('In the hole! 🎉');return render()}
-    if(window.gpsSim&&v!=='stay')window.gpsSim.move(n,v==='green'?'green':v==='near'?'15':v);liveSet(X=>{X.stage=v==='green'?'green':null});render()},
+    if(window.gpsSim&&v&&v!=='stay')window.gpsSim.move(n,v==='near'?'15':v);render()},
   pLie:(el)=>{const v=el.dataset.v;let msg='';liveSet(L=>{const n=L.n||1;const sh=(L.shots||[]).filter(s=>s.h===n);const cur=sh.length&&sh[sh.length-1].lie;const nv=cur===v?'':v;lieSet(L,n,nv);
     msg=nv==='ob'?'Out of bounds: 1 penalty shot. Replay from where you hit it.':nv==='pen'?'Penalty area: 1 penalty shot, then drop and play on.':''});if(msg)toast(msg,5000);render()},
   pStage:(el)=>{liveSet(L=>{L.stage=el.dataset.v||null});render()},
