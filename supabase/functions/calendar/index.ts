@@ -71,11 +71,11 @@ Deno.serve(async (req) => {
     for (const p of plans || []) {
       const x: Obj = p.data || {};
       if (!isDate(x.date) || x.date < since) continue;
-      const sim = x.kind === "sim";
+      const sim = x.kind === "sim", lesson = x.kind === "lesson", course = !sim && !lesson;
       const place = String(x.place || "").slice(0, 120);
-      const title = `${sim ? "🎮" : "⛳"} ${place || (sim ? "Simulator golf" : "Golf")}${!sim && x.hole && Number(x.hole) !== 1 ? ` (off the ${x.hole}${Number(x.hole) === 10 ? "th" : ""})` : ""}`;
-      const mins = Math.round((Number(x.hours) > 0 && Number(x.hours) <= 12 ? Number(x.hours) : 4.5) * 60);
-      const notes = [x.hole ? `Tee off hole ${x.hole}` : "", String(x.notes || "")].filter(Boolean).join("\n");
+      const title = `${sim ? "🎮" : lesson ? "🏌️" : "⛳"} ${lesson ? "Golf lesson" + (place ? ": " + place : "") : place || (sim ? "Simulator golf" : "Golf")}${course && x.hole && Number(x.hole) !== 1 ? ` (off the ${x.hole}${Number(x.hole) === 10 ? "th" : ""})` : ""}`;
+      const mins = Math.round((Number(x.hours) > 0 && Number(x.hours) <= 12 ? Number(x.hours) : sim ? 1.5 : lesson ? 1 : 4.5) * 60);
+      const notes = [course && x.hole ? `Tee off hole ${x.hole}` : "", String(x.notes || "")].filter(Boolean).join("\n");
       lines.push(...vevent(`plan-${p.id}`, title, x.date, isTime(x.tee) ? x.tee : null, mins, sim ? place : place, notes));
     }
 

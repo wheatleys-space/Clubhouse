@@ -161,9 +161,10 @@ Deno.serve(async (req) => {
       const x = r.data || {};
       if (!m || !x.place) continue;
       if (!(await claim(admin, `tee:${m[1]}:${r.id}:${tmr}`))) continue;
-      const sim = x.kind === "sim";
-      const text = `${sim ? "🎮" : "⛳"} Golf tomorrow${x.tee ? " at " + String(x.tee).slice(0, 5) : ""}: ${String(x.place).slice(0, 80)}.` +
-        (sim ? "" : " Download the course map tonight on Start a round, so GPS works with no signal.");
+      const sim = x.kind === "sim", lesson = x.kind === "lesson";
+      const when = x.tee ? " at " + String(x.tee).slice(0, 5) : "";
+      const text = lesson ? `🏌️ Golf lesson tomorrow${when}: ${String(x.place).slice(0, 80)}.` :
+        `${sim ? "🎮" : "⛳"} Golf tomorrow${when}: ${String(x.place).slice(0, 80)}.` + (sim ? "" : " Download the course map tonight on Start a round, so GPS works with no signal.");
       sent += await sendTo(admin, [m[1]], { title: "Social", body: text, url: APP + "personal/", tag: "tee-" + r.id });
     }
     return reply(200, { sent });

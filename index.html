@@ -6197,11 +6197,11 @@ function persTodos(){const me=UI.me;const out=[];const L=lsGet('pers-live',null)
   if(wantsHomeScreen(me))out.push(['📲','Add Social to your Home Screen','home','Opens like an app. On an iPhone it\'s needed for phone notifications.']);
   if(!(S.players[me]||{}).calSub)out.push(['📅','Add your golf to your iPhone Calendar','cal','Your planned rounds appear in the Calendar app.']);
   const B=(PS.clubs&&PS.clubs.bag)||{};if(!B.dist||!Object.values(B.dist).some(v=>num(v)!=null))out.push(['🏌️','Set up My bag','bag','Your clubs and rough distances, for club suggestions on the course.']);
-  const wk=addDays(todayStr(),7);myPlans().filter(p=>p.kind!=='sim'&&p.date>=todayStr()&&p.date<=wk&&p.courseId&&window.gpsMaps&&!window.gpsMaps.get(p.courseId)).slice(0,2).forEach(p=>out.push(['🗺️',`Download the map for ${p.place}`,'map:'+p.courseId,`You're playing ${p.date===todayStr()?'today':fmtDate(p.date)}. Then GPS works with no signal.`]));
+  const wk=addDays(todayStr(),7);myPlans().filter(p=>(p.kind||'course')==='course'&&p.date>=todayStr()&&p.date<=wk&&p.courseId&&window.gpsMaps&&!window.gpsMaps.get(p.courseId)).slice(0,2).forEach(p=>out.push(['🗺️',`Download the map for ${p.place}`,'map:'+p.courseId,`You're playing ${p.date===todayStr()?'today':fmtDate(p.date)}. Then GPS works with no signal.`]));
   if(!(PS.notes&&PS.notes.me&&PS.notes.me.text))out.push(['📝','Tell Coach about your game','notes','Your goals, or notes from other chats. Coach uses them every time.']);
   return out}
 function persSoon(){const today=todayStr(),wk=addDays(today,7);const out=[];
-  myPlans().filter(p=>p.date>=today&&p.date<=wk).forEach(p=>out.push({date:p.date,tee:p.tee||'',em:p.kind==='sim'?'🎮':'⛳',what:p.place,sub:[p.tee?'Tee '+p.tee:'',p.kind!=='sim'&&p.hole&&p.hole!==1?'off the '+ordinalN(p.hole):''].filter(Boolean).join(' · ')}));
+  myPlans().filter(p=>p.date>=today&&p.date<=wk).forEach(p=>out.push({date:p.date,tee:p.tee||'',em:planEm(p.kind),what:p.place,sub:[p.tee?(p.kind==='lesson'?'':'Tee ')+p.tee:'',(p.kind||'course')==='course'&&p.hole&&p.hole!==1?'off the '+ordinalN(p.hole):''].filter(Boolean).join(' · ')}));
   Object.values(S.trips||{}).forEach(t=>{try{if(!t||!tripPlayers(t).includes(UI.me))return;(t.rounds||[]).forEach(rd=>{if(rd.date&&rd.date>=today&&rd.date<=wk)out.push({date:rd.date,tee:rd.tee||'',em:'🏆',what:(S.courses[rd.courseId]||{}).name||rd.courseName||'Comp round',sub:t.name||'Comp'})})}catch(e){}});
   return out.sort((a,b)=>(a.date+a.tee).localeCompare(b.date+b.tee))}
 function persTopCards(){const td=persTodos(),sn=persSoon();
@@ -6374,6 +6374,15 @@ function myUseCard(){if(MODE!=='live')return `<div class="card"><h3 style="margi
    Planned rounds are private (p_<login>_plans). The iPhone feed is the calendar function, unlocked
    by a secret link the golfer creates in p_<login>_cal/feed. */
 const PLAN_HRS=4.5;
+/* Planned rounds come in three kinds, each with its own usual length and icon. */
+const PLAN_KINDS={course:['⛳','On a course',4.5],sim:['🎮','Simulator',1.5],lesson:['🏌️','Lesson',1]};
+const planEm=k=>(PLAN_KINDS[k]||PLAN_KINDS.course)[0];
+const planHrs=k=>(PLAN_KINDS[k]||PLAN_KINDS.course)[2];
+/* Your last venue for each kind, so a new simulator session or lesson starts at the same place. */
+function planLastPlace(k){const p=pList('plans').filter(x=>(x.kind||'course')===k&&x.place).sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.date).localeCompare(String(a.date)))[0];return p?p.place:''}
+function planKindPick(r){const f=r.closest('form');const k=r.value;f.querySelectorAll('.chips .chip').forEach(c=>c.classList.toggle('on',c.contains(r)));f.querySelector('[data-pk=hole]').style.display=k==='course'?'':'none';
+  const pl=f.querySelector('[name=place]'),hr=f.querySelector('[name=hours]');if(!pl.dataset.dirty){pl.value=(JSON.parse(f.dataset.last||'{}'))[k]||''}if(!hr.dataset.dirty)hr.value=planHrs(k);
+  pl.placeholder=k==='course'?'Course':k==='sim'?'Simulator venue':'Where, or who with'}
 function planTime(t){return t?fmtTime(t):''}
 function planEnd(x){if(!x.tee)return '';const [h,m]=String(x.tee).split(':').map(Number);const mins=h*60+m+Math.round((Number(x.hours)||PLAN_HRS)*60);return fmtTime(String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0'))}
 function myPlans(){return pList('plans').filter(x=>x.date).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
@@ -6381,7 +6390,7 @@ function myPlans(){return pList('plans').filter(x=>x.date).sort((a,b)=>(a.date+(
 function myTripRounds(){const out=[];Object.entries(S.trips||{}).forEach(([tid,t])=>{if(!t||t.approxDates||!(t.players||[]).includes(UI.me))return;rounds(t).forEach(r=>{if(r.date)out.push({date:r.date,tee:r.tee||'',title:r.name+(r.courseName&&!String(r.name).includes(r.courseName)?' · '+r.courseName:''),trip:t.name,_c:1})})});return out}
 function persCalItems(past){const today=todayStr();return [...myPlans().map(x=>({...x,_p:1})),...myTripRounds()].filter(x=>past?x.date<today:x.date>=today).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
 function calRow(x){const when=x.tee?`${planTime(x.tee)}${x._p?`<div class="tiny muted">to ${planEnd(x)}</div>`:''}`:'<span class="tiny muted">Any time</span>';
-  const t=x._p?`${x.kind==='sim'?'🎮':'⛳'} ${esc(x.place||(x.kind==='sim'?'Simulator golf':'Golf'))}`:`🏌️ ${esc(x.title)}`;
+  const t=x._p?`${planEm(x.kind)} ${esc(x.place||(x.kind==='sim'?'Simulator golf':'Golf'))}`:`🏌️ ${esc(x.title)}`;
   const sub=x._p?[x.kind!=='sim'&&x.hole?`Off the ${esc(String(x.hole))}${String(x.hole)==='1'?'st':String(x.hole)==='10'?'th':''}`:'',x.notes?esc(x.notes):''].filter(Boolean).join(' · '):esc(x.trip||'The Clubhouse');
   return `<div class="row ${x._p?'click':''}" ${x._p?`data-act="planEdit" data-v="${esc(x.id)}"`:''} style="gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:flex-start;${x._p?'cursor:pointer':''}"><div style="width:62px;flex:none" class="small">${when}</div><div style="min-width:0;flex:1"><div class="small"><b>${t}</b></div>${sub?`<div class="tiny muted">${sub}</div>`:''}</div>${x._p?'<span class="muted">›</span>':''}</div>`}
 function calList(items){let h='',last='';items.forEach(x=>{if(x.date!==last){h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 2px">${esc(fmtDate(x.date))}${x.date.slice(0,4)!==todayStr().slice(0,4)?' '+x.date.slice(0,4):''}</div>`;last=x.date}h+=calRow(x)});return h}
@@ -6392,14 +6401,14 @@ function persCalCard(full){const up=persCalItems(false);const show=full?up:up.sl
 function persCalView(){const past=persCalItems(true).reverse().slice(0,20);
   return `<button class="btn ghost" data-act="subView" data-k="pView" data-v="home" style="padding-left:0;margin-bottom:6px">‹ Home</button>${persCalCard(true)}
   ${past.length?`<div class="card"><h3 style="margin:0 0 4px">🕘 Recently</h3>${calList(past)}</div>`:''}`}
-function planModal(id){const x=id?(PS.plans||{})[id]:null;const f=x||{date:todayStr(),kind:'course',hole:1,hours:PLAN_HRS};const cs=persCourses();
-  openModal(mHead(x?'Edit planned round':'Plan a round')+`<form data-form="planSave"><input type="hidden" name="id" value="${esc(id||'')}">
-  <div class="chips" style="margin-bottom:10px">${[['course','⛳ On a course'],['sim','🎮 Simulator']].map(([k,l])=>`<label class="chip ${f.kind===k?'on':''}"><input type="radio" name="kind" value="${k}" ${f.kind===k?'checked':''} style="display:none" onchange="this.closest('form').querySelectorAll('.chips .chip').forEach(c=>c.classList.toggle('on',c.contains(this)));this.closest('form').querySelector('[data-pk=hole]').style.display=this.value==='sim'?'none':''">${l}</label>`).join('')}</div>
-  <label class="f"><span>Where</span><input type="text" name="place" list="planPlaces" value="${esc(f.place||'')}" placeholder="Course, or simulator venue" required></label>
+function planModal(id){const x=id?(PS.plans||{})[id]:null;const last={course:'',sim:planLastPlace('sim'),lesson:planLastPlace('lesson')};const f=x||{date:todayStr(),kind:'course',hole:1,hours:PLAN_HRS};const cs=persCourses();
+  openModal(mHead(x?'Edit planned round':'Plan a round')+`<form data-form="planSave" data-last="${esc(JSON.stringify(last))}"><input type="hidden" name="id" value="${esc(id||'')}">
+  <div class="chips" style="margin-bottom:10px">${Object.entries(PLAN_KINDS).map(([k,[em,l]])=>`<label class="chip ${f.kind===k?'on':''}"><input type="radio" name="kind" value="${k}" ${f.kind===k?'checked':''} style="display:none" onchange="planKindPick(this)">${em} ${l}</label>`).join('')}</div>
+  <label class="f"><span>Where</span><input type="text" name="place" list="planPlaces" value="${esc(f.place||'')}" placeholder="${f.kind==='sim'?'Simulator venue':f.kind==='lesson'?'Where, or who with':'Course'}" oninput="this.dataset.dirty=1" required></label>
   <datalist id="planPlaces">${[...new Set([...persFavCourses().map(([cid])=>S.courses[cid].name),...cs.map(([,c])=>c.name),...myPlans().map(p=>p.place).filter(Boolean)])].slice(0,40).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}" required></label><label class="f"><span>Tee time</span><input type="time" name="tee" value="${esc(f.tee||'')}"></label></div>
-  <div class="grid2"><label class="f" data-pk="hole" style="${f.kind==='sim'?'display:none':''}"><span>Tee off hole</span><select name="hole">${[1,10,...[2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18]].map(n=>`<option value="${n}" ${String(f.hole||1)===String(n)?'selected':''}>${n}${n===1?' (front nine)':n===10?' (back nine)':' (shotgun)'}</option>`).join('')}</select></label>
-  <label class="f"><span>Hours</span><input type="number" name="hours" min="0.5" max="12" step="0.25" value="${esc(String(f.hours||PLAN_HRS))}"></label></div>
+  <div class="grid2"><label class="f" data-pk="hole" style="${f.kind&&f.kind!=='course'?'display:none':''}"><span>Tee off hole</span><select name="hole">${[1,10,...[2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18]].map(n=>`<option value="${n}" ${String(f.hole||1)===String(n)?'selected':''}>${n}${n===1?' (front nine)':n===10?' (back nine)':' (shotgun)'}</option>`).join('')}</select></label>
+  <label class="f"><span>Hours</span><input type="number" name="hours" min="0.5" max="12" step="0.25" value="${esc(String(f.hours||planHrs(f.kind)))}" oninput="this.dataset.dirty=1"></label></div>
   <label class="f"><span>Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Who you're playing with, booking number, cart…">${esc(f.notes||'')}</textarea></label>
   <button class="btn block">${x?'Save changes':'Add to my calendar'}</button>${x?`<button type="button" class="btn ghost block" data-act="planDel" data-v="${esc(id)}" style="color:var(--red);margin-top:6px">Delete</button>`:''}</form>`)}
 /* iPhone Calendar: a private link that calendar apps subscribe to */
@@ -6775,7 +6784,7 @@ function shotsTab(L,n){const u=pUl();const here=shotList({shots:L.shots||[],par:
 function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><h3 style="margin:0 0 4px">⛳ Start a round</h3><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
-    ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=UI.pStartPick&&cs.some(([id])=>id===UI.pStartPick)?UI.pStartPick:(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&p.kind!=='sim');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();UI.pStartTop=top||(cs[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
+    ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=UI.pStartPick&&cs.some(([id])=>id===UI.pStartPick)?UI.pStartPick:(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&(p.kind||'course')==='course');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();UI.pStartTop=top||(cs[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
     <div id="pStartMap" class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">${startMapBox(UI.pStartTop)}</div>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
@@ -7006,7 +7015,7 @@ function persChecksNow(){const out=[];const seen=lsGet('pers-alert-seen',{})||{}
     once('unf_'+L.date+'_'+todayStr(),{em:'⛳',msg:`Your round at ${L.course} from ${L.date} isn't finished (${left} hole${left===1?'':'s'} to go). Finish it on Home, or abandon it.`})}
   // Tee time reminders: the evening before, and on the day if the course map isn't downloaded
   const now=new Date(),hr=now.getHours(),today=todayStr(),tmr=addDays(today,1);
-  myPlans().forEach(p=>{if(p.kind==='sim')return;const when=p.tee?` at ${p.tee}`:'';const mapOk=!p.courseId||!window.gpsMaps||!!window.gpsMaps.get(p.courseId);
+  myPlans().forEach(p=>{if((p.kind||'course')!=='course')return;const when=p.tee?` at ${p.tee}`:'';const mapOk=!p.courseId||!window.gpsMaps||!!window.gpsMaps.get(p.courseId);
     if(p.date===tmr&&hr>=17&&!PUSH.on)once('tee_eve_'+p.id,{em:'📅',msg:`Golf tomorrow${when}: ${p.place}.${p.hole&&p.hole!==1?` Teeing off the ${ordinalN(p.hole)}.`:''}${mapOk?'':' Download the course map tonight on Start a round, so GPS works with no signal.'}`});
     if(p.date===today&&!mapOk&&(!p.tee||String(p.tee)>(String(hr).padStart(2,'0')+':00')))once('tee_map_'+p.id,{em:'🗺️',msg:`Golf today${when} at ${p.place}, and its map isn't downloaded yet. Pick it on Start a round to download it while you have signal.`})});
   lsSet('pers-alert-seen',Object.fromEntries(Object.entries(seen).filter(([,v])=>Date.now()-v<90*864e5)));
@@ -7101,8 +7110,8 @@ Object.assign(FORMS,{
     if(holes&&holes.every(v=>v!=null)){const calc=x.courseId?socialHoleCalc(x.pid,x.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts;else if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}else if(num(o.phcp)!=null){const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts}
     put('social',id,o);closeModal();toast('Round updated');setTimeout(()=>persCardOpen(id),300)},
   planSave:(fd)=>{const id=fd.get('id')||newId();const place=String(fd.get('place')||'').trim().slice(0,120);const date=fd.get('date');if(!place||!date)return toast('Add where and when');
-    const kind=fd.get('kind')==='sim'?'sim':'course';const hours=Math.min(12,Math.max(0.5,num(fd.get('hours'))||PLAN_HRS));const c=kind==='course'?findCourse(place):null;
-    pput('plans',id,{date,kind,place,courseId:c||null,tee:String(fd.get('tee')||''),hole:kind==='sim'?null:num(fd.get('hole'))||1,hours,notes:String(fd.get('notes')||'').trim().slice(0,1000),ts:Date.now()});closeModal();toast(fd.get('id')?'Updated':'Added to your calendar')},
+    const kind=PLAN_KINDS[fd.get('kind')]?fd.get('kind'):'course';const hours=Math.min(12,Math.max(0.5,num(fd.get('hours'))||planHrs(kind)));const c=kind==='course'?findCourse(place):null;
+    pput('plans',id,{date,kind,place,courseId:c||null,tee:String(fd.get('tee')||''),hole:kind!=='course'?null:num(fd.get('hole'))||1,hours,notes:String(fd.get('notes')||'').trim().slice(0,1000),ts:Date.now()});closeModal();toast(fd.get('id')?'Updated':'Added to your calendar')},
   drSave:(fd)=>{const u=pUl();const dist=toM(num(fd.get('dist')),u),carry=toM(num(fd.get('carry')),u);if(dist==null&&carry==null)return toast('Add the distance');
     const r=drSaveMany([{date:fd.get('date')||todayStr(),venue:String(fd.get('venue')||'').trim(),club:fd.get('club')||'Driver',dist:dist??carry,carry,src:'typed'}]);toast(r.merged?'Already there: details combined':'Drive saved');render()},
   bagSave:(fd)=>{const extra=String(fd.get('extra')||'').split(',').map(x=>x.trim()).filter(Boolean);const ticked=fd.getAll('c');const order=[...BAG0,...myBag()];
