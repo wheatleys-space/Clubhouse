@@ -1447,6 +1447,15 @@ async function page(live, noSession) {
       const r = { scored, pen, next, tabs, shotsTab }; return Object.values(r).every(Boolean) || JSON.stringify(r);
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses }); PS.clubs = keep.clubs; UI.me = keep.me; UI.pLive = keep.pl; try { localStorage.removeItem('pers-live') } catch (e) {} }
   }) === true, 'Personal app live round: GPS / Shots / Score / Card tabs; on the green, putts score the hole; penalties count');
+  ok(await pg.evaluate(() => {
+    const keep = { clubs: PS.clubs }; try { localStorage.removeItem('pers-live') } catch (e) {}
+    PS.clubs = { bag: { list: ['Driver', '9 iron', 'Putter'], dist: { Driver: 220, '9 iron': 120 } } };
+    const rec = { par: Array(18).fill(4), shots: [{ h: 1, c: '9 iron', lat: -33.7, lon: 151.3 }, { h: 1, c: 'Chip', lat: -33.701, lon: 151.3 }, { h: 1, c: 'Putter', lat: -33.7012, lon: 151.3 }] };
+    const sl = shotList(rec); const st = (() => { const was = PS.shots; PS.shots = { x: { ...rec } }; try { return clubStats() } finally { PS.shots = was } })();
+    PS.clubs = keep.clubs;
+    const r = { chipCounted: sl.length === 3, chipNotDrive: !sl[1].drive, notInStats: !st.Chip && !!st['9 iron'], labels: shotLbl('Bunker') === '🏖️ Greenside bunker' && isShort('Pitch') && !isShort('PW') };
+    return Object.values(r).every(Boolean) || JSON.stringify(r);
+  }) === true, 'Short game: chips, pitches and greenside bunker shots count as shots but stay out of club distances');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

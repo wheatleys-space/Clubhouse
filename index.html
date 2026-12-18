@@ -6496,13 +6496,16 @@ function persDrivesCard(){const D=myDrives(),Ds=UI.drDrafts||[],u=pUl();
 /* Shots on the course: the club you just hit, where you hit it from. A shot's length is where you hit the next one from
    (the last one on a hole runs to the middle of the green). */
 function liveGreen(L,n){try{const c=L.courseId&&S.courses[L.courseId];const saved=c&&c.greens&&c.greens[n];const G=window.GPSS;if(!G||!G.pos||typeof window.gpsHole!=='function')return null;const info=window.gpsHole(n,G.pos,G.data,saved);return info&&info.centre?{lat:info.centre.lat,lon:info.centre.lon}:null}catch(e){return null}}
+/* Short-game shots: they count in the score but never in club distances. */
+const SHORT=[['Chip','🪶 Chip'],['Pitch','🎯 Pitch'],['Bunker','🏖️ Greenside bunker']];const isShort=c=>c==='Chip'||c==='Pitch'||c==='Bunker';
+const shotLbl=c=>{const x=SHORT.find(([k])=>k===c);return x?x[1]:c};
 function shotList(rec){const out=[];const sh=(rec&&rec.shots)||[];const par=rec&&rec.par;
   sh.forEach((s,i)=>{const nx=sh[i+1]&&sh[i+1].h===s.h?sh[i+1]:null;const first=!sh[i-1]||sh[i-1].h!==s.h;let d=null,est=false;
     if(s.c!=='Putter'&&s.lat!=null){if(nx&&nx.lat!=null)d=hav(s,nx);else if(s.gc){d=hav(s,s.gc);est=true}}
-    out.push({...s,i,d:d!=null&&d>=3?Math.round(d):null,est,drive:first&&par&&par[s.h-1]>=4&&s.c!=='Putter'})});return out}
+    out.push({...s,i,d:d!=null&&d>=3?Math.round(d):null,est,drive:first&&par&&par[s.h-1]>=4&&s.c!=='Putter'&&!isShort(s.c)})});return out}
 function allShots(){const recs=pList('shots').map(r=>({...r}));const L=lsGet('pers-live',null);if(L&&L.shots&&L.shots.length)recs.push({id:'live',date:L.date||todayStr(),course:L.course,par:L.par,shots:L.shots});
   return recs.flatMap(r=>shotList(r).map(s=>({...s,date:r.date,course:r.course,rid:r.id})))}
-function clubStats(){const by={};allShots().forEach(s=>{if(s.d==null||s.c==='Putter')return;(by[s.c]=by[s.c]||[]).push(s.d)});
+function clubStats(){const by={};allShots().forEach(s=>{if(s.d==null||s.c==='Putter'||isShort(s.c))return;(by[s.c]=by[s.c]||[]).push(s.d)});
   const out={};Object.entries(by).forEach(([c,a])=>{const srt=a.slice().sort((x,y)=>x-y);const med=srt[Math.floor(srt.length/2)];const good=srt.filter(v=>v>=med*0.7);const m2=good[Math.floor(good.length/2)];out[c]={n:a.length,typ:Math.round(m2),long:Math.round(Math.max(...good))}});return out}
 function clubFor(d){const st=clubStats();const cs=myBag().filter(c=>c!=='Putter').map(c=>({c,t:clubDist(c,st)})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t);if(!cs.length||d==null)return null;
   const fit=cs.find(x=>x.t>=d-4);if(fit)return {club:fit.c,t:fit.t};const top=cs[cs.length-1];return {club:top.c,t:top.t,left:Math.round(d-top.t)}}
@@ -6683,31 +6686,32 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     <div class="row" style="justify-content:center;gap:6px">${[1,2,3,4].map(p=>`<button class="chip" style="min-width:48px" data-act="pPutts" data-v="${p}">${p}</button>`).join('')}</div>
     <a href="#" class="tiny" style="display:inline-block;margin-top:8px" data-act="pStage" data-v="">Not on the green after all</a></div>`;
   // Test round: where did that shot finish?
-  if(L.test&&L.stage==='land'){const last=here[here.length-1];const cd=last&&clubDist(last.c);const from=to||0;
+  if(L.test&&L.stage==='land'){const last=here[here.length-1];const from=to||0;const cd=last&&(isShort(last.c)?from:clubDist(last.c));
     const guess=cd!=null?Math.max(0,from-cd):Math.round(from/2);const step=pYd()?10*0.9144:10;
     const opts=[];for(let m=step;m<from-1&&opts.length<45;m+=step)opts.push(Math.round(m));
     const auto=guess<=12?'green':String(opts.reduce((a,b)=>Math.abs(b-guess)<Math.abs(a-guess)?b:a,opts[0]||0));
     const pick=UI.pLandSel&&(UI.pLandSel==='green'||UI.pLandSel==='holed'||opts.map(String).includes(UI.pLandSel))?UI.pLandSel:auto;
-    return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?last.c:'shot')} finish?</b></div>
+    return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?shotLbl(last.c).replace(/^\S+ /,'').toLowerCase():last.c):'shot')} finish?</b></div>
       <select id="pLandSel" data-keep="pLandSel" style="width:100%">${`<option value="green"${pick==='green'?' selected':''}>On the green</option>`}${opts.map(m=>`<option value="${m}"${String(m)===pick?' selected':''}>${pDu(m)} ${u} from the green</option>`).join('')}<option value="holed"${pick==='holed'?' selected':''}>In the hole!</option></select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
   // Ready for the next shot.
   const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const sug=to!=null&&to>12?clubFor(to):null;
-  const def=UI.pClubSel&&bag.includes(UI.pClubSel)?UI.pClubSel:sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0]);
+  const def=UI.pClubSel&&(bag.includes(UI.pClubSel)||isShort(UI.pClubSel))?UI.pClubSel:to!=null&&to<=30&&here.length?'Chip':to!=null&&to<=60&&here.length?'Pitch':sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0]);
   const near=to!=null&&to<=25;
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><b class="small">🏌️ Shot ${shotNo}</b><span class="small">${to!=null?`<b>${pDu(to)} ${u}</b> to the middle`:''}</span></div>
     ${sug?`<div class="tiny muted" style="margin:4px 0 8px">🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving about ${pDu(sug.left)} ${u}`:''})</div>`:'<div style="height:8px"></div>'}
-    <select id="pClubSel" data-keep="pClubSel" style="width:100%">${bag.map(c=>{const d=clubDist(c,st);return `<option value="${esc(c)}"${c===def?' selected':''}>${esc(c)}${d!=null?` · ${pDu(d)} ${u}`:''}</option>`}).join('')}</select>
+    <select id="pClubSel" data-keep="pClubSel" style="width:100%"><optgroup label="Full shots">${bag.map(c=>{const d=clubDist(c,st);return `<option value="${esc(c)}"${c===def?' selected':''}>${esc(c)}${d!=null?` · ${pDu(d)} ${u}`:''}</option>`}).join('')}</optgroup><optgroup label="Short game (not in your club distances)">${SHORT.map(([k,l])=>`<option value="${k}"${k===def?' selected':''}>${l}</option>`).join('')}</optgroup></select>
     <button class="btn block" style="margin-top:8px" data-act="pHit">${L.test?'🏌️ Hit it':'✅ I\'ve hit it'}</button>
     <div class="row" style="gap:6px;margin-top:8px">${here.length||near?`<button class="btn sec grow" data-act="pStage" data-v="green">⛳ I'm on the green</button>`:''}<button class="btn sec grow" data-act="pPen">+1 penalty${pen?` (${pen})`:''}</button></div>
     ${L.test?'':`<div class="tiny muted" style="margin-top:6px">Tap "I've hit it" straight after the shot, before you walk off, so it's measured from here.</div>`}</div>`}
 function shotsTab(L,n){const u=pUl();const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const bag=myBag();
-  const rows=here.map((s,k)=>`<div class="item"><span class="muted" style="width:18px">${k+1}.</span><select data-shotclub="${s.i}" style="flex:1;min-width:0">${(bag.includes(s.c)?bag:[s.c,...bag]).map(c=>`<option${c===s.c?' selected':''}>${esc(c)}</option>`).join('')}</select><b style="min-width:64px;text-align:right">${s.d!=null?`${s.est?'~':''}${pDu(s.d)} ${u}`:'–'}</b><button class="chip" data-act="pShotDel" data-v="${s.i}" aria-label="Remove">✕</button></div>`).join('');
-  const today=shotList({shots:L.shots||[],par:L.par});const by={};today.forEach(s=>{if(s.c==='Putter')return;const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
+  const rows=here.map((s,k)=>`<div class="item"><span class="muted" style="width:18px">${k+1}.</span><select data-shotclub="${s.i}" style="flex:1;min-width:0">${[...((bag.includes(s.c)||isShort(s.c))?bag:[s.c,...bag]).map(c=>[c,c]),...SHORT].map(([c,l])=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(l)}</option>`).join('')}</select><b style="min-width:64px;text-align:right">${isShort(s.c)?'<span class="tiny muted">short</span>':s.d!=null?`${s.est?'~':''}${pDu(s.d)} ${u}`:'–'}</b><button class="chip" data-act="pShotDel" data-v="${s.i}" aria-label="Remove">✕</button></div>`).join('');
+  const today=shotList({shots:L.shots||[],par:L.par});const by={};const sg={Chip:0,Pitch:0,Bunker:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
   const used=Object.entries(by).sort((a,b)=>b[1].n-a[1].n).map(([c,b])=>`<div class="item"><div class="grow">${esc(c)}</div><span class="tiny muted">×${b.n}</span><b style="min-width:70px;text-align:right">${b.d.length?`${pDu(Math.round(b.d.reduce((x,y)=>x+y,0)/b.d.length))} ${u}`:'–'}</b></div>`).join('');
   const drive=today.filter(s=>s.drive&&s.d!=null).sort((a,b)=>b.d-a.d)[0];
+  const sgl=[[sg.Chip,'chip'],[sg.Pitch,'pitch'],[sg.Bunker,'bunker shot']].filter(([k])=>k).map(([k,w])=>`${k} ${w}${k===1?'':(w==='pitch'?'es':'s')}`).join(', ');
   return `<div class="card"><h3 style="margin:0 0 6px">Shots on the ${ordinalN(n)}</h3>${rows?`<div class="list">${rows}</div><p class="tiny muted" style="margin:6px 0 0">Change a club with its drop-down, or ✕ to remove a shot.</p>`:'<p class="small muted" style="margin:0">No shots yet on this hole.</p>'}</div>
-    <div class="card"><h3 style="margin:0 0 6px">Clubs used today</h3>${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}</div>
+    <div class="card"><h3 style="margin:0 0 6px">Clubs used today</h3>${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}${sgl?`<p class="small" style="margin:8px 0 0">Short game: ${sgl}</p>`:''}</div>
     ${L.test?'':trackToggleRow({id:'personal'},false)}`}
 function persPlay(){const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
@@ -6888,8 +6892,8 @@ Object.assign(ACT,{
   mapDel:(el)=>{const id=el.dataset.id||el.dataset.v;if(!el.dataset.confirmed)return confirmModal('Remove this course map from your phone? You can download it again any time.','mapDel',id);closeModal();window.gpsMaps&&window.gpsMaps.remove(id);toast('Map removed');render()},
   pLiveTab:(el)=>{UI.pLive=el.dataset.v;window.scrollTo(0,0);render()},
   pHit:()=>{const sel=document.getElementById('pClubSel');const club=sel&&sel.value;UI.pClubSel=null;UI.pLandSel=null;const G=window.GPSS;if(!club)return toast('Pick a club');if(!G||!G.pos)return toast('Waiting for GPS');
-    liveSet(L=>{const n=Math.min(18,Math.max(1,L.n||1));L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:club,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});if(L.test)L.stage='land'});
-    if(!lsGet('pers-live',{}).test)toast(club+' logged. Walk to your ball.');render()},
+    liveSet(L=>{const n=Math.min(18,Math.max(1,L.n||1));L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:club,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});if(club==='Bunker'){L.sand=L.sand||Array(18).fill(null);L.sand[n-1]=(L.sand[n-1]||0)+1}if(L.test)L.stage='land'});
+    if(!lsGet('pers-live',{}).test)toast(shotLbl(club)+' logged. Walk to your ball.');render()},
   pLand:()=>{const v=(document.getElementById('pLandSel')||{}).value;UI.pLandSel=null;UI.pClubSel=null;const L=lsGet('pers-live',null);if(!L)return;const n=L.n||1,i=n-1;
     if(v==='holed'){const here=(L.shots||[]).filter(s=>s.h===n).length;liveSet(X=>{X.holes[i]=here+((X.pen&&X.pen[i])||0);X.putts=X.putts||Array(18).fill(null);X.putts[i]=0;X.stage='done'});toast('In the hole! 🎉');return render()}
     if(window.gpsSim)window.gpsSim.move(n,v==='green'?'green':v);liveSet(X=>{X.stage=v==='green'?'green':null});render()},
