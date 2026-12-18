@@ -6684,11 +6684,12 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     if(st==='finding')return `<div class="card small muted">🔎 Finding ${esc(L.course)} on the map…</div>`;
     if(st==='nohole')return `<div class="card small muted">The ${ordinalN(n)} isn't on the map, so the pretend GPS can't place you. Score it on the 📝 Score tab, then go to the next hole.</div>`}
   if(!G.pos)return `<div class="card small muted">📍 Waiting for GPS…</div>`;
-  const to=liveTo(L,n);const shotNo=here.length+pen+1;
+  const to=liveTo(L,n);const shotNo=here.length+pen+1;const played=here.length+pen;
+  const tally=`<div class="row" style="justify-content:space-between;align-items:center;background:var(--bg2,#f3efe4);border-radius:10px;padding:8px 12px;margin-bottom:8px"><span style="font-size:20px;font-weight:800">${L.stage==='green'?`On in ${played}`:L.stage==='land'?`Shot ${played} played`:`Shot ${shotNo}`}</span><span class="small muted">${played?`${played} so far${pen?` (incl. ${pen} penalty)`:''}`:'Par '+L.par[i]+' · nothing played yet'}</span></div>`;
   const nextBtn=n<18?`<button class="btn block" style="margin-top:8px" data-act="pHole" data-v="1">Next hole ›</button>`:`<button class="btn block" style="margin-top:8px" data-act="pLiveTab" data-v="card">See your card ›</button>`;
   if(holed&&L.stage==='done')return `<div class="card" style="text-align:center"><div class="small">✅ ${ordinalN(n)} done: <b>${L.holes[i]===0?`X${L.par[i]+2+strokesOn(L.ch,L.si[i])} (picked up, 0 points)`:L.holes[i]}</b>${L.putts&&L.putts[i]!=null?` (${L.putts[i]} putt${L.putts[i]===1?'':'s'})`:''}</div>${nextBtn}<div class="tiny muted" style="margin-top:6px">Change it on the 📝 Score tab if needed.</div></div>`;
   // On the green: how many putts? That finishes the hole.
-  if(L.stage==='green')return `<div class="card" style="text-align:center"><div class="small" style="margin-bottom:8px">⛳ <b>On the green</b> in ${here.length+pen}. How many putts?</div>
+  if(L.stage==='green')return `<div class="card" style="text-align:center">${tally}<div class="small" style="margin-bottom:8px">⛳ <b>On the green</b> in ${here.length+pen}. How many putts?</div>
     <div class="row" style="justify-content:center;gap:6px">${[1,2,3,4].map(p=>`<button class="chip" style="min-width:48px" data-act="pPutts" data-v="${p}">${p}</button>`).join('')}</div>
     <a href="#" class="tiny" style="display:inline-block;margin-top:8px" data-act="pStage" data-v="">Not on the green after all</a></div>`;
   // Test round: where did that shot finish?
@@ -6701,7 +6702,7 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     const pick=UI.pLandSel&&dists.includes(UI.pLandSel)?UI.pLandSel:(auto==='green'?'near':auto);
     const fo=(v,l)=>`<option value="${v}"${pick===v?' selected':''}>${l}</option>`;
     const noDist=['green','holed','ob','fringe','gbunker'].includes(lie);
-    return `<div class="card"><div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?(last.c==='Trouble'?'trouble shot':shotLbl(last.c).replace(/^\S+ /,'').toLowerCase()):last.c):'shot')} finish?</b></div>
+    return `<div class="card">${tally}<div class="small" style="margin-bottom:8px">🧪 <b>Where did your ${esc(last?(isShort(last.c)?(last.c==='Trouble'?'trouble shot':shotLbl(last.c).replace(/^\S+ /,'').toLowerCase()):last.c):'shot')} finish?</b></div>
       <select id="pLieSel" data-keep="pLieSel" style="width:100%" onchange="document.getElementById('pLandSel').style.display=['green','holed','ob','fringe','gbunker'].includes(this.value)?'none':''">${[['green','⛳ On the green'],['fringe','🟢 Around the green (under 30 m)'],['fairway','🟩 In the fairway'],['rough','🌾 In the rough'],['fbunker','🏖️ In a fairway bunker'],['gbunker','🏖️ In a greenside bunker (under 30 m)'],['pen','🌊 In a penalty area (+1, drop)'],['ob','🚫 Out of bounds or lost (+1, replay)'],['holed','🎉 In the hole!']].map(([k,l])=>`<option value="${k}"${lie===k?' selected':''}>${l}</option>`).join('')}</select>
       <select id="pLandSel" data-keep="pLandSel" style="width:100%;margin-top:8px;${noDist?'display:none':''}">${fo('near',`Just short, under ${pDu(Math.round(3*step))} ${u} from the green`)}${fo('over','Over the back of the green')}${fo('stay',last&&last.c==='Bunker'?'Still in the bunker (same spot)':'Didn\'t go anywhere (same spot)')}${opts.map(m=>fo(String(m),`${pDu(m)} ${u} from the green`)).join('')}</select>
       <button class="btn block" style="margin-top:8px" data-act="pLand">Go to my ball ›</button></div>`}
@@ -6709,7 +6710,7 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const sug=to!=null&&to>12?clubFor(to):null;
   const def=UI.pClubSel&&(bag.includes(UI.pClubSel)||isShort(UI.pClubSel))?UI.pClubSel:L.lie?L.lie:to!=null&&to<=30&&here.length?'Chip':to!=null&&to<=60&&here.length?'Pitch':sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0]);
   const near=to!=null&&to<=25;
-  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline"><b class="small">🏌️ Shot ${shotNo}</b><span class="small">${to!=null?`<b>${pDu(to)} ${u}</b> to the middle`:''}</span></div>
+  return `<div class="card">${tally}<div class="row" style="justify-content:space-between;align-items:baseline"><b class="small">🏌️ Next shot</b><span class="small">${to!=null?`<b>${pDu(to)} ${u}</b> to the middle`:''}</span></div>
     ${sug?`<div class="tiny muted" style="margin:4px 0 8px">🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving about ${pDu(sug.left)} ${u}`:''})</div>`:'<div style="height:8px"></div>'}
     <select id="pClubSel" data-keep="pClubSel" style="width:100%"><optgroup label="Full shots">${bag.map(c=>{const d=clubDist(c,st);return `<option value="${esc(c)}"${c===def?' selected':''}>${esc(c)}${d!=null?` · ${pDu(d)} ${u}`:''}</option>`}).join('')}</optgroup><optgroup label="Short game and trouble (not in your club distances)">${SHORT.map(([k,l])=>`<option value="${k}"${k===def?' selected':''}>${l}</option>`).join('')}</optgroup></select>
     <button class="btn block" style="margin-top:8px" data-act="pHit">${L.test?'🏌️ Hit it':'✅ I\'ve hit it'}</button>
