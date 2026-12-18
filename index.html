@@ -6187,7 +6187,7 @@ function rowRound(x,virt){const pts=num(x.pts);const meta=[x.course||x.app||'',x
   return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}</div></div>
   <div style="text-align:right;white-space:nowrap">${x.gross!=null?`<b>${esc(String(x.gross))}</b>`:''}${pts!=null?` <span class="tiny muted">${pts} pts</span>`:''}${virt&&num(x.tt)!=null?`<div class="tiny">Toptracer30 <b>${esc(String(x.tt))}</b></div>`:''}</div></div>`}
 
-function persHome(){const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-live',null);
+function persHome(){persChecks();const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-live',null);
   const recent=[...soc.map(x=>({...x,_v:0})),...vir.map(x=>({...x,_v:1}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6);
   const tts=vir.filter(v=>num(v.tt)!=null).slice(0,6).reverse();
   return `<div class="card"><h3 style="margin:0 0 4px">G'day ${esc(nameOf(UI.me).split(' ')[0])} 👋</h3><p class="small muted" style="margin:0 0 10px">Your own golf, all in one place. Social rounds also count for your comp's handicap committee and betting odds. Virtual golf and Toptracer stay private to you.</p>
@@ -6957,18 +6957,45 @@ Object.assign(ACT,{
     if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1,L.courseId);return render()}
     const yd=(typeof myUnit==='function'&&myUnit('ld')==='yd');const w=/^\d+$/.test(v)?String(Math.round(yd?+v*0.9144:+v)):v;
     if(!window.gpsSim.move(L.n||1,w))toast('Still loading the map…');render()},
-  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const prevShots=allShots().filter(s=>s.rid!=='live');
+  pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const prevShots=allShots().filter(s=>s.rid!=='live');const nine=(a,b)=>L.holes.slice(a,b).reduce((t,x,k)=>t+holePts(x,L.par[a+k],strokesOn(L.ch,L.si[a+k])),0);const nines={front:nine(0,9),back:nine(9,18)};
     if(L.test){try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();toast(`Test round finished: ${T.g}, ${T.p} points. Nothing was saved.`,8000);render();return}const ob=oddsFor(UI.me);const sid=newId();
     if(L.shots&&L.shots.length)pput('shots',sid,{date:L.date||todayStr(),course:L.course,courseId:L.courseId||null,par:L.par,shots:L.shots,ts:Date.now()});
-    put('social',sid,{pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
-    try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render();setTimeout(()=>persRoundAlerts(prevShots),1500)}
+    put('social',sid,{nines,pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
+    try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render();setTimeout(()=>persRoundAlerts(prevShots,{id:sid,course:L.course,courseId:L.courseId,gross:T.g,pts:T.p,nines}),1500)}
 });
+/* Social app check-ins, run when the app opens and after saving: handicap moves, an unfinished round,
+   and tee time reminders. Each one is shown once. */
+let PCHECK_T=null;
+function persChecks(){if(!PERSONAL_APP||!UI.me||PCHECK_T)return;PCHECK_T=setTimeout(()=>{PCHECK_T=null;try{persChecksNow()}catch(e){}},1500)}
+function persChecksNow(){const out=[];const seen=lsGet('pers-alert-seen',{})||{};const once=(k,a)=>{if(seen[k])return;seen[k]=Date.now();out.push({pers:true,rd:{name:'Social'},key:k,...a})};
+  // Handicap moves of 0.5 or more (the first look just remembers where you are)
+  const H=lsGet('pers-hcp-seen',null);let U=null,V=null;try{U=socialIndex(UI.me).hi}catch(e){}try{V=virtIndex().hi}catch(e){}
+  const mv=(lbl,was,now,k)=>{if(was==null||now==null||Math.abs(now-was)<0.5)return false;once(k+'_'+now,{em:now<was?'📉':'📈',msg:`Your ${lbl} handicap has gone ${now<was?'down':'up'} from ${fHI(was)} to ${fHI(now)}.`});return true};
+  if(!H)lsSet('pers-hcp-seen',{u:U,v:V});else{const n={...H};if(mv('unofficial',H.u,U,'hu'))n.u=U;else if(H.u==null)n.u=U;if(mv('virtual',H.v,V,'hv'))n.v=V;else if(H.v==null)n.v=V;lsSet('pers-hcp-seen',n)}
+  // A round left unfinished from an earlier day
+  const L=lsGet('pers-live',null);if(L&&!L.test&&L.date&&L.date<todayStr()){const left=L.holes.filter(x=>x==null).length;
+    once('unf_'+L.date+'_'+todayStr(),{em:'⛳',msg:`Your round at ${L.course} from ${L.date} isn't finished (${left} hole${left===1?'':'s'} to go). Finish it on Home, or abandon it.`})}
+  // Tee time reminders: the evening before, and on the day if the course map isn't downloaded
+  const now=new Date(),hr=now.getHours(),today=todayStr(),tmr=addDays(today,1);
+  myPlans().forEach(p=>{if(p.kind==='sim')return;const when=p.tee?` at ${p.tee}`:'';const mapOk=!p.courseId||!window.gpsMaps||!!window.gpsMaps.get(p.courseId);
+    if(p.date===tmr&&hr>=17)once('tee_eve_'+p.id,{em:'📅',msg:`Golf tomorrow${when}: ${p.place}.${p.hole&&p.hole!==1?` Teeing off the ${ordinalN(p.hole)}.`:''}${mapOk?'':' Download the course map tonight on Start a round, so GPS works with no signal.'}`});
+    if(p.date===today&&!mapOk&&(!p.tee||String(p.tee)>(String(hr).padStart(2,'0')+':00')))once('tee_map_'+p.id,{em:'🗺️',msg:`Golf today${when} at ${p.place}, and its map isn't downloaded yet. Pick it on Start a round to download it while you have signal.`})});
+  lsSet('pers-alert-seen',Object.fromEntries(Object.entries(seen).filter(([,v])=>Date.now()-v<90*864e5)));
+  if(out.length){alertQ.push(out);pumpAlerts()}}
+/* Personal bests after a round you've just saved. */
+function persBestAlerts(r){const others=mySocial().filter(x=>x.id!==r.id);const out=[];
+  const pts=others.map(x=>num(x.pts)).filter(v=>v!=null);if(r.pts!=null&&pts.length&&r.pts>Math.max(...pts))out.push({em:'🏆',msg:`Your best round ever: ${r.pts} points (beats ${Math.max(...pts)}).`});
+  const here=others.filter(x=>x.courseId&&x.courseId===r.courseId);
+  const gr=here.map(x=>num(x.gross)).filter(v=>v!=null&&v>0);if(r.gross&&gr.length&&r.gross<Math.min(...gr))out.push({em:'🏆',msg:`Your best score at ${r.course}: ${r.gross} (beats ${Math.min(...gr)}).`});
+  else{const hp=here.map(x=>num(x.pts)).filter(v=>v!=null);if(r.pts!=null&&hp.length&&r.pts>Math.max(...hp)&&!out.length)out.push({em:'🏆',msg:`Your most points at ${r.course}: ${r.pts} (beats ${Math.max(...hp)}).`})}
+  if(r.nines){const nb=(k)=>others.map(x=>x.nines&&x.nines[k]).filter(v=>v!=null);['front','back'].forEach(k=>{const a=nb(k);if(a.length&&r.nines[k]>Math.max(...a))out.push({em:'🏆',msg:`Your best ${k} nine: ${r.nines[k]} points.`})})}
+  return out.map(a=>({pers:true,rd:{name:'Social'},key:'pb_'+r.id+'_'+a.msg.length,...a}))}
 /* Social app pop-ups: only your own news after a round. A new longest drive, and clubs whose usual distance moved by 5 m or more. */
-function persRoundAlerts(prev){try{const now=allShots();const u=pUl();const best=a=>a.filter(s=>s.drive&&s.d!=null).reduce((m,s)=>Math.max(m,s.d),0);
+function persRoundAlerts(prev,r){try{const now=allShots();const u=pUl();const best=a=>a.filter(s=>s.drive&&s.d!=null).reduce((m,s)=>Math.max(m,s.d),0);
   const b0=best(prev),b1=best(now);const out=[];if(b1>b0&&b1>=100)out.push({pers:true,rd:{name:'Social'},em:'🚀',msg:`New longest drive: ${pDu(b1)} ${u}${b0?` (was ${pDu(b0)} ${u})`:''}.`,key:'pld_'+b1});
   const s0=clubStats(prev),s1=clubStats(now);Object.entries(s1).forEach(([c,x])=>{const o=s0[c];if(x.n<3)return;if(!o||o.n<3){out.push({pers:true,rd:{name:'Social'},em:'🏌️',msg:`Your ${c} now has a distance from your shots: about ${pDu(x.typ)} ${u}.`,key:'pcl_'+c+'_'+x.typ});return}
     if(Math.abs(x.typ-o.typ)>=5)out.push({pers:true,rd:{name:'Social'},em:'🏌️',msg:`Your ${c} is now about ${pDu(x.typ)} ${u} (was ${pDu(o.typ)} ${u}). Club suggestions use the new distance.`,key:'pcl_'+c+'_'+x.typ})});
-  if(out.length){alertQ.push(out);pumpAlerts()}}catch(e){}}
+  if(r)out.unshift(...persBestAlerts(r));if(out.length){alertQ.push(out);pumpAlerts()}persChecks()}catch(e){}}
 /* ---------- Main app: the shot screen on trip rounds (shot tracking on), and the cut-down
    longest drive and nearest the pin cards (shot tracking off). The shot screen is the Social one,
    run on its own saved state for this round; your score only goes on the group card when that
