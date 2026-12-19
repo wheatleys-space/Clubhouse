@@ -16,6 +16,7 @@ function cacheable(req) {
   if (self.location.hostname === 'localhost') return false; // not when testing on this computer
   const u = new URL(req.url);
   if (u.searchParams.has('fresh')) return false; // the app's own update check
+  if (/\/videos\//.test(u.pathname)) return false; // how-to videos stream straight from the site (too big to keep)
   if (u.origin === self.location.origin) return !/\/(sw|config)\.js$/.test(u.pathname); // settings always come fresh
   // The pinned Supabase library from the CDN (it never changes at a given version)
   return u.hostname === 'cdn.jsdelivr.net' && /@supabase\/supabase-js@[0-9.]+/.test(u.pathname);
