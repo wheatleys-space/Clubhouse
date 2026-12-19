@@ -3027,6 +3027,9 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
 function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)=>n+' '+w+(n===1?'':'s');
   if(can('logistics')&&!tripComplete(t)&&!(t.start&&(daysUntil(t.start)??99)<7))A.push({role:'logistics',em:'📨',due:'',text:`Invite people to ${compName(COMP)}`,sub:'Send a link. They tap it, sign in, and they\'re in once approved.',go:'invite'});
   if(isAdmin()&&!TEST&&t.start&&!t.testCleared&&!tripComplete(t)){const d=betOpensOn(t),today=todayStr();if(today>=d&&today<t.start){const D=testData(t);const n=D.golf.length+D.bets.length;if(n)A.push({role:'admin',em:'🧹',due:t.start,text:`Clear test scores and bets before ${t.name}`,sub:`${pl(D.golf.length,'scorecard')} · ${pl(D.bets.length,'bet')}. Or keep them`,go:'cleartest'})}}
+  if(isMgr()){const dn=repDone(t);const lastR=dn[dn.length-1];const ago=d=>!d||(daysUntil(d)??0)>=-7;
+    if(tripComplete(t)){if(!repSeen(t.id+':trip')&&ago(t.end||t.start))A.push({role:'logistics',em:'🏆',due:'',text:`${t.name} trip report and presentation running order are ready`,sub:'Results, comps, Calcutta, betting and poker, plus who to call up and when',go:'trep:trip',mgr:1})}
+    else if(lastR&&!repSeen(t.id+':'+lastR.id)&&ago(lastR.date))A.push({role:'logistics',em:'📊',due:'',text:`${lastR.name} report is ready`,sub:'Results, highlights, comps, standings and money',go:'trep:'+lastR.id,mgr:1})}
   if(isAdmin()||can('logistics')){const sd=shopDue();if(sd)A.push({role:'logistics',em:'💳',due:sd.due,text:shopPaid()?`Pay the balance of the Pro Shop order (${money(sd.total)})`:`Pay The Clubhouse for the Pro Shop order (${money(sd.total)})`,sub:`Pay by ${fmtDate(sd.due)} so The Clubhouse can get it made in time. If the order grows before orders close, you just pay the balance.`,go:'shoppay'});
     ['club','tm'].forEach(src=>{const o=MS_OVR;MS_OVR=src;try{mOuts().filter(x=>!x.out||!x.out.mode).forEach(x=>A.push({role:'logistics',em:'🚪',due:'',text:`Decide who pays for ${short(x.pid)}'s Pro Shop items`,sub:'They pulled out after orders closed, so the items still get ordered.',go:'shoppay'}))}finally{MS_OVR=o}})}
   if(can('logistics')&&!tripComplete(t))rounds(t).forEach(r=>{const is=grpIssues(t,r.id);if(is.length)A.push({role:'logistics',em:'👥',due:r.date||t.start,text:`Redraw the groups for ${r.name}`,sub:`Someone has pulled out. ${is.join('. ')}.`,go:'groups'})});
@@ -3334,7 +3337,7 @@ VIEWS.score=()=>{
   if(UI.golfView==='hall')return gtab+VIEWS.history();
   if(UI.golfView==='groups')return gtab+contactStrip(['logistics'])+VIEWS.groups();
   if(UI.golfView==='hcp')return gtab+contactStrip(['committee'])+VIEWS.handicaps();
-  if(UI.golfView==='leaderboard')return gtab+contactStrip(['golfpro'])+VIEWS.leaderboard();
+  if(UI.golfView==='leaderboard')return gtab+contactStrip(['golfpro'])+VIEWS.leaderboard()+(isMgr()&&curTrip()&&repDone(curTrip()).length?'<button class="btn sec block" data-act="meGo" data-v="trep:" style="margin-top:10px">📊 Trip Manager reports and presentation running order</button>':'');
   if(UI.golfView==='social')return gtab+VIEWS.social();
   if(UI.golfView==='gaids')return gtab+gaIdList(t);
   if(UI.golfView==='analysis')return gtab+VIEWS.analysis();
@@ -3816,6 +3819,94 @@ VIEWS.report=()=>{const t=curTrip();if(!t)return back();const rs=reportRounds(t)
   h+=`<div class="card"><h3 style="font-family:var(--serif,inherit);font-size:20px;line-height:1.25;margin-bottom:10px">${esc(paras[0]||'')}</h3>`+paras.slice(1).map(x=>{const m=/^([^:]{2,40}):\s*(.*)$/.exec(x);return `<p style="margin:0 0 10px;line-height:1.5">${m?`<b>${esc(m[1])}:</b> ${esc(m[2])}`:esc(x)}</p>`}).join('')+
     `${r.sig!==sig&&SAMPLE?'<div class="tiny muted">Updating with the latest cards…</div>':''}</div>`;
   return h};
+/* ---------- Trip Manager and Admin reports ----------
+   A results report after each round (golf, side comps, standings, money) and a full trip report
+   with a presentation running order. Worked out from the app's own numbers, so no Claude cost. */
+const repSeenK='clubhouse-trep-seen';
+function repSeen(k){return !!(lsGet(repSeenK,{})||{})[k]}
+function repMark(k){const s=lsGet(repSeenK,{})||{};if(s[k])return;s[k]=Date.now();lsSet(repSeenK,s)}
+function repDone(t){return rounds(t).filter(r=>roundComplete(t,r.id))}
+function repWho(p){return esc(short(p))}
+function repList(a){a=a.filter(Boolean);return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+function repScore(t,r){return isStroke(t)?`${fPar(r.toPar)} net`:`${r.tot} pts`}
+function repBirdies(t,rd){const out=[];tripPlayers(t).forEach(pid=>{const c=calcCard(t,rd.id,pid);if(!c.full||c.summary)return;c.gross.forEach((g,i)=>{g=num(g);if(!(g>0))return;const d=g-rd.par[i];if(d<0)out.push({pid,hole:i+1,d,g})})});return out}
+function repComps(t,rd){const out=[];['ntp','ld'].forEach(k=>{const b=compBoard(t,rd,k);if(!b||!b.winners.length)return;const v=b.ok[0].v;
+  out.push({k,em:k==='ntp'?'🎯':'🚀',lbl:k==='ntp'?'Nearest the pin':'Longest drive',hole:b.hole+1,pids:b.winners,dist:fmtD(k,v),pot:b.pot})});return out}
+function repPutts(t,rd){const key=String(rd.courseId||rd.courseName||rd.name||'').toLowerCase();return puttComps(t).filter(c=>c.status==='done'&&(c.winners||[]).length&&(puttKey(c)===key||c.rid===rd.id)).map(c=>({pids:c.winners,pot:puttState(c).pot}))}
+function repAnimals(t,rd){const n={};aniDocs(t).filter(d=>d.rid===rd.id).forEach(d=>{const x=aniNets(t,d,false);for(const p in x)n[p]=(n[p]||0)+x[p]});return n}
+function repMoney(t){return tripPlayers(t).map(pid=>{const b=betSplit(t,pid),c=compSplit(t,pid),pk=pokerSplit(t,pid),pt=puttSplit(t,pid);
+  return {pid,bets:b.pBets,calc:b.pCalc,comps:c.proj,poker:pk.proj,putt:pt.proj,net:b.pNet+c.proj+pk.proj+pt.proj}}).sort((a,b)=>b.net-a.net)}
+const repMon=v=>`<b style="color:${v<-0.004?'var(--bad,#c2412d)':v>0.004?'var(--good,#1a8a4e)':'inherit'}">${v>0.004?'+':v<-0.004?'−':''}${money(Math.abs(v))}</b>`;
+function repTable(rows){return `<table class="small" style="width:100%;border-collapse:collapse">${rows.map((r,i)=>`<tr style="border-top:${i?'1px solid var(--line,#e3ddcd)':'0'}">${r.map((c,j)=>`<td style="padding:6px 4px;${j===r.length-1?'text-align:right;white-space:nowrap':''}${j===0?';width:34px;color:var(--muted,#6b726c)':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`}
+function repSec(em,title,body){return body?`<div class="card"><h3 style="margin:0 0 8px">${em} ${title}</h3>${body}</div>`:''}
+function repPos(r){return (r.tied?'T':'')+r.pos}
+function repMoneyCard(t,label){const M=repMoney(t);if(!M.some(m=>Math.abs(m.net)>0.004))return '';
+  const has=k=>M.some(m=>Math.abs(m[k])>0.004);const parts=m=>[['bets','bets'],['calc','Calcutta'],['comps','comps'],['poker','poker'],['putt','putting']].filter(([k])=>has(k)&&Math.abs(m[k])>0.004).map(([k,l])=>`${l} ${m[k]>0?'+':'−'}${money(Math.abs(m[k]))}`).join(' · ');
+  return repSec('💰',label,repTable(M.filter(m=>Math.abs(m.net)>0.004).map((m,i)=>[String(i+1),`<b>${repWho(m.pid)}</b><div class="tiny muted">${parts(m)}</div>`,repMon(m.net)]))+`<p class="tiny muted" style="margin:8px 0 0">${tripComplete(t)?'Final, before expenses.':'Projected from where things stand now, before expenses.'}${pokerSessions(t).length?'':' No poker played yet.'}</p>`)}
+function repCalcutta(t){if(!feat(t,'calcutta')||!tradesFor(t).length)return '';const P_=calcuttaPayouts(t);if(!P_.length)return '';
+  return repSec('🔨',`Calcutta${tripComplete(t)?' payouts':': if it finished now'}`,`<p class="small" style="margin:0 0 6px">Pot ${money(calcuttaPot(t))}</p>`+repTable(P_.map(q=>[q.place==='spoon'?'🥄':ordinalN(q.place),`<b>${repWho(q.golfer)}</b>${q.owner!==q.golfer?`<div class="tiny muted">owned by ${repWho(q.owner)}</div>`:''}`,money(q.amount)])))}
+function repPoker(t){const ss=pokerSessions(t).filter(s=>s.locked);if(!ss.length)return '';const n={};ss.forEach(s=>{const x=pokerNets(s);for(const p in x)n[p]=(n[p]||0)+x[p]});
+  const rows=Object.entries(n).filter(([,v])=>Math.abs(v)>0.004).sort((a,b)=>b[1]-a[1]);if(!rows.length)return '';
+  return repSec('🃏',`Poker (${ss.length} session${ss.length>1?'s':''})`,repTable(rows.map(([p,v],i)=>[String(i+1),repWho(p),repMon(v)])))}
+function roundRepHtml(t,rd){const SP=isStroke(t);const lb=leaderboard(t,[rd.id]).filter(r=>!r.dnq&&r.holes);const all=rounds(t);const idx=all.findIndex(r=>r.id===rd.id);
+  let h=`<div class="card"><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.08em">${esc(t.name||'')}</div><h3 style="margin:4px 0 2px">📊 ${esc(rd.name)} report</h3><div class="small muted">${esc(rd.courseName||'')}${rd.date?' · '+fmtDate(rd.date):''} · ${FMTS[roundFmt(t,rd)]||''}</div></div>`;
+  if(lb.length){const w=lb.filter(r=>r.pos===1);
+    h+=repSec('🏆','Round result',`<p style="margin:0 0 8px">${w.length>1?'Shared win':'Winner'}: <b>${repList(w.map(r=>repWho(r.pid)))}</b> with ${repScore(t,w[0])}.</p>`+
+      repTable(lb.map(r=>{const c=calcCard(t,rd.id,r.pid);return [repPos(r),`<b>${repWho(r.pid)}</b><div class="tiny muted">${c.grossTot?c.grossTot+' gross · ':''}PH ${c.ph}</div>`,SP?fPar(r.toPar):r.tot+' pts']})))}
+  const hi=[];const bb=repBirdies(t,rd);
+  bb.filter(x=>x.g===1).forEach(x=>hi.push(`🕳️ <b>Hole in one</b> for ${repWho(x.pid)} on the ${ordinalN(x.hole)}!`));
+  const eag=bb.filter(x=>x.d<=-2&&x.g!==1);if(eag.length)hi.push(`🦅 Eagle${eag.length>1?'s':''}: ${repList(eag.map(x=>`${repWho(x.pid)} (${ordinalN(x.hole)})`))}`);
+  const bir=bb.filter(x=>x.d===-1);if(bir.length){const by={};bir.forEach(x=>(by[x.pid]=by[x.pid]||[]).push(x.hole));hi.push(`🐦 ${bir.length} birdie${bir.length>1?'s':''}: ${repList(Object.entries(by).map(([p,hs])=>`${repWho(p)} (${hs.map(ordinalN).join(', ')})`))}`)}
+  const rows=tripPlayers(t).map(pid=>({pid,c:calcCard(t,rd.id,pid)})).filter(x=>x.c.full&&!x.c.summary);
+  const g=rows.filter(x=>x.c.grossTot).sort((a,b)=>a.c.grossTot-b.c.grossTot)[0];if(g)hi.push(`⛳ Best gross: ${repWho(g.pid)} with ${g.c.grossTot}`);
+  const top=(f,em,l)=>{const r=rows.map(x=>({pid:x.pid,v:f(x.c)})).sort((a,b)=>b.v-a.v)[0];if(r&&r.v)hi.push(`${em} ${l}: ${repWho(r.pid)} (${r.v})`)};
+  top(c=>c.per.filter(p=>p===0).length,'🧹','Most wipes');top(c=>sum(c.lost.map(v=>num(v)||0)),'🔍','Most lost balls');top(c=>sum(c.putts.map(v=>num(v)||0)),'🏌️','Most putts');
+  h+=repSec('✨','Highlights and lowlights',hi.length?hi.map(x=>`<div style="margin:0 0 6px">${x}</div>`).join(''):'');
+  const cm=[];repComps(t,rd).forEach(c=>cm.push(`${c.em} <b>${c.lbl}</b> (${ordinalN(c.hole)}): ${repList(c.pids.map(repWho))}, ${c.dist}${c.pot?' · wins '+money(c.pot/c.pids.length):''}`));
+  repPutts(t,rd).forEach(c=>cm.push(`⛳ <b>Putting comp</b>: ${repList(c.pids.map(repWho))} · wins ${money(c.pot/c.pids.length)}`));
+  const an=Object.entries(repAnimals(t,rd)).filter(([,v])=>Math.abs(v)>0.004).sort((a,b)=>b[1]-a[1]);if(an.length)cm.push(`🦆 <b>Animals</b>: best ${repWho(an[0][0])} ${repMon(an[0][1])}, worst ${repWho(an[an.length-1][0])} ${repMon(an[an.length-1][1])}`);
+  h+=repSec('🎯','Comps',cm.map(x=>`<div style="margin:0 0 6px">${x}</div>`).join(''));
+  if(all.length>1){const upto=all.slice(0,idx+1).map(r=>r.id);const now=leaderboard(t,upto).filter(r=>!r.dnq);const was=idx>0?leaderboard(t,upto.slice(0,-1)).filter(r=>!r.dnq):[];const wp={};was.forEach(r=>wp[r.pid]=r.pos);
+    const mv=r=>{if(!idx||wp[r.pid]==null)return '';const d=wp[r.pid]-r.pos;return d>0?` <span style="color:var(--good,#1a8a4e)">▲${d}</span>`:d<0?` <span style="color:var(--bad,#c2412d)">▼${-d}</span>`:''};
+    h+=repSec('📈',`Trip standings after ${esc(rd.name)}`,repTable(now.map(r=>[repPos(r),`<b>${repWho(r.pid)}</b>${mv(r)}`,SP?fPar(r.toPar):r.tot+' pts'])))}
+  h+=repCalcutta(t)+repMoneyCard(t,'Money so far')+repPoker(t);
+  return h}
+/* The trip's awards in presentation order: side comps and money first, then wooden spoon, then the places up to the champion. */
+function tripRollDown(t){const sn=p=>short(p).replace(/^(\p{RI}\p{RI}|\p{Extended_Pictographic})\uFE0F?\s*/u,'');const SP=isStroke(t);const all=rounds(t);const lb=leaderboard(t,all.map(r=>r.id)).filter(r=>!r.dnq);const out=[];const cp=feat(t,'calcutta')&&tradesFor(t).length?calcuttaPayouts(t):[];
+  const calcNote=pid=>{const q=cp.find(x=>x.golfer===pid&&x.place!=='spoon');if(!q)return '';return q.owner!==q.golfer?` Calcutta: ${money(q.amount)}, owned by ${sn(q.owner)}.`:` Calcutta: ${money(q.amount)}.`};
+  aceRoll().filter(a=>a.trip&&String(a.trip).startsWith((t.name||'')+' ·')).forEach(a=>out.push(['🕳️','Hole in one',`${sn(a.pid)} on the ${ordinalN(a.hole)} at ${a.course||'the course'}${a.amount?`. Takes the kitty: ${money(a.amount)}`:''}.`]));
+  all.forEach(rd=>repComps(t,rd).filter(c=>c.k==='ntp').forEach(c=>out.push(['🎯',`Nearest the pin, ${rd.name}`,`${repList(c.pids.map(sn))}, ${c.dist} on the ${ordinalN(c.hole)}.`])));
+  all.forEach(rd=>repComps(t,rd).filter(c=>c.k==='ld').forEach(c=>out.push(['🚀',`Longest drive, ${rd.name}`,`${repList(c.pids.map(sn))}, ${c.dist} on the ${ordinalN(c.hole)}.`])));
+  puttComps(t).filter(c=>c.status==='done'&&(c.winners||[]).length).forEach(c=>out.push(['⛳',`Putting comp${c.course?', '+c.course:''}`,`${repList(c.winners.map(sn))}, ${money(puttState(c).pot/c.winners.length)}.`]));
+  const ps=pokerSessions(t).filter(s=>s.locked);if(ps.length){const n={};ps.forEach(s=>{const x=pokerNets(s);for(const p in x)n[p]=(n[p]||0)+x[p]});const b=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];if(b&&b[1]>0.004)out.push(['🃏','Poker champion',`${sn(b[0])}, up ${money(b[1])}.`])}
+  const bs=tripPlayers(t).map(pid=>({pid,v:betSplit(t,pid).pBets})).filter(x=>Math.abs(x.v)>0.004).sort((a,b)=>b.v-a.v);
+  if(bs.length&&bs[0].v>0)out.push(['🎲','Punter of the trip',`${sn(bs[0].pid)}, up ${money(bs[0].v)} on the bets.`]);
+  const M=repMoney(t);const worst=M[M.length-1];if(worst&&worst.net<-0.004)out.push(['😩','Hall of Pain',`${sn(worst.pid)}, down ${money(-worst.net)} across all the gambling. You win some, you lose more.`]);
+  let best=null;all.forEach(rd=>leaderboard(t,[rd.id]).filter(r=>!r.dnq&&r.holes).forEach(r=>{const v=SP?-r.toPar:r.tot;if(!best||v>best.v)best={v,r,rd}}));
+  if(best)out.push(['🌟','Round of the trip',`${sn(best.r.pid)}, ${SP?fPar(best.r.toPar)+' net':best.r.tot+' points'} in ${best.rd.name}.`]);
+  const sp=lastPlace(t);if(sp&&lb.length>2){const q=cp.find(x=>x.place==='spoon');out.push(['🥄','Wooden spoon',`${sn(sp.pid)}, ${repScore(t,sp)}.${q?` Calcutta spoon: ${money(q.amount)} to ${sn(q.owner)}.`:''}`])}
+  const mid=lb.filter(r=>r.pos>3&&(!sp||r.pid!==sp.pid));if(mid.length){const lo=Math.min(...mid.map(r=>r.pos)),hi=Math.max(...mid.map(r=>r.pos));out.push(['📋',lo===hi?`${ordinalN(lo)} place`:`${ordinalN(hi)} to ${ordinalN(lo)}`,mid.slice().reverse().map(r=>`${lo===hi?'':repPos(r)+' '}${sn(r.pid)} (${repScore(t,r)})`).join(', ')+'.'])}
+  [3,2].forEach(n=>{const rs=lb.filter(r=>r.pos===n);if(rs.length)out.push([n===3?'🥉':'🥈',`${ordinalN(n)} place`,rs.map(r=>`${sn(r.pid)}, ${repScore(t,r)}.${calcNote(r.pid)}`).join(' ')])});
+  const ch=lb.filter(r=>r.pos===1);if(ch.length)out.push(['🏆',`${compName(COMP)} champion${ch.length>1?'s':''}`,ch.map(r=>`${sn(r.pid)}, ${repScore(t,r)}.${calcNote(r.pid)}`).join(' ')]);
+  return out}
+function tripRepHtml(t){const SP=isStroke(t);const all=rounds(t);const lb=leaderboard(t,all.map(r=>r.id)).filter(r=>!r.dnq);const ch=lb.filter(r=>r.pos===1);
+  let h=`<div class="card banner-photo" style="color:#fff;border:0"><div class="tiny" style="opacity:.85;text-transform:uppercase;letter-spacing:.08em">${esc(t.name||'')}${tripComplete(t)?'':' · not finished yet'}</div><h3 style="margin:6px 0 2px;font-size:22px">🏆 ${ch.length?repList(ch.map(r=>repWho(r.pid))):'Trip report'}</h3>${ch.length?`<div style="opacity:.9">${ch.length>1?'Champions':'Champion'} with ${repScore(t,ch[0])}</div>`:''}</div>`;
+  const R=tripRollDown(t);
+  if(R.length)h+=`<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="margin:0">🎤 Presentation running order</h3><button class="chip" data-act="trepCopy">📋 Copy</button></div><p class="tiny muted" style="margin:0 0 8px">Read from the top. Side comps and money first, the champion last.</p>${R.map((x,i)=>`<div style="display:flex;gap:10px;padding:8px 0;border-top:${i?'1px solid var(--line,#e3ddcd)':'0'}"><div style="font-size:22px;line-height:1">${x[0]}</div><div><div style="font-weight:700">${i+1}. ${esc(x[1])}</div><div class="small">${esc(x[2])}</div></div></div>`).join('')}</div>`;
+  if(lb.length)h+=repSec('📊','Final leaderboard',repTable(lb.map(r=>[repPos(r),`<b>${repWho(r.pid)}</b><div class="tiny muted">${all.map(rd=>{const c=r.per[rd.id];return c&&c.holes?(SP?fPar(c.toPar):c.pts)+(c.dropped?'*':''):'–'}).join(' · ')}</div>`,SP?fPar(r.toPar):r.tot+' pts'])))+(lb.some(r=>all.some(rd=>(r.per[rd.id]||{}).dropped))?'<p class="tiny muted">* round not counted</p>':'');
+  const rw=all.map(rd=>{const l=leaderboard(t,[rd.id]).filter(r=>!r.dnq&&r.holes);const w=l.filter(r=>r.pos===1);return w.length?`<div style="margin:0 0 6px"><b>${esc(rd.name)}</b>${rd.courseName?' · '+esc(rd.courseName):''}: ${repList(w.map(r=>repWho(r.pid)))} (${repScore(t,w[0])})</div>`:''}).join('');
+  h+=repSec('🗓️','Round winners',rw);
+  const tb={};all.forEach(rd=>repBirdies(t,rd).forEach(x=>{tb[x.pid]=tb[x.pid]||{b:0,e:0};x.d<=-2?tb[x.pid].e++:tb[x.pid].b++}));const tbs=Object.entries(tb).sort((a,b)=>(b[1].e*2+b[1].b)-(a[1].e*2+a[1].b));
+  if(tbs.length)h+=repSec('🐦','Birdies and better',tbs.map(([p,x])=>`<div style="margin:0 0 4px">${repWho(p)}: ${x.b} birdie${x.b===1?'':'s'}${x.e?`, ${x.e} eagle${x.e>1?'s':''} or better`:''}</div>`).join(''));
+  h+=repCalcutta(t)+repMoneyCard(t,tripComplete(t)?'Money: final ladder':'Money so far')+repPoker(t);
+  return h}
+VIEWS.treport=()=>{const t=curTrip();if(!t)return back();if(!isMgr())return back()+'<div class="card muted">Reports are for the Trip Manager and Admin.</div>';
+  const done=repDone(t);const v=UI.trep&&(UI.trep==='trip'||done.some(r=>r.id===UI.trep))?UI.trep:(tripComplete(t)?'trip':done.length?done[done.length-1].id:'');
+  let h=back()+`<h2 style="margin-bottom:8px">📊 Reports</h2>`;
+  if(!done.length)return h+'<div class="card muted small">A report appears here as soon as every card in a round is finished.</div>';
+  h+=`<div class="chips wrapc" style="margin-bottom:10px">${done.map(r=>`<button class="chip ${v===r.id?'on':''}" data-act="trepGo" data-v="${r.id}">${esc(r.name)}</button>`).join('')}<button class="chip ${v==='trip'?'on':''}" data-act="trepGo" data-v="trip">🏆 Trip${tripComplete(t)?'':' (so far)'}</button></div>`;
+  repMark(t.id+':'+v);
+  return h+(v==='trip'?tripRepHtml(t):roundRepHtml(t,roundOf(t,v)))};
 function adviceCard(t){const pid=UI.me;if(!pid||!tripPlayers(t).includes(pid))return '';
   const bm=bannerMode(t,pid);let id,sig,build,label;
   if(bm.mode==='analysis'){const rd=bm.rd;const c=calcCard(t,rd.id,pid);id='ana_'+t.id+'_'+rd.id+'_'+pid;sig=c.pts+'|'+c.grossTot+'|'+(roundComplete(t,rd.id)?1:0);label=`📋 ${esc(rd.name)} review for ${esc(short(pid))}`;
@@ -4959,11 +5050,13 @@ const ACT={
   painSort:(el)=>{UI.painSort=el.dataset.v;saveNav();render()},
   balMode:(el)=>{UI.balMode=el.dataset.v;render()},
   repRound:(el)=>{UI.repRound=el.dataset.v;render()},
+  trepGo:(el)=>{UI.trep=el.dataset.v;saveUI();window.scrollTo(0,0);render()},
+  trepCopy:async()=>{const t=curTrip();if(!t)return;const txt=`${t.name} presentation\n\n`+tripRollDown(t).map((x,i)=>`${i+1}. ${x[1]}: ${x[2]}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Running order copied')}catch(e){toast('Copy failed')}},
   betView:(el)=>{UI.betView=el.dataset.v;render()},
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
   meGo:(el)=>{const v=el.dataset.v;UI.more=null;
     if(v==='bets'){UI.tab='betting';UI.betView='bets'}else if(v==='poker'){UI.tab='betting';UI.betView='poker'}else if(v==='money'){UI.tab='money'}
-    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='shoppay'){UI.tab='merch';UI.merchView='orders'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v==='access'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';UI.rolesView='access'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='invite'){return ACT.invite({dataset:{v:COMP}})}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
+    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='shoppay'){UI.tab='merch';UI.merchView='orders'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v.startsWith('trep:')){UI.tab='more';UI.more='treport';UI.trep=v.slice(5)}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v==='access'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';UI.rolesView='access'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='invite'){return ACT.invite({dataset:{v:COMP}})}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
     saveUI();window.scrollTo(0,0);try{render()}catch(err){toast('Error: '+(err&&err.message||err))}if(UI.focusFC){setTimeout(()=>{const e=document.getElementById('fcCard');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-(document.querySelector('header').offsetHeight+70),behavior:'smooth'});UI.focusFC=0},150)}},
   roleGo:(el)=>{closeModal();ACT.meRole(el)},
   meRole:(el)=>{const d=ROLE_DUTIES[el.dataset.v];if(!d||!d.go)return;const [a,b]=d.go;UI.more=null;
@@ -5923,14 +6016,14 @@ var TODO_AS=null,TODO_REAL=null;const todoSeen=new Set();let todoAt=0;
 function todosFor(t,pid){const save=UI.me;TODO_REAL=save;TODO_AS=pid;UI.me=pid;
   try{let ra=[];try{ra=roleActions(t)}catch(e){}
     if(isRetired(pid))return [];
-    ra=ra.filter(a=>a.role==='admin'?roleList('admin').includes(pid):roleList(a.role).includes(pid)).map(a=>[a.em,a.text]);
+    ra=ra.filter(a=>(a.role==='admin'?roleList('admin').includes(pid):roleList(a.role).includes(pid))||(a.mgr&&roleList('admin').includes(pid))).map(a=>[a.em,a.text]);
     let pt=[];try{pt=personalTodos(t,pid).filter(x=>x[2]!=='editMe').map(x=>[x[0],x[1]])}catch(e){}
     return ra.concat(pt)}
   finally{UI.me=save;TODO_AS=null;TODO_REAL=null}}
 function checkTodoPushes(){if(MODE!=='live'||TEST||!window.ClubhouseSupabase||!(loaded.size>=COLS.length)||Date.now()-todoAt<30000)return;todoAt=Date.now();
-  const t=curTrip();if(!t||tripComplete(t))return;
+  const t=curTrip();if(!t)return;const fin=tripComplete(t);
   const linked=[...new Set(Object.values(S.members||{}).map(m=>m&&m.playerId).filter(p=>p&&S.players[p]))];
-  linked.forEach(pid=>{todosFor(t,pid).forEach(([em,text])=>{const key='todo:'+t.id+':'+pid+':'+String(text).toLowerCase().replace(/\s+/g,' ').slice(0,120);
+  linked.forEach(pid=>{todosFor(t,pid).forEach(([em,text])=>{if(fin&&em!=='🏆')return;const key='todo:'+t.id+':'+pid+':'+String(text).toLowerCase().replace(/\s+/g,' ').slice(0,120);
     if(todoSeen.has(key))return;todoSeen.add(key);pushQueue({key,type:'todo',text:em+' '+text,only:[pid]})})})}
 
 /* ---------- Heads-up before the longest drive and nearest the pin holes ----------
