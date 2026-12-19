@@ -239,7 +239,7 @@
       }
       var r = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
       if (r.error) {
-        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : 'That didn\'t send. Check the email is right and on the list, then try again.');
+        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : (chk.error ? 'We couldn\'t check your email just now. Please try again in a minute.' : /signups? not allowed|user not found/i.test(r.error.message) ? 'That email isn\'t set up yet. Ask your admin to check it\'s approved exactly as typed.' : 'The sign-in email couldn\'t be sent. Please try again in a few minutes.') + ' (' + String(r.error.message || r.error.code || 'error').slice(0, 80) + ')');
         continue;
       }
       localStorage.setItem('ch-last-email', email);
