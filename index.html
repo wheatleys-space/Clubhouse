@@ -3013,7 +3013,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
   if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
-  if(!TODO_AS&&me&&me===UI.me&&!PERSONAL_APP&&!OWNER_APP&&!(S.players[me]||{}).calSub)todo.unshift(['📅','Add your golf to your iPhone Calendar','calSync','Your weekends, tee times and events appear in the Calendar app and stay up to date.']);
+  if(!TODO_AS&&me&&me===UI.me&&!PERSONAL_APP&&!OWNER_APP&&!(S.players[me]||{}).calSub)todo.unshift(['📅','Add your golf to your phone calendar','calSync','Your weekends, tee times and events appear in your iPhone or Google calendar and stay up to date.']);
   if(!TODO_AS&&me&&me===UI.me&&wantsHomeScreen(me))todo.unshift(['📲','Add the Clubhouse to your Home Screen','homeScreen','Opens like an app, full screen. On an iPhone it\'s needed for phone notifications.']);
   /* Social rounds before the trip help the handicaps and the form guide. Always on the list until 5 days out. */
   {const o=MS_OVR;try{const srcs=['tm','club'].filter(x=>{MS_OVR=x;return MERCH_ITEMS.some(([k])=>merchOn(k))});const x=srcs[0]||'club';MS_OVR=x;const mt=merchTrip();const mine=mMine(me);if(mt&&tripPlayers(mt).includes(me)&&!merchClosed()&&!Object.keys(mine).length)todo.push(['👕','Order from the Pro Shop','merch:'+x,`${x==='tm'?'The trip manager\'s order':'Caps and polos'}${merchCloseDate()?`. Orders close ${fmtDate(merchCloseDate())}`:''}.`])}catch(e){}finally{MS_OVR=o}}
@@ -4316,7 +4316,7 @@ VIEWS.calendar=()=>{
   const list=items.filter(x=>x.date&&(showPast||x.date>=today)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   let h=back()+`<div class="spread" style="margin-bottom:6px"><h2>Calendar</h2><button class="btn sm" data-act="editEvent">＋ Add</button></div>${LG?'':`<p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove an event. ${esc(roleList('logistics').map(short).join(' or ')||'The trip manager')} approves it first.</p>`}
   <p class="tiny muted" style="margin:0 4px 8px">⛳ Rounds come from the round settings. Changes to golf (course, date, tee time) are made by ${esc(roleList('logistics').map(short).join(' or ')||'the trip manager')} in ⚙️ Settings › ✈️ Trip manager.</p>
-  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to iPhone Calendar</button><div class="chips"><button class="chip ${!showPast?'on':''}" data-act="calPast" data-v="0">Upcoming</button><button class="chip ${showPast?'on':''}" data-act="calPast" data-v="1">All</button></div>`;
+  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to phone calendar</button><div class="chips"><button class="chip ${!showPast?'on':''}" data-act="calPast" data-v="0">Upcoming</button><button class="chip ${showPast?'on':''}" data-act="calPast" data-v="1">All</button></div>`;
   if(!list.length)return h+`<div class="card muted small">Nothing coming up. Tee times come from rounds in trip settings; add dinners or travel here.</div>`;
   let last='';
   list.forEach(x=>{if(x.date!==last){if(last)h+='</div>';h+=`<div class="cal-date">${fmtDate(x.date)}${x.date.slice(0,4)!==today.slice(0,4)?' '+x.date.slice(0,4):''}</div><div class="card flush list">`;last=x.date}
@@ -5957,6 +5957,7 @@ async function prefsSave(patch){PREFS={...PREFS,...patch};if(MODE!=='live'||!win
 
 /* ---------- Push notifications (web app) ---------- */
 var PUSH={on:false,checked:false,key:null};
+const isAndroid=()=>/Android/i.test(navigator.userAgent);
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const SITE_URL='https://theclubhousegolfweekend.com';
 /* Android Chrome offers its own install prompt; we keep it for the button. iPhones have no prompt, so we show the steps. */
@@ -6198,7 +6199,7 @@ function persTodos(){const me=UI.me;const out=[];const L=lsGet('pers-live',null)
   if(L&&!L.test&&L.date&&L.date<todayStr())out.push(['⛳',`Finish your round at ${L.course}`,'live',`From ${fmtDate(L.date)}: finish it or abandon it.`]);
   if(typeof pushWanted==='function'&&pushWanted())out.push(['🔔','Turn on phone notifications','push','For personal bests, handicap moves and tee time reminders.']);
   if(wantsHomeScreen(me))out.push(['📲','Add Social to your Home Screen','home','Opens like an app. On an iPhone it\'s needed for phone notifications.']);
-  if(!(S.players[me]||{}).calSub)out.push(['📅','Add your golf to your iPhone Calendar','cal','Your planned rounds appear in the Calendar app.']);
+  if(!(S.players[me]||{}).calSub)out.push(['📅','Add your golf to your phone calendar','cal','Your planned rounds appear in your iPhone or Google calendar.']);
   const B=(PS.clubs&&PS.clubs.bag)||{};if(!B.dist||!Object.values(B.dist).some(v=>num(v)!=null))out.push(['🏌️','Set up My bag','bag','Your clubs and rough distances, for club suggestions on the course.']);
   const wk=addDays(todayStr(),7);myPlans().filter(p=>(p.kind||'course')==='course'&&p.date>=todayStr()&&p.date<=wk&&p.courseId&&window.gpsMaps&&!window.gpsMaps.get(p.courseId)).slice(0,2).forEach(p=>out.push(['🗺️',`Download the map for ${p.place}`,'map:'+p.courseId,`You're playing ${p.date===todayStr()?'today':fmtDate(p.date)}. Then GPS works with no signal.`]));
   if(!(PS.notes&&PS.notes.me&&PS.notes.me.text))out.push(['📝','Tell Coach about your game','notes','Your goals, or notes from other chats. Coach uses them every time.']);
@@ -6461,7 +6462,7 @@ function calRow(x){const when=x.tee?`${planTime(x.tee)}${x._p?`<div class="tiny 
 function calList(items){let h='',last='';items.forEach(x=>{if(x.date!==last){h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 2px">${esc(fmtDate(x.date))}${x.date.slice(0,4)!==todayStr().slice(0,4)?' '+x.date.slice(0,4):''}</div>`;last=x.date}h+=calRow(x)});return h}
 function persCalCard(full){const up=persCalItems(false);const show=full?up:up.slice(0,4);
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📅 My golf calendar</h3>${!full&&up.length>4?`<a href="#" class="tiny" data-act="subView" data-k="pView" data-v="cal">See all ${up.length}</a>`:''}</div>
-  <div class="row" style="gap:8px;margin:10px 0 4px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button>${UI.me&&S.players[UI.me]&&S.players[UI.me].calSub?`<button class="btn sec" style="flex:1;opacity:.5" data-act="calSync" title="Already on your iPhone Calendar">✅ On iPhone Calendar</button>`:`<button class="btn sec" style="flex:1" data-act="calSync">📲 iPhone Calendar</button>`}</div>
+  <div class="row" style="gap:8px;margin:10px 0 4px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button>${UI.me&&S.players[UI.me]&&S.players[UI.me].calSub?`<button class="btn sec" style="flex:1;opacity:.5" data-act="calSync" title="Already on your phone calendar">✅ On phone calendar</button>`:`<button class="btn sec" style="flex:1" data-act="calSync">📲 Phone calendar</button>`}</div>
   ${show.length?calList(show):'<p class="small muted" style="margin:8px 0 0">Nothing planned yet.</p>'}</div>`}
 function persCalView(){const past=persCalItems(true).reverse().slice(0,20);
   return `<button class="btn ghost" data-act="subView" data-k="pView" data-v="home" style="padding-left:0;margin-bottom:6px">‹ Home</button>${persCalCard(true)}
@@ -6497,13 +6498,17 @@ function trackToggleRow(rd,ld){const on=PERSONAL_APP?trackGet(rd):trackGet(rd)==
 /* Once you've subscribed (or copied the link), the to-do comes off your list, on every device. */
 function calMarkDone(){const me=UI.me;if(!me||!S.players[me]||S.players[me].calSub)return;put('players',me,{...S.players[me],calSub:Date.now()})}
 document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[href^="webcal:"]');if(a)try{calMarkDone()}catch(x){}},true);
-function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFeedUrl(fd.token):'';
-  if(MODE!=='live'||!uid)return openModal(mHead('📲 iPhone Calendar')+'<p class="small">Sign in first, then come back here.</p>');
-  openModal(mHead('📲 iPhone Calendar')+`<p class="small" style="margin-top:0">Subscribe once and your golf appears in the Calendar app on your iPhone, and keeps itself up to date:</p>
+function calSyncModal(){const fd=PS.cal&&PS.cal.feed;const url=fd&&!fd.off?calFeedUrl(fd.token):'';const and=isAndroid(),ios=isIOS();
+  if(MODE!=='live'||!uid)return openModal(mHead('📲 Phone calendar')+'<p class="small">Sign in first, then come back here.</p>');
+  const iosBtn=url?`<a class="btn ${and?'sec ':''}block" style="margin-top:8px" href="${esc(url.replace(/^https:/,'webcal:'))}">📲 Subscribe on this iPhone</a>`:'';
+  const gBtn=url?`<button class="btn ${ios?'sec ':''}block" style="margin-top:8px" data-act="calGoogle">📅 Add to Google Calendar</button>`:'';
+  const iosHelp=`<p class="tiny muted" style="margin:10px 0 0"><b>iPhone:</b> tap Subscribe, then <b>Subscribe</b> and <b>Add</b>. Your iPhone checks for changes every hour or so; to make it quicker, go to Settings › Calendar › Accounts › Subscribed Calendars › The Clubhouse golf › Fetch.</p>`;
+  const andHelp=`<p class="tiny muted" style="margin:10px 0 0"><b>Android:</b> tap Add to Google Calendar, then <b>Add</b>. If the phone shows the computer version of Google Calendar, or nothing happens, tap Copy the link instead, then on a computer go to calendar.google.com › Other calendars › ＋ › From URL, paste it and tap Add calendar. Then in the Google Calendar app on your phone, go to Settings, tap <b>The Clubhouse golf</b> and turn on <b>Sync</b>. Google checks for changes about every 12 to 24 hours.</p>`;
+  openModal(mHead('📲 Phone calendar')+`<p class="small" style="margin-top:0">Subscribe once and your golf appears in your phone's calendar (iPhone Calendar or Google Calendar), and keeps itself up to date:</p>
   <ul class="small" style="margin:0 0 10px;padding-left:20px"><li>rounds you plan here</li><li>Clubhouse weekends you're on, with every round's tee time</li><li>each weekend's events, like dinners and travel</li></ul>
-  ${url?`<a class="btn block" href="${esc(url.replace(/^https:/,'webcal:'))}">📲 Subscribe on this iPhone</a>
+  ${url?`${and?gBtn+iosBtn:ios?iosBtn+gBtn:gBtn+iosBtn}
   <button class="btn sec block" style="margin-top:8px" data-act="calCopy">📋 Copy the link</button>
-  <p class="tiny muted" style="margin:10px 0 0">Tap Subscribe, then <b>Subscribe</b> and <b>Add</b>. Your iPhone checks for changes every hour or so; to make it quicker, go to Settings › Calendar › Accounts › Subscribed Calendars › The Clubhouse golf › Fetch. On a computer, paste the link into Google Calendar (From URL) or Outlook (Subscribe from web).</p>
+  ${and?andHelp+iosHelp:iosHelp+andHelp}<p class="tiny muted" style="margin:6px 0 0">On a computer you can also paste the link into Outlook (Subscribe from web).</p>
   ${UI.me&&!(S.players[UI.me]||{}).calSub?'<p class="tiny" style="margin:10px 0 0"><a href="#" data-act="calDone">✅ I\'ve already added it</a></p>':''}
   <p class="tiny muted" style="margin:8px 0 0">The link is private to you: anyone who has it can see your golf calendar. <a href="#" data-act="calNew">Make a new link</a> (the old one stops working) or <a href="#" data-act="calOff">turn it off</a>.</p>`
   :`<button class="btn block" data-act="calNew">Create my calendar link</button><p class="tiny muted" style="margin:8px 0 0">${fd&&fd.off?'Your calendar link is turned off. ':''}This makes a private link only you have. ${PS_DENIED?'<br><b>The Personal app\'s private storage isn\'t switched on (database step 30), so this won\'t work yet.</b>':''}</p>`}`)}
@@ -7006,6 +7011,7 @@ Object.assign(ACT,{
   calNew:async()=>{const tok=calNewToken();await pput('cal','feed',{token:tok,at:Date.now()});calSyncModal();toast('Your private calendar link is ready')},
   calOff:async()=>{const fd=PS.cal&&PS.cal.feed;if(!fd)return;await pput('cal','feed',{...fd,off:true,token:calNewToken()});calSyncModal();toast('Calendar link turned off')},
   calDone:()=>{calMarkDone();closeModal();toast('Ticked off your to-do list')},
+  calGoogle:()=>{const fd=PS.cal&&PS.cal.feed;const u=fd&&calFeedUrl(fd.token);if(!u)return;calMarkDone();window.open('https://calendar.google.com/calendar/r?cid='+encodeURIComponent(u.replace(/^https:/,'webcal:')),'_blank')},
   calCopy:()=>{const fd=PS.cal&&PS.cal.feed;const u=fd&&calFeedUrl(fd.token);if(!u)return;calMarkDone();try{navigator.clipboard.writeText(u).then(()=>toast('Link copied'),()=>toast(u,10000))}catch(e){toast(u,10000)}},
   pShot:(el)=>{const L=lsGet('pers-live',null);const G=window.GPSS;if(!L||!G||!G.pos)return toast('Waiting for GPS');const n=Math.min(18,Math.max(1,L.n||1));
     L.shots=L.shots||[];const gc=liveGreen(L,n);L.shots.push({h:n,c:el.dataset.v,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});lsSet('pers-live',L);

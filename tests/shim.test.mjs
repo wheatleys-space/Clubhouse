@@ -1407,7 +1407,7 @@ async function page(live, noSession) {
     const card = persCalCard(); const end = p && planEnd(p);
     UI.pView = 'cal'; const v = VIEWS.personal();
     if (p) pdel('plans', p.id);
-    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('iPhone Calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar');
+    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('Phone calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar');
   }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My golf calendar");
   ok(await pg.evaluate(async () => {
     const was = UI.tab, ob = VIEWS.board; UI.tab = 'board'; VIEWS.board = () => '<div class="card"><details><summary>✍️ Or type it in</summary><p>form</p></details></div>';
@@ -1439,9 +1439,9 @@ async function page(live, noSession) {
     const a = myBag().join(','); PS.clubs.bag.order = 'custom'; const c = myBag().join(','); PS.clubs = old;
     return a === 'Driver,7 iron,PW,Putter' && c === 'PW,Putter,Driver,7 iron'; }), 'My bag: longest club first with Putter last, unless you set your own order');
   ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; const pid = Object.keys(S.players)[0]; if (!pid) return true; const was = UI.me, old = { ...S.players[pid] }; UI.me = pid;
-    S.players[pid] = { ...old }; delete S.players[pid].calSub; const on = personalTodos(t, pid).some(x => x[2] === 'calSync' && /iPhone Calendar/.test(x[1]));
+    S.players[pid] = { ...old }; delete S.players[pid].calSub; const on = personalTodos(t, pid).some(x => x[2] === 'calSync' && /phone calendar/.test(x[1]));
     calMarkDone(); const off = !personalTodos(t, pid).some(x => x[2] === 'calSync') && !!S.players[pid].calSub;
-    S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add your golf to your iPhone Calendar" stays until you subscribe or copy the link');
+    S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add your golf to your phone calendar" stays until you subscribe or copy the link');
   ok(await pg.evaluate(() => { const old = lsGet('clubhouse-track', {}); const rd = { id: 'zz_trk' };
     const def = trackGet(rd) === null && window.shotTrackOn('zz_trk') === false; trackSet(rd, true); const on = window.shotTrackOn('zz_trk') === true && /Turn off/.test(trackToggleRow(rd, false));
     trackSet(rd, false); const off = window.shotTrackOn('zz_trk') === false && /on for the longest-drive hole/.test(trackToggleRow(rd, true)); lsSet('clubhouse-track', old);
