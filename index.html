@@ -1595,7 +1595,7 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
   try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px');const cb=document.getElementById('ctxbar');document.documentElement.style.setProperty('--ctxH',(cb&&cb.offsetParent!==null?cb.offsetHeight:0)+'px')}catch(e){}
-  syncMe();renderChrome();try{const hd=document.querySelector('header');document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px');if(window.ResizeObserver&&!hd._ro){hd._ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px'));hd._ro.observe(hd)}}catch(e){}checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
+  syncMe();runPendingGo();renderChrome();try{const hd=document.querySelector('header');document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px');if(window.ResizeObserver&&!hd._ro){hd._ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px'));hd._ro.observe(hd)}}catch(e){}checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
   else{
@@ -5974,6 +5974,10 @@ function wantsHomeScreen(me){return !!me&&!isHomeScreen()&&!(S.players[me]||{}).
 const isHomeScreen=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Tapping a notification can carry ?go=… (e.g. go=access opens the join requests to approve). */
+let PENDING_GO=null;try{PENDING_GO=new URLSearchParams(location.search).get('go');if(PENDING_GO)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{try{const d=e.data||{};if(d.type==='go'){const g=new URL(d.url).searchParams.get('go');if(g){PENDING_GO=g;render()}}}catch(err){}})}catch(e){}
+function runPendingGo(){if(!PENDING_GO||MODE==='connecting'||!UI.me||PERSONAL_APP||OWNER_APP)return;const g=PENDING_GO;PENDING_GO=null;setTimeout(()=>{try{ACT.meGo({dataset:{v:g}})}catch(e){}},0)}
 /* Keep phones on the latest version. A Home Screen app can sit in memory for days without
    reloading, so check for a newer build when the app opens or comes back to the front. */
 let UPD_AT=0;
@@ -5994,6 +5998,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setTimeout(updCheck,5000);
 async function pushCheck(){if(!pushSupported()){setTimeout(pushAsk,4000);return}try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();PUSH.on=!!sub&&Notification.permission==='granted';PUSH.checked=true;
   if(!PUSH.on&&Notification.permission==='granted'&&!lsFlag(PUSH_OFF)&&MODE==='live'&&window.ClubhouseSupabase){try{await pushSubscribe()}catch(e){}}
+  /* Once per phone: say which app these notifications belong to, so the green and yellow apps don't both buzz. */
+  if(PUSH.on&&!lsFlag('clubhouse-push-app')&&MODE==='live'&&window.ClubhouseSupabase){try{await pushSubscribe();lsFlag('clubhouse-push-app',true)}catch(e){}}
   schedule();setTimeout(pushAsk,4000)}catch(e){}}
 function b64ToBytes(b){const p='='.repeat((4-b.length%4)%4);const raw=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 const PUSH_KINDS=[['todos','✅','Your to-dos','When something needs you: approvals, votes, deadlines, settling up.'],['alerts','🐦','Score alerts','Birdies, eagles, slow play and the rest, in the types you\'ve chosen above.'],['news','📣','Rulings and news','From the bookie, the committee, the Calcutta, money and handicap alerts.'],['roasts','🎤','Roasts','Including the pre-round weather roast.'],['chat','💬','All chat messages','Every message people post.']];
@@ -6020,7 +6026,8 @@ function pushWanted(){if(MODE!=='live'||!window.ClubhouseSupabase||PUSH.on||lsFl
 async function pushSubscribe(){const reg=await navigator.serviceWorker.ready;
   if(!PUSH.key){const {data,error}=await window.ClubhouseSupabase.functions.invoke('push',{body:{action:'key'}});if(error||!data||!data.publicKey)throw new Error('key');PUSH.key=data.publicKey}
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(PUSH.key)});
-  const {error}=await window.ClubhouseSupabase.rpc('push_subscribe',{p_sub:sub.toJSON()});if(error)throw error;
+  const app=OWNER_APP?'owner':PERSONAL_APP?(isIOS()&&isHomeScreen()?'personal':'both'):(isIOS()&&isHomeScreen()?'main':'both');
+  const {error}=await window.ClubhouseSupabase.rpc('push_subscribe',{p_sub:{...sub.toJSON(),app}});if(error)throw error;
   PUSH.on=true;lsFlag(PUSH_OFF,false);if(!PREFS.push)prefsSave({push:{...PUSH_DEFAULTS}})}
 function modalPush(){lsFlag(PUSH_ASKED,true);openModal(mHead('🔔 Phone notifications')+pushCard().replace('<h3>Phone notifications</h3>','')+`<button class="btn ghost block" style="margin-top:8px" data-act="pushLater">Not now</button>`)}
 ACT.merchUse=(el)=>{if(!merchTM())return toast('Only the trip manager or an admin can change this');const k=el.dataset.k,v=el.dataset.v;if(v==='club'&&!merchOfficialOK(k))return toast('The Clubhouse version is coming soon');if(merchUse(k)==='club'&&v!=='club'&&shopLocked())return toast('Clubhouse orders have closed, so this one is locked');const o=MS_OVR;MS_OVR='tm';try{merchSave({use:{...(tmCfg().use||{}),[k]:v}})}finally{MS_OVR=o}};

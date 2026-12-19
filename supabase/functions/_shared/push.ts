@@ -44,8 +44,19 @@ export async function prefsFor(admin: Admin, uids: string[]): Promise<Record<str
 // Send to every phone of these logins. Phones that have gone away are forgotten.
 export async function sendTo(admin: Admin, uids: string[], payload: Payload): Promise<number> {
   if (!uids.length) return 0;
-  const { data: subs } = await admin.from("push_subs").select("endpoint,sub").in("uid", uids);
-  if (!subs || !subs.length) return 0;
+  const { data: all } = await admin.from("push_subs").select("endpoint,uid,sub").in("uid", uids);
+  if (!all || !all.length) return 0;
+  // Each phone says which app turned notifications on (main, personal, owner, or both when they
+  // share one). Send to the matching app only, so the green and yellow apps don't both buzz.
+  // Someone who only has the other app's notifications on still gets it there.
+  const want = /\/personal\//.test(payload.url || "") ? "personal" : /\/owner\//.test(payload.url || "") ? "owner" : "main";
+  const appOf = (x: { sub: { app?: string } }) => (x.sub && x.sub.app) || "both";
+  const subs: { endpoint: string; uid: string; sub: webpush.PushSubscription }[] = [];
+  for (const u of new Set(all.map((x: { uid: string }) => x.uid))) {
+    const mine = all.filter((x: { uid: string }) => x.uid === u);
+    const hit = mine.filter((x: { sub: { app?: string } }) => appOf(x) === want || appOf(x) === "both");
+    subs.push(...(hit.length ? hit : mine));
+  }
   const keys = await vapidKeys(admin);
   const body = JSON.stringify({ ...payload, title: payload.title.slice(0, 80), body: payload.body.slice(0, 300) });
   let sent = 0;

@@ -1508,6 +1508,7 @@ async function page(live, noSession) {
     S.askbot = S.askbot || {}; S.askbot.tq = { pid: me, text: 'How do I add a round?', ts: Date.now() - 5000 }; S.askbot.ta = { pid: 'claude', bot: true, re: 'tq', text: 'Tap Add a round.', ts: Date.now() - 4000 };
     const before = me19th(); ACT.helpRate({ dataset: { id: 'ta', v: '1' } }); const after = me19th();
     return before.includes('Was this helpful?') && before.includes('How do I add a round?') && before.includes('Tap Add a round.') && !after.includes('Tap Add a round.') && after.includes('Thanks for rating') && S.askbot.ta.rated[me] === 1 }), 'rating a How do I answer hides it from the Me page');
+  ok(await pg.evaluate(async () => { const was = UI.tab; PENDING_GO = 'access'; runPendingGo(); await new Promise(r => setTimeout(r, 50)); const ok = (UI.tab === 'settings' || UI.tab === 'more') && UI.adminView === 'roles' && UI.rolesView === 'access' && PENDING_GO === null; const dbg = [UI.tab, UI.rolesView, PENDING_GO, MODE, UI.me, typeof PERSONAL_APP].join(','); UI.tab = was; render(); return ok || dbg }) === true, 'a join-request notification (?go=access) opens the approval screen');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

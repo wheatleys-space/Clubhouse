@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
       let to: string[] = [];
       if (comp) { to = await compAdminUids(admin, comp.prefix); if (comp.createdBy) to = [...new Set([...to, comp.createdBy])]; }
       else if (intent !== "new") to = await compAdminUids(admin, "");
-      await sendTo(admin, to.length ? to : await ownerUids(admin), { title: "The Clubhouse", body: what, url: APP, tag: `join:${email}` });
+      await sendTo(admin, to.length ? to : await ownerUids(admin), { title: "The Clubhouse", body: what, url: auto ? APP : APP + "?go=access", tag: `join:${email}` });
     } catch (e) { console.error("join push", e); }
     try {
       let to: string[] = [];
