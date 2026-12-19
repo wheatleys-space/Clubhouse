@@ -1595,7 +1595,7 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
   try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px');const cb=document.getElementById('ctxbar');document.documentElement.style.setProperty('--ctxH',(cb&&cb.offsetParent!==null?cb.offsetHeight:0)+'px')}catch(e){}
-  syncMe();renderChrome();checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
+  syncMe();renderChrome();try{const hd=document.querySelector('header');document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px');if(window.ResizeObserver&&!hd._ro){hd._ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px'));hd._ro.observe(hd)}}catch(e){}checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
   else{
@@ -6907,14 +6907,28 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='persShot'&&e.
 
 /* ---------- Coach chat ---------- */
 function coachMsgs(){return pList('coach').sort((a,b)=>(a.ts||0)-(b.ts||0))}
+/* Coach: the section buttons, the ask box and the two buttons stay pinned under the banner; newest chat first. */
+const COACH_REVIEW='Please do a full review of my game using all my real rounds, virtual rounds, Toptracer and stats. Tell me what is going well, the three biggest things costing me shots, and a simple practice plan for the next four weeks.';
+function coachThreads(ms){const g=[];ms.forEach(m=>{if(m.who==='me'||!g.length)g.push([m]);else g[g.length-1].push(m)});return g.reverse()}
+function coachWhen(ts){if(!ts)return '';const d=new Date(ts);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+', '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}
 function persCoach(){const ms=coachMsgs();const notes=(PS.notes.me&&PS.notes.me.text)||'';
-  return `<div class="coach">`+subBtns(`<!--G:chat--><div class="card"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
-  ${ms.length?ms.slice(-30).map(m=>`<div style="margin:8px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:92%;padding:10px 13px;border-radius:14px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`).join(''):'<p class="small muted">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?"</p>'}
-  ${PS_BUSY?'<div class="small muted">Coach is thinking…</div>':''}
-  <form data-form="persAsk" class="row" style="gap:8px;margin-top:8px"><input type="text" name="q" placeholder="Ask Coach…" style="flex:1" required><button class="btn">Ask</button></form>
-  ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>
-<!--G:notes--><div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
-  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div><!--G:use-->${myUseCard()}`,[['chat','💬 Chat'],['notes','📝 Notes'],['use','💳 Usage']],'pCoachSub')+`</div>`}
+  const L=[['chat','💬 Chat'],['notes','📝 Notes'],['use','💳 Usage']];const v=L.some(([k])=>k===UI.pCoachSub)?UI.pCoachSub:'chat';
+  const chips=`<div class="chips" style="margin:0 0 10px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="pCoachSub" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const bubble=m=>`<div style="margin:6px 0;display:flex;${m.who==='me'?'justify-content:flex-end':''}"><div style="max-width:92%;padding:10px 13px;border-radius:14px;background:${m.who==='me'?'var(--green);color:#fff':'var(--bg2,#f3efe4)'};white-space:pre-wrap" class="small">${esc(m.text)}</div></div>`;
+  let body='';
+  if(v==='chat'){
+    const pin=`<div class="card" style="margin-bottom:0"><h3 style="margin:0 0 4px">💬 Coach</h3><p class="tiny muted" style="margin:0 0 8px">Ask anything about your game. Coach looks at your real and virtual rounds, Toptracer and your notes. Private to you.</p>
+      <form data-form="persAsk"><input type="text" name="q" placeholder="Ask Coach…" style="width:100%" ${PS_BUSY?'disabled':''}>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn" style="flex:1" ${PS_BUSY?'disabled':''}>💬 Ask advice</button><button type="button" class="btn sec" style="flex:1" data-act="persReview" ${PS_BUSY?'disabled':''}>📋 Perform review</button></div></form>
+      ${PS_BUSY?'<div class="small muted" style="margin-top:6px">Coach is thinking…</div>':''}</div>`;
+    const th=coachThreads(ms.slice(-40));
+    body=`<div style="position:sticky;top:var(--hdrH,96px);z-index:15;background:var(--cream);padding-top:8px;margin:-8px -6px 0;padding-left:6px;padding-right:6px;padding-bottom:8px">${chips}${pin}</div>
+      <div class="card">${th.length?th.map(g=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="tiny muted" style="text-align:center">${coachWhen(g[0].ts)}</div>${g.map(bubble).join('')}</div>`).join(''):'<p class="small muted" style="margin:0">Try: "What should I work on before Canberra?" or "Is my Toptracer30 a fair guide to my real handicap?" Or tap Perform review for a full look at your game.</p>'}
+      ${ms.length?'<div style="text-align:right;margin-top:6px"><a href="#" class="tiny muted" data-act="persCoachClear">Clear the chat</a></div>':''}</div>`;
+  }else if(v==='notes'){body=chips+`<div class="card"><h3 style="margin:0 0 4px">📝 Notes for Coach</h3><p class="tiny muted" style="margin:0 0 8px">Paste anything you'd like Coach to know: your goals, lessons, or notes from another chat (Copilot, ChatGPT…).</p>
+  <form data-form="persNotes"><textarea name="text" rows="5" maxlength="6000">${esc(notes)}</textarea><button class="btn sec block" style="margin-top:6px">Save notes</button></form></div>`}
+  else body=chips+myUseCard();
+  return `<div class="coach">${body}</div>`}
 
 /* Coach gets every hole with its par and the result named by the app, so it never guesses. */
 const RES_NAME=d=>d<=-3?'albatross':d===-2?'eagle':d===-1?'birdie':d===0?'par':d===1?'bogey':d===2?'double bogey':'+'+d;
@@ -6978,6 +6992,7 @@ Object.assign(ACT,{
   persEditOff:()=>{if(UI.pVirtEditId){UI.pVirtEditId=null;UI.pDrafts=null}UI.pEdit=null;render()},
   persDrop:(el)=>{const D=(UI.pDrafts||[]).slice();D.splice(+el.dataset.v,1);UI.pDrafts=D.length?D:null;render()},
   persSaveAll:()=>{const D=UI.pDrafts||[];if(!D.length)return;const r=persSaveMany(D);UI.pDrafts=null;UI.pEdit=null;toast([r.added?`${r.added} saved`:'',r.merged?`${r.merged} already there, details combined`:''].filter(Boolean).join('. ')||'Saved');render()},
+  persReview:()=>{if(PS_BUSY)return;coachAsk(COACH_REVIEW);try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}},
   persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
   pHole:(el)=>{const L=lsGet(LIVE_K,null);if(!L)return;L.n=Math.min(18,Math.max(1,(L.n||1)+(+el.dataset.v||0)));L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet(LIVE_K,L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
   pGo:(el)=>{const L=lsGet(LIVE_K,null);if(!L)return;L.n=+el.dataset.v;L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet(LIVE_K,L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
@@ -7144,7 +7159,7 @@ Object.assign(FORMS,{
   bagSave:(fd)=>{const extra=String(fd.get('extra')||'').split(',').map(x=>x.trim()).filter(Boolean);const ticked=fd.getAll('c');const order=[...BAG0,...myBag()];
     const list=[...new Set([...ticked,...extra])].slice(0,20);if(!list.length)return toast('Pick at least one club');
     const u=pUl();const dist={};list.forEach(c=>{const v=num(fd.get('d_'+c));if(v!=null&&v>0)dist[c]=toM(v,u)});pput('clubs','bag',{list,dist,order:fd.get('order')==='custom'?'custom':'dist',ts:Date.now()});closeModal();toast(extra.length?'Bag saved. Open it again to add distances for the new clubs':'Bag saved');render()},
-  persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q)coachAsk(q)},
+  persAsk:(fd)=>{const q=String(fd.get('q')||'').trim();if(q){coachAsk(q);try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}else toast('Type a question first, or tap Perform review')},
   persNotes:(fd)=>{pput('notes','me',{text:String(fd.get('text')||'').slice(0,6000),ts:Date.now()});toast('Notes saved')}
 });
 
