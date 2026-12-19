@@ -105,8 +105,18 @@ Deno.serve(async (req) => {
     // until they tap that email's link. Until then the sign-in code is refused
     // ("Signups not allowed"), so confirm them here: they're on the approved list.
     if (cErr) {
-      const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email });
-      const u = link?.user;
+      const { data: link, error: lErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      if (lErr) console.error("lookup", lErr.message);
+      let u = link?.user;
+      if (!u) {
+        // Fall back to looking through the accounts (a few hundred at most).
+        for (let page = 1; page <= 10 && !u; page++) {
+          const { data: lst } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+          const users = lst?.users || [];
+          u = users.find((x) => String(x.email || "").toLowerCase() === email);
+          if (users.length < 200) break;
+        }
+      }
       if (u && !u.email_confirmed_at) {
         const { error: uErr } = await admin.auth.admin.updateUserById(u.id, { email_confirm: true });
         if (uErr) console.error("confirm", uErr.message);
