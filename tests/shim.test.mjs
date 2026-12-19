@@ -1507,7 +1507,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const me = UI.me || Object.keys(S.players)[0]; UI.me = me; try { lsSet('me19Hide', false) } catch (e) {}
     S.askbot = S.askbot || {}; S.askbot.tq = { pid: me, text: 'How do I add a round?', ts: Date.now() - 5000 }; S.askbot.ta = { pid: 'claude', bot: true, re: 'tq', text: 'Tap Add a round.', ts: Date.now() - 4000 };
     const before = me19th(); ACT.helpRate({ dataset: { id: 'ta', v: '1' } }); const after = me19th();
-    return before.includes('Was this helpful?') && before.includes('Tap Add a round.') && !after.includes('Tap Add a round.') && after.includes('Thanks for rating') && S.askbot.ta.rated[me] === 1 }), 'rating a How do I answer hides it from the Me page');
+    return before.includes('Was this helpful?') && before.includes('How do I add a round?') && before.includes('Tap Add a round.') && !after.includes('Tap Add a round.') && after.includes('Thanks for rating') && S.askbot.ta.rated[me] === 1 }), 'rating a How do I answer hides it from the Me page');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 
