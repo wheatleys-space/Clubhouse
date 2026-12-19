@@ -346,6 +346,12 @@
       var me = S(pos), aim = G.target && G.target.n === n ? S(G.target) : gC;
       svg += '<line x1="' + me.x.toFixed(1) + '" y1="' + me.y.toFixed(1) + '" x2="' + aim.x.toFixed(1) + '" y2="' + aim.y.toFixed(1) + '" stroke="#fff" stroke-width="3"/><line x1="' + me.x.toFixed(1) + '" y1="' + me.y.toFixed(1) + '" x2="' + aim.x.toFixed(1) + '" y2="' + aim.y.toFixed(1) + '" stroke="#1d2420" stroke-width="1"/>';
       if (G.target && G.target.n === n) svg += '<line x1="' + aim.x.toFixed(1) + '" y1="' + aim.y.toFixed(1) + '" x2="' + gC.x.toFixed(1) + '" y2="' + gC.y.toFixed(1) + '" stroke="#fff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="' + aim.x.toFixed(1) + '" cy="' + aim.y.toFixed(1) + '" r="10" fill="rgba(255,255,255,.3)" stroke="#fff" stroke-width="3"/>';
+      if (G.target && G.target.n === n) {
+        var lab = function (x, y, t, c) { return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="3.5" paint-order="stroke" style="font-family:system-ui,sans-serif">' + t + '</text>'; };
+        var mx2 = (aim.x + gC.x) / 2, my2 = (aim.y + gC.y) / 2;
+        var sx = function (x) { return Math.max(26, Math.min(214, x)); };
+        svg += lab(sx(mx2 + 26), my2 + 5, du(dist(G.target, green)) + ' left', '#ffe066');
+      }
       if (G.mark) { var mk = S(G.mark); svg += '<circle cx="' + mk.x.toFixed(1) + '" cy="' + mk.y.toFixed(1) + '" r="6" fill="#c49a3a" stroke="#fff" stroke-width="2"/>'; }
       svg += '<circle cx="' + me.x.toFixed(1) + '" cy="' + me.y.toFixed(1) + '" r="8" fill="#2f7fd6" stroke="#fff" stroke-width="3"/>';
     }
@@ -418,7 +424,7 @@
     if (info.green) rows.push(['Front', du(Math.min.apply(null, edgePoints(info.green, POS).map(function (p) { return Math.hypot(p.x, p.y); })))]);
     info.hazards.slice(0, 3).forEach(function (h) { rows.push([h.kind + ' carry', du(h.carry)]); rows.push([h.kind, du(h.reach)]); });
     var big = du(dist(POS, info.centre)), bigLbl = 'to the centre';
-    if (G.target && G.target.n === n) { big = du(dist(POS, G.target)); bigLbl = 'to target · ' + du(dist(G.target, info.centre)) + ' ' + ul() + ' on to the green'; }
+    if (G.target && G.target.n === n) { big = du(dist(POS, G.target)); bigLbl = 'to target · leaves ' + du(dist(G.target, info.centre)) + ' ' + ul() + ' to the green'; }
     var shot = G.mark && G.mark.n === n && !POS.preview ? '<div class="gpsd hi"><div class="l">Shot</div><div class="v">' + du(dist(G.mark, POS)) + '</div></div>' : '';
     var h = head + '<div class="card flush gpsw"><div class="gpsl">' + shot + rows.map(function (r) { return '<div class="gpsd' + (r[2] ? ' hi' : '') + '"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div></div>'; }).join('') + weak + '</div>' +
       '<div class="gpsm" data-act="gpsTap"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + '">' + drawHole(info, POS, n) + '</svg>' +
