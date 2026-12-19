@@ -6215,6 +6215,44 @@ Object.assign(ACT,{pTodo:(el)=>{const v=el.dataset.v;const go=(view,k,sv)=>{UI.p
   if(v==='live')return go('play');if(v==='push')return modalPush();if(v==='home')return ACT.homeScreen();if(v==='cal')return calSyncModal();
   if(v==='bag')return go('stats','pStatSub','bag');if(v==='notes')return go('coach','pCoachSub','notes');
   if(v.startsWith('map:')){UI.pStartPick=v.slice(4);return go("play")}}});
+/* Tip of the day on the Social Home page: every other day a tip from your own stats (Analysis), otherwise one from this list. Same tip all day, no Claude cost. */
+const DAY_TIPS=[
+ ['Putting','Lag putts: from 10 m or more, your only job is to finish inside a metre. Practise with a tee peg one putter-length behind the hole.'],
+ ['Putting','Read the last metre first. That is where the ball is slowest and breaks most.'],
+ ['Putting','Hit every putt to finish about 40 cm past the hole. Short putts never go in.'],
+ ['Putting','Before a round, roll five 1 m putts in a row. Seeing the ball drop sets you up for the day.'],
+ ['Short game','Chip with the least loft that carries the fringe. A 9 iron bump-and-run is easier to judge than a lob.'],
+ ['Short game','Pick your landing spot, not the hole. Pace the chip to land there and let it roll out.'],
+ ['Short game','Greenside bunker: open the face, aim 3 cm behind the ball and keep swinging through the sand.'],
+ ['Short game','If you can putt it from off the green, putt it. A poor putt usually beats a poor chip.'],
+ ['Strategy','Aim for the middle of the green when the pin is tucked. Twenty feet left of the flag is still a birdie chance.'],
+ ['Strategy','Take one more club into the green. Most club golfers come up short, not long.'],
+ ['Strategy','After a bad shot, get back in play first. A chip out sideways costs one shot; a hero shot can cost three.'],
+ ['Strategy','On par 5s, lay up to your favourite wedge distance rather than as close as you can.'],
+ ['Strategy','Off the tee, pick the side of the fairway that leaves the best angle, not just the longest drive.'],
+ ['Strategy','Play to your handicap shots: a bogey on a hole where you get a shot is a net par.'],
+ ['Tee shots','Tee it lower with a 3 wood or hybrid on tight holes. Short and straight beats long in the trees.'],
+ ['Tee shots','Pick a small target in the distance and an intermediate spot a metre in front of the ball to aim over.'],
+ ['Practice','Practise with a purpose: one target and one club per bucket, then change. Avoid raking ball after ball.'],
+ ['Practice','Spend half your practice inside 50 m. That is where most of your shots are.'],
+ ['Practice','Ladder drill: hit wedges to 30, 40, 50 and 60 m, then back down. It builds feel for in-between yardages.'],
+ ['Practice','Finish every practice session with ten pressure putts: you have to hole them all to leave.'],
+ ['Mental','Use the same pre-shot routine every time. It calms nerves and speeds up play.'],
+ ['Mental','Commit to the club you choose. A committed swing with the wrong club beats a doubtful one with the right club.'],
+ ['Mental','Bad hole? Have a 10 m rule: be annoyed until you reach the next tee, then let it go.'],
+ ['Course management','Know your carry distances, not your total. Hazards are cleared in the air.'],
+ ['Course management','Into the wind, swing easier with more club. Hitting harder adds spin and the ball balloons.'],
+ ['Fitness','Warm up for five minutes before you tee off: hips, shoulders and a few easy swings. The first three holes will thank you.'],
+ ['Fitness','Eat something at the turn. Back-nine fades are often just low energy.'],
+ ['Equipment','Check your grips. Worn, shiny grips make you squeeze harder and tense up.'],
+ ['Rules','Lost ball or out of bounds is stroke and distance. If in doubt, hit a provisional: it saves the walk back.'],
+ ['Rules','In a penalty area you can ground your club and move loose impediments, as long as you don\'t improve your swing.'],
+];
+function tipOfDay(){const day=Math.floor(Date.parse(todayStr()+'T12:00:00')/86400000);let mine=[];
+  try{const T=persStats();if(T.real.length>=3)mine=persTips(T)}catch(e){}
+  if(mine.length&&day%2===0){const t=mine[Math.floor(day/2)%mine.length];return {em:'🎯',tag:'From your stats: '+t[0],text:t[1]}}
+  const t=DAY_TIPS[day%DAY_TIPS.length];return {em:'💡',tag:t[0],text:t[1]}}
+function tipCard(){const t=tipOfDay();return `<div class="card" style="border-left:4px solid var(--green)"><h3 style="margin:0 0 2px">${t.em} Tip of the day</h3><div class="tiny muted" style="margin-bottom:4px">${esc(t.tag)}</div><p class="small" style="margin:0">${esc(t.text)}</p></div>`}
 function persHome(){persChecks();const soc=mySocial(),vir=myVirtual();const live=lsGet('pers-live',null);
   const recent=[...soc.map(x=>({...x,_v:0})),...vir.map(x=>({...x,_v:1}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6);
   const tts=vir.filter(v=>num(v.tt)!=null).slice(0,6).reverse();
@@ -6224,7 +6262,7 @@ function persHome(){persChecks();const soc=mySocial(),vir=myVirtual();const live
   <button class="btn ghost block" style="margin-top:6px" data-act="subView" data-k="pView" data-v="coach">💬 Ask Coach about my game</button>
   <a class="btn sec block" href="/" style="margin-top:6px;text-decoration:none;background:#0f6b40;color:#fff">🏆 Open The Clubhouse (your comp)</a>
   <div class="tiny muted" style="text-align:center;margin-top:8px">Not you? <a href="#" data-act="persSwitch" style="color:inherit">Switch account</a></div></div>
-  ${persTopCards()}${subBtns(`<!--G:hcp-->${persHcpCard()}${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
+  ${persTopCards()}${tipCard()}${subBtns(`<!--G:hcp-->${persHcpCard()}${tts.length?`<div class="card"><h3 style="margin:0 0 6px">🎯 Toptracer30 estimate</h3><div class="row" style="gap:6px;flex-wrap:wrap">${tts.map((x,i)=>`<span class="pill" style="${i===tts.length-1?'background:var(--green);color:#fff':''}">${esc(fmtDate(x.date)||'')}: <b>${esc(String(x.tt))}</b></span>`).join('')}</div></div>`:''}
 <!--G:cal-->${persCalCard()}<!--G:recent--><div class="card"><h3 style="margin:0 0 2px">Recent rounds</h3>${recent.length?recent.map(x=>`<div data-act="${x._v?'persVirtOpen':'persCard'}" data-v="${esc(x.id)}" style="cursor:pointer">${rowRound(x._v?x:{...x,ags:num(x.ags)??num(x.gross),...(()=>{const t=cardTotals(x);return {gross:t.gross??x.gross,pts:t.pts??x.pts}})()},x._v)}</div>`).join(''):'<p class="small muted" style="margin:6px 0 0">Nothing yet. Start a round, add one you\'ve played, or upload a virtual round.</p>'}</div>`,[['hcp','🎯 Handicap'],['cal','📅 Calendar'],['recent','🕘 Recent']],'pHomeSub')}`}
 
 function persHcpCard(){const ga=hcpOf(UI.me);let U={hi:null,n:0,social:0};try{U=socialIndex(UI.me)}catch(e){}const V=virtIndex();
