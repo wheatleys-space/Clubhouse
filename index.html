@@ -3013,7 +3013,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   if(inTrip&&hcpCheckOpen(t)&&!hcpConf(t,me))todo.unshift(['📐',`Update your GA handicap before ${t.venue||t.name}. Due now`,'hcpCheck']);
   if(!TODO_AS&&me&&me===UI.me&&IS_OWNER){const n=ideasOpen().length;if(n)todo.unshift(['💡',`${n} suggestion${n===1?'':'s'} to look at`,'goIdeas'])}
   if(!TODO_AS&&me&&me===UI.me&&typeof pushWanted==='function'&&pushWanted())todo.unshift(['🔔','Turn on phone notifications','pushSetup']);
-  if(!TODO_AS&&me&&me===UI.me&&!PERSONAL_APP&&!OWNER_APP&&!(S.players[me]||{}).calSub)todo.unshift(['📅','Add your golf to your phone calendar','calSync','Your weekends, tee times and events appear in your iPhone or Google calendar and stay up to date.']);
+  if(!TODO_AS&&me&&me===UI.me&&!PERSONAL_APP&&!OWNER_APP&&!(S.players[me]||{}).calSub)todo.unshift(['📅','Add The Clubhouse to your phone calendar','calSync','Your weekends, tee times and events appear in your iPhone or Google calendar and stay up to date.']);
   if(!TODO_AS&&me&&me===UI.me&&wantsHomeScreen(me))todo.unshift(['📲','Add the Clubhouse to your Home Screen','homeScreen','Opens like an app, full screen. On an iPhone it\'s needed for phone notifications.']);
   /* Social rounds before the trip help the handicaps and the form guide. Always on the list until 5 days out. */
   {const o=MS_OVR;try{const srcs=['tm','club'].filter(x=>{MS_OVR=x;return MERCH_ITEMS.some(([k])=>merchOn(k))});const x=srcs[0]||'club';MS_OVR=x;const mt=merchTrip();const mine=mMine(me);if(mt&&tripPlayers(mt).includes(me)&&!merchClosed()&&!Object.keys(mine).length)todo.push(['👕','Order from the Pro Shop','merch:'+x,`${x==='tm'?'The trip manager\'s order':'Caps and polos'}${merchCloseDate()?`. Orders close ${fmtDate(merchCloseDate())}`:''}.`])}catch(e){}finally{MS_OVR=o}}
@@ -6199,7 +6199,7 @@ function persTodos(){const me=UI.me;const out=[];const L=lsGet('pers-live',null)
   if(L&&!L.test&&L.date&&L.date<todayStr())out.push(['⛳',`Finish your round at ${L.course}`,'live',`From ${fmtDate(L.date)}: finish it or abandon it.`]);
   if(typeof pushWanted==='function'&&pushWanted())out.push(['🔔','Turn on phone notifications','push','For personal bests, handicap moves and tee time reminders.']);
   if(wantsHomeScreen(me))out.push(['📲','Add Social to your Home Screen','home','Opens like an app. On an iPhone it\'s needed for phone notifications.']);
-  if(!(S.players[me]||{}).calSub)out.push(['📅','Add your golf to your phone calendar','cal','Your planned rounds appear in your iPhone or Google calendar.']);
+  if(!(S.players[me]||{}).calSub)out.push(['📅','Add The Clubhouse to your phone calendar','cal','Your planned rounds appear in your iPhone or Google calendar.']);
   const B=(PS.clubs&&PS.clubs.bag)||{};if(!B.dist||!Object.values(B.dist).some(v=>num(v)!=null))out.push(['🏌️','Set up My bag','bag','Your clubs and rough distances, for club suggestions on the course.']);
   const wk=addDays(todayStr(),7);myPlans().filter(p=>(p.kind||'course')==='course'&&p.date>=todayStr()&&p.date<=wk&&p.courseId&&window.gpsMaps&&!window.gpsMaps.get(p.courseId)).slice(0,2).forEach(p=>out.push(['🗺️',`Download the map for ${p.place}`,'map:'+p.courseId,`You're playing ${p.date===todayStr()?'today':fmtDate(p.date)}. Then GPS works with no signal.`]));
   if(!(PS.notes&&PS.notes.me&&PS.notes.me.text))out.push(['📝','Tell Coach about your game','notes','Your goals, or notes from other chats. Coach uses them every time.']);

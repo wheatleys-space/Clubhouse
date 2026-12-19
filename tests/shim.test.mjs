@@ -1441,7 +1441,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip() || { players: [], id: 'x' }; const pid = Object.keys(S.players)[0]; if (!pid) return true; const was = UI.me, old = { ...S.players[pid] }; UI.me = pid;
     S.players[pid] = { ...old }; delete S.players[pid].calSub; const on = personalTodos(t, pid).some(x => x[2] === 'calSync' && /phone calendar/.test(x[1]));
     calMarkDone(); const off = !personalTodos(t, pid).some(x => x[2] === 'calSync') && !!S.players[pid].calSub;
-    S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add your golf to your phone calendar" stays until you subscribe or copy the link');
+    S.players[pid] = old; UI.me = was; return on && off; }), 'To-do: "Add The Clubhouse to your phone calendar" stays until you subscribe or copy the link');
   ok(await pg.evaluate(() => { const old = lsGet('clubhouse-track', {}); const rd = { id: 'zz_trk' };
     const def = trackGet(rd) === null && window.shotTrackOn('zz_trk') === false; trackSet(rd, true); const on = window.shotTrackOn('zz_trk') === true && /Turn off/.test(trackToggleRow(rd, false));
     trackSet(rd, false); const off = window.shotTrackOn('zz_trk') === false && /on for the longest-drive hole/.test(trackToggleRow(rd, true)); lsSet('clubhouse-track', old);
