@@ -1503,6 +1503,7 @@ async function page(live, noSession) {
     localStorage.removeItem('pers-live');
     return okAdd&&okUndo&&c.holes[0]==null&&c.stage==null;
   }), 'Live round fixes: add a missed tee shot, undo the last shot, reopen a finished hole');
+  ok(await pg.evaluate(() => isVirtualSoc({course:'Swing Factory'}) && isVirtualSoc({course:'Pebble Beach (simulator)'}) && !isVirtualSoc({course:'Long Reef Golf Club'})), 'simulator rounds are spotted so they never trigger round alerts');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
 

@@ -888,8 +888,11 @@ function socialSuggest(t){if(!t)return [];return tripPlayers(t).filter(p=>social
 /* Sandbagger alert: a social round played at least SB_MARGIN strokes better than their handicap.
    (Playing to your handicap is just a good day, not sandbagging.) */
 const SB_MARGIN=3;
+/* Simulator or indoor rounds never trigger round alerts. */
+const VIRT_RX=/simulat|swing factory|toptracer|trackman|gs ?pro|golfzon|x-?golf|foresight|full ?swing|indoor|virtual|\bsim\b/i;
+function isVirtualSoc(x){if(!x)return false;return !!(x.virtual||x.sim||x.kind==='virtual'||VIRT_RX.test(String(x.course||x.src||'')+' '+String(x.tee||'')))}
 function sandbags(t){if(!t)return [];const out=[];tripPlayers(t).forEach(p=>{const cur=hiFor(p,t).hi;const rv=num(P(p).sbReviewed)||0;
-  socialRecords(p).forEach(r=>{const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d!=null&&r.d<=ref-SB_MARGIN)out.push({p,r,ref,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
+  socialRecords(p).forEach(r=>{if(isVirtualSoc(S.social[r.id]||r))return;const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d!=null&&r.d<=ref-SB_MARGIN)out.push({p,r,ref,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
 /* ---- Pre-trip handicap check (5 days out) ---- */
 const HCP_BIG=2;
 /* Has any golf been played on this trip yet? Pre-trip to-dos drop off once it has. */
@@ -1239,7 +1242,7 @@ function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTim
   if(!(MODE==='local'||loaded.size>=COLS.length))return;
   const items=[];
   hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({self:x.pid===UI.me,key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap committee.`}));
-  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({self:z.p===UI.me,key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
+  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({self:z.p===UI.me,key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}${z.r.date?' on '+fmtDateY(z.r.date):''}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
   /* Everyone sees these in chat (posted once, with a fixed id so no duplicates). Only the committee gets the pop-up. */
   /* Tidy up: hide any earlier sandbagger alert whose round no longer counts (e.g. from before the margin rule). */
   {const ok=new Set(sandbags(t).map(z=>'al_'+t.id+'_sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,'')));
@@ -1738,7 +1741,7 @@ VIEWS.social=()=>{const me=UI.me;let h='';const t=curTrip();
   else h+=`<div class="card empty"><p class="muted">Pick who you are at the top to add social rounds.</p></div>`;
   if(t&&(isMgr()||can('committee'))){const L=socialSuggest(t);
     h+=`<div class="sec-title">Handicap committee</div>`;
-    h+=L.length?`<div class="card flush list">${L.map(x=>`<div class="item" style="align-items:flex-start"><div class="grow small"><b>${esc(short(x.p))}</b>${x.flag?' <span class="tiny" style="background:var(--red);color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">🚨 Sandbagger alert</span>':''}${x.flag?`<div class="tiny" style="margin-top:3px;color:var(--red);font-weight:600">${x.sb.map(z=>`Played to ${fHI(z.r.d)} at ${esc(cleanCourse(z.r.src))} off ${fHI(z.ref)}`).join(' · ')}</div>`:''}<div class="tiny muted">${x.si.social} social round${x.si.social===1?'':'s'}${x.last?` · last played to ${fHI(x.last.d)} at ${esc(cleanCourse(x.last.src))}`:''}</div>
+    h+=L.length?`<div class="card flush list">${L.map(x=>`<div class="item" style="align-items:flex-start"><div class="grow small"><b>${esc(short(x.p))}</b>${x.flag?' <span class="tiny" style="background:var(--red);color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">🚨 Sandbagger alert</span>':''}${x.flag?`<div class="tiny" style="margin-top:3px;color:var(--red);font-weight:600">${x.sb.map(z=>`Played to ${fHI(z.r.d)} at ${esc(cleanCourse(z.r.src))}${z.r.date?' on '+fmtDateY(z.r.date):''} off ${fHI(z.ref)}`).join(' · ')}</div>`:''}<div class="tiny muted">${x.si.social} social round${x.si.social===1?'':'s'}${x.last?` · last played to ${fHI(x.last.d)} at ${esc(cleanCourse(x.last.src))}`:''}</div>
       <div class="small" style="margin-top:4px">Current <b>${x.cur==null?'none':fHI(x.cur)}</b> → suggested <b>${x.si.hi==null?'needs 3 rounds':fHI(x.si.hi)}</b>${x.diff!=null&&x.diff!==0?` <span class="tiny ${x.diff<0?'mpos':'mneg'}">(${x.diff>0?'+':''}${x.diff})</span>`:''}</div>
       ${x.flag?`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${num(P(x.p).ga)==null&&num(P(x.p).other)==null&&x.si.hi!=null?`<button class="btn sm" data-act="socApply" data-p="${x.p}" data-v="${x.si.hi}">Cut to ${fHI(x.si.hi)}</button>`:`<button class="btn sm" data-act="adjust" data-p="${x.p}">Adjust handicap</button>`}<button class="btn sm sec" data-act="socKeep" data-p="${x.p}">Let it slide</button></div>`:''}</div></div>`).join('')}</div><p class="tiny muted" style="margin:0 4px 12px">Everyone on this trip who's logged social rounds. 🚨 means they played to their handicap or better. For players without a GA, Cut saves a new manual handicap from their social rounds. For GA players, use Adjust handicap.</p>`
       :`<div class="card muted small">No players without a GA handicap have logged social rounds yet.</div>`}
@@ -3038,7 +3041,7 @@ function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)
   if(roleList('bookie').length===1)A.push({role:'admin',em:'🎲',text:'Appoint a second bookmaker',sub:`${short(roleList('bookie')[0])} needs a co-bookie to approve their big bets`,go:'roles'});
   const q=betsToConfirm(t);const qa=q.filter(b=>betApprover(b)==='admin'),qb=q.filter(b=>betApprover(b)!=='admin');if(qa.length)A.push({role:'logistics',em:'⛳',text:`Confirm ${pl(qa.length,'big bet')} by the bookmaker`,sub:qa.slice(0,3).map(b=>`${short(b.bettorId)} ${money(b.stake)} on ${short(b.selection)}`).join(' · '),go:'bets'});if(qb.length&&(isBookie(UI.me)||!roleList('bookie').length))A.push({role:'bookie',em:'🎲',text:`Confirm ${pl(qb.length,'big bet')}${qb.some(b=>isBookie(b.bettorId))?' (incl. your co-bookie\'s)':''}`,sub:qb.slice(0,3).map(b=>`${short(b.bettorId)} ${money(b.stake)} on ${short(b.selection)}`).join(' · '),go:'bets'});
   if(can('finance')&&roleList('finance').length){const e=expensesFor(t).filter(x=>expStatus(x)==='pending');if(e.length)A.push({role:'finance',em:'💼',text:`Approve ${pl(e.length,'expense')}`,sub:e.slice(0,3).map(x=>`${short(x.paidBy)} ${money(x.amount)}${x.desc?" "+x.desc:""}`).join(' · '),go:'money'})}
-  if(can('committee')&&roleList('committee').length||isMgr()&&!roleList('committee').length){socialSuggest(t).filter(x=>x.flag).forEach(x=>A.push({role:'committee',em:'🚨',text:`Sandbagger alert: ${short(x.p)}`,sub:x.sb.map(z=>`Played to ${fHI(z.r.d)} off ${fHI(z.ref)}`).join(' · '),go:'social'}))}
+  if(can('committee')&&roleList('committee').length||isMgr()&&!roleList('committee').length){socialSuggest(t).filter(x=>x.flag).forEach(x=>A.push({role:'committee',em:'🚨',text:`Sandbagger alert: ${short(x.p)}`,sub:x.sb.map(z=>`Played to ${fHI(z.r.d)}${z.r.date?' on '+fmtDateY(z.r.date):''} off ${fHI(z.ref)}`).join(' · '),go:'social'}))}
   if(isCommittee()){hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>A.push({role:'committee',em:'📐',text:`Handicap change: ${short(x.pid)}`,sub:`${fHI(x.was)} → ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)})`,go:'hcp'}))}
   if(isCommittee()){const r=requestsFor(t).filter(x=>x.status==='pending'&&!(x.votes||{})[me||'admin']);if(r.length)A.push({role:'committee',em:'📐',text:`Vote on ${pl(r.length,'handicap request')}`,sub:r.slice(0,3).map(x=>short(x.pid)).join(' · '),go:'hcpreq'})}
   if(pkMgr()){let nb=0,nl=0,ne=0;pokerSessions(t).forEach(ss=>{if(ss.locked)return;nb+=pokerBuys(ss).filter(b=>!b.confirmed).length;if(Object.keys(ss.cashout||{}).length)nl++;ne+=Object.values(ss.early||{}).filter(e=>e.status==='pending').length});
@@ -7033,7 +7036,7 @@ function persChecksNow(){const out=[];const seen=lsGet('pers-alert-seen',{})||{}
   // Handicap moves of 0.5 or more (the first look just remembers where you are)
   const H=lsGet('pers-hcp-seen',null);let U=null,V=null;try{U=socialIndex(UI.me).hi}catch(e){}try{V=virtIndex().hi}catch(e){}
   const mv=(lbl,was,now,k)=>{if(was==null||now==null||Math.abs(now-was)<0.5)return false;once(k+'_'+now,{em:now<was?'📉':'📈',msg:`Your ${lbl} handicap has gone ${now<was?'down':'up'} from ${fHI(was)} to ${fHI(now)}.`});return true};
-  if(!H)lsSet('pers-hcp-seen',{u:U,v:V});else{const n={...H};if(mv('unofficial',H.u,U,'hu'))n.u=U;else if(H.u==null)n.u=U;if(mv('virtual',H.v,V,'hv'))n.v=V;else if(H.v==null)n.v=V;lsSet('pers-hcp-seen',n)}
+  if(!H)lsSet('pers-hcp-seen',{u:U,v:V});else{const n={...H};if(mv('unofficial',H.u,U,'hu'))n.u=U;else if(H.u==null)n.u=U;n.v=V;lsSet('pers-hcp-seen',n)}
   // A round left unfinished from an earlier day
   const L=lsGet('pers-live',null);if(L&&!L.test&&L.date&&L.date<todayStr()){const left=L.holes.filter(x=>x==null).length;
     once('unf_'+L.date+'_'+todayStr(),{em:'⛳',msg:`Your round at ${L.course} from ${L.date} isn't finished (${left} hole${left===1?'':'s'} to go). Finish it on Home, or abandon it.`})}
