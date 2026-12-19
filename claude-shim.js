@@ -155,7 +155,8 @@
         '<p style="margin:0 0 12px;text-align:center">Pop in your email and we\'ll send you a sign-in code. New here? Same thing: we\'ll check if you\'re on the list, and if not you can ask to join.</p>' +
         (note ? '<p style="margin:0 0 12px;color:#b4432f;text-align:center">' + esc(note) + '</p>' : '') +
         '<form id="ch-email"><input style="' + INPUT + '" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" value="' + esc(prefill || '') + '">' +
-        '<button style="' + BTN + '" type="submit">Send my code</button></form>');
+        '<button style="' + BTN + '" type="submit">Send my code</button></form>' +
+        '<p style="margin:14px 0 0;text-align:center;font-size:15px"><a href="' + ((window.PERSONAL_APP || window.OWNER_APP) ? '../' : '') + 'videos/01-sign-in.mp4" target="_blank" rel="noopener" style="color:inherit;font-weight:600">🎬 Watch how to sign in (1:23)</a></p>');
       o.querySelector('form').onsubmit = function (e) {
         e.preventDefault();
         var email = String(new FormData(e.target).get('email') || '').trim().toLowerCase();
