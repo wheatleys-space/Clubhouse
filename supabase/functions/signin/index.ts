@@ -101,6 +101,17 @@ Deno.serve(async (req) => {
       console.error("createUser", cErr.message);
       return reply(500, { code: "unavailable" });
     }
+    // Someone sent the welcome (invite) email has an account that isn't confirmed
+    // until they tap that email's link. Until then the sign-in code is refused
+    // ("Signups not allowed"), so confirm them here: they're on the approved list.
+    if (cErr) {
+      const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      const u = link?.user;
+      if (u && !u.email_confirmed_at) {
+        const { error: uErr } = await admin.auth.admin.updateUserById(u.id, { email_confirm: true });
+        if (uErr) console.error("confirm", uErr.message);
+      }
+    }
     return reply(200, { allowed: true });
   }
 
