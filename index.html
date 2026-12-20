@@ -3515,6 +3515,7 @@ function scoreInner(t){
   {const hp=UI.group.includes(UI.me)?UI.me:UI.group[0];const hc=hp?calcCard(t,rd.id,hp):null;const hg=hc&&!hc.summary?hc.gross[i]:null;const hst=hc&&hc.st?hc.st[i]:0;
    h+=holeHead(UI.hole,rd.par[i],rd.si[i],hst,hg==null?null:hg===0?'X'+(rd.par[i]+2+hst):hg,hg==null?null:isStroke(t)?hc.net[i]:hc.per[i],'hole',isStroke(t)?'Net':'Points')}
   h+=`<div class="card flush">`;
+  let LBm={};try{leaderboard(t,rounds(t).map(r=>r.id)).forEach(r=>LBm[r.pid]=r)}catch(e){}
   scoreList(t,rd,UI.group).forEach(pid=>{
     const c=calcCard(t,rd.id,pid);
     if(c.summary){h+=`<div class="pblock"><div class="name">${esc(short(pid))}</div><div class="small" style="margin-top:4px"><b>${c.pts}</b> pts${c.grossTot?' · gross '+c.grossTot:''}</div><p class="tiny muted" style="margin:6px 0 0">This round was imported as a total, so there are no hole-by-hole scores to edit.${can('committee')?' Change the total in Card view.':''}</p></div>`;return}
@@ -3524,10 +3525,10 @@ function scoreInner(t){
     const pt=num(c.putts[i]),bk=num(c.bunkers[i])||0,lb=num(c.lost[i])||0;const fwv=c.fw[i];const par3=rd.par[i]<=3;
     const netTxt=g==null?(st>0?`Gets ${st} shot${st>1?'s':''} here`:st<0?`Gives ${-st} shot back`:'No shots here'):g===0?`Picked up (X${rd.par[i]+2+st}, 0 points)`:`Net ${net} (${fPar(net-rd.par[i])})`;
     const mini=(k,label,v)=>`<div class="mini"><div class="lbl">${label}</div><div class="ctl"><button data-act="stat" data-k="${k}" data-p="${pid}" data-v="-1" aria-label="${label} minus">−</button><b>${v??'–'}</b><button data-act="stat" data-k="${k}" data-p="${pid}" data-v="1" aria-label="${label} plus">+</button></div></div>`;
-    h+=`<div class="pblock"><div class="row"><div class="grow"><div class="name">${amb?'👥 '+esc(teamLabel(t,rd,pid)):esc(short(pid))} <span class="dots">${st>0?'●'.repeat(st):''}</span></div>
-      <div class="tiny muted">${amb?'Team PH '+tc.teamPh:'PH '+c.ph} · ${isStroke(t)?(sc.holes?'net '+sc.netTot:'net –'):sc.pts+' pts'} · ${sc.holes?fPar(isStroke(t)?sc.netTot-sc.parPlayed:2*sc.holes-sc.pts)+' thru '+sc.holes:'not started'}</div>${teamLine}<div class="netline">${netTxt}</div></div>
-      <div class="ptsbox"><b>${p==null?'–':p}</b><i>pts</i></div></div>
-      <div class="srow" style="margin-top:10px">${sbox('Score',g==null?null:g===0?'X'+(rd.par[i]+2+st):g,`data-act="gross" data-p="${pid}"`,1)}${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
+    const lbr=LBm[pid];const lbTxt=lbr&&lbr.holes?`<b style="font-size:18px;color:${lbr.toPar<0?'#c2412d':'var(--ink)'}">${fPar(lbr.toPar)}</b> <span class="small muted">${lbr.dnq?'DNQ':(lbr.tied?'T':'')+ord(lbr.pos)}</span>`:'<span class="small muted">–</span>';
+    h+=`<div class="pblock" style="padding-top:8px;padding-bottom:10px"><div class="row" style="align-items:center;gap:8px"><div class="grow" style="min-width:0"><div class="name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${amb?'👥 '+esc(teamLabel(t,rd,pid)):esc(short(pid))} <span class="dots">${st>0?'●'.repeat(st):''}</span> <span class="small muted" style="font-weight:400">${amb?'Team PH '+tc.teamPh:'PH '+c.ph}</span></div>${teamLine}</div>
+      <div style="white-space:nowrap">${lbTxt}</div></div>
+      <div class="srow" style="margin-top:6px">${sbox('Score',g==null?null:g===0?'X'+(rd.par[i]+2+st):g,`data-act="gross" data-p="${pid}"`,1)}${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
       <div class="srow2"><button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(fwv===1?'hit':fwv===0?'miss':null,`data-act="fw" data-p="${pid}"`,par3)}${girTile(g,pt,rd.par[i])}</div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
   });
   h+=`</div><div class="holes">${holeRange(rd).map(k=>{const done=UI.group.every(pid=>calcCard(t,rd.id,pid).gross[k]!=null);return `<button class="${done?'done':''} ${k===i?'cur':''}" data-act="goHole" data-v="${k+1}">${k+1}</button>`}).join('')}</div>
