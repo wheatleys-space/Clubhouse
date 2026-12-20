@@ -228,13 +228,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .sbox .ctl{display:flex;gap:5px;justify-content:center}
 .sbox .ctl button{flex:1;max-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper,#f6f2e7);font-size:22px;font-weight:700;cursor:pointer;padding:0;color:var(--ink)}
 .srow2{display:flex;gap:8px;margin-top:8px;align-items:stretch}
-.fwt,.srow2 .pu,.srow2 .pk{flex:1;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px 6px;text-align:center;cursor:pointer;font:inherit;color:var(--ink);min-height:62px}
-.fwt .lbl{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--muted)}
-.fwt b{display:block;font-size:19px;margin-top:2px}
-.fwt.hit{background:#e5f4ea;border-color:#1a8a4e}.fwt.hit b{color:#1a8a4e}
-.fwt.miss{background:#fbe9e6;border-color:#c2412d}.fwt.miss b{color:#c2412d}
+.fwt,.girt,.srow2 .pu,.srow2 .pk{flex:1;border:1px solid var(--line);border-radius:12px;background:#fff;padding:4px 4px;text-align:center;cursor:pointer;font:inherit;color:var(--ink);min-height:0;min-width:0}
+.girt{cursor:default}
+.fwt .lbl,.girt .lbl{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--muted)}
+.fwt b,.girt b{display:block;font-size:16px;line-height:20px;white-space:nowrap}
+.fwt.hit,.girt.hit{background:#e5f4ea;border-color:#1a8a4e}.fwt.hit b,.girt.hit b{color:#1a8a4e}
+.fwt.miss,.girt.miss{background:#fbe9e6;border-color:#c2412d}.fwt.miss b,.girt.miss b{color:#c2412d}
 .fwt:disabled{opacity:.45;cursor:default}
-.srow2 .pu,.srow2 .pk{font-size:17px;font-weight:700}
+.srow2 .pu,.srow2 .pk{font-size:16px;font-weight:700;line-height:1.2}
+.persapp .hole-head{background:linear-gradient(180deg,rgba(60,42,0,.3),rgba(120,86,0,.82)),url(banner2.jpg) 62% 74%/cover,#a87a00}
 .srow2 .pu.on,.srow2 .pk.on{background:var(--red,#c2412d);border-color:var(--red,#c2412d);color:#fff}
 .hh2{gap:4px;padding:8px 8px}
 .hh2 .hn{font-family:Fraunces,serif;font-size:40px;line-height:1;min-width:46px;text-align:center}
@@ -3524,10 +3526,9 @@ function scoreInner(t){
     const mini=(k,label,v)=>`<div class="mini"><div class="lbl">${label}</div><div class="ctl"><button data-act="stat" data-k="${k}" data-p="${pid}" data-v="-1" aria-label="${label} minus">−</button><b>${v??'–'}</b><button data-act="stat" data-k="${k}" data-p="${pid}" data-v="1" aria-label="${label} plus">+</button></div></div>`;
     h+=`<div class="pblock"><div class="row"><div class="grow"><div class="name">${amb?'👥 '+esc(teamLabel(t,rd,pid)):esc(short(pid))} <span class="dots">${st>0?'●'.repeat(st):''}</span></div>
       <div class="tiny muted">${amb?'Team PH '+tc.teamPh:'PH '+c.ph} · ${isStroke(t)?(sc.holes?'net '+sc.netTot:'net –'):sc.pts+' pts'} · ${sc.holes?fPar(isStroke(t)?sc.netTot-sc.parPlayed:2*sc.holes-sc.pts)+' thru '+sc.holes:'not started'}</div>${teamLine}<div class="netline">${netTxt}</div></div>
-      <div class="step"><button data-act="gross" data-p="${pid}" data-v="-1" aria-label="One fewer">−</button><div class="g">${g==null?'<span class="muted">–</span>':g===0?'X'+(rd.par[i]+2+st):g}</div><button data-act="gross" data-p="${pid}" data-v="1" aria-label="One more">+</button></div>
       <div class="ptsbox"><b>${p==null?'–':p}</b><i>pts</i></div></div>
-      <div class="srow s3" style="margin-top:10px">${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost balls',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
-      <div class="srow2">${fwToggle(fwv===1?'hit':fwv===0?'miss':null,`data-act="fw" data-p="${pid}"`,par3)}<button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}">${g===0?'✓ Picked up':'✋ Pick up'}</button></div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
+      <div class="srow" style="margin-top:10px">${sbox('Score',g==null?null:g===0?'X'+(rd.par[i]+2+st):g,`data-act="gross" data-p="${pid}"`,1)}${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
+      <div class="srow2"><button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(fwv===1?'hit':fwv===0?'miss':null,`data-act="fw" data-p="${pid}"`,par3)}${girTile(g,pt,rd.par[i])}</div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
   });
   h+=`</div><div class="holes">${holeRange(rd).map(k=>{const done=UI.group.every(pid=>calcCard(t,rd.id,pid).gross[k]!=null);return `<button class="${done?'done':''} ${k===i?'cur':''}" data-act="goHole" data-v="${k+1}">${k+1}</button>`}).join('')}</div>
   <p class="tiny muted">Tap + to start at par. Dots show handicap shots received on this hole; net score is gross minus those shots.</p>`;
@@ -4875,10 +4876,12 @@ function confirmModal(msg,act,v){openModal(`<h2 style="margin-bottom:8px">Are yo
 /* Big score-entry boxes: a label, the number, and − / + underneath. Used in both apps. */
 function sbox(label,val,attrs,main){return `<div class="sbox${main?' main':''}"><div class="lbl">${label}</div><div class="v">${val==null||val===''?'<span class="muted">–</span>':val}</div><div class="ctl"><button type="button" ${attrs} data-v="-1" aria-label="${label} minus">−</button><button type="button" ${attrs} data-v="1" aria-label="${label} plus">+</button></div></div>`}
 /* Fairway: one button that goes blank → Hit → Missed → blank. Par 3s have none. */
-function fwToggle(state,attrs,par3){return `<button type="button" class="fwt ${state||''}" ${attrs} ${par3?'disabled':''}><span class="lbl">Fairway</span><b>${par3?'Par 3':state==='hit'?'✓ Hit':state==='miss'?'✗ Missed':'Tap to mark'}</b></button>`}
+function fwToggle(state,attrs,par3){return `<button type="button" class="fwt ${state||''}" ${attrs} ${par3?'disabled':''}><span class="lbl">Fairway</span><b>${par3?'Par 3':state==='hit'?'✓ Hit':state==='miss'?'✗ Missed':'Tap'}</b></button>`}
+/* Green in regulation, worked out from the score and putts (on in par minus two). */
+function girTile(g,putts,par){const v=g!=null&&g!==0&&putts!=null?g-putts<=par-2:null;return `<div class="girt ${v===true?'hit':v===false?'miss':''}"><span class="lbl">GIR</span><b>${v===true?'✓ Yes':v===false?'✗ No':'–'}</b></div>`}
 /* The hole banner: hole number on the left, then par, index, score and points, with ‹ › on the right. */
 function holeHead(n,par,si,shots,score,pts,act,ptsLabel){const dots=shots>0?' '+'●'.repeat(Math.min(shots,3)):shots<0?' −':'';
-  return `<div class="hole-head hh2"><div class="hn">${n}</div>${[['Par',par],['Index',(si??'–')+`<span style="font-size:13px">${dots}</span>`],['Score',score??'–'],[ptsLabel||'Points',pts??'–']].map(([l,v])=>`<div class="hs"><i>${l}</i><b>${v}</b></div>`).join('')}<div class="harr"><button data-act="${act}" data-v="-1" aria-label="Previous hole">‹</button><button data-act="${act}" data-v="1" aria-label="Next hole">›</button></div></div>`}
+  return `<div class="hole-head hh2"><button data-act="${act}" data-v="-1" aria-label="Previous hole" style="width:36px;height:46px;font-size:22px">‹</button><div class="hn">${n}</div>${[['Par',par],['Index',(si??'–')+`<span style="font-size:13px">${dots}</span>`],['Score',score??'–'],[ptsLabel||'Points',pts??'–']].map(([l,v])=>`<div class="hs"><i>${l}</i><b>${v}</b></div>`).join('')}<button data-act="${act}" data-v="1" aria-label="Next hole" style="width:36px;height:46px;font-size:22px">›</button></div>`}
 function ensureCard(t,rid,pid){
   const id=cid(t.id,rid,pid);const c=S.scores[id];
   if(c)return {gross:blank(null),putts:blank(null),bunkers:blank(0),lost:blank(0),fw:blank(null),at:blank(0),...c};
@@ -7027,9 +7030,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   const score=`<div class="card" style="text-align:center"><div class="tiny muted">${esc(L.course)}${L.tee?' · '+esc(L.tee):''} · CH ${L.ch}</div>
     <div class="srow" style="margin-top:8px">${sbox('Score',g===0?'X'+(par+2+st):g,'data-act="pScore"',1)}${sbox('Putts',L.putts?L.putts[i]:null,'data-act="pStep" data-k="putts"')}${sbox('Bunkers',L.sand?L.sand[i]:null,'data-act="pStep" data-k="sand"')}${sbox('Penalty',L.pen?L.pen[i]:null,'data-act="pStep" data-k="pen"')}</div>
     ${g==null?'<div class="small muted" style="margin-top:8px">Tap + or − on Score to start this hole at par</div>':''}
-    <div class="srow2">${fwToggle(L.fir&&L.fir[i]!=null?(L.fir[i]==='hit'?'hit':'miss'):null,'data-act="pFw"',par<4)}<button class="pk ${g===0?'on':''}" data-act="pPickup">${g===0?'✓ Picked up':'✋ Pick up'}</button></div>
-    ${g!=null&&L.putts&&L.putts[i]!=null?`<div class="tiny muted" style="margin-top:6px">${g-L.putts[i]<=par-2?'🟢 Green in regulation':'Green missed in regulation'}</div>`:''}
-    </div>`;
+    <div class="srow2"><button class="pk ${g===0?'on':''}" data-act="pPickup">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(L.fir&&L.fir[i]!=null?(L.fir[i]==='hit'?'hit':'miss'):null,'data-act="pFw"',par<4)}${girTile(g,L.putts?L.putts[i]:null,par)}</div></div>`;
   /* Card view: each nine with par, score and points per hole, nine totals, and the round so far. */
   const xg=k=>{const x=L.holes[k];return x==null?null:x===0?L.par[k]+Math.max(0,strokesOn(L.ch,L.si[k]))+2:x};
   const nine=(a,lab)=>{const ks=[...Array(9)].map((_,j)=>a+j).filter(k=>k<L.holes.length);if(!ks.length)return '';
