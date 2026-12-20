@@ -1263,7 +1263,7 @@ function checkExpAlerts(){if(expTimer||MODE==='connecting'||!UI.me)return;expTim
     if(e.status==='pending'&&pkMgr()&&p!==me){alertQ.push({em:'💸',msg:`${short(p)} wants to cash out early from ${ss.name} with ${money(e.amount)}. Check the chips and approve it in Poker.`,rd:{name:'Poker'},key:'pke_'+ss.id+'_'+p+'_'+e.ts});pumpAlerts()}
     if(e.status==='approved'&&p===me&&e.approvedBy!==me){alertQ.push({em:'💸',msg:`Your early cash-out of ${money(e.amount)} from ${ss.name} is approved and locked in.`,rd:{name:'Poker'},key:'pka_'+ss.id+'_'+e.ts});pumpAlerts()}}))},1600)}
 let finTimer=null;
-function checkFinAlerts(){if(finTimer||MODE==='connecting'||!UI.me)return;finTimer=setTimeout(()=>{finTimer=null;const t=curTrip();if(!t||!(MODE==='local'||loaded.size>=COLS.length))return;
+function checkFinAlerts(){if(finTimer||MODE==='connecting'||!UI.me)return;finTimer=setTimeout(()=>{finTimer=null;const t=curTrip();if(!t||!tripCurrentish(t)||!(MODE==='local'||loaded.size>=COLS.length))return;
   const due=expDueMs(t);const now=Date.now();const ev=[];
   if(due&&!booksLocked(t)){ev.push(['set_'+t.expDue,`Expenses deadline: get everything you've paid for into the Clubhouse by ${fmtDue(t)}. After that the books lock and settle-up goes out.`]);
     if(now>=due-86400000&&now<due)ev.push(['last_'+t.expDue,`Last chance! Expenses close ${fmtDue(t)}. If you paid for golf, food, beers or petrol and it's not in the app, it didn't happen.`])}
@@ -1272,7 +1272,7 @@ function checkFinAlerts(){if(finTimer||MODE==='connecting'||!UI.me)return;finTim
   ev.forEach(([k,txt])=>{finPost(t,k,txt);if(inTrip){alertQ.push({em:'💼',msg:txt,rd:{name:'Financial controller'},key:'fin_'+t.id+'_'+k});pumpAlerts()}})},1500)}
 function modalExpDue(){const t=curTrip();if(!t||!isFinance())return toast('Only the financial controller can set this');const end=t.end||t.start||todayStr();const def=t.expDue?(t.expDue.length<=10?t.expDue+'T23:59':t.expDue):addDays(end,1)+'T18:00';
   openModal(mHead('🧾 Expenses deadline')+`<p class="small" style="margin-top:0">When should everyone have their expenses in by? They'll get a to-do, a chat message and an alert now, then a last-chance reminder 24 hours before.</p><form data-form="expDue"><label class="f"><span>Deadline</span><input type="datetime-local" name="due" value="${def}" required></label><button class="btn block" type="submit">${t.expDue?'Update deadline':'Set deadline and tell everyone'}</button></form>`)}
-function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTimer=setTimeout(()=>{socTimer=null;const t=curTrip();if(!t||MODE==='connecting'||!UI.me)return;
+function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTimer=setTimeout(()=>{socTimer=null;const t=curTrip();if(!t||MODE==='connecting'||!UI.me||!tripCurrentish(t))return;
   if(!(MODE==='local'||loaded.size>=COLS.length))return;
   const items=[];
   hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({self:x.pid===UI.me,key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap committee.`}));
@@ -2397,7 +2397,12 @@ VIEWS.betting=()=>{const t=curTrip();const on={summary:true,calcutta:feat(t,'cal
 /* ---------- Chat ---------- */
 /* Chat time stamp with the date: "Sat 14 Dec, 11:20 am" (the year too if it isn't this year). */
 function msgStamp(d){const y=d.getFullYear()!==new Date().getFullYear();return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',...(y?{year:'numeric'}:{})})+' · '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}
-const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts&&!m.gone).sort((a,b)=>a.ts-b.ts);
+/* Automatic alerts (finance, handicap, sandbagger) only belong to a trip that's on now or coming up. Looking back at an old trip
+   used to post its alerts again as new: those are hidden, and no new ones are posted for old trips. */
+function tripCurrentish(t){if(!t||t.imported||t.virtual)return false;const e=t.end||t.start;return !e||e>=addDays(todayStr(),-21)}
+function staleAlert(m){if(!m||!m.bot||!['alert','finance'].includes(m.ruling)||!m.tripId)return false;const t=S.trips[m.tripId];if(!t)return false;if(t.imported||t.virtual)return true;
+  const e=t.end||t.start;return !!e&&m.ts>new Date(addDays(e,21)+'T23:59').getTime()}
+const msgsSorted=()=>Object.entries(S.messages).map(([id,m])=>({...m,id})).filter(m=>m.ts&&!m.gone&&!staleAlert(m)).sort((a,b)=>a.ts-b.ts);
 function lastRead(){return lsGet('clubhouse-read',0)}
 function unread(){if(UI.tab==='chat')return 0;const lr=lastRead();return msgsSorted().filter(m=>m.ts>lr&&m.pid!==UI.me).length}
 const REACTS=['😂','🔥','⛳','👏','🤦'];
@@ -2781,10 +2786,24 @@ async function ideasSync(){if(!IS_OWNER||MODE!=='live'||TEST||Date.now()-ideasSy
     txt.split('\n').forEach(line=>{const m=/^#?([a-z0-9]{6})\b\s*(.*)$/i.exec(line.trim());if(!m)return;const ref=m[1].toLowerCase(),note=m[2].trim();
       ideasOpen().filter(x=>ideaRef(x.id)===ref).forEach(x=>{const {id,...rest}=x;put('suggestions',id,{...rest,status:'done',reply:note||'Made by Claude',decidedBy:'claude',decidedTs:Date.now()});ideaNotify(x,'done',note)})})}catch(e){}}
 setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length)ideasSync()}catch(e){}},60000);
+/* The 19th Hole shows the last 60 days (at least the last 30 messages). Older chat is in the archive, a trip at a time. */
+const CHAT_DAYS=60;
+function chatSplit(){const all=msgsSorted();const cut=Date.now()-CHAT_DAYS*864e5;let i=all.findIndex(m=>m.ts>=cut);if(i<0)i=all.length;i=Math.min(i,Math.max(0,all.length-30));return {old:all.slice(0,i),recent:all.slice(i)}}
+function chatArchiveGroups(old){const ts=tripsSorted().filter(t=>t.start).map(t=>({t,s:new Date(addDays(t.start,-45)+'T00:00').getTime(),e:new Date(addDays(t.end||t.start,14)+'T23:59').getTime()}));
+  const G=[];old.forEach(m=>{const hit=(m.tripId&&S.trips[m.tripId]&&ts.find(x=>x.t.id===m.tripId))||ts.find(x=>m.ts>=x.s&&m.ts<=x.e);const d=new Date(m.ts);
+    const key=hit?'t:'+hit.t.id:'m:'+d.getFullYear()+'-'+d.getMonth();const label=hit?hit.t.name:d.toLocaleDateString('en-AU',{month:'long',year:'numeric'});
+    let g=G.find(x=>x.key===key);if(!g){g={key,label,ms:[]};G.push(g)}g.ms.push(m)});return G.reverse()}
+function chatArchiveHtml(old){if(!old.length)return '';const G=chatArchiveGroups(old);
+  if(!UI.chatArch)return `<button type="button" class="btn sec block" data-act="chatArch" data-v="list" style="margin:0 0 12px">📦 Chat archive: ${old.length} older message${old.length===1?'':'s'} ›</button>`;
+  if(UI.chatArch==='list')return `<div class="card" style="margin-bottom:12px"><div class="spread"><b>📦 Chat archive</b><button type="button" class="btn sec sm" data-act="chatArch" data-v="">Close</button></div><p class="tiny muted" style="margin:4px 0 8px">Older chat, by trip. Nothing's deleted.</p><div class="list" style="margin:0 -14px">${G.map(g=>`<a href="#" class="item" data-act="chatArch" data-v="${esc(g.key)}" style="text-decoration:none;color:inherit"><div class="grow small"><b>${esc(g.label)}</b><div class="tiny muted">${g.ms.length} message${g.ms.length===1?'':'s'} · ${esc(new Date(g.ms[0].ts).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}))}</div></div><span class="muted">›</span></a>`).join('')}</div></div>`;
+  const g=G.find(x=>x.key===UI.chatArch);if(!g){UI.chatArch='list';return chatArchiveHtml(old)}
+  return `<div class="card" style="margin-bottom:12px"><div class="spread"><b>📦 ${esc(g.label)}</b><span class="row" style="gap:6px"><button type="button" class="btn sec sm" data-act="chatArch" data-v="list">‹ Archive</button><button type="button" class="btn sec sm" data-act="chatArch" data-v="">Close</button></span></div></div>`+chatMsgs(g.ms)+`<div class="daysep">Back to now</div>`}
 function clubChat(){
-  const ms=msgsSorted();let h='';
-  if(!ms.length)h+=`<div class="card empty"><div class="big">💬</div><h3>The 19th hole</h3><p class="muted">Banter, plans and general chat for the whole group. Get it started.</p></div>`;
-  if(ms.length>=200)h+=`<p class="tiny muted" style="text-align:center">Showing the latest 200 messages</p>`;
+  const {old,recent}=chatSplit();
+  if(UI.chatArch&&UI.chatArch!=='list'&&old.length)return chatArchiveHtml(old);
+  return chatArchiveHtml(old)+chatMsgs(recent,true)}
+function chatMsgs(ms,isMain){let h='';
+  if(!ms.length&&isMain)h+=`<div class="card empty"><div class="big">💬</div><h3>The 19th hole</h3><p class="muted">Banter, plans and general chat for the whole group. Get it started.</p></div>`;
   let lastDay='';
   ms.forEach(m=>{const d=new Date(m.ts);const day=d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',year:d.getFullYear()!==new Date().getFullYear()?'numeric':undefined});
     if(day!==lastDay){h+=`<div class="daysep">${esc(day)}</div>`;lastDay=day}
@@ -2793,6 +2812,7 @@ function clubChat(){
     const img=m.img?`<img src="${esc(blobUrl(m.img))}" alt="Photo from ${esc(bot?'Claude':nameOf(m.pid))}" loading="lazy" data-act="viewImg" data-v="${esc(m.img)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'tiny muted',textContent:'Photo unavailable'}))">`:'';
     h+=`<div class="msg ${mine?'mine':''} ${bot?'bot':''}">${mine?'':`<div class="who">${bot?'🎤 Claude, roast bot':esc(short(m.pid))}</div>`}<div class="bub">${img}${m.text?esc(m.text):''}</div>
       <div class="meta"><span class="tiny muted">${msgStamp(d)}</span>${chips}<button class="react add" data-act="reactPick" data-v="${m.id}" aria-label="React">＋😀</button>${mine||isAdmin()||(bot&&can('admin'))?`<button class="react add" data-act="delMsg" data-v="${m.id}" aria-label="Delete message">✕</button>`:''}</div></div>`});
+  if(!isMain)return h;
   if(!UI.me)h+=`<div class="banner">Tap <b>Who are you?</b> at the top before you post.</div>`;
   if(SAMPLE)h+=`<p class="tiny muted" style="text-align:center;margin-top:16px"><a href="#" data-act="roastMenu">Roast bot settings</a></p>`;
   return h;
@@ -5999,6 +6019,7 @@ FORMS.ownExAdd=async(fd)=>{if(!IS_OWNER)return toast('Only the app owner can add
   try{await merchSwPut({...sw,extra:list,prices,mins});await billPut('_owner',{...C,products:P});UI.ownExEdit=null;toast((ed?'Updated ':'Added ')+nm+(ed?'':'. Switch it on when ready'));render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}};
 ACT.ownExDel=(el)=>{if(!IS_OWNER)return;const k=el.dataset.k;const x=cExtra(k);if(!x)return;askYes(`Remove ${x.nm} from The Clubhouse Pro Shop? Any orders for it are dropped.`,async()=>{const sw=merchSw();try{await merchSwPut({...sw,extra:(sw.extra||[]).filter(y=>y&&y.k!==k)});if(UI.ownExEdit===k)UI.ownExEdit=null;setTimeout(()=>{try{merchSync()}catch(e){}},80);render()}catch(e){toast('That didn\'t save: '+((e&&e.message)||'try again'))}},'Remove')};
 ACT.ownShop=(el)=>{UI.ownShop=el.dataset.v;render()};
+ACT.chatArch=(el,e)=>{if(e)e.preventDefault();UI.chatArch=el.dataset.v||null;render();try{scrollTo(0,0)}catch(x){}};
 ACT.howtoAll=(el,e)=>{if(e)e.preventDefault();modalHowtoAll()};
 ACT.goHowto=(el,e)=>{if(e)e.preventDefault();UI.tab='more';UI.more=null;UI.setTab='howto';render();try{scrollTo(0,0)}catch(x){}};
 ACT.mockColK=(el)=>{UI.mockColK={...(UI.mockColK||{}),[el.dataset.k]:el.dataset.v};render()};

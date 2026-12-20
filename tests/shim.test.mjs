@@ -1253,6 +1253,20 @@ async function page(live, noSession) {
     const btn = helpVidBtn(v); const went = (() => { ACT.howtoAll({ dataset: {} }); const m = document.querySelector('#modal, .modal'); const ok = !!document.body.innerHTML.match(/data-act="howto" data-v="18-bookmaker"/); closeModal(); return ok })() && /data-act="howto" data-v="02-entering-scores"/.test(meVidBtns('round')) && meVidBtns('wx') === '';
     const r = { clean: t === 'Tap Score, then the + next to Putts.', vid: v && v[0] === '02-entering-scores', btn: /data-act="howto" data-v="02-entering-scores"/.test(btn), none, went };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'How do I…?: answers can point to a how-to video (Watch button), and the Me page links to the videos');
+  ok(await pg.evaluate(() => {
+    const keepM = S.messages, keepT = S.trips; const old = { id: 'zold', name: 'Hobart 2021', start: '2021-03-01', end: '2021-03-03', players: [] };
+    S.trips = { ...S.trips, zold: old }; const day = 864e5, now = Date.now();
+    S.messages = { a1: { pid: 'x', text: 'old banter', ts: new Date('2021-03-02T10:00').getTime() }, a2: { pid: 'claude', bot: true, ruling: 'finance', tripId: 'zold', text: '💼 The books are locked', ts: now - 1000 },
+      a3: { pid: 'x', text: 'hello', ts: now - 2 * day } };
+    for (let i = 0; i < 35; i++) S.messages['r' + i] = { pid: 'x', text: 'm' + i, ts: now - 100 * day + i };
+    try {
+      const ms = msgsSorted(); const stale = !ms.some(m => m.id === 'a2'); const live = !tripCurrentish(old);
+      const { old: o, recent } = chatSplit(); const split = recent.length >= 30 && o.some(m => m.id === 'a1');
+      const G = chatArchiveGroups(o); const grouped = G.some(g => g.label === 'Hobart 2021' && g.ms.some(m => m.id === 'a1'));
+      UI.chatArch = null; const btn = /Chat archive: \d+ older/.test(clubChat()); UI.chatArch = 't:zold'; const inArch = /old banter/.test(clubChat()); UI.chatArch = null;
+      const r = { stale, live, split, grouped, btn, inArch }; return Object.values(r).every(Boolean) || JSON.stringify(r);
+    } finally { S.messages = keepM; S.trips = keepT; UI.chatArch = null; }
+  }) === true, '19th Hole: old-trip alerts are hidden and not reposted; chat older than 60 days goes into an archive by trip');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
