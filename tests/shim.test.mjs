@@ -1401,6 +1401,17 @@ async function page(live, noSession) {
     return r1 && m.includes('from your card') && m.includes('Adjusted for handicap: <b>75</b>') && y.phcp === 18 && y.phcpBy === 'me' && y.pts === 54 && list.includes('<b>72</b>');
   }), "Personal app: a card's handicap sets the points, can be changed on Edit, and the adjusted gross is shown separately");
   ok(await pg.evaluate(async () => {
+    const me = UI.me; const par = Array(18).fill(4); const si = [...Array(18)].map((_, i) => i + 1);
+    S.courses.tw = { name: 'Testview – White', par, si, rating: 70, slope: 120 }; S.courses.tb = { name: 'Testview – Blue', par, si, rating: 72, slope: 130 };
+    const id = 'teefix1'; S.social[id] = { pid: me, date: '2026-12-19', courseId: 'tw', course: 'Testview – White', tee: 'White', rating: 70, slope: 120, par: 72, gross: 90, holes: Array(18).fill(5), ch: 18, src: 'personal', ts: Date.now() };
+    persCardOpen(id); const m = document.body.innerHTML; closeModal();
+    const ed = new FormData(); ed.set('id', id); ed.set('courseId', 'tb'); ed.set('tee', 'Blue'); ed.set('rating', '70'); ed.set('slope', '120'); par.forEach((p, i) => ed.set('h' + i, '5'));
+    FORMS.persCardSave(ed); await new Promise(r => setTimeout(r, 400)); const y = S.social[id];
+    // index behind ch 18 on white (70/120, par 72) is 18.83; on blue (72/130) that's round(18.83*130/113 + 0) = 22
+    const ok = m.includes('Course and tees') && y.courseId === 'tb' && y.tee === 'Blue' && y.rating === 72 && y.slope === 130 && y.ch === 22;
+    delete S.social[id]; delete S.courses.tw; delete S.courses.tb; closeModal(); return ok;
+  }), "Personal app: a round's tees can be corrected on Edit, with the shots worked out again");
+  ok(await pg.evaluate(async () => {
     const fd = new FormData(); fd.set('kind', 'course'); fd.set('place', 'Long Reef GC'); fd.set('date', '2099-01-10'); fd.set('tee', '07:30'); fd.set('hole', '10'); fd.set('hours', '4.5'); fd.set('notes', 'With Stevo');
     FORMS.planSave(fd); await new Promise(r => setTimeout(r, 200));
     const p = myPlans().find(x => x.date === '2099-01-10');

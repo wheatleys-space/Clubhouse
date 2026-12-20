@@ -6526,6 +6526,10 @@ function persCardEdit(id){const x=(S.social||{})[id];if(!canEditSoc(x))return to
     ${sel('s'+i,sd[i],nums(5))}${sel('n'+i,pn[i],nums(5))}</div>`).join('');
   openModal(mHead('Edit '+esc(x.course||'round'))+`<p class="tiny muted" style="margin:-4px 0 8px">${esc(fmtDate(x.date)||'')}. Fill in what you know; leave the rest blank. Greens in regulation are worked out from score and putts. Pick X for a pick-up.</p>
   <form data-form="persCardSave"><input type="hidden" name="id" value="${esc(id)}">
+  <details class="card small" style="padding:8px 12px;margin:0 0 10px"><summary><b>⛳ Course and tees</b> <span class="muted">${esc(x.course||'')}${x.tee?' · '+esc(x.tee):''} · ${esc(x.rating??'–')}/${esc(x.slope??'–')}</span></summary>
+    <label class="f" style="margin-top:8px"><span>Course</span><select name="courseId">${Object.entries(S.courses||{}).filter(([,c])=>c&&Array.isArray(c.par)&&c.par.length===18).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name))).map(([cid,c])=>`<option value="${esc(cid)}" ${cid===x.courseId?'selected':''}>${esc(c.name)}${c.rating?' ('+esc(c.rating)+'/'+esc(c.slope||113)+')':''}</option>`).join('')}</select></label>
+    <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px"><label class="f"><span>Tees</span><input name="tee" value="${esc(x.tee||'')}" placeholder="e.g. Blue"></label><label class="f"><span>Rating</span><input type="number" name="rating" step="0.1" inputmode="decimal" value="${esc(x.rating??'')}"></label><label class="f"><span>Slope</span><input type="number" name="slope" step="1" inputmode="numeric" value="${esc(x.slope??'')}"></label></div>
+    <p class="tiny muted" style="margin:0">Played different tees? Pick the course for those tees if it's in the list, or just change the tee name, rating and slope (they're on the scorecard or the club's website). Your shots and points are worked out again.</p></details>
   <label class="f"><span>Handicap for points (shots you get)</span><input type="number" name="phcp" min="-10" max="60" step="1" inputmode="numeric" value="${rdPtsHcp(x)??''}"></label><p class="tiny muted" style="margin:-6px 0 10px">Now ${rdPtsHcp(x)!=null?esc(rdPtsHcp(x))+', '+rdPtsSrc(x):'not set'}. Use the Handicap shown on your card so the points match it.</p>
   <div style="display:grid;grid-template-columns:44px 1.1fr 1fr 1.1fr 1fr 1fr;gap:4px;font-size:13px;text-align:center" class="muted"><div style="text-align:left">Hole</div><div>Score</div><div>Putts</div><div>Fairway</div><div>Bunker</div><div>Penalty</div></div>
   ${rows}<button class="btn block" style="margin-top:12px">Save changes</button></form>`)}
@@ -7327,8 +7331,16 @@ Object.assign(FORMS,{
   persCardSave:(fd)=>{const id=fd.get('id');const x=(S.social||{})[id];if(!canEditSoc(x))return toast('Only the golfer who played it can edit this round');const par=rdPar(x);if(!par)return;
     const g=(k,f)=>{const a=par.map((_,i)=>{const v=fd.get(k+i);return v==null||v===''?null:f(v)});return a.some(v=>v!=null)?a:null};
     const holes=g('h',v=>num(v)),putts=g('p',v=>num(v)),fir=g('f',v=>v),sand=g('s',v=>num(v)),pen=g('n',v=>num(v));
-    const ph=num(fd.get('phcp'));const o={...x,updated:Date.now()};if(ph!=null&&ph!==rdPtsHcp(x)){o.phcp=ph;o.phcpBy='me'}[['holes',holes],['putts',putts],['fir',fir],['sand',sand],['pen',pen]].forEach(([k,v])=>{if(v)o[k]=v;else delete o[k]});if(putts)delete o.gir;
-    if(holes&&holes.every(v=>v!=null)){const calc=x.courseId?socialHoleCalc(x.pid,x.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts;else if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}else if(num(o.phcp)!=null){const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts}
+    const ph=num(fd.get('phcp'));const o={...x,updated:Date.now()};
+    {const nc=fd.get('courseId');const c=nc&&S.courses[nc];let r=num(fd.get('rating')),sl=num(fd.get('slope'));const tee=String(fd.get('tee')||'').trim();
+     if(c&&nc!==x.courseId&&r===num(x.rating)&&sl===num(x.slope)){r=num(c.rating);sl=num(c.slope)}
+     const oldR=num(x.rating),oldS=num(x.slope)||113,oldP=num(x.par);
+     if(c&&nc!==x.courseId){o.courseId=nc;o.course=c.name;o.par=sum(c.par)}
+     o.tee=tee;if(r!=null)o.rating=r;if(sl!=null)o.slope=sl;
+     const changed=o.courseId!==x.courseId||num(o.rating)!==oldR||(num(o.slope)||113)!==oldS;
+     /* The live round used a course handicap for those tees: work out the index it came from, then the handicap for the new tees. */
+     if(changed&&x.src==='personal'&&num(x.ch)!=null&&oldR!=null&&oldP){const par2=num(o.par)||oldP;const hi=(num(x.ch)-(oldR-oldP))*113/oldS;o.ch=Math.round(hi*(num(o.slope)||113)/113+((num(o.rating)??par2)-par2))}}if(ph!=null&&ph!==rdPtsHcp(x)){o.phcp=ph;o.phcpBy='me'}[['holes',holes],['putts',putts],['fir',fir],['sand',sand],['pen',pen]].forEach(([k,v])=>{if(v)o[k]=v;else delete o[k]});if(putts)delete o.gir;
+    if(holes&&holes.every(v=>v!=null)){const calc=o.courseId?socialHoleCalc(o.pid,o.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts;else if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}else if(num(o.phcp)!=null){const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts}
     put('social',id,o);closeModal();toast('Round updated');setTimeout(()=>persCardOpen(id),300)},
   planSave:(fd)=>{const id=fd.get('id')||newId();const place=String(fd.get('place')||'').trim().slice(0,120);const date=fd.get('date');if(!place||!date)return toast('Add where and when');
     const kind=PLAN_KINDS[fd.get('kind')]?fd.get('kind'):'course';const hours=Math.min(12,Math.max(0.5,num(fd.get('hours'))||planHrs(kind)));const c=kind==='course'?findCourse(place):null;
