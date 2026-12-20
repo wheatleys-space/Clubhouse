@@ -1248,6 +1248,11 @@ async function page(live, noSession) {
       return Object.values(r).every(Boolean) || JSON.stringify(r);
     } finally { MS_OVR = o; localStorage.setItem('clubhouse-billing', keep || '{}'); IS_OWNER = io; }
   }) === true, 'Owner › Pro Shop: add a product (price, cost, supplier, colours, minimum); off until switched on, then Clubhouse-only for trip managers');
+  ok(await pg.evaluate(() => {
+    const [t, v] = helpSplit('Tap Score, then the + next to Putts.\n[video:02-entering-scores]'); const none = helpSplit('Just ask the trip manager.')[1] === null && helpSplit('x [video:nope]')[1] === null;
+    const btn = helpVidBtn(v); const ws = UI.tab, wr = UI.setTab; ACT.goHowto({ dataset: {} }); const went = UI.tab === 'more' && UI.setTab === 'howto'; UI.tab = ws; UI.setTab = wr; render();
+    const r = { clean: t === 'Tap Score, then the + next to Putts.', vid: v && v[0] === '02-entering-scores', btn: /data-act="howto" data-v="02-entering-scores"/.test(btn), none, went };
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'How do I…?: answers can point to a how-to video (Watch button), and the Me page links to the videos');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
