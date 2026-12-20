@@ -1267,6 +1267,18 @@ async function page(live, noSession) {
       const r = { stale, live, split, grouped, btn, inArch }; return Object.values(r).every(Boolean) || JSON.stringify(r);
     } finally { S.messages = keepM; S.trips = keepT; UI.chatArch = null; }
   }) === true, '19th Hole: old-trip alerts and roasts are hidden and not reposted; chat older than 60 days goes into an archive by trip');
+  ok(await pg.evaluate(() => {
+    const keepH = S.hrounds; const pid = Object.keys(S.players)[0]; const d = addDays(todayStr(), -3);
+    S.hrounds = { ...S.hrounds, zz1: { pid, date: d, course: 'Long Reef', rating: 70, slope: 113, ags: 72 }, zz2: { pid, date: '1999-06-01', course: 'Old one', rating: 70, slope: 113, ags: 80 } };
+    try {
+      const soc = hrSocialRecords(pid); const a = soc.find(r => r.id === 'hr_zz1'); const b = soc.find(r => r.id === 'hr_zz2');
+      const keepP = S.players[pid]; S.players[pid] = { ...keepP, sbReviewed: 0 }; const tr = { ...curTrip(), players: [pid] };
+      let sb; try { sb = sandbags(tr).filter(z => z.p === pid && z.r.id === 'hr_zz1'); } finally { S.players[pid] = keepP; }
+      const ref = hiFor(pid, tr).hi; const flagged = ref == null || (2 <= ref - SB_MARGIN) === (sb.length === 1);
+      const r = { a: !!a && a.d === 2 && a.ts > 0, b: !!b && b.ts === 0, flagged, stillTrip: roundRecords(pid).some(x => x.hid === 'zz1'), tag: /checked like a social round/.test(hrTripTag(S.hrounds.zz1)) };
+      return Object.values(r).every(Boolean) || JSON.stringify(r);
+    } finally { S.hrounds = keepH; }
+  }) === true, 'Historic rounds that match no trip get the sandbagger check like social rounds (and still count towards the trip handicap)');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
