@@ -1250,7 +1250,7 @@ async function page(live, noSession) {
   }) === true, 'Owner › Pro Shop: add a product (price, cost, supplier, colours, minimum); off until switched on, then Clubhouse-only for trip managers');
   ok(await pg.evaluate(() => {
     const [t, v] = helpSplit('Tap Score, then the + next to Putts.\n[video:02-entering-scores]'); const none = helpSplit('Just ask the trip manager.')[1] === null && helpSplit('x [video:nope]')[1] === null;
-    const btn = helpVidBtn(v); const ws = UI.tab, wr = UI.setTab; ACT.goHowto({ dataset: {} }); const went = UI.tab === 'more' && UI.setTab === 'howto'; UI.tab = ws; UI.setTab = wr; render();
+    const btn = helpVidBtn(v); const went = (() => { ACT.howtoAll({ dataset: {} }); const m = document.querySelector('#modal, .modal'); const ok = !!document.body.innerHTML.match(/data-act="howto" data-v="18-bookmaker"/); closeModal(); return ok })() && /data-act="howto" data-v="02-entering-scores"/.test(meVidBtns('round')) && meVidBtns('wx') === '';
     const r = { clean: t === 'Tap Score, then the + next to Putts.', vid: v && v[0] === '02-entering-scores', btn: /data-act="howto" data-v="02-entering-scores"/.test(btn), none, went };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'How do I…?: answers can point to a how-to video (Watch button), and the Me page links to the videos');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
