@@ -4292,7 +4292,7 @@ VIEWS.settings=()=>{
 };
 /* How-to videos: short silent walkthroughs recorded on a pretend comp. They stream from the site (not kept offline). */
 const HOWTO=[['01-sign-in','🔑','Signing in and saving the app',83],['02-entering-scores','✍️','Entering scores and stats',178],['03-gps','📍','Using the GPS',91],['04-social-round','🏌️','Adding a social round score',98],['05-betting','🎲','Placing a bet',95],['06-pro-shop','👕','Ordering from the Pro Shop',85],['07-phone-calendar','📲','Adding The Clubhouse to your phone calendar',78],['08-19th-hole','🍻','The 19th Hole and How do I?',75],['09-social-scoring','🟡','Scoring a round in Social',111],
- ['10-trip-manager','✈️','Trip manager',138,'logistics'],['11-golf-pro','🏌️','Golf pro',92,'golfpro'],['12-handicap-committee','📐','Handicap committee',91,'committee'],['13-calcutta-manager','🔨','Calcutta manager',135,'calcutta'],['14-poker-manager','🃏','Poker manager',150,'poker'],['15-putting-comp','⛳','Putting comp manager',111,'putting']];
+ ['10-trip-manager','✈️','Trip manager',138,'logistics'],['11-golf-pro','🏌️','Golf pro',92,'golfpro'],['12-handicap-committee','📐','Handicap committee',91,'committee'],['13-calcutta-manager','🔨','Calcutta manager',135,'calcutta'],['14-poker-manager','🃏','Poker manager',150,'poker'],['15-putting-comp','⛳','Putting comp manager',111,'putting'],['16-admin','🛠️','Admin',97,'admin'],['17-financial-controller','💼','Financial controller',91,'finance'],['18-bookmaker','🎲','Bookmaker',92,'bookie']];
 const howtoForRole=r=>HOWTO.find(x=>x[4]===r);
 function howtoBase(){return (window.PERSONAL_APP||window.OWNER_APP)?'../videos/':'videos/'}
 function howtoLen(s){return s<60?s+' sec':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
