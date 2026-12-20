@@ -848,7 +848,7 @@ function tripById(id){if(!id)return null;if(S.trips[id])return {...S.trips[id],i
 /* The trip a historic round belongs to: the one chosen, else the trip whose dates it falls in. */
 function hrTripOf(x){if(!x)return null;const pick=tripById(x.tripId)||(x.honId?tripById('hon:'+x.honId):null);if(pick)return pick;const d=x.date||'';if(!d)return null;
   const all=pastTripsAll();return all.find(t=>t.start&&t.end&&d>=t.start&&d<=t.end)||all.find(t=>t.virtual&&t.ym===d.slice(0,7))||all.find(t=>t.approxDates&&String(t.start||'').slice(0,7)===d.slice(0,7))||null}
-function hrTripTag(x){const t=hrTripOf(x);return t?' · '+esc(t.name):' · <span style="color:var(--muted,#7a7465)">not linked to a trip, so checked like a social round</span>'}
+function hrTripTag(x){const t=hrTripOf(x);return t?' · '+esc(t.name):' · <a href="#" data-act="meGo" data-v="social">no trip, see Social rounds ›</a>'}
 function tripOpts(sel,none){return `<option value="">${esc(none||'Not linked to a trip')}</option>`+pastTripsAll().map(q=>`<option value="${esc(q.id)}" ${sel===q.id?'selected':''}>${esc(q.name)}${q.end&&!q.approxDates?' ('+esc(fmtDate(q.start).replace(/^\w+,?\s*/,''))+' to '+esc(fmtDate(q.end).replace(/^\w+,?\s*/,''))+')':''}</option>`).join('')}
 function tripsSorted(){return Object.entries(S.trips).map(([id,t])=>({...t,id})).sort((a,b)=>(b.start||'').localeCompare(a.start||''))}
 function curTrip(){
@@ -5517,6 +5517,10 @@ const FORMS={
     const prow=[];if(!eid)for(let i=0;i<3;i++){const q=fd.get('q'+i);if(!q)continue;if(q===pid)return toast("A playing partner can't be the golfer themselves");const a=num(fd.get('qa'+i));if(a==null)return toast('Enter '+short(q)+'\'s adjusted gross');let holes=null;try{holes=JSON.parse(f.querySelector('select[name=q'+i+']').dataset.holes||'null')}catch(e){}prow.push({pid:q,ags:a,pts:num(fd.get('qs'+i)),holes})}
     const partnerMsg=()=>{if(!prow.length)return '';const r=savePartners({...round,id:mainId},prow);return (r.added?` · ${r.added} playing partner${r.added===1?'':'s'} added`:'')+(r.kept.length?` · ${r.kept.map(short).join(', ')} already had a score, kept`:'')};const mainId=newId();
     if(round.honId){const pt=pastOnlyTrips().find(q=>q.hid===round.honId);if(pt&&pt.end&&(round.date<pt.start||round.date>pt.end))return toast(`${pt.name} was ${fmtDateY(pt.start)} to ${fmtDateY(pt.end)}. Pick a day in that range`)}
+    /* No trip on that date: it's a social round entered in the wrong place, so save it as one. */
+    if(!eid&&!hrTripOf(round)){const sid='hr_'+newId();put('social',sid,{pid,date:round.date,course:round.course,gross:num(fd.get('gross'))??round.ags,ags:round.ags,rating:round.rating,slope:round.slope,pts:round.pts,
+      par:Array.isArray(round.par)?(sum(round.par.map(v=>num(v)||0))||null):null,histHoles:round.holes||null,histPar:round.par||null,ts:Date.now(),addedBy:UI.me||null,fromHistoric:true});
+      closeModal();return toast(`No trip on ${fmtDateY(round.date)}, so it's saved as a social round for ${short(pid)}`)}
     // Your own upload replaces a score a playing partner added for you on the same day and course
     const pRep=!eid?hrExisting(pid,round.date,round.course,round.honId).find(([,y])=>y.partnerOf):null;const repId=eid||(pRep&&pRep[0])||null;
     if(!eid&&!pRep&&hrExisting(pid,round.date,round.course,round.honId).length)return toast(short(pid)+' already has a round for that day and course. Open it to change it');
