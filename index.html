@@ -217,7 +217,24 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
 .amt{font-weight:700;font-variant-numeric:tabular-nums}
 .pos-amt{color:#1f7a45}.neg-amt{color:var(--red)}
 .hole-head{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(6,52,30,.25),rgba(8,70,40,.7)),url(banner2.jpg) 62% 74%/cover,#0f6b40;text-shadow:0 1px 3px rgba(0,0,0,.4);color:#fff;border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.hole-head{position:sticky;top:var(--stickH,0px);z-index:18}
 .hole-head .hn{font-family:Fraunces,serif;font-size:30px;line-height:1}
+.srow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.srow.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sbox{border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px 3px 8px;text-align:center;min-width:0}
+.sbox.main{border:2px solid var(--green,#1a8a4e)}
+.sbox .lbl,.fwbox .lbl{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbox .v{font-size:28px;font-weight:800;line-height:38px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sbox .ctl{display:flex;gap:5px;justify-content:center}
+.sbox .ctl button{flex:1;max-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper,#f6f2e7);font-size:22px;font-weight:700;cursor:pointer;padding:0;color:var(--ink)}
+.srow2{display:flex;gap:8px;margin-top:8px;align-items:stretch}
+.fwbox{flex:1;border:1px solid var(--line);border-radius:12px;background:#fff;padding:6px;text-align:center;min-width:0}
+.fwgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". a ." "b c d" ". e .";gap:4px;margin-top:4px}
+.fwc{border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;font-size:15px;font-weight:700;padding:8px 2px;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.fwc.hit{background:#e5f4ea;border-color:#1a8a4e;color:#1a8a4e}
+.fwc.miss{background:#fbe9e6;border-color:#c2412d;color:#c2412d}
+.sside{display:flex;flex-direction:column;gap:8px;justify-content:center;flex:0 0 112px}
+.sside .pu,.sside .chip{font-size:15px;padding:12px 6px;border-radius:12px}
 .hole-head .meta{font-size:14px;opacity:.85;text-align:center}
 .hole-head button{background:rgba(255,255,255,.15);border:0;color:#fff;width:44px;height:44px;border-radius:12px;font-size:22px;cursor:pointer}
 .prow{display:flex;align-items:center;gap:8px;padding:12px 12px;border-bottom:1px solid var(--line)}
@@ -1595,7 +1612,7 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
   if(!byTap&&((touchDown&&Date.now()-touchDown<4000)||Date.now()-touchUp<350)){clearTimeout(deferT);deferT=setTimeout(render,400);return}
   if(!byTap&&(Date.now()-lastHScroll<900||lastHScroll>Date.now())){clearTimeout(deferT);deferT=setTimeout(render,700);return}
   try{const hh=document.querySelector('header').offsetHeight;document.documentElement.style.setProperty('--hdrH',hh+'px');const cb=document.getElementById('ctxbar');document.documentElement.style.setProperty('--ctxH',(cb&&cb.offsetParent!==null?cb.offsetHeight:0)+'px')}catch(e){}
-  syncMe();runPendingGo();renderChrome();try{const hd=document.querySelector('header');document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px');if(window.ResizeObserver&&!hd._ro){hd._ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px'));hd._ro.observe(hd)}}catch(e){}checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
+  syncMe();runPendingGo();renderChrome();try{const hd=document.querySelector('header');const setH=()=>{const cb=document.getElementById('ctxbar');const cbh=cb&&getComputedStyle(cb).display!=='none'?cb.offsetHeight:0;document.documentElement.style.setProperty('--hdrH',hd.offsetHeight+'px');document.documentElement.style.setProperty('--stickH',(hd.offsetHeight+cbh)+'px')};setH();if(window.ResizeObserver&&!hd._ro){hd._ro=new ResizeObserver(setH);hd._ro.observe(hd);const cb=document.getElementById('ctxbar');if(cb)hd._ro.observe(cb)}}catch(e){}checkRoleAlerts();checkHcpPop();checkBetAlerts();checkSocAlerts();checkFinAlerts();checkExpAlerts();try{checkCompAlerts()}catch(e){}try{checkTodoPushes()}catch(e){}try{markHomeScreen()}catch(e){}
   const v=$('#view');let h='';
   if(MODE==='connecting')h='<div class="empty muted">Loading the clubhouse…</div>';
   else{
@@ -3493,7 +3510,8 @@ function scoreInner(t){
       <div class="tiny muted">${amb?'Team PH '+tc.teamPh:'PH '+c.ph} · ${isStroke(t)?(sc.holes?'net '+sc.netTot:'net –'):sc.pts+' pts'} · ${sc.holes?fPar(isStroke(t)?sc.netTot-sc.parPlayed:2*sc.holes-sc.pts)+' thru '+sc.holes:'not started'}</div>${teamLine}<div class="netline">${netTxt}</div></div>
       <div class="step"><button data-act="gross" data-p="${pid}" data-v="-1" aria-label="One fewer">−</button><div class="g">${g==null?'<span class="muted">–</span>':g===0?'X'+(rd.par[i]+2+st):g}</div><button data-act="gross" data-p="${pid}" data-v="1" aria-label="One more">+</button></div>
       <div class="ptsbox"><b>${p==null?'–':p}</b><i>pts</i></div></div>
-      <div class="minis"><button class="fwb ${fwv===1?'hit':fwv===0?'miss':''}" data-act="fw" data-p="${pid}" ${par3?'disabled':''} aria-label="Fairway hit"><span class="lbl">Fairway</span><b>${par3?'–':fwv===1?'✓':fwv===0?'✗':'?'}</b></button>${mini('putts','Putts',pt)}${mini('bunkers','Bunkers',bk)}${mini('lost','Lost balls',lb)}<button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}" style="align-self:center">Pick<br>up</button></div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
+      <div class="srow s3" style="margin-top:10px">${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost balls',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
+      <div class="srow2">${par3?'':fwCompass(((S.scores[cid(t.id,rd.id,pid)]||{}).fwDir||[])[i]||(fwv===1?'hit':null),`data-act="fwd" data-p="${pid}"`)}<div class="sside" style="${par3?'flex:1':''}"><button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}">${g===0?'✓ Picked up':'✋ Pick up'}</button></div></div>${compInputRow(t,rd,pid,i)}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="btn ghost sm" data-act="clearHole" data-p="${pid}" style="margin-top:6px;font-size:14px">🧹 Clear hole ${i+1}</button>`:''}</div>`;
   });
   h+=`</div><div class="holes">${holeRange(rd).map(k=>{const done=UI.group.every(pid=>calcCard(t,rd.id,pid).gross[k]!=null);return `<button class="${done?'done':''} ${k===i?'cur':''}" data-act="goHole" data-v="${k+1}">${k+1}</button>`}).join('')}</div>
   <p class="tiny muted">Tap + to start at par. Dots show handicap shots received on this hole; net score is gross minus those shots.</p>`;
@@ -4838,6 +4856,11 @@ function confirmModal(msg,act,v){openModal(`<h2 style="margin-bottom:8px">Are yo
 /* =========================================================
    Actions
    ========================================================= */
+/* Big score-entry boxes: a label, the number, and − / + underneath. Used in both apps. */
+function sbox(label,val,attrs,main){return `<div class="sbox${main?' main':''}"><div class="lbl">${label}</div><div class="v">${val==null||val===''?'<span class="muted">–</span>':val}</div><div class="ctl"><button type="button" ${attrs} data-v="-1" aria-label="${label} minus">−</button><button type="button" ${attrs} data-v="1" aria-label="${label} plus">+</button></div></div>`}
+/* Fairway as a compass: Long above, Left / Hit / Right across, Short below. Tap again to clear. */
+function fwCompass(cur,attrs){const c=(k,l,a)=>`<button type="button" class="fwc ${cur===k?(k==='hit'?'hit':'miss'):''}" style="grid-area:${a}" ${attrs} data-v="${k}">${l}</button>`;
+  return `<div class="fwbox"><div class="lbl">Fairway</div><div class="fwgrid">${c('long','↑ Long','a')}${c('l','← L','b')}${c('hit','✓ Hit','c')}${c('r','R →','d')}${c('s','↓ Short','e')}</div></div>`}
 function ensureCard(t,rid,pid){
   const id=cid(t.id,rid,pid);const c=S.scores[id];
   if(c)return {gross:blank(null),putts:blank(null),bunkers:blank(0),lost:blank(0),fw:blank(null),at:blank(0),...c};
@@ -4907,6 +4930,10 @@ const ACT={
   stat:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const k=el.dataset.k;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...c[k]];const at=[...c.at];
     const d=Number(el.dataset.v);let v=num(a[i]);if(k==='putts'){v=v==null?(d>0?2:0):v+d;if(v<0)v=null;if(v!=null&&v>9)v=9}else{v=Math.max(0,Math.min(9,(v||0)+d))}
     a[i]=v;at[i]=at[i]||Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,[k]:a,at,ts:Date.now()},900)},
+  fwd:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const v=el.dataset.v;
+    const a=[...(c.fw||blank(null))],dir=[...(c.fwDir||blank(null))],at=[...c.at];const cur=dir[i]||(a[i]===1?'hit':null);
+    if(cur===v){a[i]=null;dir[i]=null}else{a[i]=v==='hit'?1:0;dir[i]=v==='hit'?null:v}at[i]=at[i]||Date.now();
+    put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,fw:a,fwDir:dir,at,ts:Date.now()},900)},
   fw:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const i=UI.hole-1;const a=[...(c.fw||blank(null))];const at=[...c.at];a[i]=a[i]==null?1:a[i]===1?0:null;at[i]=at[i]||Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,fw:a,at,ts:Date.now()},900)},
   pickup:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const c=ensureCard(t,rd.id,pid);const g=[...c.gross];const at=[...c.at];const i=UI.hole-1;g[i]=g[i]===0?null:0;at[i]=Date.now();put('scores',cid(t.id,rd.id,pid),{...c,scorer:c.scorer||UI.me||null,gross:g,at,ts:Date.now()},900);syncAmbrose(t,rd,pid,i,g[i])},
   enterTotals:()=>modalTotals(),
@@ -5038,7 +5065,7 @@ const ACT={
   rolesHide:()=>{lsSet('clubhouse-hideroles',true);render()},rolesShow:()=>{lsSet('clubhouse-hideroles',false);render()},
   betBanHide:()=>{lsSet('clubhouse-hidebets',true);render()},betBanShow:()=>{lsSet('clubhouse-hidebets',false);render()},
   clearHole:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(scoreGuard(rd))return;const pid=el.dataset.p;const i=UI.hole-1;askYes(`Clear everything on hole ${i+1} for ${short(pid)}?`,()=>{
-    const c=ensureCard(t,rd.id,pid);const set=(a,v)=>{const x=[...(a||blank(v))];x[i]=v;return x};const patch={gross:set(c.gross,null),putts:set(c.putts,null),bunkers:set(c.bunkers,0),lost:set(c.lost,0),fw:set(c.fw,null),at:set(c.at,0)};
+    const c=ensureCard(t,rd.id,pid);const set=(a,v)=>{const x=[...(a||blank(v))];x[i]=v;return x};const patch={gross:set(c.gross,null),putts:set(c.putts,null),bunkers:set(c.bunkers,0),lost:set(c.lost,0),fw:set(c.fw,null),fwDir:set(c.fwDir,null),at:set(c.at,0)};
     if(compHole(t,rd,'ntp')===i)patch.ntp=null;if(compHole(t,rd,'ld')===i)patch.ld=null;put('scores',cid(t.id,rd.id,pid),{...c,...patch,ts:Date.now()});syncAmbrose(t,rd,pid,i,null);toast('Hole '+(i+1)+' cleared')},'Clear hole')},
   aceAdd:()=>modalAceAdd(),
   yesNo:()=>{YES=null;closeModal()},
@@ -6522,7 +6549,7 @@ function persCardEdit(id){const x=(S.social||{})[id];if(!canEditSoc(x))return to
     <div class="tiny"><b>${i+1}</b><div class="muted" style="font-size:13px">Par ${pp}</div></div>
     <select name="h${i}" style="width:100%;min-width:0;padding:6px 2px;font-size:16px;text-align:center">${[['','–'],['0','X'],...[...Array(15)].map((_,k)=>[String(k+1),String(k+1)])].map(([v,l])=>`<option value="${v}"${String(h[i]??'')===v?' selected':''}>${l}</option>`).join('')}</select>
     ${sel('p'+i,p[i],nums(6))}
-    ${pp>=4?sel('f'+i,f[i]===true?'hit':f[i],[['','–'],['hit','✓'],['l','←'],['r','→'],['s','↓']]):'<div class="tiny muted" style="text-align:center">–</div>'}
+    ${pp>=4?sel('f'+i,f[i]===true?'hit':f[i],[['','–'],['hit','✓'],['l','←'],['r','→'],['long','↑'],['s','↓']]):'<div class="tiny muted" style="text-align:center">–</div>'}
     ${sel('s'+i,sd[i],nums(5))}${sel('n'+i,pn[i],nums(5))}</div>`).join('');
   openModal(mHead('Edit '+esc(x.course||'round'))+`<p class="tiny muted" style="margin:-4px 0 8px">${esc(fmtDate(x.date)||'')}. Fill in what you know; leave the rest blank. Greens in regulation are worked out from score and putts. Pick X for a pick-up.</p>
   <form data-form="persCardSave"><input type="hidden" name="id" value="${esc(id)}">
@@ -6980,13 +7007,9 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   const done=L.holes.every(x=>x!=null);
   const head=`<div class="hole-head"><button data-act="pHole" data-v="-1" aria-label="Previous hole">‹</button><div class="meta"><div class="hn">${n}</div>Par ${par} · Index ${L.si[i]}${st?` · ${st>0?'+'.repeat(Math.min(st,3)):'−'} shot${Math.abs(st)===1?'':'s'}`:''}</div><button data-act="pHole" data-v="1" aria-label="Next hole">›</button></div>`;
   const score=`<div class="card" style="text-align:center"><div class="tiny muted">${esc(L.course)}${L.tee?' · '+esc(L.tee):''} · CH ${L.ch}</div>
-    <div class="row" style="justify-content:center;align-items:center;gap:18px;margin:8px 0"><button class="btn sec" data-act="pScore" data-v="-1" style="width:56px;height:56px;font-size:26px;padding:0">−</button><div style="font-size:46px;font-weight:800;min-width:70px">${g===0?'X'+(par+2+st):g!=null?g:'–'}</div><button class="btn sec" data-act="pScore" data-v="1" style="width:56px;height:56px;font-size:26px;padding:0">+</button></div>
-    <div class="small">${g===0?'Picked up: <b>0</b> points':pts!=null?`<b>${pts}</b> point${pts===1?'':'s'}`:'Tap + or − to start this hole at par'}</div>
-    <button class="chip ${g===0?'on':''}" style="margin-top:8px" data-act="pPickup">${g===0?'✓ Picked up (tap to undo)':'✋ Pick up'}</button>
-    <div class="row" style="justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Putts</span>${[0,1,2,3,4].map(p=>`<button class="chip ${L.putts&&L.putts[i]===p?'on':''}" data-act="pPutt" data-v="${p}">${p}</button>`).join('')}</div>
-    ${par>=4?`<div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Fairway</span>${[['hit','✓ Hit'],['l','← Left'],['r','Right →'],['s','↓ Short']].map(([k,l])=>`<button class="chip ${L.fir&&L.fir[i]===k?'on':''}" data-act="pStat" data-k="fir" data-v="${k}">${l}</button>`).join('')}</div>`:''}
-    <div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Bunker shots</span>${[0,1,2,3].map(k=>`<button class="chip ${L.sand&&L.sand[i]===k?'on':''}" data-act="pStat" data-k="sand" data-v="${k}">${k}</button>`).join('')}</div>
-    <div class="row" style="justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="tiny muted" style="align-self:center">Penalties / lost balls</span>${[0,1,2,3].map(k=>`<button class="chip ${L.pen&&L.pen[i]===k?'on':''}" data-act="pStat" data-k="pen" data-v="${k}">${k}</button>`).join('')}</div>
+    <div class="srow" style="margin-top:8px">${sbox('Score',g===0?'X'+(par+2+st):g,'data-act="pScore"',1)}${sbox('Putts',L.putts?L.putts[i]:null,'data-act="pStep" data-k="putts"')}${sbox('Bunkers',L.sand?L.sand[i]:null,'data-act="pStep" data-k="sand"')}${sbox('Penalty',L.pen?L.pen[i]:null,'data-act="pStep" data-k="pen"')}</div>
+    <div class="small" style="margin-top:8px">${g===0?'Picked up: <b>0</b> points':pts!=null?`<b>${pts}</b> point${pts===1?'':'s'}`:'Tap + or − on Score to start this hole at par'}</div>
+    <div class="srow2">${par>=4?fwCompass(L.fir?L.fir[i]:null,'data-act="pStat" data-k="fir"'):''}<div class="sside" style="${par>=4?'':'flex:1'}"><button class="chip ${g===0?'on':''}" data-act="pPickup">${g===0?'✓ Picked up<br><span class="tiny">tap to undo</span>':'✋ Pick up'}</button></div></div>
     ${g!=null&&L.putts&&L.putts[i]!=null?`<div class="tiny muted" style="margin-top:6px">${g-L.putts[i]<=par-2?'🟢 Green in regulation':'Green missed in regulation'}</div>`:''}
     <div class="tiny muted" style="margin-top:10px">After ${T.n} hole${T.n===1?'':'s'}: <b>${T.g}</b> (${T.vp>0?'+':''}${T.vp}) · <b>${T.p}</b> pts</div></div>`;
   /* Card view: each nine with par, score and points per hole, nine totals, and the round so far. */
@@ -7174,6 +7197,8 @@ Object.assign(ACT,{
   pGo:(el)=>{const L=lsGet(LIVE_K,null);if(!L)return;L.n=+el.dataset.v;L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet(LIVE_K,L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
   pPickup:()=>{const L=liveSet(X=>{const i=(X.n||1)-1;if(X.holes[i]===0){X.holes[i]=null;X.stage=null}else{X.holes[i]=0;X.stage='done'}});if(L&&L.holes[(L.n||1)-1]===0)toast('Picked up: 0 points on this hole');render()},
   pScore:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;const d=+el.dataset.v;L.holes[i]=L.holes[i]==null||L.holes[i]===0?L.par[i]:Math.max(1,Math.min(15,L.holes[i]+d));lsSet('pers-live',L);render()},
+  pStep:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1,k=el.dataset.k,d=+el.dataset.v;L[k]=L[k]||Array(18).fill(null);let v=L[k][i];
+    if(k==='putts'){v=v==null?(d>0?2:1):v+d;if(v<0)v=null;if(v!=null&&v>9)v=9}else{v=v==null?(d>0?1:0):Math.max(0,Math.min(9,v+d))}L[k][i]=v;lsSet('pers-live',L);render()},
   pPutt:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.putts=L.putts||Array(18).fill(null);const p=+el.dataset.v;L.putts[i]=L.putts[i]===p?null:p;lsSet('pers-live',L);render()},
   pGps:()=>{const L=lsGet('pers-live',null);if(!L)return;L.gps=L.gps===false;lsSet('pers-live',L);if(!L.gps&&window.gpsStop)window.gpsStop();render()},
   pQuit:(el)=>{if(!el.dataset.confirmed)return confirmModal('Abandon this round? Nothing will be saved.','pQuit','');closeModal();try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();render()},

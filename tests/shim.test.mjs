@@ -1412,6 +1412,15 @@ async function page(live, noSession) {
     delete S.social[id]; delete S.courses.tw; delete S.courses.tb; closeModal(); return ok;
   }), "Personal app: a round's tees can be corrected on Edit, with the shots worked out again");
   ok(await pg.evaluate(async () => {
+    // Personal live round: the one-row boxes step putts from blank to 2, bunkers from blank to 1, and the compass takes Long
+    const par = Array(18).fill(4), si = [...Array(18)].map((_, i) => i + 1);
+    localStorage.setItem('pers-live', JSON.stringify({ courseId: 'x', course: 'X', par, si, ch: 10, holes: Array(18).fill(null), putts: Array(18).fill(null), n: 1, gps: false, track: false }));
+    const el = (a, d) => { const b = document.createElement('button'); Object.assign(b.dataset, { act: a, ...d }); return b; };
+    ACT.pStep(el('pStep', { k: 'putts', v: '1' })); ACT.pStep(el('pStep', { k: 'sand', v: '1' })); ACT.pStat(el('pStat', { k: 'fir', v: 'long' }));
+    const L = JSON.parse(localStorage.getItem('pers-live')); localStorage.removeItem('pers-live');
+    return L.putts[0] === 2 && L.sand[0] === 1 && L.fir[0] === 'long' && typeof fwCompass === 'function' && fwCompass('long', 'data-act="x"').includes('fwc miss');
+  }), "Score entry: one-row boxes and the fairway compass (Long, Left, Hit, Right, Short)");
+  ok(await pg.evaluate(async () => {
     const fd = new FormData(); fd.set('kind', 'course'); fd.set('place', 'Long Reef GC'); fd.set('date', '2099-01-10'); fd.set('tee', '07:30'); fd.set('hole', '10'); fd.set('hours', '4.5'); fd.set('notes', 'With Stevo');
     FORMS.planSave(fd); await new Promise(r => setTimeout(r, 200));
     const p = myPlans().find(x => x.date === '2099-01-10');
