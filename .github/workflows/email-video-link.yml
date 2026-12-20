@@ -1,0 +1,36 @@
+# Adds the "how to sign in" video link to the bottom of the Invite and Magic Link (sign-in code) emails.
+# Safe to run again: it skips an email that already has the link. Changes nothing else.
+name: Add sign-in video link to emails
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update the email templates
+        env:
+          TOKEN: ${{ secrets.SUPABASE_DB_TOKEN }}
+        run: |
+          set -e
+          API="https://api.supabase.com/v1/projects/lbllimydqbxkssyzdfko/config/auth"
+          code=$(curl -sS -o cfg.json -w '%{http_code}' "$API" -H "Authorization: Bearer $TOKEN")
+          echo "Read settings: HTTP $code"; [ "$code" = 200 ] || { head -c 400 cfg.json; exit 1; }
+          LINE='<p>New to The Clubhouse? <a href="https://theclubhousegolfweekend.com/videos/01-sign-in.mp4">Watch the 1-minute video on how to sign in</a>.</p>'
+          DEF_INVITE='<h2>You have been invited</h2>
+
+          <p>You have been invited to create a user on {{ .SiteURL }}. Follow this link to accept the invite:</p>
+          <p><a href="{{ .ConfirmationURL }}">Accept the invite</a></p>'
+          jq --arg line "$LINE" --arg defi "$DEF_INVITE" '
+            def add(v): if (v // "") | contains("01-sign-in.mp4") then null else (v + "\n" + $line) end;
+            {
+              mailer_templates_invite_content: add(.mailer_templates_invite_content // $defi),
+              mailer_templates_magic_link_content: (if (.mailer_templates_magic_link_content // "") == "" then null else add(.mailer_templates_magic_link_content) end)
+            } | with_entries(select(.value != null))' cfg.json > patch.json
+          echo "Emails to update: $(jq -r 'keys|join(", ")' patch.json)"
+          if [ "$(jq 'length' patch.json)" = 0 ]; then echo "Nothing to do: the link is already there."; exit 0; fi
+          jq -r 'to_entries[]|"--- \(.key) (last 300 characters) ---\n\(.value[-300:])"' patch.json
+          code=$(curl -sS -o out.json -w '%{http_code}' -X PATCH "$API" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @patch.json)
+          echo "Save: HTTP $code"; [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || { head -c 600 out.json; exit 1; }
+          echo "Done"
