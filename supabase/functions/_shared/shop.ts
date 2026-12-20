@@ -40,29 +40,35 @@ export async function shopOrder(admin: any, prefix: string) {
   const mins = { ...(cfg?.merchMin || {}), ...(sw?.mins || {}) };
   const short: string[] = [];
   const lines: ShopLine[] = [];
-  for (const k of ITEMS) {
-    if (shopSrc(k, sw, tm) !== "club") continue;
-    const p = Number(sw?.prices?.[k] ?? cfg?.merchPrices?.[k]);
-    const price = Number.isFinite(p) && p >= 0 ? p : SHOP_PRICE[k];
+  // The owner's own extra products: Clubhouse only (or switched off by the trip manager), priced by the owner.
+  // deno-lint-ignore no-explicit-any
+  const extra = new Map<string, any>((Array.isArray(sw?.extra) ? sw.extra : []).filter((x: any) => x && ID.test(String(x.k || "")) && x.nm && !ITEMS.includes(String(x.k))).map((x: any) => [String(x.k), x]));
+  for (const k of [...ITEMS, ...extra.keys()]) {
+    const ex = extra.get(k);
+    if (ex ? (tm?.use?.[k] === "off" || !ex.on) : shopSrc(k, sw, tm) !== "club") continue;
+    const p = Number(sw?.prices?.[k] ?? (ex ? ex.price : cfg?.merchPrices?.[k]));
+    const price = Number.isFinite(p) && p >= 0 ? p : (ex ? 0 : SHOP_PRICE[k]);
+    if (!(price > 0)) continue;
+    const nm = ex ? String(ex.nm).slice(0, 40) : SHOP_NAME[k];
     const detail: Record<string, number> = {};
     let n = 0;
     if (k === "jug" || k === "jacket") {
       if (st?.group?.[k]) { n = 1; detail[k === "jacket" && st?.group?.jacketS ? "Size " + String(st.group.jacketS).slice(0, 6) : "Group order"] = 1; }
     } else {
-      const mode = st?.mode?.[k] || (st?.colour?.[k] ? "tm" : "golfer");
+      const mode = ex ? "golfer" : st?.mode?.[k] || (st?.colour?.[k] ? "tm" : "golfer");
       const fixed = mode === "tm" ? String(st?.colour?.[k] || "") : "";
       for (const o of orders) {
         const it = o.items?.[k];
         if (!it) continue;
         n++;
-        const label = [fixed || String(it.c || "Any colour"), k === "shirt" ? String(it.s || "no size") : ""].filter(Boolean).join(" ").slice(0, 40);
+        const label = (ex ? [String(it.c || ""), String(it.s || "")].filter(Boolean).join(" ") || "Ordered" : [fixed || String(it.c || "Any colour"), k === "shirt" ? String(it.s || "no size") : ""].filter(Boolean).join(" ")).slice(0, 40);
         detail[label] = (detail[label] || 0) + 1;
       }
     }
-    const min = Math.floor(Number(mins[k]) || 0);
-    if (n && min > n && k !== "jug" && k !== "jacket") short.push(`${SHOP_NAME[k]}: ${n} of ${min}`);
+    const min = Math.floor(Number(mins[k] ?? ex?.min) || 0);
+    if (n && min > n && k !== "jug" && k !== "jacket") short.push(`${nm}: ${n} of ${min}`);
     const tname = st?.tname?.[k] && t?.name && ["cap", "shirt", "stubby"].includes(k) ? String(t.name).slice(0, 40) : "";
-    if (n) lines.push({ k, name: SHOP_NAME[k] + (tname ? ` with "${tname}" under the logo` : ""), n, price, detail });
+    if (n) lines.push({ k, name: nm + (tname ? ` with "${tname}" under the logo` : ""), n, price, detail });
   }
   const total = Math.round(lines.reduce((a, l) => a + l.n * l.price, 0) * 100) / 100;
   return { tripId, trip: t, cfg, st, lines, total, short, closed };

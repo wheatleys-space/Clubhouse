@@ -1233,6 +1233,21 @@ async function page(live, noSession) {
     return r.rev === 390 && r.supply === 120 && r.card === 8.8 && r.claude === 3 && r.profit === 258.2 && r.trip === 258.2 && r.tiles && r.weekend && r.sup ? true : JSON.stringify(r);
   }), 'Owner analytics: revenue, costs and profit by comp and weekend');
   ok(await pg.evaluate(() => { const t = UI.tab; UI.tab = 'owner'; normTab(); const ok = UI.tab === 'board' && !OWNER_APP && !/data-v="owner"/.test(meFoot()) && !/Open The Clubhouse|Back to Me/.test(VIEWS.owner()); UI.tab = t; return ok }), 'Owner app and main app are separate: no links between them');
+  ok(await pg.evaluate(async () => {
+    const io = IS_OWNER; const keep = localStorage.getItem('clubhouse-billing'); IS_OWNER = true; const o = MS_OVR;
+    try {
+      const fd = new FormData(); fd.set('nm', 'Golf towel'); fd.set('em', '🧻'); fd.set('price', '28'); fd.set('cost', '11'); fd.set('min', '6'); fd.set('colours', 'Black, White'); fd.set('sizes', 'none'); fd.set('link', 'https://example.com/towel');
+      await FORMS.ownExAdd(fd); const x = clubExtras().find(y => y.nm === 'Golf towel'); if (!x) return 'not added';
+      const page = (() => { const w = UI.ownShop; UI.ownShop = 'items'; const h = ownerShopHtml(); UI.ownShop = w; return h })();
+      MS_OVR = 'club'; const offHidden = !merchOfficialOK(x.k) && !mItems().some(([k]) => k === x.k && merchOn(k));
+      await ACT.merchSw({ dataset: { k: x.k, v: '1' } }); const on = merchOfficialOK(x.k) && merchUse(x.k) === 'club' && merchOn(x.k);
+      const setup = merchSetupHtml(); const listed = setup.includes('data-k="' + x.k + '" data-v="club"') && !setup.includes('data-k="' + x.k + '" data-v="tm"');
+      MS_OVR = 'tm'; const notDiy = !mItems().some(([k]) => k === x.k); MS_OVR = 'club';
+      const r = { page: /Golf towel/.test(page) && /data-form="ownExAdd"/.test(page) && /Add a product/.test(page), cost: (billAll()._owner.products || {})[x.k].cost === 11, offHidden, on, listed, notDiy,
+        price: merchPrice(x.k) === 28, min: mMin(x.k) === 6, colours: mColours(x.k).join() === 'Black,White', pub: !JSON.stringify(merchSw().extra).includes('example.com') };
+      return Object.values(r).every(Boolean) || JSON.stringify(r);
+    } finally { MS_OVR = o; localStorage.setItem('clubhouse-billing', keep || '{}'); IS_OWNER = io; }
+  }) === true, 'Owner › Pro Shop: add a product (price, cost, supplier, colours, minimum); off until switched on, then Clubhouse-only for trip managers');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };

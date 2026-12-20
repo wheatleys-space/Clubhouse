@@ -299,11 +299,15 @@ Deno.serve(async (req) => {
   if (body.kind === "merch") {
     const item = String(body.item || "");
     const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", stubby: "Stubby holders", jug: "The champion's jug", jacket: "The green jacket" };
-    if (!NAMES[item]) return reply(400, { code: "bad_request" });
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(item)) return reply(400, { code: "bad_request" });
     if (!(await ownerUids(admin)).includes(uid)) return reply(403, { code: "owner_only" });
     const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", "_merch").maybeSingle();
     const sw = b?.data || {};
-    if (!sw[item]) return reply(200, { sent: 0 });
+    // deno-lint-ignore no-explicit-any
+    const ex = (Array.isArray(sw.extra) ? sw.extra : []).find((x: any) => x && x.k === item);
+    if (ex) NAMES[item] = String(ex.nm || "A new product").slice(0, 40);
+    if (!NAMES[item]) return reply(400, { code: "bad_request" });
+    if (!(ex ? ex.on : sw[item])) return reply(200, { sent: 0 });
     if (!(await claim(admin, `merchon:${item}:${sw.at?.[item] || ""}`))) return reply(200, { sent: 0, already: true });
     const { data: comps } = await admin.from("docs").select("id").eq("collection", "comps");
     const prefixes = ["", ...(comps || []).map((c: { id: string }) => `c_${c.id}_`).filter((p: string) => PREFIX.test(p))];
