@@ -1,6 +1,6 @@
 # Adds the "how to sign in" video link to the bottom of the Invite and Magic Link (sign-in code) emails.
 # Safe to run again: it skips an email that already has the link. Changes nothing else.
-name: Add sign-in video link to emails
+name: Add sign-in video link to emails (and fix typos)
 on:
   workflow_dispatch:
 permissions:
@@ -28,6 +28,13 @@ jobs:
               mailer_templates_invite_content: add(.mailer_templates_invite_content // $defi),
               mailer_templates_magic_link_content: (if (.mailer_templates_magic_link_content // "") == "" then null else add(.mailer_templates_magic_link_content) end)
             } | with_entries(select(.value != null))' cfg.json > patch.json
+          # Typo fixes in the existing wording (each one only if it's still there)
+          jq --slurpfile cfg cfg.json '
+            def fix: gsub("send uou a"; "send you a") | gsub("\\(Share, the Add to"; "(Share, then Add to") | gsub("\\. if you did not ssk for this"; ". If you did not ask for this");
+            ($cfg[0]) as $c
+            | . + { mailer_templates_invite_content: ((.mailer_templates_invite_content // $c.mailer_templates_invite_content // "") | fix),
+                    mailer_templates_magic_link_content: ((.mailer_templates_magic_link_content // $c.mailer_templates_magic_link_content // "") | fix) }
+            | with_entries(select(.value != "" and .value != ($c[.key] // null)))' patch.json > p2.json && mv p2.json patch.json
           echo "Emails to update: $(jq -r 'keys|join(", ")' patch.json)"
           if [ "$(jq 'length' patch.json)" = 0 ]; then echo "Nothing to do: the link is already there."; exit 0; fi
           jq -r 'to_entries[]|"--- \(.key) (last 300 characters) ---\n\(.value[-300:])"' patch.json
