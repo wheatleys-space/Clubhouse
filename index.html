@@ -7028,10 +7028,10 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   const pts=g!=null?holePts(g,par,st):null;
   const done=L.holes.every(x=>x!=null);
   const head=holeHead(n,par,L.si[i],st,g===0?'X'+(par+2+st):g,g==null?null:pts,'pHole');
-  const score=`<div class="card" style="text-align:center"><div class="tiny muted">${esc(L.course)}${L.tee?' · '+esc(L.tee):''} · CH ${L.ch}</div>
-    <div class="srow" style="margin-top:8px">${sbox('Score',g===0?'X'+(par+2+st):g,'data-act="pScore"',1)}${sbox('Putts',L.putts?L.putts[i]:null,'data-act="pStep" data-k="putts"')}${sbox('Bunkers',L.sand?L.sand[i]:null,'data-act="pStep" data-k="sand"')}${sbox('Penalty',L.pen?L.pen[i]:null,'data-act="pStep" data-k="pen"')}</div>
+  const score=`<div class="card" style="padding-top:8px;padding-bottom:10px"><div class="row" style="align-items:center;gap:8px"><div class="grow small" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(L.course)}</b><span class="muted"> · CH ${L.ch}${L.tee?' · '+esc(L.tee):''}</span></div><div style="white-space:nowrap">${pts==null?'':`<span class="small muted">Pts</span> <b style="font-size:18px">${pts}</b><span class="small muted">,</span> `}${T.n?`<b style="font-size:18px;color:${2*T.n-T.p<0?'#c2412d':'var(--ink)'}">${fPar(2*T.n-T.p)}</b> <span class="small muted">thru ${T.n}</span>`:'<span class="small muted">–</span>'}</div></div>
+    <div class="srow" style="margin-top:6px">${sbox('Score',g===0?'X'+(par+2+st):g,'data-act="pScore"',1)}${sbox('Putts',L.putts?L.putts[i]:null,'data-act="pStep" data-k="putts"')}${sbox('Bunkers',L.sand?L.sand[i]:null,'data-act="pStep" data-k="sand"')}${sbox('Penalty',L.pen?L.pen[i]:null,'data-act="pStep" data-k="pen"')}</div>
     ${g==null?'<div class="small muted" style="margin-top:8px">Tap + or − on Score to start this hole at par</div>':''}
-    <div class="srow2"><button class="pk ${g===0?'on':''}" data-act="pPickup">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(L.fir&&L.fir[i]!=null?(L.fir[i]==='hit'?'hit':'miss'):null,'data-act="pFw"',par<4)}${girTile(g,L.putts?L.putts[i]:null,par)}</div></div>`;
+    <div class="srow2"><button class="pk ${g===0?'on':''}" data-act="pPickup">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(L.fir&&L.fir[i]!=null?(L.fir[i]==='hit'?'hit':'miss'):null,'data-act="pFw"',par<4)}${girTile(g,L.putts?L.putts[i]:null,par)}${g!=null||(L.putts&&L.putts[i]!=null)||(L.sand&&L.sand[i]!=null)||(L.pen&&L.pen[i]!=null)||(L.fir&&L.fir[i]!=null)?'<button class="pk" data-act="pClear" aria-label="Clear this hole">🧹 Clear<br>hole</button>':''}</div></div>`;
   /* Card view: each nine with par, score and points per hole, nine totals, and the round so far. */
   const xg=k=>{const x=L.holes[k];return x==null?null:x===0?L.par[k]+Math.max(0,strokesOn(L.ch,L.si[k]))+2:x};
   const nine=(a,lab)=>{const ks=[...Array(9)].map((_,j)=>a+j).filter(k=>k<L.holes.length);if(!ks.length)return '';
@@ -7058,7 +7058,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   else if(tab==='shots')body=shotsTab(L,n);
   else if(tab==='score')body=score+(L.gps===false?`<div class="tiny" style="text-align:center;margin-bottom:8px"><a href="#" data-act="pGps">Show GPS distances</a></div>`:'');
   else body=card+`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Tap a hole to go to it.</div>`+(done?'':`<p class="tiny muted" style="text-align:center">Enter all 18 holes to ${L.test?'finish the test round':'save it as a social round'}.</p>`)+`<button class="btn ghost block" data-act="pQuit" style="margin-top:6px">${L.test?'End the test round':'Abandon this round'}</button>`;
-  return tb+head+sum+liveTabs(L)+body+fin}
+  return tb+head+(liveTab(L)==='score'?'':sum)+liveTabs(L)+body+fin}
 
 /* ---------- Virtual rounds and Toptracer ---------- */
 const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],['tt','🎯 Toptracer30 handicap estimate'],['other','📊 Other stats']];
@@ -7215,6 +7215,7 @@ Object.assign(ACT,{
   persCoachClear:(el)=>{if(!el.dataset.confirmed)return confirmModal('Clear your Coach chat?','persCoachClear','');closeModal();coachMsgs().forEach(m=>pdel('coach',m.id))},
   pHole:(el)=>{const L=lsGet(LIVE_K,null);if(!L)return;{const H=(L.par&&L.par.length)||18;L.n=((((L.n||1)-1+(+el.dataset.v||0))%H)+H)%H+1}L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet(LIVE_K,L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
   pGo:(el)=>{const L=lsGet(LIVE_K,null);if(!L)return;L.n=+el.dataset.v;L.stage=null;UI.pLive=null;UI.pLandSel=null;UI.pClubSel=null;lsSet(LIVE_K,L);if(L.test&&window.gpsSim&&window.gpsSim.active())window.gpsSim.move(L.n,'tee');window.scrollTo(0,0);render()},
+  pClear:()=>{if(!confirm('Clear the score and stats for this hole?'))return;liveSet(X=>{const i=(X.n||1)-1;X.holes[i]=null;['putts','sand','pen','fir'].forEach(k=>{if(X[k])X[k][i]=null});X.stage=null});render()},
   pPickup:()=>{const L=liveSet(X=>{const i=(X.n||1)-1;if(X.holes[i]===0){X.holes[i]=null;X.stage=null}else{X.holes[i]=0;X.stage='done'}});if(L&&L.holes[(L.n||1)-1]===0)toast('Picked up: 0 points on this hole');render()},
   pScore:(el)=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;const d=+el.dataset.v;L.holes[i]=L.holes[i]==null||L.holes[i]===0?L.par[i]:Math.max(1,Math.min(15,L.holes[i]+d));lsSet('pers-live',L);render()},
   pFw:()=>{const L=lsGet('pers-live',null);if(!L)return;const i=(L.n||1)-1;L.fir=L.fir||Array(18).fill(null);const v=L.fir[i];L.fir[i]=v==null?'hit':v==='hit'?'miss':null;lsSet('pers-live',L);render()},
