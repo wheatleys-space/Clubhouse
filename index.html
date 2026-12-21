@@ -2993,7 +2993,7 @@ function boardInner(){
   const early=['hcpCheck','pickNow'];const tRow=([em,txt,act,sub])=>`<a href="#" class="item" data-act="meDo" data-v="${act}" style="text-decoration:none;color:inherit"><span class="em">${em}</span><div class="grow small"><b>${txt}</b>${sub?`<div class="tiny muted" style="margin-top:2px">${sub}</div>`:''}</div><span class="muted">›</span></a>`;
   {const td=todayStr();const L=[...todo.filter(x=>early.includes(x[2])).map(x=>({d:todoDue(t,x),h:x=>tRow(x),x})),...ra.map(a=>({d:a.due===undefined?td:a.due,h:actRow,x:a})),...todo.filter(x=>!early.includes(x[2])).map(x=>({d:todoDue(t,x),h:x=>tRow(x),x}))]
     .map((r,i)=>({...r,i,k:Array.isArray(r.x)&&r.x[2]==='homeScreen'?'0000':Array.isArray(r.x)&&r.x[2]==='calSync'?'0001':r.d?(r.d<td?td:r.d):'9999'})).sort((a,b)=>a.k.localeCompare(b.k)||a.i-b.i);
-  h+=`<div class="sec-title">To do</div><div class="card flush list">${L.map(r=>{const due=dueTag(r.d).replace('margin-left:6px','');const vid=Array.isArray(r.x)&&TODO_VID(r.x[2])?vidBtn(TODO_VID(r.x[2]),'span').replace(';margin-left:6px',''):'';
+  h+=`<div class="sec-title">To do</div><div class="card flush list">${L.map(r=>{const due=dueTag(r.d).replace('margin-left:6px','');const vid=Array.isArray(r.x)&&TODO_VID(r.x[2])?[].concat(TODO_VID(r.x[2])).map(id=>vidBtn(id,'span').replace(';margin-left:6px','')).join(' '):'';
       return r.h(r.x).replace(/<\/div><span class="muted">›<\/span><\/a>$/,(due||vid?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">${due?due.replace('">','">📅 '):''}${vid}</div>`:'')+'</div><span class="muted">›</span></a>')}).join('')}<a href="#" class="item" data-act="goMore" data-v="alerts" style="text-decoration:none;color:inherit"><span class="em">🔔</span><div class="grow small"><b>My alerts</b><div class="tiny muted">Choose which pop-ups you get</div></div><span class="muted">›</span></a></div>`}
   h+='<!--G:round-->';
   if(inTrip&&!comp&&me&&!t.virtual){const rs=rounds(t);
@@ -4360,13 +4360,13 @@ function subBtns(html,list,key,tight,title){const parts=html.split(/<!--G:(\w+)-
   if(OWNER_APP&&key==='ownView')return top+g[v];
   return top+(title?`<div class="sec-title">${title}</div>`:'')+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]+(key==='meView'?meVidBtns(v,g[v]):'')}
 /* My Need to Know: the how-to videos that go with each section. They open in a pop-up, so closing one leaves you where you were. */
-const ME_VIDS={todo:['07-phone-calendar','06-pro-shop','04-social-round'],round:['02-entering-scores','03-gps'],board:['02-entering-scores'],money:['05-betting'],record:['04-social-round','09-social-scoring'],cal:['07-phone-calendar'],mine:['01-sign-in']};
+const ME_VIDS={todo:['07-phone-calendar','06-pro-shop'],round:['02-entering-scores','03-gps'],board:['02-entering-scores'],money:['05-betting'],record:[],cal:['07-phone-calendar'],mine:['01-sign-in']};
 const VID_SHORT={'01-sign-in':'Signing in','02-entering-scores':'Scoring','03-gps':'GPS','04-social-round':'Social round','05-betting':'Betting','06-pro-shop':'Pro Shop','07-phone-calendar':'Calendar','08-19th-hole':'19th Hole','09-social-scoring':'Social scoring'};
 const vidShort=id=>{const x=HOWTO.find(y=>y[0]===id);return x?(VID_SHORT[id]||(x[4]?'How it works':x[2])):''};
 /* A small 🎬 button for one video, to sit next to the thing it explains. */
 function vidBtn(id,tag){const x=HOWTO.find(y=>y[0]===id);if(!x)return '';const st='flex:none;white-space:nowrap;padding:6px 8px;font-size:13px;font-weight:600;border-radius:10px;background:var(--sand,#ebe5d6);color:var(--ink,#222);border:0;cursor:pointer';
   return tag==='span'?`<span role="button" data-act="howto" data-v="${id}" style="${st};margin-left:6px">🎬 ${esc(vidShort(id))}</span>`:`<button type="button" data-act="howto" data-v="${id}" style="${st}">🎬 ${esc(vidShort(id))}</button>`}
-const TODO_VID=a=>a==='homeScreen'?'01-sign-in':a==='calSync'?'07-phone-calendar':a==='socialNew'?'04-social-round':String(a||'').startsWith('merch:')?'06-pro-shop':null;
+const TODO_VID=a=>a==='homeScreen'?'01-sign-in':a==='calSync'?'07-phone-calendar':a==='socialNew'?['04-social-round','09-social-scoring']:String(a||'').startsWith('merch:')?'06-pro-shop':null;
 /* Whatever videos a section has that aren't already next to an item go at the bottom, on one line. */
 function meVidBtns(v,html){let ids=(ME_VIDS[v]||[]).slice();if(v==='roles'){try{Object.keys(ROLES).forEach(r=>{if(roleList(r).includes(UI.me)&&howtoForRole(r))ids.push(howtoForRole(r)[0])})}catch(e){}}
   const L=[...new Set(ids)].filter(id=>!String(html||'').includes(`data-act="howto" data-v="${id}"`)&&HOWTO.some(x=>x[0]===id));if(!L.length)return '';
