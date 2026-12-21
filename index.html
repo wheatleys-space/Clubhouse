@@ -3800,8 +3800,10 @@ VIEWS.handicaps=()=>{
 };
 VIEWS.profile=()=>{const pid=UI.profile;if(!S.players[pid])return back();return `<button class="btn ghost" data-act="profileBack" style="padding-left:0;margin-bottom:6px">‹ Back</button>`+profileBody(pid)};
 VIEWS.analysis=()=>{
-  const ids=Object.keys(S.players).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-  const pid=S.players[UI.anPid]?UI.anPid:(S.players[UI.me]?UI.me:ids[0]);
+  /* Only the golfers on the selected weekend (everyone if no weekend is picked or it has no players yet). */
+  const t=curTrip();const onTrip=t?tripPlayers(t).filter(id=>S.players[id]):[];
+  const ids=(onTrip.length?onTrip:Object.keys(S.players)).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+  const pid=ids.includes(UI.anPid)?UI.anPid:(ids.includes(UI.me)?UI.me:ids[0]);
   let h=back()+`<h2 style="margin-bottom:8px">Form Guide</h2><label class="f"><span>Golfer</span><select data-act-change="anPick">${ids.map(id=>`<option value="${id}" ${id===pid?'selected':''}>${esc(pname(id))}</option>`).join('')}</select></label>`;
   return pid?h+profileBody(pid):h+`<div class="card muted">No players yet.</div>`;
 };
