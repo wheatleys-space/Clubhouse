@@ -240,7 +240,15 @@
         continue;
       }
       var sentByUs = !chk.error && chk.data && (chk.data.sent || chk.data.wait);
-      var r = sentByUs ? { error: null } : await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+      var otpOpts = { email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } };
+      var r = sentByUs ? { error: null } : await sb.auth.signInWithOtp(otpOpts);
+      // The server's own try already used this email's one-a-minute allowance, so wait it out once and try again.
+      var wm = r.error && /after (\d+) seconds?/i.exec(r.error.message || '');
+      if (wm && +wm[1] <= 65) {
+        showOverlay('<p style="text-align:center">Sending your code to <b>' + esc(email) + '</b>…<br>This can take up to a minute. Please keep this screen open.</p>');
+        await new Promise(function (res) { setTimeout(res, (+wm[1] + 2) * 1000); });
+        r = await sb.auth.signInWithOtp(otpOpts);
+      }
       if (r.error) {
         // Tell the owner privately what went wrong (shows in Owner › People › Sign-in problems), so nobody has to chase it.
         try { sb.functions.invoke('signin', { body: { email: email, action: 'problem', note: chk.error ? 'sign-in check failed, then backup sender' : 'backup sender', name: String(r.error.message || r.error).slice(0, 300) } }).catch(function () {}); } catch (e) {}
