@@ -529,12 +529,12 @@ async function page(live, noSession) {
   await pg.evaluate(() => { ['rq1', 'rq2', 'rq3'].forEach(id => del('requests', id)); UI.golfView = 'scores'; UI.hcpView = null; });
 
   // Local rules: anyone asks, the committee approves, and a golfer-specific rule can change their handicap
-  ok(await pg.evaluate(() => { UI.golfView = 'hcp'; UI.hcpView = 'rules'; const h = VIEWS.score(); const td = personalTodos(curTrip(), tripPlayers(curTrip())[0]); return /📜 Local rules/.test(h) && /Request a local rule/.test(h) && /No local rules yet/.test(h) && td.some(x => x[2] === 'lrules'); }), 'Golf › Handicaps has a Local rules tab, and it is on everyone\'s to-do list');
-  ok(await pg.evaluate(async () => { const t = curTrip(); const before = num(t.adj && t.adj.pb && t.adj.pb.strokes) || 0; const fd = new FormData(); fd.set('pid', 'pb'); fd.set('text', 'Tees up every shot in the fairway (bad wrist)'); fd.set('strokes', '-2'); FORMS.lrule(fd);
+  ok(await pg.evaluate(() => { UI.golfView = 'lrules'; const h = VIEWS.score(); const td = personalTodos(curTrip(), tripPlayers(curTrip())[0]); return /data-v="lrules">Local Rules/.test(h) && /Request a local rule/.test(h) && /No local rules yet/.test(h) && td.some(x => x[2] === 'lrules'); }), 'Golf has a Local Rules tab, and it is on everyone\'s to-do list');
+  ok(await pg.evaluate(async () => { const t = curTrip(); const before = num(t.adj && t.adj.pb && t.adj.pb.strokes) || 0; const fd = new FormData(); fd.set('pid', 'pb'); fd.set('text', 'Tees up every shot in the fairway (bad wrist)'); fd.set('strokes', '-2'); fd.set('scope', 'r:' + rounds(curTrip())[0].id); FORMS.lrule(fd);
     const id = Object.keys(S.lrules).find(k => S.lrules[k].pid === 'pb'); if (!id || S.lrules[id].status !== 'pending') return 'not pending';
     const k = votesNeeded(); for (let i = 0; i < k; i++) { const keep = UI.me; UI.me = roleList('committee')[i] || UI.me; ACT.lrVote({ dataset: { v: id, x: 'yes' } }); UI.me = keep; }
-    await new Promise(r => setTimeout(r, 50)); const t2 = curTrip(); const after = num(t2.adj && t2.adj.pb && t2.adj.pb.strokes) || 0; UI.hcpView = 'rules'; const h = VIEWS.score();
-    const ok_ = S.lrules[id].status === 'approved' && after === before - 2 && /bad wrist/.test(h.split('In force')[1] || '');
+    await new Promise(r => setTimeout(r, 50)); const t2 = curTrip(); const after = num(t2.adj && t2.adj.pb && t2.adj.pb.strokes) || 0; UI.golfView = 'lrules'; const h = VIEWS.score();
+    const ok_ = S.lrules[id].status === 'approved' && after === before - 2 && /bad wrist/.test(h.split('In force')[1] || '') && S.lrules[id].scope === 'round' && /Local Rules/.test(h);
     S.lrules[id] = { ...S.lrules[id], applied: S.lrules[id].applied }; window.confirm = () => true; ACT.lrDel({ dataset: { v: id } }); await new Promise(r => setTimeout(r, 50)); const t3 = curTrip(); const back = num(t3.adj && t3.adj.pb && t3.adj.pb.strokes) || 0; UI.golfView = 'scores'; UI.hcpView = null;
     return ok_ && back === before && S.lrules[id].status === 'removed' || JSON.stringify({ st: S.lrules[id].status, before, after, back }); }) === true, 'a committee-approved local rule takes 2 shots off that golfer, and removing it puts them back');
 
