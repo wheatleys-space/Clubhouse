@@ -528,6 +528,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { UI.golfView = 'hcp'; UI.hcpView = 'req'; const h = VIEWS.score ? VIEWS.score() : ''; const past = (h.split('Past requests')[1] || ''); return /Ben Bell/.test(h) && !/Ben Bell/.test(past); }), "a request replaced by a newer one isn't shown as declined under Past requests");
   await pg.evaluate(() => { ['rq1', 'rq2', 'rq3'].forEach(id => del('requests', id)); UI.golfView = 'scores'; UI.hcpView = null; });
 
+  ok(await pg.evaluate(() => { const id = tripPlayers(curTrip())[0]; const h = playerTripsHtml(id); return /Past trips \(\d+\)/.test(h) && !h.includes('undefined'); }), 'a golfer\'s player card lists their past trips');
   // Local rules: anyone asks, the committee approves, and a golfer-specific rule can change their handicap
   ok(await pg.evaluate(() => { UI.golfView = 'lrules'; const h = VIEWS.score(); const td = personalTodos(curTrip(), tripPlayers(curTrip())[0]); return /data-v="lrules">Local Rules/.test(h) && /Request a local rule/.test(h) && /No local rules yet/.test(h) && td.some(x => x[2] === 'lrules'); }), 'Golf has a Local Rules tab, and it is on everyone\'s to-do list');
   ok(await pg.evaluate(async () => { const t = curTrip(); const before = num(t.adj && t.adj.pb && t.adj.pb.strokes) || 0; const fd = new FormData(); fd.set('pid', 'pb'); fd.set('text', 'Tees up every shot in the fairway (bad wrist)'); fd.set('strokes', '-2'); fd.set('scope', 'r:' + rounds(curTrip())[0].id); FORMS.lrule(fd);
