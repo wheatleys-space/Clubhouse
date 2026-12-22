@@ -52,7 +52,8 @@ async function compCfg(admin: Admin, prefix: string) {
 // phone notification per email per hour, so nobody has to chase screenshots.
 async function logIssue(admin: Admin, email: string, stage: string, detail: string) {
   try {
-    await admin.from("signin_issues").insert({ email, stage, detail: detail.slice(0, 400) });
+    const { error: iErr } = await admin.from("signin_issues").insert({ email, stage, detail: detail.slice(0, 400) });
+    if (iErr) console.error("signin_issues insert", iErr.message);
     if (await claim(admin, `sigiss:${email}:${Math.floor(Date.now() / 3600e3)}`)) {
       await sendTo(admin, await ownerUids(admin), { title: "🔑 Sign-in problem", body: `Someone couldn't get a sign-in code (${stage}). See Owner › People › Sign-in problems.`, url: APP + "owner/", tag: `sigiss:${email}` });
     }

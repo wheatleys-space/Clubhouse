@@ -33,8 +33,10 @@ export async function sendEmailWhy(to: string | string[], subject: string, text:
   if (!user || !pass) return { ok: false, why: "Gmail isn't set up on the server" };
   if (!list.length) return { ok: false, why: "no valid address" };
   try {
-    const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
-    await t.sendMail({ from: `"The Clubhouse" <${user}>`, to: list.join(", "), subject: subject.slice(0, 150), text });
+    // Time limits, so a stuck connection gives up (and says so) instead of the whole function timing out.
+    const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") }, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000 });
+    const send = t.sendMail({ from: `"The Clubhouse" <${user}>`, to: list.join(", "), subject: subject.slice(0, 150), text });
+    await Promise.race([send, new Promise((_, rej) => setTimeout(() => rej(new Error("Gmail didn't answer within 20 seconds")), 20000))]);
     return { ok: true };
   } catch (e) {
     console.error("email failed", e);
