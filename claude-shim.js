@@ -242,7 +242,9 @@
       var sentByUs = !chk.error && chk.data && (chk.data.sent || chk.data.wait);
       var r = sentByUs ? { error: null } : await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
       if (r.error) {
-        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : (chk.error ? 'We couldn\'t check your email just now. Please try again in a minute.' : /signups? not allowed|user not found/i.test(r.error.message) ? 'That email isn\'t set up yet. Ask your admin to check it\'s approved exactly as typed.' : 'The sign-in email couldn\'t be sent. Please try again in a few minutes.') + ' (' + String(r.error.message || r.error.code || 'error').slice(0, 80) + ')');
+        // Tell the owner privately what went wrong (shows in Owner › People › Sign-in problems), so nobody has to chase it.
+        try { sb.functions.invoke('signin', { body: { email: email, action: 'problem', note: chk.error ? 'sign-in check failed, then backup sender' : 'backup sender', name: String(r.error.message || r.error).slice(0, 300) } }).catch(function () {}); } catch (e) {}
+        email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'We couldn\'t send your code just now. We\'ve let the organiser know. Wait a few minutes, then try again.' : (chk.error ? 'We couldn\'t check your email just now. Please try again in a minute.' : /signups? not allowed|user not found/i.test(r.error.message) ? 'That email isn\'t set up yet. Ask your admin to check it\'s approved exactly as typed.' : 'The sign-in email couldn\'t be sent. Please try again in a few minutes.') + ' (' + String(r.error.message || r.error.code || 'error').slice(0, 80) + ')');
         continue;
       }
       localStorage.setItem('ch-last-email', email);

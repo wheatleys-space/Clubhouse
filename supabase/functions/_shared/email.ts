@@ -24,16 +24,21 @@ export function ownerEmail(): string {
 }
 
 export async function sendEmail(to: string | string[], subject: string, text: string): Promise<boolean> {
+  return (await sendEmailWhy(to, subject, text)).ok;
+}
+// The same, but says why it didn't send (for the sign-in problems log).
+export async function sendEmailWhy(to: string | string[], subject: string, text: string): Promise<{ ok: boolean; why?: string }> {
   const user = Deno.env.get("GMAIL_USER"), pass = Deno.env.get("GMAIL_APP_PASSWORD");
   const list = [...new Set((Array.isArray(to) ? to : [to]).map((s) => String(s || "").trim().toLowerCase()).filter((s) => EMAIL.test(s)))];
-  if (!user || !pass || !list.length) return false;
+  if (!user || !pass) return { ok: false, why: "Gmail isn't set up on the server" };
+  if (!list.length) return { ok: false, why: "no valid address" };
   try {
     const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s+/g, "") } });
     await t.sendMail({ from: `"The Clubhouse" <${user}>`, to: list.join(", "), subject: subject.slice(0, 150), text });
-    return true;
+    return { ok: true };
   } catch (e) {
     console.error("email failed", e);
-    return false;
+    return { ok: false, why: String((e as Error)?.message || e).slice(0, 300) };
   }
 }
 

@@ -22,7 +22,7 @@
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
 import { claim, ownerUids, sendTo } from "../_shared/push.ts";
-import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_shared/email.ts";
+import { compAdminEmails, compAdminUids, ownerEmail, sendEmail, sendEmailWhy } from "../_shared/email.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const MAX_PENDING = 30;
@@ -46,6 +46,17 @@ async function inviteComp(admin: Admin, raw: unknown) {
 async function compCfg(admin: Admin, prefix: string) {
   const { data: row } = await admin.from("docs").select("data").eq("collection", prefix + "config").eq("id", "main").maybeSingle();
   return row?.data || {};
+}
+
+// A sign-in problem goes in a private log the owner sees (Owner app › People), and the owners get one
+// phone notification per email per hour, so nobody has to chase screenshots.
+async function logIssue(admin: Admin, email: string, stage: string, detail: string) {
+  try {
+    await admin.from("signin_issues").insert({ email, stage, detail: detail.slice(0, 400) });
+    if (await claim(admin, `sigiss:${email}:${Math.floor(Date.now() / 3600e3)}`)) {
+      await sendTo(admin, await ownerUids(admin), { title: "🔑 Sign-in problem", body: `Someone couldn't get a sign-in code (${stage}). See Owner › People › Sign-in problems.`, url: APP + "owner/", tag: `sigiss:${email}` });
+    }
+  } catch (e) { console.error("logIssue", e); }
 }
 
 Deno.serve(async (req) => {
@@ -125,6 +136,11 @@ Deno.serve(async (req) => {
     // Send the sign-in code ourselves, from the Clubhouse Gmail. Supabase's own email sender has tight
     // limits and was the usual reason a code never arrived. If Gmail isn't set up or fails, the app
     // falls back to asking Supabase to send it (sent: false).
+    if (body.action === "problem") {
+      if (!(await claim(admin, `sigrep:${email}:${Math.floor(Date.now() / 600e3)}`))) return reply(200, { ok: true });
+      await logIssue(admin, email, String(body.note || "app").slice(0, 60), String(body.name || "").slice(0, 300));
+      return reply(200, { ok: true });
+    }
     if (body.action === "code") {
       const now = Date.now();
       // At most one code every 30 seconds, and 8 an hour, per email.
@@ -133,10 +149,11 @@ Deno.serve(async (req) => {
       if ((count || 0) > 8) return reply(200, { allowed: true, sent: false, wait: true });
       const { data: gl, error: gErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
       const otp = gl?.properties?.email_otp;
-      if (gErr || !otp) { console.error("code", gErr?.message || "no code"); return reply(200, { allowed: true, sent: false }); }
-      const ok = await sendEmail(email, `Your Clubhouse sign-in code: ${otp}`,
+      if (gErr || !otp) { console.error("code", gErr?.message || "no code"); await logIssue(admin, email, "making the code", gErr?.message || "no code came back"); return reply(200, { allowed: true, sent: false }); }
+      const res = await sendEmailWhy(email, `Your Clubhouse sign-in code: ${otp}`,
         `Your sign-in code for The Clubhouse is:\n\n    ${otp}\n\nType it into the app where it asks for your code. It works for the next hour, and only the newest code works.\n\nDidn't ask for this? You can ignore this email.\n\nNew to The Clubhouse? Watch the 1-minute video on how to sign in: ${APP}videos/01-sign-in.mp4\n\nThe Clubhouse`);
-      return reply(200, { allowed: true, sent: ok });
+      if (!res.ok) await logIssue(admin, email, "emailing the code from Gmail", res.why || "unknown");
+      return reply(200, { allowed: true, sent: res.ok });
     }
     return reply(200, { allowed: true });
   }

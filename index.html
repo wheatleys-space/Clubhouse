@@ -5688,13 +5688,14 @@ async function spendWatch(){if(!accessOn())return;await spendLoad(true);if(!SPEN
 /* ---------- Owners area (More › Owners, app owners only) ----------
    Who has joined the app, which groups (comps) each person is linked to, and Claude spending by group.
    Needs step 19 in Supabase. */
-var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='',OWNS=null,OWNS_ERR='',MY_EMAIL='';
+var OWN=null,ownAt=0,ownBusy=false,OWN_ERR='',OWNS=null,OWNS_ERR='',MY_EMAIL='',OWN_SIG=null;
 function ownersOn(){return MODE==='live'&&IS_OWNER&&!!window.ClubhouseSupabase}
 async function ownersLoad(force){if(!ownersOn()||ownBusy||(!force&&Date.now()-ownAt<60000))return;ownBusy=true;ownAt=Date.now();
   try{if(!MY_EMAIL&&userCap&&userCap.email){try{MY_EMAIL=String(await userCap.email()||'').toLowerCase()}catch(e){}}
     const {data,error}=await window.ClubhouseSupabase.rpc('owner_overview');
     if(error){OWN_ERR=/owner_overview|does not exist|schema cache|PGRST202/i.test((error.message||'')+(error.code||''))?'step':(error.message||'error')}else{OWN=data;OWN_ERR=''}
     const r2=await window.ClubhouseSupabase.rpc('owner_spend');
+    try{const r3=await window.ClubhouseSupabase.rpc('signin_issues_recent');OWN_SIG=r3.error?null:(r3.data||[])}catch(e){}
     if(r2.error){OWNS_ERR=/owner_spend|does not exist|schema cache|PGRST202/i.test((r2.error.message||'')+(r2.error.code||''))?'step':(r2.error.message||'error')}else{OWNS=r2.data;OWNS_ERR=''}
     schedule()}catch(e){}finally{ownBusy=false}}
 function grpName(pre){if(pre==null)return 'Not sure';if(pre==='bot')return '🌤️ Weather roasts';if(pre==='')return compName('main');const m=/^c_([a-z0-9]+)_$/.exec(pre);if(!m)return pre;return compsAll()[m[1]]?compName(m[1]):'Deleted comp'}
@@ -5704,7 +5705,9 @@ function ownerPeopleHtml(){const ppl=OWN.people||[];
   const owners=ppl.filter(x=>x.owner).sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
   const others=ppl.filter(x=>!x.owner).sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
   const pv=UI.ownPpl==='golfers'?'golfers':'owners';
-  const head=`<div class="chips" style="margin:0 0 12px">${[['owners','👑 Owners',owners.length],['golfers','⛳ Golfers',others.length]].map(([k,l,n])=>`<button class="chip ${pv===k?'on':''}" data-act="ownPpl" data-v="${k}">${l} <span class="muted">${n}</span></button>`).join('')}</div>`;
+  /* Sign-in problems: logged by the sign-in screen and server, so you can see who couldn't get in and why. */
+  const sig=OWN_SIG||[];const sigH=sig.length?`<div class="card" style="border-color:#e6c15a;background:#fff8e1"><b class="small">🔑 Sign-in problems (last 14 days)</b><p class="tiny muted" style="margin:2px 0 8px">Logged automatically when someone couldn't get a sign-in code. Most clear up on their own once they try again a few minutes later.</p>${sig.slice(0,15).map(x=>`<div class="tiny" style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(x.email)}</b> · ${esc(new Date(x.at).toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}<div class="muted">${esc(x.stage)}${x.detail?': '+esc(x.detail):''}</div></div>`).join('')}</div>`:'';
+  const head=sigH+`<div class="chips" style="margin:0 0 12px">${[['owners','👑 Owners',owners.length],['golfers','⛳ Golfers',others.length]].map(([k,l,n])=>`<button class="chip ${pv===k?'on':''}" data-act="ownPpl" data-v="${k}">${l} <span class="muted">${n}</span></button>`).join('')}</div>`;
   // Owners: just the current ones, with a drop-down to add
   let h=`<div class="spread" style="margin:0 2px 6px"><b>👑 Owners</b><span class="tiny muted">${owners.length}</span></div>
   <div class="card flush list">${owners.map(x=>({...x,name:x.name||ownName(x.email)})).map(x=>`<div class="item"><div class="grow" style="min-width:0"><div class="name">${esc(x.name||x.email)}</div>${x.name?`<div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.email)}</div>`:''}</div>${x.email===MY_EMAIL?'<span class="tiny muted">This is you</span>':`<button class="btn sm ghost" data-act="ownSet" data-v="${esc(x.email)}" data-x="0">Remove</button>`}</div>`).join('')||'<div class="item small muted">No owners yet.</div>'}</div>
