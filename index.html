@@ -150,6 +150,7 @@ input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{back
 .gpstag{position:absolute;left:24px;bottom:34px;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;padding:4px 10px;font-size:14px}
 .item.meRow{background:#eef6ef}
 #dock{position:sticky;bottom:0;z-index:30;width:100%}
+#dock.kb nav.bottom{display:none}
 nav.bottom{position:relative;width:100%;box-sizing:border-box;padding-left:max(env(safe-area-inset-left),3px);padding-right:max(env(safe-area-inset-right),3px);background:var(--paper);border-top:1px solid var(--line);z-index:30;padding-bottom:max(calc(env(safe-area-inset-bottom) + 2px),20px)}
 nav.bottom .wrap{display:flex;padding:0}
 nav.bottom button{position:relative;flex:1 1 auto;min-width:0;background:none;border:0;padding:8px 0 9px;font-size:13px;letter-spacing:-.3px;white-space:nowrap;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
@@ -381,7 +382,7 @@ let COMPS={},COMPS_LOADED=false,FEEDBACK={};
 let MEWS='';/* your trophies and spoons, shown by your name */
 if(TEST){try{const td=localStorage.getItem('clubhouse-testdate');if(td){const [d,tm]=td.split('T');const target=new Date(d+'T'+(tm||'09:00')).getTime();const RealDate=Date;const off=target-RealDate.now();
   class TDate extends RealDate{constructor(...a){if(a.length)super(...a);else super(RealDate.now()+off)}static now(){return RealDate.now()+off}};window.Date=TDate}}catch(e){}}
-const COLS=['shots','suggestions','askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf','merch','gossip'];
+const COLS=['shots','suggestions','askbot','players','trips','courses','scores','trades','bets','expenses','payments','events','honours','hrounds','config','members','requests','messages','weather','proasts','poker','aces','gprefs','social','seen','hcpconf','merch','gossip','lrules'];
 const S={};COLS.forEach(c=>S[c]={});
 let db=null,userCap=null,ASSETS=null,SAMPLE=null,SAMPLE_IMG=null,uid=null,IS_OWNER=false,CAN_WRITE=null,MODE='connecting',STALE=false,DBERR=null;
 const loaded=new Set();
@@ -1475,6 +1476,14 @@ function settle(b){
 }
 /* ---------- Requests ---------- */
 function requestsFor(t){return Object.entries(S.requests).map(([id,x])=>({...x,id})).filter(x=>x.kind==='ga'||x.tripId===t.id).sort((a,b)=>(b.ts||0)-(a.ts||0))}
+/* Local rules: anyone asks, the handicap committee approves or rejects (like handicap requests).
+   A rule is for everyone or one golfer (e.g. an injury), for this trip or every trip, and can come with a handicap change. */
+function lrulesFor(t){const id=t&&t.id;return Object.entries(S.lrules||{}).map(([k,x])=>({...x,id:k})).filter(x=>!['removed','withdrawn'].includes(x.status)&&(x.always||x.tripId===id)).sort((a,b)=>(b.ts||0)-(a.ts||0))}
+function lrLive(t){return lrulesFor(t).filter(x=>x.status==='approved')}
+function lrMarkSeen(t){const me=UI.me;if(!t||!me||!S.players[me]||TODO_AS)return;const n=lrLive(t).length;const cur=S.players[me].lrSeen||{};if(cur[t.id]===n)return;put('players',me,{...S.players[me],lrSeen:{...cur,[t.id]:n}})}
+const lrShots=x=>num(x.strokes)||0;
+const lrWho=x=>x.pid&&S.players[x.pid]?'🩹 '+esc(short(x.pid)):'👥 Everyone';
+const lrHcp=x=>lrShots(x)?`<span class="tiny" style="color:${lrShots(x)<0?'var(--red,#b3261e)':'var(--fairway)'}"> · ${lrShots(x)>0?'+':''}${lrShots(x)} shot${Math.abs(lrShots(x))===1?'':'s'} on ${x.pid?esc(short(x.pid))+"'s":'the'} handicap</span>`:'';
 function votesNeeded(){const n=roleList('committee').length;return n?Math.floor(n/2)+1:1}
 function pendingForMe(t){if(!t)return 0;let n=0;
   if(isCommittee())n+=requestsFor(t).filter(r=>r.status==='pending'&&!(r.votes||{})[UI.me||'admin']).length;
@@ -1673,6 +1682,17 @@ function render(){normTab();try{TRIP_CUR=tripCur(curTrip())}catch(e){TRIP_CUR='A
 }
 /* Chat only follows new messages when you're already at the bottom. Scroll up to read back and it stays put. */
 let chatStick=true,chatCount=0;
+/* iPhone: after the keyboard or a drop-down picker closes, Safari can leave the bottom bar floating
+   halfway up the screen until the page is scrolled. While typing or picking (outside the chat box),
+   hide the menu bar, and once done, nudge the page so the bar settles back at the bottom. */
+(function(){const dk=()=>document.getElementById('dock');
+  const typing=el=>el&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)&&!/^(checkbox|radio|button|submit|range|file|color)$/i.test(el.type||'')&&!el.closest('#composer');
+  const settle=()=>{const d=dk();if(!d)return;d.classList.remove('kb');d.style.transform='translateZ(0)';requestAnimationFrame(()=>{window.scrollTo(window.scrollX,window.scrollY);d.style.transform=''})};
+  document.addEventListener('focusin',e=>{if(typing(e.target)){const d=dk();if(d)d.classList.add('kb')}});
+  document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))settle()},80));
+  if(window.visualViewport){let last=visualViewport.height;visualViewport.addEventListener('resize',()=>{const h=visualViewport.height;if(h>last+80&&!typing(document.activeElement))setTimeout(settle,60);last=h})}
+  window.addEventListener('pageshow',settle);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(settle,60)});
+})();
 window.addEventListener('scroll',()=>{if(UI.tab!=='chat')return;chatStick=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-80},{passive:true});
 const VIEWS={};
 setInterval(()=>{try{if(UI.tab==='board'&&!document.querySelector('#modal.open'))render()}catch(e){}},300000);
@@ -3093,6 +3113,7 @@ function personalTodos(t,me){const todo=[];if(isRetired(me))return todo;const in
   {const o=MS_OVR;try{const srcs=['tm','club'].filter(x=>{MS_OVR=x;return mItems().some(([k])=>merchOn(k))});const x=srcs[0]||'club';MS_OVR=x;const mt=merchTrip();const mine=mMine(me);if(mt&&tripPlayers(mt).includes(me)&&!merchClosed()&&!Object.keys(mine).length)todo.push(['👕','Order from the Pro Shop','merch:'+x,`${x==='tm'?'The trip manager\'s order':'Caps and polos'}${merchCloseDate()?`. Orders close ${fmtDate(merchCloseDate())}`:''}.`])}catch(e){}finally{MS_OVR=o}}
   if(inTrip&&upcoming&&t.start&&(daysUntil(t.start)??0)>=5)todo.push(['🏌️','Add a social round score','socialNew','Helps the handicap committee, and sharpens the betting odds.']);
   if(inTrip&&!tripComplete(t)&&tripPlayers(t).length>1)todo.push(['🎤','Feed the roast bot','feedRoast',"Anonymous. Give it something on a golfer, or the group, and it'll save it for the right moment."]);
+  if(inTrip&&!comp){const n=lrLive(t).length;if(((P(me).lrSeen||{})[t.id])!==n)todo.push(['📜',n?`Check the local rules for ${t.name} (${n})`:`Local rules for ${t.name}: need one?`,'lrules','Injured, or need a special rule like teeing it up in the fairway? Ask the handicap committee.'])}
   if(!(P(me).country&&P(me).city))todo.push(['🌏','Add your country and where you live','editMe']);
   if(inTrip&&t.expDue&&!booksLocked(t)&&Date.now()<expDueMs(t)&&!((t.expDone||{})[me])){const last=Date.now()>=expDueMs(t)-86400000;todo.push(['🧾',`${last?'Last chance: add':'Add'} your expenses by ${fmtDue(t)}`,'goMoney'])}
   try{expensesFor(t).filter(e=>expDisputed(e)&&canResolveExp(e)).forEach(e=>todo.push(['⚠️',`Sort out the challenge on ${e.desc||'an expense'} (${money(e.amount)})`,'goMoney']))}catch(e){}
@@ -3120,6 +3141,7 @@ function roleActions(t){if(!t)return [];const A=[];const me=UI.me;const pl=(n,w)
   if(can('finance')&&roleList('finance').length){const e=expensesFor(t).filter(x=>expStatus(x)==='pending');if(e.length)A.push({role:'finance',em:'💼',text:`Approve ${pl(e.length,'expense')}`,sub:e.slice(0,3).map(x=>`${short(x.paidBy)} ${money(x.amount)}${x.desc?" "+x.desc:""}`).join(' · '),go:'money'})}
   if(can('committee')&&roleList('committee').length||isMgr()&&!roleList('committee').length){socialSuggest(t).filter(x=>x.flag).forEach(x=>A.push({role:'committee',em:'🚨',text:`Sandbagger alert: ${short(x.p)}`,sub:x.sb.map(z=>`Played to ${fHI(z.r.d)}${z.r.date?' on '+fmtDateY(z.r.date):''} off ${fHI(z.ref)}`).join(' · '),go:'social'}))}
   if(isCommittee()){hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>A.push({role:'committee',em:'📐',text:`Handicap change: ${short(x.pid)}`,sub:`${fHI(x.was)} → ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)})`,go:'hcp'}))}
+  if(isCommittee()&&!tripComplete(t)){const r=lrulesFor(t).filter(x=>x.status==='pending'&&!(x.votes||{})[me||'admin']&&!(x.pid&&x.pid===me&&MODE==='live'));if(r.length)A.push({role:'committee',em:'📜',text:`Vote on ${pl(r.length,'local rule request')}`,sub:r.slice(0,3).map(x=>(x.pid?short(x.pid)+': ':'')+String(x.text||'').slice(0,40)).join(' · '),go:'lrules'})}
   if(isCommittee()){const r=requestsFor(t).filter(x=>x.status==='pending'&&!(x.votes||{})[me||'admin']);if(r.length)A.push({role:'committee',em:'📐',text:`Vote on ${pl(r.length,'handicap request')}`,sub:r.slice(0,3).map(x=>short(x.pid)).join(' · '),go:'hcpreq'})}
   if(pkMgr()){let nb=0,nl=0,ne=0;pokerSessions(t).forEach(ss=>{if(ss.locked)return;nb+=pokerBuys(ss).filter(b=>!b.confirmed).length;if(Object.keys(ss.cashout||{}).length)nl++;ne+=Object.values(ss.early||{}).filter(e=>e.status==='pending').length});
     if(ne)A.push({role:'poker',em:'💸',text:`Approve ${pl(ne,'early cash-out')}`,go:'poker'});
@@ -3801,7 +3823,17 @@ VIEWS.handicaps=()=>{
   else if(unl.length)h+=`<div class="card muted small">None of yours.</div>`;
   if(unl.length)h+=`<p class="tiny muted" style="margin:6px 4px 10px">These don't fall within any trip's dates. Tap one you added to choose its trip (or fix its date). The committee can change any. The number on the right is the round's differential.</p>`;
   else if(hr.length)h+=`<div class="card muted small" style="margin-top:10px">Every historic round is linked to a trip. 👍</div>`;
-  return subBtns(h,[['hcp','📐 Handicaps'],['req','📝 Requests'],['hist','📚 Historic rounds']],'hcpView');
+    h+='<!--G:rules-->';
+  {const all=lrulesFor(t),live=all.filter(x=>x.status==='approved'),pendL=all.filter(x=>x.status==='pending'),dec=all.filter(x=>x.status==='declined').slice(0,5);
+    h+=`<p class="small muted" style="margin:0 4px 10px">Local rules for ${esc(t.name)}. Anyone can ask for one, for the whole group or for one golfer (say an injury, like teeing it up in the fairway with a bad wrist). The handicap committee approves or rejects it, and can attach a handicap change.</p>`;
+    h+=`<button class="btn gold block" data-act="lrNew" style="margin-bottom:12px">📜 Request a local rule</button>`;
+    h+=`<div class="sec-title">In force (${live.length})</div>`+(live.length?`<div class="card flush list">${live.map(x=>`<div class="item"><div class="grow"><div class="small"><b>${lrWho(x)}</b>${x.always?' <span class="tiny muted">· every trip</span>':''}</div><div style="margin-top:2px">${esc(x.text)}</div><div class="tiny muted">${x.decidedBy&&S.players[x.decidedBy]?'Approved by '+esc(short(x.decidedBy)):'Approved'}${x.decidedTs?' · '+fmtDate(new Date(x.decidedTs).toISOString().slice(0,10)):''}${lrHcp(x)}</div></div>${com?`<button class="btn ghost small" data-act="lrDel" data-v="${x.id}">Remove</button>`:''}</div>`).join('')}</div>`:`<div class="card muted small">No local rules yet. Play it as it lies.</div>`);
+    if(pendL.length)h+=`<div class="sec-title" style="margin-top:14px">Waiting for the committee (${pendL.length})</div><div class="card flush list">${pendL.map(x=>{const v=x.votes||{};const yes=Object.values(v).filter(y=>y==='yes').length,no=Object.values(v).filter(y=>y==='no').length;const myV=v[UI.me||'admin'];const own=x.pid&&x.pid===UI.me;
+      return `<div class="item" style="flex-wrap:wrap"><div class="grow"><div class="small"><b>${lrWho(x)}</b>${x.always?' <span class="tiny muted">· every trip</span>':''}</div><div style="margin-top:2px">${esc(x.text)}</div><div class="tiny muted">Asked by ${x.requestedBy&&S.players[x.requestedBy]?esc(short(x.requestedBy)):'someone'}${lrHcp(x)} · ${yes} yes, ${no} no of ${votesNeeded()} needed</div></div>
+      ${com&&!(own&&MODE==='live')?`<div class="chips" style="margin:6px 0 0;flex-wrap:nowrap"><button class="chip ${myV==='yes'?'on':''}" data-act="lrVote" data-v="${x.id}" data-x="yes">✅ Approve</button><button class="chip ${myV==='no'?'on':''}" data-act="lrVote" data-v="${x.id}" data-x="no">❌ Reject</button></div>`:''}${x.requestedBy&&x.requestedBy===UI.me?`<button class="btn ghost small" data-act="lrWithdraw" data-v="${x.id}">Withdraw</button>`:''}</div>`}).join('')}</div>`;
+    if(dec.length)h+=`<div class="sec-title" style="margin-top:14px">Rejected</div><div class="card flush list">${dec.map(x=>`<div class="item"><div class="grow muted"><div class="small"><b>${lrWho(x)}</b></div><div class="small">${esc(x.text)}</div></div></div>`).join('')}</div>`;
+    if(UI.hcpView==='rules')setTimeout(()=>lrMarkSeen(t),0)}
+  return subBtns(h,[['hcp','📐 Handicaps'],['req','📝 Requests'],['rules','📜 Local rules'],['hist','📚 Historic rounds']],'hcpView');
 };
 VIEWS.profile=()=>{const pid=UI.profile;if(!S.players[pid])return back();return `<button class="btn ghost" data-act="profileBack" style="padding-left:0;margin-bottom:6px">‹ Back</button>`+profileBody(pid)};
 VIEWS.analysis=()=>{
@@ -4799,6 +4831,18 @@ function modalAdjust(pid){const t=curTrip();const a=(t.adj&&t.adj[pid])||{};cons
   <label class="f"><span>Manual handicap index</span><input type="number" step="0.1" name="manual" value="${P(pid).manual??''}" placeholder="Blank = none"></label>
   <p class="tiny muted" style="margin-top:-4px">Used when the trip's method is Manual, or as a fallback when a player has no other handicap.</p>
   <label class="f"><span>Reason</span><input type="text" name="reason" value="${esc(a.reason||'')}" placeholder="e.g. Won Day 1 by 6 points"></label><button class="btn block" type="submit">Save</button></form>`)}
+function modalLRule(){const t=curTrip();if(!t)return;const com=isCommittee();
+  openModal(mHead('📜 Request a local rule')+`<p class="small muted">Goes to the handicap committee. ${roleList('committee').length?votesNeeded()+' of '+roleList('committee').length+' must approve.':'The trip manager decides until a committee is appointed.'}</p><form data-form="lrule">
+  <label class="f"><span>Who is it for?</span><select name="pid"><option value="">👥 Everyone</option>${tripPlayers(t).filter(p=>S.players[p]).map(p=>`<option value="${p}">${esc(nameOf(p))}</option>`).join('')}</select></label>
+  <label class="f"><span>The rule</span><textarea name="text" rows="3" required placeholder="e.g. Can tee up every shot in the fairway (bad wrist), or free drop from the cart path on the 7th"></textarea></label>
+  <label class="f"><span>Handicap change with it (shots, negative = cut)</span><input type="number" step="1" name="strokes" value="0"></label>
+  <label class="f"><span>Applies to</span><select name="always"><option value="">${esc(t.name)} only</option><option value="1">Every trip</option></select></label>
+  ${com?`<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="now" value="1" style="width:auto"> <span style="margin:0">Approve it straight away (committee)</span></label>`:''}
+  <button class="btn gold block" type="submit">Send</button></form>`)}
+function lrApprove(x,who){const t=tripById(x.tripId)||curTrip();const st=lrShots(x);let applied=null;
+  if(t&&x.pid&&st){const cur=num(t.adj&&t.adj[x.pid]&&t.adj[x.pid].strokes)||0;applyAdj(t,x.pid,cur+st,'Local rule: '+x.text);applied={tripId:t.id,strokes:st}}
+  put('lrules',x.id,{...S.lrules[x.id],status:'approved',decidedTs:Date.now(),decidedBy:who||null,applied});
+  try{decree('hcp',`📜 New local rule${x.pid?' for '+esc(short(x.pid)):''}: ${esc(x.text)}${st&&x.pid?` (${st>0?'+':''}${st} shot${Math.abs(st)===1?'':'s'} on the handicap)`:''}`)}catch(e){}}
 function modalRequest(pid){const t=curTrip();if(!t)return;
   openModal(mHead('Request a handicap change')+`<p class="small muted">Goes to the handicap committee. ${roleList('committee').length?votesNeeded()+' of '+roleList('committee').length+' must approve.':'The trip manager decides until a committee is appointed.'}</p><form data-form="request">
   <label class="f"><span>Player</span><select name="pid">${opts(tripPlayers(t),pid||UI.me)}</select></label>
@@ -5079,6 +5123,16 @@ const ACT={
   delTrip:(el)=>{const t=curTrip();if(!isGTM())return toast('Only the trip manager can do this');if(!el.dataset.confirmed)return confirmModal('Delete <b>'+esc(t.name)+'</b>? Scores, bets and expenses will no longer show.','delTrip',t.id);del('trips',el.dataset.v);UI.tripId=null;UI.tab='board';UI.more=null;closeModal()},
   adjust:(el)=>{if(!isCommittee())return toast('Only the handicap committee can adjust handicaps');modalAdjust(el.dataset.p)},
   hcpRules:(el,e)=>{e.preventDefault();openModal(mHead('Handicap rules')+hcpRulesForm(curTrip()))},
+  lrNew:()=>{if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalLRule()},
+  lrVote:(el)=>{const x0=S.lrules[el.dataset.v];if(!x0||x0.status!=='pending')return;if(!isCommittee())return toast('Only the handicap committee can vote on this');
+    if(x0.pid&&x0.pid===UI.me&&MODE==='live')return toast('Someone else on the committee needs to decide a rule for you');
+    const who=UI.me||'admin';const votes={...(x0.votes||{}),[who]:el.dataset.x};const yes=Object.values(votes).filter(y=>y==='yes').length,no=Object.values(votes).filter(y=>y==='no').length,need=votesNeeded();
+    const x={...x0,votes,id:el.dataset.v};put('lrules',x.id,{...x0,votes});
+    if(yes>=need){lrApprove(x,UI.me);toast('Approved. The rule is in force')}else if(no>=need){put('lrules',x.id,{...x0,votes,status:'declined',decidedTs:Date.now(),decidedBy:UI.me||null});toast('Rejected')}else toast('Vote saved')},
+  lrWithdraw:(el)=>{const x=S.lrules[el.dataset.v];if(!x||x.requestedBy!==UI.me||x.status!=='pending')return;put('lrules',el.dataset.v,{...x,status:'withdrawn'});toast('Withdrawn')},
+  lrDel:(el)=>{const x=S.lrules[el.dataset.v];if(!x||!isCommittee())return;if(!confirm('Remove this local rule?'+(x.applied?' Its handicap change will be undone.':'')))return;
+    if(x.applied){const t=tripById(x.applied.tripId);if(t&&x.pid){const cur=num(t.adj&&t.adj[x.pid]&&t.adj[x.pid].strokes)||0;applyAdj(t,x.pid,cur-x.applied.strokes,'Local rule removed: '+x.text)}}
+    put('lrules',el.dataset.v,{...x,status:'removed',removedTs:Date.now(),removedBy:UI.me||null});toast('Removed')},
   newRequest:(el)=>{if(!UI.me&&MODE==='live'){toast('Pick who you are first');return modalMe()}modalRequest(el.dataset.p)},
   vote:(el)=>{const t=curTrip();const r=S.requests[el.dataset.v];if(!r||r.status!=='pending')return;if(!isCommittee())return toast('Only the handicap committee can vote on this');const who=UI.me||'admin';const votes={...(r.votes||{}),[who]:el.dataset.x};
     if(r.pid===UI.me&&MODE==='live')return toast('Someone else on the committee needs to review your own handicap');
@@ -5187,7 +5241,7 @@ const ACT={
   calcDraw:()=>{const t=curTrip();const go=()=>{saveTrip(t,{calcutta:{...calcuttaCfg(t),alloc:randomAlloc(tripPlayers(t))}});toast('Owners drawn')};tradesFor(t).length?askYes('Sales have already been recorded. Redraw the starting owners anyway?',go,'Redraw'):go()},
   meGo:(el)=>{const v=el.dataset.v;UI.more=null;
     if(v==='bets'){UI.tab='betting';UI.betView='bets'}else if(v==='poker'){UI.tab='betting';UI.betView='poker'}else if(v==='money'){UI.tab='money'}
-    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='shoppay'){UI.tab='merch';UI.merchView='orders'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v.startsWith('trep:')){UI.tab='more';UI.more='treport';UI.trep=v.slice(5)}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v==='access'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';UI.rolesView='access'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='invite'){return ACT.invite({dataset:{v:COMP}})}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
+    else if(v==='hcp'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hcp'}else if(v==='hcpreq'){UI.tab='score';UI.golfView='hcp';UI.hcpView='req'}else if(v==='lrules'){UI.tab='score';UI.golfView='hcp';UI.hcpView='rules'}else if(v==='social'){UI.tab='score';UI.golfView='social'}else if(v==='groups'){UI.tab='score';UI.golfView='groups';UI.grpView='draw'}else if(v==='shoppay'){UI.tab='merch';UI.merchView='orders'}else if(v==='money'){UI.tab='money'}else if(v==='cleartest'){UI.tab='settings';UI.setTab='admintab';UI.adminView='clear'}else if(v.startsWith('trep:')){UI.tab='more';UI.more='treport';UI.trep=v.slice(5)}else if(v==='tripset'){UI.tab='settings';UI.setTab='golf';UI.tmView='rounds'}else if(v==='tripplayers'){UI.tab='settings';UI.setTab='golf';UI.tmView='players'}else if(v==='golfpro'){UI.tab='settings';UI.setTab='golfpro';UI.gpView='rounds'}else if(v==='calendar'){UI.tab='more';UI.more='calendar'}else if(v==='roles'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles'}else if(v==='access'){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';UI.rolesView='access'}else if(v.startsWith('feat_')){return modalFeat(v.slice(5))}else if(v.startsWith('role_')){UI.tab='settings';UI.setTab='admintab';UI.adminView='roles';saveUI();render();return modalRole(v.slice(5))}else if(v==='expdue'){UI.tab='settings';UI.setTab='money';UI.focusFC=1}else if(v==='invite'){return ACT.invite({dataset:{v:COMP}})}else if(v==='lockbooks'){UI.tab='money';saveUI();render();return ACT.lockBooks()}
     saveUI();window.scrollTo(0,0);try{render()}catch(err){toast('Error: '+(err&&err.message||err))}if(UI.focusFC){setTimeout(()=>{const e=document.getElementById('fcCard');if(e)window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-(document.querySelector('header').offsetHeight+70),behavior:'smooth'});UI.focusFC=0},150)}},
   roleGo:(el)=>{closeModal();ACT.meRole(el)},
   meRole:(el)=>{const d=ROLE_DUTIES[el.dataset.v];if(!d||!d.go)return;const [a,b]=d.go;UI.more=null;
@@ -5219,7 +5273,7 @@ const ACT={
     openModal(mHead('Add golfer')+`<p class="small muted" style="margin-top:0">Tap a golfer to add them to ${esc(t.name||'this trip')}.</p><div class="card flush list" style="max-height:50vh;overflow-y:auto">${rest.map(id=>`<div class="item click" data-act="tripAddOne" data-v="${id}"><div class="grow name">${esc(pname(id))}</div><span class="muted">＋</span></div>`).join('')||'<div class="item muted small">Everyone\'s already on this trip.</div>'}</div><button class="btn block" style="margin-top:12px" data-act="tripNewPlayer">＋ New golfer</button>`)},
   tripAddOne:(el)=>{const t=curTrip(),id=el.dataset.v;if(!t)return;if(!isGTM())return toast('Only the trip manager can change the players');if(!(t.players||[]).includes(id))saveTrip(t,{players:[...(t.players||[]),id]});toast(pname(id)+' added');el.remove()},
   tripNewPlayer:()=>{if(!isGTM())return;closeModal();setTimeout(()=>modalPlayer(undefined,true),60)},
-  meDo:(el)=>{const v=el.dataset.v;if(v==='feedRoast')return modalFeedRoast();if(v==='homeScreen')return ACT.homeScreen();if(v==='calSync')return ACT.calSync();if(v==='merch'||v.startsWith('merch:')){UI.tab='merch';if(v.startsWith('merch:'))UI.merchSrc=v.slice(6);window.scrollTo(0,0);return render()}if(v==='joinTrip')return modalJoinTrip();if(v==='socialNew')return ACT.socialNew();if(v==='hcpHist'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hist';UI.hrMine=true;saveNav();window.scrollTo(0,0);return render()}if(v==='goIdeas'){UI.tab='chat';UI.room='ideas';saveNav();window.scrollTo(0,0);return render()}if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
+  meDo:(el)=>{const v=el.dataset.v;if(v==='lrules'){UI.tab='score';UI.golfView='hcp';UI.hcpView='rules';saveNav();window.scrollTo(0,0);return render()}if(v==='feedRoast')return modalFeedRoast();if(v==='homeScreen')return ACT.homeScreen();if(v==='calSync')return ACT.calSync();if(v==='merch'||v.startsWith('merch:')){UI.tab='merch';if(v.startsWith('merch:'))UI.merchSrc=v.slice(6);window.scrollTo(0,0);return render()}if(v==='joinTrip')return modalJoinTrip();if(v==='socialNew')return ACT.socialNew();if(v==='hcpHist'){UI.tab='score';UI.golfView='hcp';UI.hcpView='hist';UI.hrMine=true;saveNav();window.scrollTo(0,0);return render()}if(v==='goIdeas'){UI.tab='chat';UI.room='ideas';saveNav();window.scrollTo(0,0);return render()}if(v==='pushSetup')return modalPush();const go=(tab,gv)=>{UI.tab=tab;if(gv)UI.golfView=gv;UI.more=null;saveUI();window.scrollTo(0,0);render()};
     if(v==='pickNow'){UI.grpView='picks';return go('score','groups')}if(v==='groups'){UI.grpView='draw';return go('score','groups')}
     if(v==='leaderboard'||v==='analysis')return go('score',v);if(v==='goMoney')return go('money');if(v==='goMore')return go('more');
     if(v==='editMe'){el.dataset.v=UI.me;return ACT.editPlayer(el)}if(v==='hcpCheck')return modalHcpCheck();if(v==='bankAsk')return modalBank()},
@@ -5514,6 +5568,11 @@ const FORMS={
   adjust:(fd,f)=>{if(!isCommittee())return toast('Only the handicap committee can adjust handicaps');const t=curTrip();const pid=f.dataset.p;const reason=fd.get('reason').trim();const st=num(fd.get('strokes'))||0;const man=num(fd.get('manual'));
     if(man!==(P(pid).manual??null)){const a=hiFor(pid,t).hi;setManual(t,pid,man,reason);if(man!=null&&a!=null&&man!==a)decree('hcp',fill(pick(man<a?RULE.cut:RULE.up),{n:short(pid),a:fHI(a),b:fHI(man)}))}
     const curSt=num(t.adj&&t.adj[pid]&&t.adj[pid].strokes)||0;if(st!==curSt||(st!==0&&reason!==((t.adj&&t.adj[pid]&&t.adj[pid].reason)||''))){applyAdj(curTrip(),pid,st,reason);if(st!==curSt)decree('hcp',fill(pick(RULE.shots),{n:short(pid),s:st===0?'their shots back to normal':(st>0?'+':'')+st+' shot'+(Math.abs(st)===1?'':'s'),why:reason?'Reason: '+reason+'.':''}))}closeModal();toast('Saved')},
+  lrule:(fd)=>{const t=curTrip();if(!t)return;const text=String(fd.get('text')||'').trim();if(!text)return toast('Write the rule');const pid=String(fd.get('pid')||'')||null;const strokes=Math.round(num(fd.get('strokes'))||0);
+    if(strokes&&!pid)return toast('A handicap change needs a golfer. Choose who the rule is for');
+    const id=newId();const x={tripId:t.id,always:!!fd.get('always'),pid,text:text.slice(0,400),strokes,requestedBy:UI.me||null,status:'pending',votes:{},ts:Date.now()};put('lrules',id,x);closeModal();
+    if(fd.get('now')&&isCommittee()&&!(pid&&pid===UI.me&&MODE==='live')){lrApprove({...x,id},UI.me);return toast('Added. The rule is in force')}
+    toast('Sent to the handicap committee')},
   request:(fd)=>{const t=curTrip();const kind=fd.get('kind');const strokes=num(fd.get('strokes'));const manual=num(fd.get('manual'));
     if(kind==='shots'&&!strokes)return toast('Enter a change in shots');if(kind==='manual'&&manual==null)return toast('Enter the proposed handicap');
     put('requests',newId(),{tripId:t.id,pid:fd.get('pid'),requestedBy:UI.me||null,kind,strokes:kind==='shots'?strokes:0,manual:kind==='manual'?manual:null,reason:fd.get('reason').trim(),status:'pending',votes:{},ts:Date.now()});closeModal();toast('Sent to the handicap committee')},
