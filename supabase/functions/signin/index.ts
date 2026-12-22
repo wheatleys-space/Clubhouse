@@ -21,7 +21,7 @@
 // or waiting, and caps how many requests can be waiting at once.
 
 import { adminClient, CORS, reply } from "../_shared/server.ts";
-import { ownerUids, sendTo } from "../_shared/push.ts";
+import { claim, ownerUids, sendTo } from "../_shared/push.ts";
 import { compAdminEmails, compAdminUids, ownerEmail, sendEmail } from "../_shared/email.ts";
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -121,6 +121,22 @@ Deno.serve(async (req) => {
         const { error: uErr } = await admin.auth.admin.updateUserById(u.id, { email_confirm: true });
         if (uErr) console.error("confirm", uErr.message);
       }
+    }
+    // Send the sign-in code ourselves, from the Clubhouse Gmail. Supabase's own email sender has tight
+    // limits and was the usual reason a code never arrived. If Gmail isn't set up or fails, the app
+    // falls back to asking Supabase to send it (sent: false).
+    if (body.action === "code") {
+      const now = Date.now();
+      // At most one code every 30 seconds, and 8 an hour, per email.
+      if (!(await claim(admin, `otp:${email}:${Math.floor(now / 30000)}`))) return reply(200, { allowed: true, sent: false, wait: true });
+      const { count } = await admin.from("push_sent").select("key", { count: "exact", head: true }).like("key", `otp:${email}:%`).gt("at", new Date(now - 3600e3).toISOString());
+      if ((count || 0) > 8) return reply(200, { allowed: true, sent: false, wait: true });
+      const { data: gl, error: gErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      const otp = gl?.properties?.email_otp;
+      if (gErr || !otp) { console.error("code", gErr?.message || "no code"); return reply(200, { allowed: true, sent: false }); }
+      const ok = await sendEmail(email, `Your Clubhouse sign-in code: ${otp}`,
+        `Your sign-in code for The Clubhouse is:\n\n    ${otp}\n\nType it into the app where it asks for your code. It works for the next hour, and only the newest code works.\n\nDidn't ask for this? You can ignore this email.\n\nNew to The Clubhouse? Watch the 1-minute video on how to sign in: ${APP}videos/01-sign-in.mp4\n\nThe Clubhouse`);
+      return reply(200, { allowed: true, sent: ok });
     }
     return reply(200, { allowed: true });
   }

@@ -1669,6 +1669,13 @@ async function page(live, noSession) {
   await pg.click('#ch-auth button[type=submit]');
   await pg.waitForSelector('#ch-code');
   ok(await pg.evaluate(() => window.__otpSent && window.__otpSent.email === 'mate@example.com' && window.__otpSent.options.shouldCreateUser === false), 'approved email gets a code, and the browser never creates accounts');
+  await pg.click('#ch-back');
+  await pg.waitForSelector('#ch-email');
+  await pg.evaluate(() => { window.__otpSent = null; });
+  await pg.fill('#ch-auth input[name=email]', 'gmail@example.com');
+  await pg.click('#ch-auth button[type=submit]');
+  await pg.waitForSelector('#ch-code');
+  ok(await pg.evaluate(() => window.__codeReq && window.__codeReq.action === 'code' && !window.__otpSent && !!document.getElementById('ch-again') && /junk or spam/.test(document.getElementById('ch-auth').textContent)), 'the server emails the code itself (Supabase only sends it as a fallback), with a Send me a new code button');
   ok(errors.length === 0, 'no page errors on sign-in ' + errors.join(' | '));
   await ctx.close();
 }

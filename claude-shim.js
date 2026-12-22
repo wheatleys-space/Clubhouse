@@ -233,12 +233,14 @@
       showOverlay('<p style="text-align:center">Sending…</p>');
       // Ask the server whether this email is on the approved list (and make
       // their account if so). Public sign-ups are off, so this is the only way in.
-      var chk = await sb.functions.invoke('signin', { body: { email: email } });
+      // The server emails the code itself (from the Clubhouse Gmail). Only if it can't does Supabase send it.
+      var chk = await sb.functions.invoke('signin', { body: { email: email, action: 'code' } });
       if (!chk.error && chk.data && chk.data.allowed === false) {
         email = await notOnList(email, chk.data.request);
         continue;
       }
-      var r = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+      var sentByUs = !chk.error && chk.data && (chk.data.sent || chk.data.wait);
+      var r = sentByUs ? { error: null } : await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
       if (r.error) {
         email = await askEmail(email, /rate|seconds/i.test(r.error.message) ? 'Too many tries. Wait a minute, then try again.' : (chk.error ? 'We couldn\'t check your email just now. Please try again in a minute.' : /signups? not allowed|user not found/i.test(r.error.message) ? 'That email isn\'t set up yet. Ask your admin to check it\'s approved exactly as typed.' : 'The sign-in email couldn\'t be sent. Please try again in a few minutes.') + ' (' + String(r.error.message || r.error.code || 'error').slice(0, 80) + ')');
         continue;
@@ -246,23 +248,28 @@
       localStorage.setItem('ch-last-email', email);
       var res = await new Promise(function (resolve) {
         var o = showOverlay(
-          '<p style="margin:0 0 12px;text-align:center">We\'ve emailed <b>' + esc(email) + '</b>.<br>Type the code from the email, or tap the link in it.</p>' +
+          '<p style="margin:0 0 12px;text-align:center">We\'ve emailed <b>' + esc(email) + '</b>.<br>Type the code from the email' + (sentByUs ? '' : ', or tap the link in it') + '.</p>' +
+          '<p style="margin:0 0 12px;text-align:center;font-size:13px;color:#7a7465">Not there after a minute? Check your junk or spam folder. If you have more than one, use the newest email.</p>' +
           '<form id="ch-code"><input style="' + INPUT + ';text-align:center;letter-spacing:.3em;font-size:22px" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">' +
           '<button style="' + BTN + '" type="submit">Sign in</button></form>' +
           '<p id="ch-msg" style="color:#b4432f;text-align:center;min-height:1em;margin:8px 0 0"></p>' +
+          '<button style="' + BTN2 + '" id="ch-again">Send me a new code</button>' +
           '<button style="' + BTN2 + '" id="ch-back">Use a different email</button>');
         o.querySelector('#ch-back').onclick = function () { resolve({ back: true }); };
+        o.querySelector('#ch-again').onclick = function () { resolve({ again: true }); };
         o.querySelector('form').onsubmit = async function (e) {
           e.preventDefault();
           var token = String(new FormData(e.target).get('code') || '').replace(/\s/g, '');
           var v = await sb.auth.verifyOtp({ email: email, token: token, type: 'email' });
-          if (v.error) { o.querySelector('#ch-msg').textContent = 'That code didn\'t work. Check it, or ask for a new one.'; return; }
+          if (v.error && !/rate|seconds/i.test(v.error.message || '')) { var v2 = await sb.auth.verifyOtp({ email: email, token: token, type: 'magiclink' }); if (!v2.error) v = v2; }
+          if (v.error) { o.querySelector('#ch-msg').textContent = /expired/i.test(v.error.message || '') ? 'That code has expired. Tap Send me a new code.' : /rate|seconds/i.test(v.error.message || '') ? 'Too many tries. Wait a minute, then try again.' : 'That code didn\'t work. Check it matches the newest email, or tap Send me a new code.'; return; }
           resolve({ session: v.data.session });
         };
         // Signed in by tapping the link in another tab
         sb.auth.onAuthStateChange(function (ev, session) { if (ev === 'SIGNED_IN' && session) resolve({ session: session }); });
       });
       if (res.back) { email = await askEmail(email); continue; }
+      if (res.again) continue;
       return res.session;
     }
   }

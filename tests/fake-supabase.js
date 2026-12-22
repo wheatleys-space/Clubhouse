@@ -74,6 +74,7 @@
         { tee: 'Red', gender: 'women', holes: 18, par: [4,5,3,4,4,4,3,5,4,4,4,3,5,4,4,3,4,5], si: null, rating: null, slope: null }] }, error: null }; }
       if (n === 'signin' && o.body.action === 'welcome') { window.__welcome = o.body; return { data: { sent: true }, error: null }; }
       if (n !== 'signin') return { data: { text: 'Nice drive. Shame about the other 17 holes.' }, error: null };
+      if (o.body.email === 'gmail@example.com') { window.__codeReq = o.body; return { data: { allowed: true, sent: o.body.action === 'code' }, error: null }; }
       if (o.body.email !== 'stranger@example.com') return { data: { allowed: true }, error: null };
       if (o.body.action === 'request') { window.__joinReq = o.body; return { data: { allowed: false, request: 'pending' }, error: null }; }
       return { data: { allowed: false, request: null }, error: null };
