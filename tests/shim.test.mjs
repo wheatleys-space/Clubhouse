@@ -1330,6 +1330,20 @@ async function page(live, noSession) {
       return okView && okSave && okNorm && okTabs && okList;
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses, social: keep.social }); UI.me = keep.me; UI.tab = keep.tab; try { localStorage.removeItem('pers-live') } catch (e) {} }
   }), 'Personal app: a live round scored hole by hole saves as a social round in the comp; every tab draws; the main app never opens on it');
+  ok(await pg.evaluate(() => { const keep = { social: S.social, shots: PS.shots, me: UI.me }; try {
+      S.social = { ...S.social, se1: { pid: UI.me || 'pa', date: '2026-12-20', courseId: 'nomap', course: 'Nowhere GC', rating: 72, slope: 113, par: 72, ch: 0, holes: [4, ...Array(17).fill(5)], putts: [2, ...Array(17).fill(2)], gross: 89, pts: 30, addedBy: UI.me, src: 'personal', mins: 272 } };
+      S.courses = { ...S.courses, nomap: { name: 'Nowhere GC', par: Array(18).fill(4), si: Array.from({ length: 18 }, (_, i) => i + 1), rating: 72, slope: 113 } };
+      PS.shots = { ...(PS.shots || {}), se1: { date: '2026-12-20', course: 'Nowhere GC', courseId: 'nomap', par: Array(18).fill(4), shots: [{ h: 1, c: 'Driver', lat: -33.7, lon: 151.3, ts: 1 }, { h: 1, c: '7 iron', lat: -33.7019, lon: 151.3, ts: 2 }] } };
+      const time = fmtMins(272) === '4h32' && rdMins(S.social.se1) === 272 && /⏱️ 4h32/.test(rowRound({ ...S.social.se1, id: 'se1' }, 0));
+      persCardOpen('se1'); const btn = !!document.querySelector('[data-act=seOpenCard]'); closeModal();
+      seOpen('se1', 1); const list = /Shots on the 1st/.test(document.getElementById('sheet').innerHTML);
+      document.getElementById('seAddClub').value = 'Chip'; document.getElementById('seAddAt').value = '2'; ACT.seAdd();
+      const added = PS.shots.se1.shots.length === 3 && PS.shots.se1.shots[2].c === 'Chip' && S.social.se1.holes[0] === 5 && S.social.se1.gross === 90;
+      ACT.seDel({ dataset: { v: '2' } }); const removed = PS.shots.se1.shots.length === 2 && S.social.se1.holes[0] === 4;
+      ACT.sePutts({ dataset: { v: '3' } }); const putts = S.social.se1.putts[0] === 3 && S.social.se1.holes[0] === 5;
+      ACT.seDone();
+      return time && btn && list && added && removed && putts;
+    } finally { S.social = keep.social; PS.shots = keep.shots; UI.me = keep.me; UI.se = null; closeModal(); } }), 'Personal app: the shot editor adds, removes and re-scores shots on a finished round; round time shows as 4h32');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {

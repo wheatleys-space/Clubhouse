@@ -143,6 +143,7 @@ input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{back
 .gpsl{display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line)}
 .gpsd{padding:10px 10px 8px;border-bottom:1px solid var(--line);text-align:right}.gpsd .l{font-size:14px;font-weight:700;line-height:1.15}.gpsd .v{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .gpsd.hi .l,.gpsd.hi .v{color:var(--fairway)}.gpsd.hi .v{font-size:40px}
+.plive{font-size:17px}.plive .small{font-size:16px}.plive .tiny{font-size:14px}.plive select,.plive .chip{font-size:16px}
 .gpsm{position:relative;overflow:hidden;background:#6f9a5c;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);mask-composite:intersect}
 .gpsm>svg{position:absolute;inset:0;width:100%;height:100%}
 .gpsbig{position:absolute;left:0;right:44px;top:30%;text-align:center;font-size:42px;font-weight:800;color:#fff;letter-spacing:-.02em;text-shadow:0 0 3px #1d2420,0 0 3px #1d2420,0 2px 6px rgba(0,0,0,.5);pointer-events:none}
@@ -5339,7 +5340,10 @@ const ACT={
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;if(['alertToggle','roasterToggle','roastGroupToggle','pushKind'].includes(el.dataset.act))return;const f=ACT[el.dataset.act];if(f){if(el.tagName==='A')e.preventDefault();f(el,e)}});
 document.addEventListener('input',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1'},true);
-document.addEventListener('change',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.shotlie!=null){const k=+el.dataset.shotlie,v=el.value;let n=0,last=false;
+document.addEventListener('change',e=>{const el=e.target;if(el&&el.dataset&&(el.dataset.seclub!=null||el.dataset.selie!=null)&&UI.se){const club=el.dataset.seclub!=null;const k=+(club?el.dataset.seclub:el.dataset.selie),v=el.value;
+    seApply((X,live)=>{const x=X.shots[k];if(!x)return;if(club){if(x.c==='Bunker'&&X.sand&&X.sand[x.h-1])X.sand[x.h-1]--;x.c=v;if(v==='Bunker'){X.sand=X.sand||Array(18).fill(null);X.sand[x.h-1]=(X.sand[x.h-1]||0)+1}}else{shotLieAt(X,k,v==='holed'?'':v);if(v==='holed'){x.lie='holed';X.putts=X.putts||Array(18).fill(null);X.putts[x.h-1]=0}}seRecount(X,x.h,live)});
+    toast(club?'Club changed':'Saved');seOpenNow();return}
+  if(el&&el.dataset&&el.dataset.shotlie!=null){const k=+el.dataset.shotlie,v=el.value;let n=0,last=false;
     liveSet(L=>{const s=L.shots&&L.shots[k];if(!s)return;n=s.h;const i=n-1;const hk=L.shots.map((x,j)=>x.h===n?j:-1).filter(j=>j>=0);last=hk[hk.length-1]===k;
       if(v==='holed'&&!last)return;shotLieAt(L,k,v);
       if(v==='holed'){L.putts=L.putts||Array(18).fill(null);L.putts[i]=0;L.holes[i]=hk.length+((L.pen&&L.pen[i])||0);L.stage='done'}
@@ -6552,8 +6556,11 @@ VIEWS.personal=()=>{persLoad();if(PERS_ADD&&MODE!=='connecting'&&UI.me&&S.player
 /* "Played to": the score differential, (adjusted gross - course rating) x 113 / slope. Nine-hole virtual rounds are doubled. */
 function playedTo(x,virt){if(!x)return null;if(virt){if(x.kind!=='round')return null;const g=num(x.gross),par=num(x.par);if(g==null||par==null||par<27)return null;const nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;return r1(113/sl*(g-cr)*(nine?2:1))}
   const rt=num(x.rating),g=num(x.ags)??num(x.gross);if(rt==null||g==null||g<=0)return null;return r1(113/(num(x.slope)||113)*(g-rt))}
+/* How long a round took: saved when a live round is finished, otherwise worked out from the first to the last shot logged. */
+function rdMins(x){if(!x)return null;if(num(x.mins)!=null)return num(x.mins);const r=x.id&&(PS.shots||{})[x.id];const ts=r&&(r.shots||[]).map(s=>s.ts).filter(Boolean);if(!ts||ts.length<10)return null;const m=Math.round((Math.max(...ts)-Math.min(...ts))/60000)+5;return m>=30&&m<=600?m:null}
+function fmtMins(m){return m==null?'':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')}
 function rowRound(x,virt){const pto=playedTo(x,virt);const pts=num(x.pts);const meta=[x.course||x.app||'',x.tee?x.tee+' tees':''].filter(Boolean).join(' · ');
-  return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}</div></div>
+  return `<div class="row" style="justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0"><div class="small"><b>${virt?(x.kind==='tt'?'🎯':'🎮'):'⛳'} ${esc(meta||'Round')}</b></div><div class="tiny muted">${esc(fmtDate(x.date)||'')}${virt&&x.app?' · '+esc(x.app):''}${x.holes&&x.holes.length?' · hole by hole':''}${!virt&&rdMins(x)!=null?' · ⏱️ '+fmtMins(rdMins(x)):''}</div></div>
   <div style="text-align:right;white-space:nowrap">${x.gross!=null?`<b>${esc(String(x.gross))}</b>`:''}${pts!=null?` <span class="tiny muted">${pts} pts</span>`:''}${pto!=null?`<div class="tiny">Played to <b>${fHI(pto)}</b></div>`:''}${virt&&num(x.tt)!=null?`<div class="tiny">Toptracer30 <b>${esc(String(x.tt))}</b></div>`:''}</div></div>`}
 
 /* Social Home: your to-dos, and what's coming up in the next 7 days. */
@@ -6723,8 +6730,9 @@ function cardNotes(x,par,si,hc,h,hv,hp,p,pn,sd,f){if(!h||!par)return '';const go
 function persCardOpen(id){const x=(S.social||{})[id];if(!x)return;const par=rdPar(x),si=rdSi(x),h=arr18(x.holes);const hc=rdPtsHcp(x);const p0=arr18(x.putts);
   const hv=i=>{const s=num(h&&h[i]);return s===0&&par?xScore(par,si,hc,i):s};const hp=i=>{const s=num(h&&h[i]);if(s==null||!par)return null;return s===0?0:holePts(s,par[i],si&&hc!=null?strokesOn(hc,si[i]):0)};
   const ptsTot=h&&par&&hc!=null?sum(par.map((_,i)=>hp(i)||0)):null;const p=puttsOf(x),f=arr18(x.fir),sd=arr18(x.sand),pn=arr18(x.pen);const o=shotStats({...x,id});
-  const edit=canEditSoc(x)?`<button class="btn sec block" data-act="persCardEdit" data-v="${esc(id)}" style="margin:10px 0 0">✏️ Edit this round</button>`:'';
-  const head=`<div class="small" style="margin:-4px 0 10px">${esc(fmtDate(x.date)||'')}${x.tee?' · '+esc(x.tee)+' tees':''}${x.rating!=null?` · Rating ${esc(String(x.rating))}/${esc(String(x.slope||113))}`:''}</div>
+  const edit=canEditSoc(x)?`${PS.shots&&PS.shots[id]?`<button class="btn block" data-act="seOpenCard" data-v="${esc(id)}" style="margin:10px 0 0">🗺️ Add or fix shots on the map</button>`:''}<button class="btn sec block" data-act="persCardEdit" data-v="${esc(id)}" style="margin:8px 0 0">✏️ Edit this round</button>`:'';
+  const mins=rdMins({...x,id});
+  const head=`<div class="small" style="margin:-4px 0 10px">${esc(fmtDate(x.date)||'')}${x.tee?' · '+esc(x.tee)+' tees':''}${x.rating!=null?` · Rating ${esc(String(x.rating))}/${esc(String(x.slope||113))}`:''}${mins!=null?` · ⏱️ <b>${fmtMins(mins)}</b>`:''}</div>
     <div style="display:flex;gap:6px;margin-bottom:10px">${[['Gross',cardTotals(x).gross],['Played to',playedTo(x)!=null?fHI(playedTo(x)):null],['Points',cardTotals(x).pts??ptsTot],['Putts',o&&o.putts],['Fairways',o&&o.fir?o.fir[0]+'/'+o.fir[1]:null],['Greens',o&&o.gir?o.gir[0]+'/'+o.gir[1]:null]].map(([l,v])=>`<div style="flex:1;min-width:0;text-align:center;padding:6px 2px;border-radius:10px;background:var(--bg2,#f3efe4)"><div class="tiny muted">${l}</div><b style="font-size:18px">${v!=null?esc(String(v)):'–'}</b></div>`).join('')}</div>${num(x.gross)!=null&&cardTotals(x).gross!==num(x.gross)?`<div class="tiny muted" style="margin:-4px 0 10px">Adjusted for handicap: <b>${esc(String(x.gross))}</b>. Each hole is capped at net double bogey; this is what your handicap uses.</div>`:''}`;
   if(!h)return openModal(mHead(esc(x.course||'Round'))+head+`<p class="small muted">Only the total was recorded for this round, so there's no hole-by-hole card. Tap Edit to add your hole-by-hole scores and stats.</p>`+edit);
   const cell=(i)=>{const s=num(h[i]);if(s==null)return '·';if(s===0)return `<span style="display:inline-block;min-width:21px;line-height:20px;padding:1px 0;background:#c2412d;color:#fff;font-size:12px">X${par?xScore(par,si,hc,i):''}</span>`;const d=par?s-par[i]:0;
@@ -7162,7 +7170,8 @@ function fixModal(){const L=lsGet(LIVE_K,null);if(!L)return;const n=Math.min(18,
   const clubs=[...myBag(),...SHORT.map(x=>x[0])];
   openModal(mHead('🛠️ Fix a mistake')+`
   ${here.length?`<button class="btn sec block" style="margin-top:8px" data-act="pUndoShot">↩️ Undo my last shot (${esc(shotLbl(here[here.length-1].c))})</button>`:''}
-  <div class="small" style="margin:10px 0 4px"><b>Forgot to log a shot?</b></div>
+  <button class="btn block" style="margin-top:10px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>
+  <div class="small" style="margin:12px 0 4px"><b>Or quickly add a forgotten shot</b></div>
   <div class="row" style="gap:6px"><select id="pMissClub" class="grow">${clubs.map(c=>`<option>${esc(c)}</option>`).join('')}</select><select id="pMissAt" class="grow">${opts}</select></div>
   <button class="btn sec block" style="margin-top:6px" data-act="pMissed">＋ Add the missed shot</button>
   <div class="tiny muted" style="margin-top:4px">It counts in your score but not in your club distances, as there's no GPS spot for it.</div>
@@ -7185,10 +7194,10 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     if(st==='nohole')return `<div class="card small muted">The ${ordinalN(n)} isn't on the map, so the pretend GPS can't place you. Score it on the 📝 Score tab, then go to the next hole.</div>`}
   const to=G.pos?liveTo(L,n):null;const played=here.length+pen;const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');
   const sug=to!=null&&to>12?clubFor(to):null;const holedIn=here.some(s=>s.lie==='holed');const onGreen=here.some(s=>s.lie==='green');
-  const clubSel=s=>{const list=(bag.includes(s.c)||isShort(s.c)||s.c==='Putter')?bag:[s.c,...bag];return `<select data-shotclub="${s.i}" style="min-width:0;width:100%;font-size:14px;padding:6px 4px"><optgroup label="Full shots">${list.map(c=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Short game and trouble">${SHORT.map(([k,l])=>`<option value="${k}"${k===s.c?' selected':''}>${l}</option>`).join('')}</optgroup></select>`};
-  const lieSel=s=>`<select data-shotlie="${s.i}" style="min-width:0;width:100%;font-size:14px;padding:6px 4px;${s.lie?'':'color:var(--muted,#6b726c)'}">${LIE_OPTS.map(([k,l])=>`<option value="${k}"${(s.lie||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
+  const clubSel=s=>{const list=(bag.includes(s.c)||isShort(s.c)||s.c==='Putter')?bag:[s.c,...bag];return `<select data-shotclub="${s.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px"><optgroup label="Full shots">${list.map(c=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Short game and trouble">${SHORT.map(([k,l])=>`<option value="${k}"${k===s.c?' selected':''}>${l}</option>`).join('')}</optgroup></select>`};
+  const lieSel=s=>`<select data-shotlie="${s.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px;${s.lie?'':'color:var(--muted,#6b726c)'}">${LIE_OPTS.map(([k,l])=>`<option value="${k}"${(s.lie||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
   const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
-  const rows=here.map((s,k)=>`<div style="display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 50px 30px;gap:4px;align-items:center;margin-top:6px"><span class="small muted">${shotNo(k)}.</span>${clubSel(s)}${lieSel(s)}<span class="tiny" style="text-align:right;white-space:nowrap">${isShort(s.c)?'':s.d!=null?`<b>${s.est?'~':''}${pDu(s.d)}</b> ${u}`:k===here.length-1?'<span class="muted">…</span>':'–'}</span><button class="chip" style="padding:4px 0;min-width:0" data-act="pShotDel" data-v="${s.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`).join('');
+  const rows=here.map((s,k)=>`<div style="display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 56px 34px;gap:5px;align-items:center;margin-top:6px"><span class="muted" style="font-size:16px">${shotNo(k)}.</span>${clubSel(s)}${lieSel(s)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(s.c)?'':s.d!=null?`<b>${s.est?'~':''}${pDu(s.d)}</b><span class="tiny"> ${u}</span>`:k===here.length-1?'<span class="muted">…</span>':'–'}</span><button class="chip" style="padding:4px 0;min-width:0" data-act="pShotDel" data-v="${s.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`).join('');
   const tally=`<div class="row" style="justify-content:space-between;align-items:center;background:var(--bg2,#f3efe4);border-radius:10px;padding:8px 12px;margin-bottom:6px"><div><div style="font-size:20px;font-weight:800;line-height:1.2">${done?(L.holes[i]===0?'Picked up':`Done in ${L.holes[i]}`):here.length?`Shot ${played+1} next`:'Shot 1'}</div><div class="small muted">${to!=null&&!done?`<b>${pDu(to)} ${u}</b> to the middle`:played?`${played} shot${played===1?'':'s'}${pen?` (incl. ${pen} penalty)`:''}${L.putts&&L.putts[i]!=null?` + ${L.putts[i]} putt${L.putts[i]===1?'':'s'}`:''}`:'Par '+L.par[i]}</div></div><button class="chip" data-act="pPickup">✋ ${L.holes[i]===0?'Undo pick up':'Pick up'}</button></div>`;
   const next=shotNextClub(L,n,here,to);
   const addBtn=done?'':`<button class="btn block" style="margin-top:10px;font-size:17px;padding:12px" data-act="pAdd" data-v="${esc(next)}">📍 Shot from here${G.pos?'':' (waiting for GPS)'}</button>
@@ -7196,7 +7205,52 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   const putts=done||holedIn||!here.length?'':`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px">${onGreen?'⛳ <b>On the green.</b> How many putts?':'Holed out? Tap your putts to finish the hole:'}</div><div class="row" style="gap:6px;align-items:stretch">${[1,2,3,4,5].map(p=>{const f={1:'🥳',2:'😊',3:'😔',4:'😫',5:'😡'}[p];return p===2?`<button class="btn" style="flex:1.5;min-width:0;padding:6px 0;line-height:1.15;display:block;text-align:center" data-act="pPutts" data-v="2"><span style="font-size:18px">${f}</span><br>2</button>`:`<button class="chip" style="flex:1;min-width:0;padding:6px 0;line-height:1.15;display:block;text-align:center" data-act="pPutts" data-v="${p}"><span style="font-size:18px">${f}</span><br>${p}</button>`}).join('')}</div></div>`;
   const nextBtn=n<18?`<button class="btn block" style="margin-top:10px" data-act="pHole" data-v="1">Next hole ›</button>`:`<button class="btn block" style="margin-top:10px" data-act="pLiveTab" data-v="card">See your card ›</button>`;
   const fin=done?`${nextBtn}<div class="tiny muted" style="margin-top:6px;text-align:center">Not finished? <a href="#" data-act="pReopen">Reopen this hole</a></div>`:'';
-  return `<div class="card">${tally}${rows||'<p class="small muted" style="margin:6px 0 0">No shots yet. Stand at your ball and tap the button just before you hit.</p>'}${here.length&&here[here.length-1].lie==='green'?putts+addBtn:addBtn+putts}${fin}</div>`}
+  const edit=`<button class="btn sec block" style="margin-top:8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`;
+  return `<div class="card">${tally}${rows||'<p class="small muted" style="margin:6px 0 0">No shots yet. Stand at your ball and tap the button just before you hit.</p>'}${edit}${here.length&&here[here.length-1].lie==='green'?putts+addBtn:addBtn+putts}${fin}</div>`}
+/* Shot editor: every shot on a hole, drawn on the hole map. Add a shot you forgot, move one by tapping the
+   map where you hit it from, change the club or where it finished. Works during a round and after it. */
+function seGet(){const se=UI.se;if(!se)return null;
+  if(se.src==='live'){const L=lsGet(LIVE_K,null);return L?{X:L,live:true}:null}
+  const soc=(S.social||{})[se.src];if(!soc)return null;const rec=(PS.shots||{})[se.src]||null;const par=rdPar(soc),si=rdSi(soc);if(!par||!rec)return null;
+  const a=k=>arr18(soc[k])?arr18(soc[k]).slice():Array(18).fill(null);
+  return {X:{shots:(rec.shots||[]).map(x=>({...x})),par,si:si||Array.from({length:18},(_,i)=>i+1),ch:rdPtsHcp(soc),holes:a('holes'),putts:a('putts'),pen:a('pen'),sand:a('sand'),fir:a('fir'),courseId:soc.courseId,course:soc.course,date:soc.date},soc,rec}}
+function seRecount(X,n,live){const i=n-1;if(X.holes[i]===0)return;const sh=X.shots.filter(x=>x.h===n).length;const pu=X.putts&&X.putts[i];
+  if(X.holes[i]==null&&(pu==null||live&&!sh))return;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+(pu||0))}
+function seApply(fn){const se=UI.se;const g=seGet();if(!g)return;
+  if(g.live){liveSet(L=>{L.pen=L.pen||Array(18).fill(null);L.putts=L.putts||Array(18).fill(null);fn(L,true)});return}
+  const X=g.X,id=se.src;fn(X,false);
+  pput('shots',id,{...g.rec,par:X.par,shots:X.shots,edited:Date.now()});
+  const T=persTotals(X);const nine=(a,b)=>X.holes.slice(a,b).reduce((t,x,k)=>t+(x==null?0:holePts(x,X.par[a+k],strokesOn(X.ch,X.si[a+k]))),0);
+  const soc={...g.soc,holes:X.holes.slice(),gross:T.g,pts:T.p,nines:{front:nine(0,9),back:nine(9,18)}};['putts','pen','sand','fir'].forEach(k=>{if(X[k]&&X[k].some(x=>x!=null))soc[k]=X[k].slice();else delete soc[k]});
+  put('social',id,soc)}
+function seOpenNow(){const g=seGet();if(!g){UI.se=null;return closeModal()}const X=g.X,se=UI.se,n=se.n,i=n-1,u=pUl();
+  const here=shotList({shots:X.shots,par:X.par}).filter(x=>x.h===n);const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
+  const G=window.GPSS||{};const first=here.find(x=>x.lat!=null);const near=first?{lat:first.lat,lon:first.lon}:g.live&&G.pos?G.pos:null;
+  const data=window.gpsDataFor?window.gpsDataFor(X.courseId,near):null;
+  const map=data&&window.gpsShotMap?window.gpsShotMap(data,n,here.map((x,k)=>({lat:x.lat,lon:x.lon,k:x.i,label:String(shotNo(k))})),se.sel,g.live&&G.pos?G.pos:null):null;
+  const bag=myBag().filter(c=>c!=='Putter');
+  const clubSel=x=>{const list=(bag.includes(x.c)||isShort(x.c)||x.c==='Putter')?bag:[x.c,...bag];return `<select data-seclub="${x.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px"><optgroup label="Full shots">${list.map(c=>`<option value="${esc(c)}"${c===x.c?' selected':''}>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Short game and trouble">${SHORT.map(([k,l])=>`<option value="${k}"${k===x.c?' selected':''}>${l}</option>`).join('')}</optgroup></select>`};
+  const lieSel=x=>`<select data-selie="${x.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px">${LIE_OPTS.map(([k,l])=>`<option value="${k}"${(x.lie||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
+  const rows=here.map((x,k)=>{const on=se.sel===x.i;return `<div style="display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 54px 34px;gap:5px;align-items:center;margin-top:6px;padding:3px;border-radius:10px;${on?'background:#fff3c4;outline:2px solid #e0b100':''}"><button class="chip" style="padding:6px 0;min-width:0;font-weight:800;${on?'background:#ffd23f;color:#1d2420':''}" data-act="seSel" data-v="${x.i}" aria-label="Place shot ${shotNo(k)} on the map">${x.lat==null?'📍':''}${shotNo(k)}</button>${clubSel(x)}${lieSel(x)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(x.c)?'':x.d!=null?`<b>${x.est?'~':''}${pDu(x.d)}</b><span class="tiny"> ${u}</span>`:'<span class="muted">–</span>'}</span><button class="chip" style="padding:6px 0;min-width:0" data-act="seDel" data-v="${x.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`}).join('');
+  const pen=(X.pen&&X.pen[i])||0,pu=X.putts&&X.putts[i];const sc=X.holes[i];
+  const opts=[...Array(here.length+1)].map((_,k)=>`<option value="${k}"${k===here.length?' selected':''}>${k===here.length?(k?'after shot '+shotNo(k-1):'as the tee shot'):'before shot '+shotNo(k)}</option>`).join('');
+  const selNo=se.sel!=null?here.findIndex(x=>x.i===se.sel):-1;
+  const hint=selNo>=0?`<div class="banner" style="margin:8px 0;font-size:15px">👆 Tap the map where you hit <b>shot ${shotNo(selNo)}</b> from.${selNo===0?' (Your tee shot: tap the tee.)':''}</div>`:`<p class="small muted" style="margin:8px 0">Tap a shot's number, then tap the map where you hit it from. Distances update from the spots.</p>`;
+  const mapBox=map||`<div class="card small muted" style="margin:0">${data?`The ${ordinalN(n)} isn't on this course's map, so you can still change clubs and add shots, but not place them.`:X.courseId?`No map of ${esc(X.course||'this course')} on this phone yet. <button class="chip" data-act="seMapGet" style="margin-top:6px">🗺️ Download the map</button>`:'No map for this course, so you can change clubs and add shots, but not place them.'}</div>`;
+  openModal(`<div class="plive">${mHead('✏️ Shots on the '+ordinalN(n))}
+    <div class="row" style="justify-content:space-between;align-items:center;margin:-4px 0 8px"><button class="chip" data-act="seHole" data-v="-1" aria-label="Previous hole" style="font-size:18px;padding:6px 14px">‹</button><div style="text-align:center"><b style="font-size:18px">Hole ${n}</b><div class="small muted">Par ${X.par[i]} · ${sc==null?'not finished':sc===0?'picked up':'score '+sc}${pen?` · ${pen} penalty`:''}</div></div><button class="chip" data-act="seHole" data-v="1" aria-label="Next hole" style="font-size:18px;padding:6px 14px">›</button></div>
+    ${mapBox}${hint}
+    ${rows||'<p class="small muted" style="margin:6px 0">No shots on this hole yet.</p>'}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px"><b>＋ Add a shot you forgot</b></div>
+      <div class="row" style="gap:6px"><select id="seAddClub" class="grow" style="font-size:16px">${[...bag,...SHORT.map(x=>x[0])].map(c=>`<option value="${esc(c)}">${esc(shotLbl(c))}</option>`).join('')}</select><select id="seAddAt" class="grow" style="font-size:16px">${opts}</select></div>
+      <button class="btn sec block" style="margin-top:6px" data-act="seAdd">＋ Add shot</button></div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px"><b>Putts on this hole</b>${pu==null?' <span class="muted">(not set)</span>':''}</div><div class="row" style="gap:6px">${[0,1,2,3,4,5].map(p=>`<button class="chip${pu===p?' on':''}" style="flex:1;min-width:0;padding:8px 0;font-size:16px" data-act="sePutts" data-v="${p}">${p}</button>`).join('')}</div></div>
+    <button class="btn block" style="margin-top:14px" data-act="seDone">Done</button></div>`)}
+function seOpen(src,n){UI.se={src,n:Math.min(18,Math.max(1,+n||1)),sel:null};seOpenNow()}
+window.seMapPlaced=p=>{const se=UI.se;if(!se||!$('#modal.open'))return;if(se.sel==null)return toast('Tap a shot number first, then the map');const k=se.sel;let next=null;
+  seApply(X=>{const x=X.shots[k];if(!x||x.h!==se.n)return;x.lat=+p.lat.toFixed(6);x.lon=+p.lon.toFixed(6);delete x.miss;x.placed=true;
+    const hk=X.shots.map((y,j)=>y.h===se.n?j:-1).filter(j=>j>=0);const after=hk.filter(j=>j>k);next=after.find(j=>X.shots[j].lat==null);if(next==null)next=null});
+  se.sel=next;seOpenNow()};
 function shotsTab(L,n){const u=pUl();const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const bag=myBag();
   const rows=here.map((s,k)=>`<div class="item"><span class="muted" style="width:18px">${k+1}.</span><select data-shotclub="${s.i}" style="flex:1;min-width:0">${[...((bag.includes(s.c)||isShort(s.c))?bag:[s.c,...bag]).map(c=>[c,c]),...SHORT].map(([c,l])=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(l)}</option>`).join('')}</select><b style="min-width:64px;text-align:right">${isShort(s.c)?`<span class="tiny muted">${s.c==='Trouble'?'trouble':'short'}</span>`:s.d!=null?`${s.est?'~':''}${pDu(s.d)} ${u}`:'–'}</b><button class="chip" data-act="pShotDel" data-v="${s.i}" aria-label="Remove">✕</button></div>`).join('');
   const today=shotList({shots:L.shots||[],par:L.par});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
@@ -7250,7 +7304,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   else if(tab==='shots')body=shotsTab(L,n);
   else if(tab==='score')body=score+(L.gps===false?`<div class="tiny" style="text-align:center;margin-bottom:8px"><a href="#" data-act="pGps">Show GPS distances</a></div>`:'');
   else body=card+`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Tap a hole to go to it.</div>`+(done?'':`<p class="tiny muted" style="text-align:center">Enter all 18 holes to ${L.test?'finish the test round':'save it as a social round'}.</p>`)+`<button class="btn ghost block" data-act="pQuit" style="margin-top:6px">${L.test?'End the test round':'Abandon this round'}</button>`;
-  return tb+head+(liveTab(L)==='score'?'':sum)+liveTabs(L)+body+fin}
+  return `<div class="plive">`+tb+head+(liveTab(L)==='score'?'':sum)+liveTabs(L)+body+fin+`</div>`}
 
 /* ---------- Virtual rounds and Toptracer ---------- */
 const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],['tt','🎯 Toptracer30 handicap estimate'],['other','📊 Other stats']];
@@ -7450,6 +7504,20 @@ Object.assign(ACT,{
     UI.pFixOpen=false;toast(shotLbl(c)+' added as shot '+(at+1));render()},
   pReland:()=>{closeModal();liveSet(L=>{const n=L.n||1;lieSet(L,n,'');L.stage='land'});UI.pFixOpen=false;UI.pLieSel=null;UI.pLandSel=null;render()},
   pReopen:()=>{liveSet(L=>{const i=(L.n||1)-1;L.holes[i]=null;if(L.putts)L.putts[i]=null;L.stage=null});render()},
+  seOpen:(el)=>seOpen(el.dataset.v,el.dataset.n),
+  seOpenCard:(el)=>{const id=el.dataset.v;closeModal();UI.seBack=id;seOpen(id,1)},
+  seHole:(el)=>{const se=UI.se;if(!se)return;se.n=((se.n-1+(+el.dataset.v)+18)%18)+1;se.sel=null;seOpenNow()},
+  seSel:(el)=>{const se=UI.se;if(!se)return;const k=+el.dataset.v;se.sel=se.sel===k?null:k;seOpenNow()},
+  seDone:()=>{UI.se=null;closeModal();const b=UI.seBack;UI.seBack=null;if(b&&S.social&&S.social[b])setTimeout(()=>persCardOpen(b),60);render()},
+  seMapGet:()=>{const g=seGet();if(!g||!window.gpsMaps)return;toast('Downloading the map…');window.gpsMaps.download(g.X.courseId,g.X.course,'').then(()=>{toast('Map downloaded');seOpenNow()}).catch(e=>toast((e&&e.msg)||"Couldn't download the map",6000))},
+  seAdd:()=>{const se=UI.se;if(!se)return;const c=($('#seAddClub')||{}).value,at=+(($('#seAddAt')||{}).value||0);if(!c)return;let pos=0;
+    seApply((X,live)=>{const n=se.n;const idx=X.shots.map((x,k)=>x.h===n?k:-1).filter(k=>k>=0);const nx=X.shots.findIndex(x=>x.h>n);
+      pos=at<idx.length?idx[at]:(idx.length?idx[idx.length-1]+1:nx<0?X.shots.length:nx);X.shots.splice(pos,0,{h:n,c,miss:true,ts:Date.now()});
+      if(c==='Bunker'){X.sand=X.sand||Array(18).fill(null);X.sand[n-1]=(X.sand[n-1]||0)+1}seRecount(X,n,live)});
+    se.sel=pos;toast(shotLbl(c)+' added. Now tap the map where you hit it from.',5000);seOpenNow()},
+  seDel:(el)=>{const se=UI.se;if(!se)return;const k=+el.dataset.v;seApply((X,live)=>{const x=X.shots[k];if(!x)return;shotLieAt(X,k,'');if(x.c==='Bunker'&&X.sand&&X.sand[x.h-1])X.sand[x.h-1]--;X.shots.splice(k,1);seRecount(X,x.h,live)});
+    se.sel=null;toast('Shot removed');seOpenNow()},
+  sePutts:(el)=>{const se=UI.se;if(!se)return;const p=+el.dataset.v;seApply((X,live)=>{const i=se.n-1;X.putts=X.putts||Array(18).fill(null);X.putts[i]=p;if(X.holes[i]===0)X.holes[i]=null;seRecount(X,se.n,live);if(live&&X.holes[i]!=null)X.stage='done'});seOpenNow()},
   pShotDel:(el)=>{const k=+el.dataset.v;liveSet(L=>{const s=L.shots&&L.shots[k];if(!s)return;shotLieAt(L,k,'');if(s.c==='Bunker'&&L.sand&&L.sand[s.h-1])L.sand[s.h-1]--;L.shots.splice(k,1);holeRecount(L,s.h)});toast('Shot removed');render()},
   pSim:(el)=>{const L=lsGet('pers-live',null);if(!L||!L.test||!window.gpsSim)return;const v=el.dataset.v;
     if(v==='retry'){window.gpsSim.on(L.course,'',L.n||1,L.courseId);return render()}
@@ -7458,7 +7526,7 @@ Object.assign(ACT,{
   pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const prevShots=allShots().filter(s=>s.rid!=='live');const nine=(a,b)=>L.holes.slice(a,b).reduce((t,x,k)=>t+holePts(x,L.par[a+k],strokesOn(L.ch,L.si[a+k])),0);const nines={front:nine(0,9),back:nine(9,18)};
     if(L.test){try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();toast(`Test round finished: ${T.g}, ${T.p} points. Nothing was saved.`,8000);render();return}const ob=oddsFor(UI.me);const sid=newId();
     if(L.shots&&L.shots.length)pput('shots',sid,{date:L.date||todayStr(),course:L.course,courseId:L.courseId||null,par:L.par,shots:L.shots,ts:Date.now()});
-    put('social',sid,{nines,pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,addedBy:UI.me,src:'personal',ts:Date.now()});
+    put('social',sid,{nines,pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,...(()=>{const m=Math.round((Date.now()-(L.ts||Date.now()))/60000);return (L.date||todayStr())===todayStr()&&m>=30&&m<=600?{mins:m}:{}})(),addedBy:UI.me,src:'personal',ts:Date.now()});
     try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render();setTimeout(()=>persRoundAlerts(prevShots,{...(S.social[sid]||{}),id:sid}),1500)}
 });
 /* Social app check-ins, run when the app opens and after saving: handicap moves, an unfinished round,
