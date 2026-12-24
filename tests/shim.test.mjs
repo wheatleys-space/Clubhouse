@@ -1352,6 +1352,10 @@ async function page(live, noSession) {
       const last = seFin({ shots: [{ h: 1, c: 'Driver', end: { lat: 3, lon: 4 } }] }, 0);
       return a === '6-10,t' && b === '6-10,' && c === null && /Putt 2 \(holed\): <b>Tap in/.test(html) && fin.lat === 1 && last.lat === 3;
     }), 'Shot editor: a shot finishes where the next one starts (or its end spot); putt lengths save per putt and toggle off');
+  ok(await pg.evaluate(() => { const P = puttStats([{ putts: [2, 1, 3, ...Array(15).fill(null)], pd: ['6-10,1', '2', '10+,3,t', ...Array(15).fill(null)] }]);
+      const r = c => P.rows.find(x => x.c === c) || {};
+      return P.holes === 3 && r('1').made === 1 && r('6-10').tries === 1 && r('6-10').made === 0 && r('6-10').firstPutts === 2 && r('10+').three === 1 && r('2').made === 1 && r('t').made === 1 && r('3').made === 0;
+    }), 'Putting by length: tries, holes made, putts from a first putt and 3-putts');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {
