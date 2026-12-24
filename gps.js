@@ -401,7 +401,8 @@
     return null;
   };
   function projAt(d, p) { var v = xy(p, d.o), c = Math.cos(d.ang), s = Math.sin(d.ang); var rx = v.x * c - v.y * s, ry = v.x * s + v.y * c; return { x: d.W / 2 + (rx - d.cx) * d.k, y: d.H / 2 - (ry - d.cy) * d.k }; }
-  window.gpsShotMap = function (data, n, pts, sel, here) {
+  window.gpsShotMap = function (data, n, pts, sel, here, zoom, focus) {
+    zoom = Math.max(1, zoom || 1);
     if (!data || !(data.holes || []).some(function (h) { return h.n === n; })) return null;
     var placed = pts.filter(function (p) { return p.lat != null; });
     var ref = placed[0] || (data.holes.filter(function (h) { return h.n === n; })[0].pts[0]);
@@ -409,20 +410,22 @@
     info.extraPts = placed.slice(); if (here) info.extraPts.push(here);
     var keep = G.drawnAt, svg = drawHole(info, null, n), d = G.drawnAt; G.drawnAt = keep; G.shotAt = d;
     var P = function (p) { return projAt(d, p); }, gC = P(info.centre);
-    var line = placed.map(P); line.push(gC);
+    var line = placed.map(P); if (!placed.length || placed[placed.length - 1].k !== 'end') line.push(gC);
+    var z = 1 / Math.sqrt(zoom), vw = d.W / zoom, vh = d.H / zoom, F = focus ? P(focus) : { x: d.W / 2, y: d.H / 2 };
+    var vb = { x: Math.max(0, Math.min(d.W - vw, F.x - vw / 2)), y: Math.max(0, Math.min(d.H - vh, F.y - vh / 2)), w: vw, h: vh }; d.vb = vb;
     var out = '';
-    if (line.length > 1) out += '<polyline points="' + line.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ') + '" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4" opacity=".9"/>';
+    if (line.length > 1) out += '<polyline points="' + line.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ') + '" fill="none" stroke="#fff" stroke-width="' + (2.5 * z).toFixed(2) + '" stroke-dasharray="' + (5 * z).toFixed(1) + ' ' + (4 * z).toFixed(1) + '" opacity=".9"/>';
     for (var k = 0; k < placed.length - 1; k++) {
       var a = P(placed[k]), b = P(placed[k + 1]), t = String(du(dist(placed[k], placed[k + 1])));
-      out += '<text x="' + ((a.x + b.x) / 2 + 12).toFixed(1) + '" y="' + ((a.y + b.y) / 2 + 6).toFixed(1) + '" font-size="18" font-weight="800" fill="#fff" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + t + '</text>';
+      out += '<text x="' + ((a.x + b.x) / 2 + 12 * z).toFixed(1) + '" y="' + ((a.y + b.y) / 2 + 6 * z).toFixed(1) + '" font-size="' + (18 * z).toFixed(1) + '" font-weight="800" fill="#fff" stroke="#1d2420" stroke-width="' + (4 * z).toFixed(1) + '" paint-order="stroke" style="font-family:system-ui,sans-serif">' + t + '</text>';
     }
-    if (here) { var hq = P(here); out += '<circle cx="' + hq.x.toFixed(1) + '" cy="' + hq.y.toFixed(1) + '" r="7" fill="#2f7fd6" stroke="#fff" stroke-width="3"/>'; }
+    if (here) { var hq = P(here); out += '<circle cx="' + hq.x.toFixed(1) + '" cy="' + hq.y.toFixed(1) + '" r="' + (7 * z).toFixed(1) + '" fill="#2f7fd6" stroke="#fff" stroke-width="' + (3 * z).toFixed(1) + '"/>'; }
     pts.forEach(function (p) {
       if (p.lat == null) return; var q = P(p), on = p.k === sel;
-      out += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="' + (on ? 14 : 11) + '" fill="' + (on ? '#ffd23f' : '#1d2420') + '" stroke="#fff" stroke-width="3"/>' +
-        '<text x="' + q.x.toFixed(1) + '" y="' + (q.y + 5).toFixed(1) + '" text-anchor="middle" font-size="' + (on ? 16 : 14) + '" font-weight="800" fill="' + (on ? '#1d2420' : '#fff') + '" style="font-family:system-ui,sans-serif">' + p.label + '</text>';
+      out += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="' + ((on ? 14 : 11) * z).toFixed(1) + '" fill="' + (on ? '#ffd23f' : p.k === 'end' ? '#ffffff' : '#1d2420') + '" stroke="#fff" stroke-width="' + (3 * z).toFixed(1) + '"/>' +
+        '<text x="' + q.x.toFixed(1) + '" y="' + (q.y + 5 * z).toFixed(1) + '" text-anchor="middle" font-size="' + ((on ? 16 : 14) * z).toFixed(1) + '" font-weight="800" fill="' + (on ? '#1d2420' : '#fff') + '" style="font-family:system-ui,sans-serif">' + p.label + '</text>';
     });
-    return '<div class="gpsm" data-act="seMapTap" style="height:min(52vh,460px);border-radius:12px"><svg viewBox="0 0 240 560" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + ' with your shots">' + svg + out + '</svg></div>';
+    return '<div class="gpsm" data-act="seMapTap" style="height:min(52vh,460px);border-radius:12px"><svg viewBox="' + vb.x.toFixed(1) + ' ' + vb.y.toFixed(1) + ' ' + vb.w.toFixed(1) + ' ' + vb.h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet" aria-label="Map of hole ' + n + ' with your shots">' + svg + out + '</svg></div>';
   };
   window.gpsView = function (t, rd, n) {
     // Preview: show a hole of the checked course from its tee, without being there.
@@ -505,10 +508,10 @@
     seMapTap: function (el, e) {
       var d = G.shotAt; if (!d || !e) return;
       var svg = el.querySelector('svg'); if (!svg) return;
-      var r = svg.getBoundingClientRect();
-      var scale = Math.min(r.width / d.W, r.height / d.H), ox = r.left + (r.width - d.W * scale) / 2, oy = r.top + (r.height - d.H * scale) / 2;
-      var sx = (e.clientX - ox) / scale, sy = (e.clientY - oy) / scale;
-      if (sx < 0 || sy < 0 || sx > d.W || sy > d.H) return;
+      var r = svg.getBoundingClientRect(), vb = d.vb || { x: 0, y: 0, w: d.W, h: d.H };
+      var scale = Math.min(r.width / vb.w, r.height / vb.h), ox = r.left + (r.width - vb.w * scale) / 2, oy = r.top + (r.height - vb.h * scale) / 2;
+      var sx = vb.x + (e.clientX - ox) / scale, sy = vb.y + (e.clientY - oy) / scale;
+      if (sx < vb.x || sy < vb.y || sx > vb.x + vb.w || sy > vb.y + vb.h) return;
       var vx = (sx - d.W / 2) / d.k + d.cx, vy = -(sy - d.H / 2) / d.k + d.cy;
       var c = Math.cos(-d.ang), s = Math.sin(-d.ang);
       var p = unxy({ x: vx * c - vy * s, y: vx * s + vy * c }, d.o);
