@@ -1344,6 +1344,14 @@ async function page(live, noSession) {
       ACT.seDone();
       return time && btn && list && added && removed && putts;
     } finally { S.social = keep.social; PS.shots = keep.shots; UI.me = keep.me; UI.se = null; closeModal(); } }), 'Personal app: the shot editor adds, removes and re-scores shots on a finished round; round time shows as 4h32');
+  ok(await pg.evaluate(() => { const X = { putts: Array(18).fill(null) }; X.putts[2] = 2;
+      setPd(X, 2, 0, '6-10'); setPd(X, 2, 1, 't'); const a = X.pd[2];
+      setPd(X, 2, 1, 't'); const b = X.pd[2]; setPd(X, 2, 0, '6-10'); const c = X.pd[2];
+      const html = puttDistRows('6-10,t', 2, 'sePd');
+      const fin = seFin({ shots: [{ h: 1, c: 'Driver' }, { h: 1, c: '7 iron', lat: 1, lon: 2 }, { h: 2, c: 'Driver' }] }, 0);
+      const last = seFin({ shots: [{ h: 1, c: 'Driver', end: { lat: 3, lon: 4 } }] }, 0);
+      return a === '6-10,t' && b === '6-10,' && c === null && /Putt 2 \(holed\): <b>Tap in/.test(html) && fin.lat === 1 && last.lat === 3;
+    }), 'Shot editor: a shot finishes where the next one starts (or its end spot); putt lengths save per putt and toggle off');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {

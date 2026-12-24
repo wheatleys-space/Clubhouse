@@ -401,6 +401,9 @@
     return null;
   };
   function projAt(d, p) { var v = xy(p, d.o), c = Math.cos(d.ang), s = Math.sin(d.ang); var rx = v.x * c - v.y * s, ry = v.x * s + v.y * c; return { x: d.W / 2 + (rx - d.cx) * d.k, y: d.H / 2 - (ry - d.cy) * d.k }; }
+  window.gpsTeeOf = function (data, n, near) {
+    try { var c = (data && data.holes || []).filter(function (h) { return h.n === n && h.pts && h.pts.length; }); if (near && c.length > 1) c.sort(function (a, b) { return nearestDist(near, a.pts) - nearestDist(near, b.pts); }); var t = c.length ? c[0].pts[0] : null; return t ? { lat: t.lat, lon: t.lon } : null; } catch (e) { return null; }
+  };
   window.gpsShotMap = function (data, n, pts, sel, here, zoom, focus) {
     zoom = Math.max(1, zoom || 1);
     if (!data || !(data.holes || []).some(function (h) { return h.n === n; })) return null;
@@ -410,7 +413,7 @@
     info.extraPts = placed.slice(); if (here) info.extraPts.push(here);
     var keep = G.drawnAt, svg = drawHole(info, null, n), d = G.drawnAt; G.drawnAt = keep; G.shotAt = d;
     var P = function (p) { return projAt(d, p); }, gC = P(info.centre);
-    var line = placed.map(P); if (!placed.length || placed[placed.length - 1].k !== 'end') line.push(gC);
+    var line = placed.map(P); if (!placed.length || !placed[placed.length - 1].fin) line.push(gC);
     var z = 1 / Math.sqrt(zoom), vw = d.W / zoom, vh = d.H / zoom, F = focus ? P(focus) : { x: d.W / 2, y: d.H / 2 };
     var vb = { x: Math.max(0, Math.min(d.W - vw, F.x - vw / 2)), y: Math.max(0, Math.min(d.H - vh, F.y - vh / 2)), w: vw, h: vh }; d.vb = vb;
     var out = '';

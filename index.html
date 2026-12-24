@@ -7205,7 +7205,7 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
     <div class="tiny muted" style="margin-top:4px;text-align:center">${sug?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}. Change it on the line once it's added.</div>`;
   const putts=done||holedIn||!here.length?'':`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px">${onGreen?'⛳ <b>On the green.</b> How many putts?':'Holed out? Tap your putts to finish the hole:'}</div><div class="row" style="gap:6px;align-items:stretch">${[1,2,3,4,5].map(p=>{const f={1:'🥳',2:'😊',3:'😔',4:'😫',5:'😡'}[p];return p===2?`<button class="btn" style="flex:1.5;min-width:0;padding:6px 0;line-height:1.15;display:block;text-align:center" data-act="pPutts" data-v="2"><span style="font-size:18px">${f}</span><br>2</button>`:`<button class="chip" style="flex:1;min-width:0;padding:6px 0;line-height:1.15;display:block;text-align:center" data-act="pPutts" data-v="${p}"><span style="font-size:18px">${f}</span><br>${p}</button>`}).join('')}</div></div>`;
   const nextBtn=n<18?`<button class="btn block" style="margin-top:10px" data-act="pHole" data-v="1">Next hole ›</button>`:`<button class="btn block" style="margin-top:10px" data-act="pLiveTab" data-v="card">See your card ›</button>`;
-  const fin=done?`${nextBtn}<div class="tiny muted" style="margin-top:6px;text-align:center">Not finished? <a href="#" data-act="pReopen">Reopen this hole</a></div>`:'';
+  const fin=done?`${L.holes[i]>0?puttDistRows(L.pd&&L.pd[i],L.putts&&L.putts[i],'livePd'):''}${nextBtn}<div class="tiny muted" style="margin-top:6px;text-align:center">Not finished? <a href="#" data-act="pReopen">Reopen this hole</a></div>`:'';
   const edit=`<button class="btn sec block" style="margin-top:8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`;
   return `<div class="card">${tally}${rows||'<p class="small muted" style="margin:6px 0 0">No shots yet. Stand at your ball and tap the button just before you hit.</p>'}${edit}${here.length&&here[here.length-1].lie==='green'?putts+addBtn:addBtn+putts}${fin}</div>`}
 /* Shot editor: every shot on a hole, drawn on the hole map. Add a shot you forgot, move one by tapping the
@@ -7214,50 +7214,70 @@ function seGet(){const se=UI.se;if(!se)return null;
   if(se.src==='live'){const L=lsGet(LIVE_K,null);return L?{X:L,live:true}:null}
   const soc=(S.social||{})[se.src];if(!soc||!arr18(soc.holes))return null;const rec=(PS.shots||{})[se.src]||{date:soc.date,course:soc.course,courseId:soc.courseId||null,ts:Date.now()};const par=rdPar(soc),si=rdSi(soc);if(!par)return null;
   const a=k=>arr18(soc[k])?arr18(soc[k]).slice():Array(18).fill(null);
-  return {X:{shots:(rec.shots||[]).map(x=>({...x})),par,si:si||Array.from({length:18},(_,i)=>i+1),ch:rdPtsHcp(soc),holes:a('holes'),putts:a('putts'),pen:a('pen'),sand:a('sand'),fir:a('fir'),courseId:soc.courseId,course:soc.course,date:soc.date},soc,rec}}
+  return {X:{shots:(rec.shots||[]).map(x=>({...x})),par,si:si||Array.from({length:18},(_,i)=>i+1),ch:rdPtsHcp(soc),holes:a('holes'),putts:a('putts'),pen:a('pen'),sand:a('sand'),fir:a('fir'),pd:a('pd'),courseId:soc.courseId,course:soc.course,date:soc.date},soc,rec}}
 function seRecount(X,n,live){const i=n-1;if(X.holes[i]===0)return;if(!live&&UI.se&&(UI.se.fixed||[]).includes(n))return;const sh=X.shots.filter(x=>x.h===n).length;const pu=X.putts&&X.putts[i];
   if(X.holes[i]==null&&(pu==null||live&&!sh))return;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+(pu||0))}
+const PUTT_D=[['t','Tap in'],['0.5','0.5 m'],['1','1 m'],['1.5','1.5 m'],['2','2 m'],['3','3 m'],['4-5','4–5 m'],['6-10','6–10 m'],['10+','10 m+']];
+const puttDLbl=c=>(PUTT_D.find(x=>x[0]===c)||[0,''])[1];
+/* One row of length chips per putt. act gets data-v="k|code". */
+function pdArr(v){return v?String(v).split(',').map(x=>x||null):[]}
+function puttDistRows(pd,p,act){if(!(p>0))return '';const a=pdArr(pd);
+  return `<div style="margin-top:10px"><div class="small" style="margin-bottom:4px"><b>How long was each putt?</b> <span class="tiny muted">(optional)</span></div>${[...Array(p)].map((_,k)=>`<div style="margin-top:6px"><div class="tiny muted" style="margin-bottom:3px">Putt ${k+1}${k===p-1?' (holed)':''}${a[k]?': <b>'+esc(puttDLbl(a[k]))+'</b>':''}</div><div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px">${PUTT_D.map(([c,l])=>`<button class="chip${a[k]===c?' on':''}" style="flex:0 0 auto;font-size:15px;padding:6px 10px" data-act="${act}" data-v="${k}|${c}">${l}</button>`).join('')}</div></div>`).join('')}</div>`}
+function setPd(X,i,k,c){X.pd=X.pd||Array(18).fill(null);const p=(X.putts&&X.putts[i])||0;const a=pdArr(X.pd[i]).slice(0,p);while(a.length<p)a.push(null);a[k]=a[k]===c?null:c;X.pd[i]=a.some(x=>x)?a.map(x=>x||'').join(','):null}
 function seApply(fn){const se=UI.se;const g=seGet();if(!g)return;
   if(g.live){liveSet(L=>{L.pen=L.pen||Array(18).fill(null);L.putts=L.putts||Array(18).fill(null);fn(L,true)});return}
   const X=g.X,id=se.src;fn(X,false);
   pput('shots',id,{...g.rec,par:X.par,shots:X.shots,edited:Date.now()});
   const T=persTotals(X);const nine=(a,b)=>X.holes.slice(a,b).reduce((t,x,k)=>t+(x==null?0:holePts(x,X.par[a+k],strokesOn(X.ch,X.si[a+k]))),0);
-  const soc={...g.soc,holes:X.holes.slice(),gross:T.g,pts:T.p,nines:{front:nine(0,9),back:nine(9,18)}};['putts','pen','sand','fir'].forEach(k=>{if(X[k]&&X[k].some(x=>x!=null))soc[k]=X[k].slice();else delete soc[k]});
+  const soc={...g.soc,holes:X.holes.slice(),gross:T.g,pts:T.p,nines:{front:nine(0,9),back:nine(9,18)}};['putts','pen','sand','fir','pd'].forEach(k=>{if(X[k]&&X[k].some(x=>x!=null))soc[k]=X[k].slice();else delete soc[k]});
   put('social',id,soc)}
+/* Where each shot finished: the next shot's start, or for the last shot its own end spot. The tee is the first shot's start;
+   if it was never marked, the map's tee is used. */
+function seFin(X,j){const x=X.shots[j];if(!x)return null;const hk=X.shots.map((y,k)=>y.h===x.h?k:-1).filter(k=>k>=0);const nx=hk.find(k=>k>j);return nx!=null?X.shots[nx]:x.end?x.end:null}
+function seTeeEst(X,n){const se=UI.se||{};const G=window.GPSS||{};const f=X.shots.find(x=>x.h===n&&x.lat!=null);const data=window.gpsDataFor?window.gpsDataFor(X.courseId,f?{lat:f.lat,lon:f.lon}:G.pos||null):null;return data&&window.gpsTeeOf?window.gpsTeeOf(data,n,f?{lat:f.lat,lon:f.lon}:null):null}
+function seFillTee(X,n){const j=X.shots.findIndex(x=>x.h===n);if(j<0||X.shots[j].lat!=null)return;const t=seTeeEst(X,n);if(t){X.shots[j].lat=+t.lat.toFixed(6);X.shots[j].lon=+t.lon.toFixed(6);X.shots[j].teeEst=true}}
 function seOpenNow(){const g=seGet();if(!g){UI.se=null;return closeModal()}const X=g.X,se=UI.se,n=se.n,i=n-1,u=pUl();
-  const here=shotList({shots:X.shots,par:X.par}).filter(x=>x.h===n);const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
+  const j0=X.shots.findIndex(x=>x.h===n);const teeSet=j0>=0&&X.shots[j0].lat!=null;const est=!teeSet&&j0>=0?seTeeEst(X,n):null;
+  const XS=est?X.shots.map((x,k)=>k===j0?{...x,lat:est.lat,lon:est.lon}:x):X.shots;
+  const here=shotList({shots:XS,par:X.par}).filter(x=>x.h===n);const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
   const G=window.GPSS||{};const first=here.find(x=>x.lat!=null);const near=first?{lat:first.lat,lon:first.lon}:g.live&&G.pos?G.pos:null;
   const data=window.gpsDataFor?window.gpsDataFor(X.courseId,near):null;
-  const lastFull=[...here].reverse().find(x=>x.c!=='Putter');const endPt=lastFull&&lastFull.end?{lat:lastFull.end.lat,lon:lastFull.end.lon,k:'end',label:'⛳'}:null;
-  const zoom=se.zoom||1;const fx=se.sel==='end'?(endPt||null):here.find(x=>x.i===se.sel&&x.lat!=null);const focus=se.focus||(fx?{lat:fx.lat,lon:fx.lon}:null);
-  const map=data&&window.gpsShotMap?window.gpsShotMap(data,n,[...here.map((x,k)=>({lat:x.lat,lon:x.lon,k:x.i,label:String(shotNo(k))})),...(endPt?[endPt]:[])],se.sel,g.live&&G.pos?G.pos:null,zoom,focus):null;
+  const fin=x=>x.c==='Putter'?null:seFin({shots:XS},x.i);
+  const teeP=here.length&&here[0].lat!=null?{lat:here[0].lat,lon:here[0].lon,k:'tee',label:'T'}:null;
+  const fpts=here.map((x,k)=>{const f=fin(x);return f&&f.lat!=null?{lat:f.lat,lon:f.lon,k:x.i,label:String(shotNo(k)),fin:k===here.length-1||here.slice(k+1).every(y=>y.c==='Putter')}:null}).filter(Boolean);
+  const zoom=se.zoom||1;const all=[...(teeP?[teeP]:[]),...fpts];
+  let fx=all.find(p=>p.k===se.sel)||null;if(!fx&&se.sel!=null){const k=here.findIndex(x=>x.i===se.sel);for(let m=k-1;m>=-1&&!fx;m--)fx=m<0?teeP:all.find(p=>p.k===here[m].i)||null}
+  const focus=se.focus||(fx?{lat:fx.lat,lon:fx.lon}:null);
+  const map=data&&window.gpsShotMap?window.gpsShotMap(data,n,all,se.sel,g.live&&G.pos?G.pos:null,zoom,focus):null;
   const bag=myBag().filter(c=>c!=='Putter');
   const clubSel=x=>{const list=(bag.includes(x.c)||isShort(x.c)||x.c==='Putter')?bag:[x.c,...bag];return `<select data-seclub="${x.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px"><optgroup label="Full shots">${list.map(c=>`<option value="${esc(c)}"${c===x.c?' selected':''}>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Short game and trouble">${SHORT.map(([k,l])=>`<option value="${k}"${k===x.c?' selected':''}>${l}</option>`).join('')}</optgroup></select>`};
   const lieSel=x=>`<select data-selie="${x.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px">${LIE_OPTS.map(([k,l])=>`<option value="${k}"${(x.lie||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
-  const rows=here.map((x,k)=>{const on=se.sel===x.i;return `<div style="display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 54px 34px;gap:5px;align-items:center;margin-top:6px;padding:3px;border-radius:10px;${on?'background:#fff3c4;outline:2px solid #e0b100':''}"><button class="chip" style="padding:6px 0;min-width:0;font-weight:800;${on?'background:#ffd23f;color:#1d2420':''}" data-act="seSel" data-v="${x.i}" aria-label="Place shot ${shotNo(k)} on the map">${x.lat==null?'📍':''}${shotNo(k)}</button>${clubSel(x)}${lieSel(x)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(x.c)?'':x.d!=null?`<b>${x.est?'~':''}${pDu(x.d)}</b><span class="tiny"> ${u}</span>`:'<span class="muted">–</span>'}</span><button class="chip" style="padding:6px 0;min-width:0" data-act="seDel" data-v="${x.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`}).join('');
+  const rows=here.map((x,k)=>{const on=se.sel===x.i;return `<div style="display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr) 54px 34px;gap:5px;align-items:center;margin-top:6px;padding:3px;border-radius:10px;${on?'background:#fff3c4;outline:2px solid #e0b100':''}"><button class="chip" style="padding:6px 0;min-width:0;font-weight:800;${on?'background:#ffd23f;color:#1d2420':''}" data-act="seSel" data-v="${x.i}" aria-label="Mark where shot ${shotNo(k)} finished"${x.c==='Putter'?' disabled':''}>${x.c!=='Putter'&&!(fin(x)&&fin(x).lat!=null)?'📍':''}${shotNo(k)}</button>${clubSel(x)}${lieSel(x)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(x.c)?'':x.d!=null?`<b>${x.est?'~':''}${pDu(x.d)}</b><span class="tiny"> ${u}</span>`:'<span class="muted">–</span>'}</span><button class="chip" style="padding:6px 0;min-width:0" data-act="seDel" data-v="${x.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`}).join('');
   const pen=(X.pen&&X.pen[i])||0,pu=X.putts&&X.putts[i];const sc=X.holes[i];
   const opts=[...Array(here.length+1)].map((_,k)=>`<option value="${k}"${k===here.length?' selected':''}>${k===here.length?(k?'after shot '+shotNo(k-1):'as the tee shot'):'before shot '+shotNo(k)}</option>`).join('');
   const selNo=se.sel!=null?here.findIndex(x=>x.i===se.sel):-1;
-  const hint=se.sel==='end'?`<div class="banner" style="margin:8px 0;font-size:15px">👆 Tap the map where your last shot finished (on the green, say).</div>`:selNo>=0?`<div class="banner" style="margin:8px 0;font-size:15px">👆 Tap the map where you hit <b>shot ${shotNo(selNo)}</b> from.${selNo===0?' (Your tee shot: tap the tee.)':''}</div>`:`<p class="small muted" style="margin:8px 0">Tap a shot's number, then tap the map where you hit it from. Distances update from the spots.</p>`;
+  const hint=se.sel==='tee'?`<div class="banner" style="margin:8px 0;font-size:15px">👆 Tap the map where you teed off.</div>`:selNo>=0?`<div class="banner" style="margin:8px 0;font-size:15px">👆 Tap the map where <b>shot ${shotNo(selNo)}</b> finished.</div>`:`<p class="small muted" style="margin:8px 0">Tap <b>T</b> and then the tee you hit from, then each shot's number and where it finished. Distances update from the spots.</p>`;
   const zoomBtns=map?`<div class="row" style="justify-content:flex-end;gap:6px;margin:6px 0 0"><span class="tiny muted" style="margin-right:auto;align-self:center">${zoom>1?`Zoom ×${zoom}${se.sel==null?' · tap the map to move around':''}`:''}</span><button class="chip" style="font-size:18px;padding:4px 14px" data-act="seZoom" data-v="-1" aria-label="Zoom out"${zoom<=1?' disabled':''}>－</button><button class="chip" style="font-size:18px;padding:4px 14px" data-act="seZoom" data-v="1" aria-label="Zoom in"${zoom>=6?' disabled':''}>＋</button></div>`:'';
-  const endRow=lastFull?`<div style="display:grid;grid-template-columns:42px minmax(0,1fr) 34px;gap:5px;align-items:center;margin-top:6px;padding:3px;border-radius:10px;${se.sel==='end'?'background:#fff3c4;outline:2px solid #e0b100':''}"><button class="chip" style="padding:6px 0;min-width:0;${se.sel==='end'?'background:#ffd23f;color:#1d2420':''}" data-act="seSel" data-v="end" aria-label="Place where your last shot finished">⛳</button><span style="font-size:15px">${lastFull.end?'<b>Finished here</b> (marked on the map)':'Where it finished: <span class="muted">middle of the green</span>'}</span>${lastFull.end?`<button class="chip" style="padding:6px 0;min-width:0" data-act="seEndClear" aria-label="Clear the finish spot">✕</button>`:'<span></span>'}</div>`:'';
+  const teeRow=here.length?`<div style="display:grid;grid-template-columns:42px minmax(0,1fr);gap:5px;align-items:center;margin-top:6px;padding:3px;border-radius:10px;${se.sel==='tee'?'background:#fff3c4;outline:2px solid #e0b100':''}"><button class="chip" style="padding:6px 0;min-width:0;font-weight:800;${se.sel==='tee'?'background:#ffd23f;color:#1d2420':''}" data-act="seSel" data-v="tee" aria-label="Mark the tee you hit from">T</button><span style="font-size:15px">Tee: ${teeSet&&!X.shots[j0].teeEst?'<b>marked</b>':est||teeSet?'<span class="muted">from the course map (tap T to change)</span>':'<span class="muted">not marked</span>'}</span></div>`:'';
   const mapBox=map||`<div class="card small muted" style="margin:0">${data?`The ${ordinalN(n)} isn't on this course's map, so you can still change clubs and add shots, but not place them.`:X.courseId?`No map of ${esc(X.course||'this course')} on this phone yet. <button class="chip" data-act="seMapGet" style="margin-top:6px">🗺️ Download the map</button>`:'No map for this course, so you can change clubs and add shots, but not place them.'}</div>`;
   openModal(`<div class="plive">${mHead('✏️ Shots on the '+ordinalN(n))}
     <div class="row" style="justify-content:space-between;align-items:center;margin:-4px 0 8px"><button class="chip" data-act="seHole" data-v="-1" aria-label="Previous hole" style="font-size:18px;padding:6px 14px">‹</button><div style="text-align:center"><b style="font-size:18px">Hole ${n}</b><div class="small muted">Par ${X.par[i]} · ${sc==null?'not finished':sc===0?'picked up':'score '+sc}${pen?` · ${pen} penalty`:''}</div></div><button class="chip" data-act="seHole" data-v="1" aria-label="Next hole" style="font-size:18px;padding:6px 14px">›</button></div>
     ${mapBox}${zoomBtns}${hint}
-    ${rows||'<p class="small muted" style="margin:6px 0">No shots on this hole yet.</p>'}${endRow}
+    ${teeRow}${rows||'<p class="small muted" style="margin:6px 0">No shots on this hole yet.</p>'}
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px"><b>＋ Add a shot you forgot</b></div>
       <div class="row" style="gap:6px"><select id="seAddClub" class="grow" style="font-size:16px">${[...bag,...SHORT.map(x=>x[0])].map(c=>`<option value="${esc(c)}">${esc(shotLbl(c))}</option>`).join('')}</select><select id="seAddAt" class="grow" style="font-size:16px">${opts}</select></div>
       <button class="btn sec block" style="margin-top:6px" data-act="seAdd">＋ Add shot</button></div>
-    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px"><b>Putts on this hole</b>${pu==null?' <span class="muted">(not set)</span>':''}</div><div class="row" style="gap:6px">${[0,1,2,3,4,5].map(p=>`<button class="chip${pu===p?' on':''}" style="flex:1;min-width:0;padding:8px 0;font-size:16px" data-act="sePutts" data-v="${p}">${p}</button>`).join('')}</div></div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e3ddcd)"><div class="small" style="margin-bottom:6px"><b>Putts on this hole</b>${pu==null?' <span class="muted">(not set)</span>':''}</div><div class="row" style="gap:6px">${[0,1,2,3,4,5].map(p=>`<button class="chip${pu===p?' on':''}" style="flex:1;min-width:0;padding:8px 0;font-size:16px" data-act="sePutts" data-v="${p}">${p}</button>`).join('')}</div>${puttDistRows(X.pd&&X.pd[i],pu,'sePd')}</div>
     <button class="btn block" style="margin-top:14px" data-act="seDone">Done</button></div>`)}
 function seOpen(src,n){let fixed=[];if(src!=='live'){const sh=((PS.shots||{})[src]||{}).shots||[];fixed=Array.from({length:18},(_,i)=>i+1).filter(h=>!sh.some(x=>x.h===h))}UI.se={src,n:Math.min(18,Math.max(1,+n||1)),sel:null,fixed};seOpenNow()}
 window.seMapPlaced=p=>{const se=UI.se;if(!se||!$('#modal.open'))return;
-  if(se.sel==null){if((se.zoom||1)>1){se.focus={lat:p.lat,lon:p.lon};return seOpenNow()}return toast('Tap a shot number first, then the map')}
-  if(se.sel==='end'){seApply(X=>{const hk=X.shots.map((y,j)=>y.h===se.n&&y.c!=='Putter'?j:-1).filter(j=>j>=0);const x=X.shots[hk[hk.length-1]];if(x)x.end={lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6)}});se.sel=null;toast('Finish spot saved');return seOpenNow()}
-  const k=se.sel;let next=null;
-  seApply(X=>{const x=X.shots[k];if(!x||x.h!==se.n)return;x.lat=+p.lat.toFixed(6);x.lon=+p.lon.toFixed(6);delete x.miss;x.placed=true;
-    const hk=X.shots.map((y,j)=>y.h===se.n?j:-1).filter(j=>j>=0);const after=hk.filter(j=>j>k);next=after.find(j=>X.shots[j].lat==null);if(next==null)next=null});
+  if(se.sel==null){if((se.zoom||1)>1){se.focus={lat:p.lat,lon:p.lon};return seOpenNow()}return toast('Tap T or a shot number first, then the map')}
+  const pt={lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6)};let next=null;
+  seApply(X=>{const n=se.n;const hk=X.shots.map((y,j)=>y.h===n?j:-1).filter(j=>j>=0);if(!hk.length)return;
+    if(se.sel==='tee'){const x=X.shots[hk[0]];x.lat=pt.lat;x.lon=pt.lon;delete x.teeEst;delete x.miss;x.placed=true}
+    else{const j=se.sel;if(!X.shots[j]||X.shots[j].h!==n)return;seFillTee(X,n);const nx=hk.find(k=>k>j);
+      if(nx!=null){const y=X.shots[nx];y.lat=pt.lat;y.lon=pt.lon;delete y.miss;y.placed=true}else X.shots[j].end=pt}
+    const from=se.sel==='tee'?-1:se.sel;next=hk.find(k=>k>from&&X.shots[k].c!=='Putter'&&!(seFin(X,k)&&seFin(X,k).lat!=null));if(next==null)next=null});
   se.sel=next;se.focus=null;seOpenNow()};
 function shotsTab(L,n){const u=pUl();
   const today=shotList({shots:L.shots||[],par:L.par});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
@@ -7512,7 +7532,7 @@ Object.assign(ACT,{
   seOpen:(el)=>seOpen(el.dataset.v,el.dataset.n),
   seOpenCard:(el)=>{const id=el.dataset.v;closeModal();UI.seBack=id;seOpen(id,1)},
   seHole:(el)=>{const se=UI.se;if(!se)return;se.n=((se.n-1+(+el.dataset.v)+18)%18)+1;se.sel=null;se.focus=null;seOpenNow()},
-  seSel:(el)=>{const se=UI.se;if(!se)return;const k=el.dataset.v==='end'?'end':+el.dataset.v;se.sel=se.sel===k?null:k;se.focus=null;seOpenNow()},
+  seSel:(el)=>{const se=UI.se;if(!se)return;const k=el.dataset.v==='tee'?'tee':+el.dataset.v;se.sel=se.sel===k?null:k;se.focus=null;seOpenNow()},
   seZoom:(el)=>{const se=UI.se;if(!se)return;se.zoom=Math.max(1,Math.min(6,(se.zoom||1)+(+el.dataset.v)));if(se.zoom===1)se.focus=null;seOpenNow()},
   seEndClear:()=>{const se=UI.se;if(!se)return;seApply(X=>{X.shots.forEach(x=>{if(x.h===se.n)delete x.end})});seOpenNow()},
   seDone:()=>{UI.se=null;closeModal();const b=UI.seBack;UI.seBack=null;if(b&&S.social&&S.social[b])setTimeout(()=>persCardOpen(b),60);render()},
@@ -7520,8 +7540,11 @@ Object.assign(ACT,{
   seAdd:()=>{const se=UI.se;if(!se)return;const c=($('#seAddClub')||{}).value,at=+(($('#seAddAt')||{}).value||0);if(!c)return;let pos=0;
     seApply((X,live)=>{const n=se.n;const idx=X.shots.map((x,k)=>x.h===n?k:-1).filter(k=>k>=0);const nx=X.shots.findIndex(x=>x.h>n);
       pos=at<idx.length?idx[at]:(idx.length?idx[idx.length-1]+1:nx<0?X.shots.length:nx);X.shots.splice(pos,0,{h:n,c,miss:true,ts:Date.now()});
-      if(c==='Bunker'){X.sand=X.sand||Array(18).fill(null);X.sand[n-1]=(X.sand[n-1]||0)+1}seRecount(X,n,live)});
-    se.sel=pos;toast(shotLbl(c)+' added. Now tap the map where you hit it from.',5000);seOpenNow()},
+      if(c==='Bunker'){X.sand=X.sand||Array(18).fill(null);X.sand[n-1]=(X.sand[n-1]||0)+1}seRecount(X,n,live);seFillTee(X,n)});
+    const g=seGet();const hk=g?g.X.shots.map((y,j)=>y.h===se.n?j:-1).filter(j=>j>=0):[];const prev=hk.filter(j=>j<pos).pop();
+    se.sel=prev!=null?prev:pos;toast(shotLbl(c)+' added. Now tap the map where '+(prev!=null?'the shot before it':'it')+' finished.',5000);seOpenNow()},
+  sePd:(el)=>{const se=UI.se;if(!se)return;const [k,c]=el.dataset.v.split('|');seApply(X=>setPd(X,se.n-1,+k,c));seOpenNow()},
+  livePd:(el)=>{const [k,c]=el.dataset.v.split('|');liveSet(L=>{setPd(L,(L.n||1)-1,+k,c)});render()},
   seDel:(el)=>{const se=UI.se;if(!se)return;const k=+el.dataset.v;seApply((X,live)=>{const x=X.shots[k];if(!x)return;shotLieAt(X,k,'');if(x.c==='Bunker'&&X.sand&&X.sand[x.h-1])X.sand[x.h-1]--;X.shots.splice(k,1);seRecount(X,x.h,live)});
     se.sel=null;toast('Shot removed');seOpenNow()},
   sePutts:(el)=>{const se=UI.se;if(!se)return;const p=+el.dataset.v;seApply((X,live)=>{const i=se.n-1;X.putts=X.putts||Array(18).fill(null);X.putts[i]=p;if(X.holes[i]===0&&!(se.fixed||[]).includes(se.n))X.holes[i]=null;seRecount(X,se.n,live);if(live&&X.holes[i]!=null)X.stage='done'});seOpenNow()},
@@ -7533,7 +7556,7 @@ Object.assign(ACT,{
   pFinish:()=>{const L=lsGet('pers-live',null);if(!L||!L.holes.every(x=>x!=null))return;const T=persTotals(L);const prevShots=allShots().filter(s=>s.rid!=='live');const nine=(a,b)=>L.holes.slice(a,b).reduce((t,x,k)=>t+holePts(x,L.par[a+k],strokesOn(L.ch,L.si[a+k])),0);const nines={front:nine(0,9),back:nine(9,18)};
     if(L.test){try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsSim)window.gpsSim.off();if(window.gpsStop)window.gpsStop();toast(`Test round finished: ${T.g}, ${T.p} points. Nothing was saved.`,8000);render();return}const ob=oddsFor(UI.me);const sid=newId();
     if(L.shots&&L.shots.length)pput('shots',sid,{date:L.date||todayStr(),course:L.course,courseId:L.courseId||null,par:L.par,shots:L.shots,ts:Date.now()});
-    put('social',sid,{nines,pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,...(()=>{const m=Math.round((Date.now()-(L.ts||Date.now()))/60000);return (L.date||todayStr())===todayStr()&&m>=30&&m<=600?{mins:m}:{}})(),addedBy:UI.me,src:'personal',ts:Date.now()});
+    put('social',sid,{nines,pid:UI.me,date:L.date||todayStr(),courseId:L.courseId,course:L.course,tee:L.tee||'',rating:L.rating,slope:L.slope||113,par:sum(L.par),gross:T.g,holes:L.holes.slice(),...(L.putts&&L.putts.some(x=>x!=null)?{putts:L.putts.slice()}:{}),...['fir','sand','pen','pd'].reduce((o,k)=>(L[k]&&L[k].some(x=>x!=null)?{...o,[k]:L[k].slice()}:o),{}),pts:T.p,ch:L.ch,...(()=>{const m=Math.round((Date.now()-(L.ts||Date.now()))/60000);return (L.date||todayStr())===todayStr()&&m>=30&&m<=600?{mins:m}:{}})(),addedBy:UI.me,src:'personal',ts:Date.now()});
     try{localStorage.removeItem('pers-live')}catch(e){}if(window.gpsStop)window.gpsStop();UI.pView='rounds';const on=oddsLine(UI.me,ob);toast(`Round saved: ${T.g}, ${T.p} points.`+(on?' '+on:''),8000);render();setTimeout(()=>persRoundAlerts(prevShots,{...(S.social[sid]||{}),id:sid}),1500)}
 });
 /* Social app check-ins, run when the app opens and after saving: handicap moves, an unfinished round,
