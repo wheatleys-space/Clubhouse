@@ -143,6 +143,7 @@ input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{back
 .gpsl{display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line)}
 .gpsd{padding:10px 10px 8px;border-bottom:1px solid var(--line);text-align:right}.gpsd .l{font-size:14px;font-weight:700;line-height:1.15}.gpsd .v{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .gpsd.hi .l,.gpsd.hi .v{color:var(--fairway)}.gpsd.hi .v{font-size:40px}
+.plock{position:sticky;top:var(--stickH,0px);z-index:18;background:var(--cream);padding:4px 0 2px;margin:0 -2px 8px;box-shadow:0 6px 8px -6px rgba(0,0,0,.18)}.plock .hole-head{position:static;margin-bottom:6px}.plock .livetabs{position:static;margin:0;box-shadow:none}
 .plive{font-size:17px}.plive .small{font-size:16px}.plive .tiny{font-size:14px}.plive select,.plive .chip{font-size:16px}
 .gpsm{position:relative;overflow:hidden;background:#6f9a5c;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%),linear-gradient(to bottom,transparent 0,#000 24px,#000 calc(100% - 30px),transparent 100%);mask-composite:intersect}
 .gpsm>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -7301,7 +7302,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(tab==='gps')body=(tracking?shotPanel(L,n):shotTracker(L,n)+((L.shots||[]).some(x=>x.h===n)?`<button class="btn sec block" style="margin:0 0 8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`:''))+gps+`<div class="tiny" style="text-align:right;margin:-2px 2px 8px"><a href="#" data-act="pGps">${L.gps===false?'Show GPS':'Hide GPS'}</a></div>`+shotsTab(L,n)+(L.test?`<details class="card small" style="padding:8px 12px"><summary>🧪 Jump to another spot (test only)</summary><div class="tiny muted" style="margin:6px 0">Handy if you want to try the distances from somewhere on the hole without playing the shots to get there.</div>${simCard(L,n)}</details>`:'');
   else if(tab==='score')body=score+(L.gps===false?`<div class="tiny" style="text-align:center;margin-bottom:8px"><a href="#" data-act="pGps">Show GPS distances</a></div>`:'');
   else body=card+`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Tap a hole to go to it.</div>`+(done?'':`<p class="tiny muted" style="text-align:center">Enter all 18 holes to ${L.test?'finish the test round':'save it as a social round'}.</p>`)+`<button class="btn ghost block" data-act="pQuit" style="margin-top:6px">${L.test?'End the test round':'Abandon this round'}</button>`;
-  return `<div class="plive">`+tb+head+(liveTab(L)==='score'?'':sum)+liveTabs(L)+body+fin+`</div>`}
+  return `<div class="plive">`+tb+sum.replace('margin:-4px 0 8px','margin:0 0 6px')+`<div class="plock">`+head+liveTabs(L)+`</div>`+body+fin+`</div>`}
 
 /* ---------- Virtual rounds and Toptracer ---------- */
 const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],['tt','🎯 Toptracer30 handicap estimate'],['other','📊 Other stats']];
