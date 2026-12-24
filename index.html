@@ -6985,17 +6985,20 @@ function lieSet(X,n,lie){const i=n-1;const sh=(X.shots||[]).filter(s=>s.h===n);c
   if(lie)last.lie=lie;else delete last.lie;X.pen=X.pen||Array(18).fill(null);X.pen[i]=Math.max(0,(X.pen[i]||0)+(pen(lie)?1:0)-(pen(was)?1:0))||null;
   X.lie=lie==='gbunker'?'Bunker':lie==='fbunker'?'Trouble':null;
   if(sh.length===1&&X.par[i]>=4){X.fir=X.fir||Array(18).fill(null);if(lie==='fairway')X.fir[i]='hit';else if(X.fir[i]==='hit')X.fir[i]=null}}
-function shotList(rec){const out=[];const sh=(rec&&rec.shots)||[];const par=rec&&rec.par;
+/* Middle of the green from the course map, for a last shot that was saved without one. */
+const GC_MEMO={};function mapGreen(courseId,n,near){if(!courseId||!near||near.lat==null||!window.gpsDataFor||!window.gpsGreenOf)return null;const k=courseId+'|'+n;if(k in GC_MEMO&&GC_MEMO[k])return GC_MEMO[k];
+  try{const d=window.gpsDataFor(courseId,{lat:near.lat,lon:near.lon});const g=d?window.gpsGreenOf(d,n,{lat:near.lat,lon:near.lon}):null;if(g&&hav(g,near)<800){GC_MEMO[k]=g;return g}}catch(e){}return null}
+function shotList(rec){const out=[];const sh=(rec&&rec.shots)||[];const par=rec&&rec.par;const cid=rec&&rec.courseId;
   sh.forEach((s,i)=>{const nx=sh[i+1]&&sh[i+1].h===s.h?sh[i+1]:null;const first=!sh[i-1]||sh[i-1].h!==s.h;let d=null,est=false;
-    if(s.c!=='Putter'&&s.lat!=null){if(nx&&nx.lat!=null)d=hav(s,nx);else if(s.end)d=hav(s,s.end);else if(s.gc){d=hav(s,s.gc);est=true}}
+    if(s.c!=='Putter'&&s.lat!=null){if(nx&&nx.lat!=null)d=hav(s,nx);else if(s.end)d=hav(s,s.end);else{const gc=s.gc||mapGreen(cid,s.h,s);if(gc){d=hav(s,gc);est=true}}}
     out.push({...s,i,d:d!=null&&d>=3?Math.round(d):null,est,drive:first&&par&&par[s.h-1]>=4&&s.c!=='Putter'&&!isShort(s.c)})});return out}
-function allShots(){const recs=pList('shots').map(r=>({...r}));const L=lsGet('pers-live',null);if(L&&L.shots&&L.shots.length)recs.push({id:'live',date:L.date||todayStr(),course:L.course,par:L.par,shots:L.shots});
+function allShots(){const recs=pList('shots').map(r=>({...r}));const L=lsGet('pers-live',null);if(L&&L.shots&&L.shots.length)recs.push({id:'live',date:L.date||todayStr(),course:L.course,courseId:L.courseId,par:L.par,shots:L.shots});
   return recs.flatMap(r=>shotList(r).map(s=>({...s,date:r.date,course:r.course,rid:r.id})))}
 function clubStats(list){const by={};(list||allShots()).forEach(s=>{if(s.d==null||s.c==='Putter'||isShort(s.c))return;(by[s.c]=by[s.c]||[]).push(s.d)});
   const out={};Object.entries(by).forEach(([c,a])=>{const srt=a.slice().sort((x,y)=>x-y);const med=srt[Math.floor(srt.length/2)];const good=srt.filter(v=>v>=med*0.7);const m2=good[Math.floor(good.length/2)];out[c]={n:a.length,typ:Math.round(m2),long:Math.round(Math.max(...good))}});return out}
 function clubFor(d){const st=clubStats();const cs=myBag().filter(c=>c!=='Putter').map(c=>({c,t:clubDist(c,st)})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t);if(!cs.length||d==null)return null;
   const fit=cs.find(x=>x.t>=d-4);if(fit)return {club:fit.c,t:fit.t};const top=cs[cs.length-1];return {club:top.c,t:top.t,left:Math.round(d-top.t)}}
-function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const u=pUl();
+function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);const u=pUl();
   const st=clubStats();const gc=liveGreen(L,n);const tgt=G.target&&G.target.n===n?G.target:null;const pos=G.pos;
   const to=pos&&(tgt||gc)?Math.round(hav(pos,tgt||gc)):null;const sug=to!=null&&to>8?clubFor(to):null;
   const sugLine=to==null?'':sug?`<div class="small" style="margin-bottom:8px">🎯 <b>${esc(sug.club)}</b> for ${pDu(to)} ${u} ${tgt?'to your target':'to the middle'} <span class="tiny muted">(you hit it about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving about ${pDu(sug.left)} ${u}`:''})</span></div>`:myBag().some(c=>clubDist(c,st)!=null)?'':`<div class="tiny muted" style="margin-bottom:8px">🎯 Add your distances in <a href="#" data-act="bagEdit">My bag</a>, or log a few shots, and you'll get a club suggestion here.</div>`;
@@ -7206,7 +7209,7 @@ function shotLieAt(X,k,lie){const s=X.shots&&X.shots[k];if(!s)return;const n=s.h
 function holeRecount(X,n){const i=n-1;if(X.holes[i]==null||X.holes[i]===0)return;const sh=(X.shots||[]).filter(s=>s.h===n).length;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+((X.putts&&X.putts[i])||0))}
 function shotNextClub(L,n,here,to){const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const lie=here.length&&here[here.length-1].lie;const sug=to!=null&&to>12?clubFor(to):null;
   return lie==='gbunker'?'Bunker':lie==='fbunker'?'Trouble':to!=null&&to<=30&&here.length?'Chip':to!=null&&to<=60&&here.length?'Pitch':sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0])}
-function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);
+function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);
   const pen=(L.pen&&L.pen[i])||0,done=L.holes[i]!=null;
   if(L.test&&window.gpsSim){const st=window.gpsSim.status();
     if(st==='err')return `<div class="card small"><div style="color:var(--red)">${esc(window.gpsSim.error()||'')}</div><button class="chip" style="margin-top:6px" data-act="pSim" data-v="retry">Try again</button><div class="tiny muted" style="margin-top:6px">You can still score this hole on the 📝 Score tab.</div></div>`;
@@ -7260,7 +7263,7 @@ function seFillTee(X,n){const j=X.shots.findIndex(x=>x.h===n);if(j<0||X.shots[j]
 function seOpenNow(){const g=seGet();if(!g){UI.se=null;return closeModal()}const X=g.X,se=UI.se,n=se.n,i=n-1,u=pUl();
   const j0=X.shots.findIndex(x=>x.h===n);const teeSet=j0>=0&&X.shots[j0].lat!=null;const est=!teeSet&&j0>=0?seTeeEst(X,n):null;
   const XS=est?X.shots.map((x,k)=>k===j0?{...x,lat:est.lat,lon:est.lon}:x):X.shots;
-  const here=shotList({shots:XS,par:X.par}).filter(x=>x.h===n);const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
+  const here=shotList({shots:XS,par:X.par,courseId:X.courseId}).filter(x=>x.h===n);const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
   const G=window.GPSS||{};const first=here.find(x=>x.lat!=null);const near=first?{lat:first.lat,lon:first.lon}:g.live&&G.pos?G.pos:null;
   const data=window.gpsDataFor?window.gpsDataFor(X.courseId,near):null;
   const fin=x=>x.c==='Putter'?null:seFin({shots:XS},x.i);
@@ -7301,7 +7304,7 @@ window.seMapPlaced=p=>{const se=UI.se;if(!se||!$('#modal.open'))return;
     const from=se.sel==='tee'?-1:se.sel;next=hk.find(k=>k>from&&X.shots[k].c!=='Putter'&&!(seFin(X,k)&&seFin(X,k).lat!=null));if(next==null)next=null});
   se.sel=next;se.focus=null;seOpenNow()};
 function shotsTab(L,n){const u=pUl();
-  const today=shotList({shots:L.shots||[],par:L.par});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
+  const today=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
   const used=Object.entries(by).sort((a,b)=>b[1].n-a[1].n).map(([c,b])=>`<div class="item"><div class="grow">${esc(c)}</div><span class="tiny muted">×${b.n}</span><b style="min-width:70px;text-align:right">${b.d.length?`${pDu(Math.round(b.d.reduce((x,y)=>x+y,0)/b.d.length))} ${u}`:'–'}</b></div>`).join('');
   const drive=today.filter(s=>s.drive&&s.d!=null).sort((a,b)=>b.d-a.d)[0];
   const sgl=[[sg.Chip,'chip'],[sg.Pitch,'pitch'],[sg.Bunker,'bunker shot'],[sg.Trouble,'trouble shot']].filter(([k])=>k).map(([k,w])=>`${k} ${w}${k===1?'':(w==='pitch'?'es':'s')}`).join(', ');

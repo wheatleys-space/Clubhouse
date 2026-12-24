@@ -401,6 +401,9 @@
     return null;
   };
   function projAt(d, p) { var v = xy(p, d.o), c = Math.cos(d.ang), s = Math.sin(d.ang); var rx = v.x * c - v.y * s, ry = v.x * s + v.y * c; return { x: d.W / 2 + (rx - d.cx) * d.k, y: d.H / 2 - (ry - d.cy) * d.k }; }
+  window.gpsGreenOf = function (data, n, near) {
+    try { var info = holeInfo(n, near, data); var c = info && info.source === 'map' ? info.centre : null; return c ? { lat: c.lat, lon: c.lon } : null; } catch (e) { return null; }
+  };
   window.gpsTeeOf = function (data, n, near) {
     try { var c = (data && data.holes || []).filter(function (h) { return h.n === n && h.pts && h.pts.length; }); if (near && c.length > 1) c.sort(function (a, b) { return nearestDist(near, a.pts) - nearestDist(near, b.pts); }); var t = c.length ? c[0].pts[0] : null; return t ? { lat: t.lat, lon: t.lon } : null; } catch (e) { return null; }
   };
