@@ -7161,9 +7161,9 @@ async function mapDownload(id,near,busy){const c=S.courses[id];if(!c||!window.gp
 /* ---------- Live round: one section at a time, and a simple shot-by-shot flow ---------- */
 let LIVE_K='pers-live';
 function liveSet(f){const L=lsGet(LIVE_K,null);if(!L)return null;f(L);lsSet(LIVE_K,L);return L}
-function liveTab(L){const t=UI.pLive;return ['gps','shots','score','card'].includes(t)?(t==='gps'&&L.gps===false?'score':t):(L.gps===false?'score':'gps')}
+function liveTab(L){let t=UI.pLive;if(t==='shots')t='gps';const sh=L.gps!==false||L.test||L.track;if(t==='gps'&&!sh)return 'score';return ['gps','score','card'].includes(t)?t:(sh?'gps':'score')}
 function liveTabs(L){const t=liveTab(L);const b=(k,l)=>`<button class="${t===k?'on':''}" data-act="pLiveTab" data-v="${k}">${l}</button>`;
-  return `<div class="livetabs">${L.gps!==false?b('gps','📍 GPS'):''}${b('shots','🏌️ Shots')}${b('score','📝 Score')}${b('card','🗒️ Card')}</div>`}
+  return `<div class="livetabs">${L.gps!==false?b('gps','📍 GPS & Shots'):L.test||L.track?b('gps','🏌️ Shots'):''}${b('score','📝 Score')}${b('card','🗒️ Card')}</div>`}
 function liveTo(L,n){const G=window.GPSS||{};const gc=liveGreen(L,n);return G.pos&&gc?Math.round(hav(G.pos,gc)):null}
 /* The next shot: pick the club (it starts on the suggestion), hit it, and in a test round say where it landed. */
 function fixModal(){const L=lsGet(LIVE_K,null);if(!L)return;const n=Math.min(18,Math.max(1,L.n||1));const here=(L.shots||[]).filter(s=>s.h===n);const played=here.length+((L.pen&&L.pen[n-1])||0);const opts=[...Array(played+1)].map((_,k)=>`<option value="${k}"${k===here.length?' selected':''}>Shot ${k+1}${k===0?' (tee shot)':''}</option>`).join('');
@@ -7251,14 +7251,12 @@ window.seMapPlaced=p=>{const se=UI.se;if(!se||!$('#modal.open'))return;if(se.sel
   seApply(X=>{const x=X.shots[k];if(!x||x.h!==se.n)return;x.lat=+p.lat.toFixed(6);x.lon=+p.lon.toFixed(6);delete x.miss;x.placed=true;
     const hk=X.shots.map((y,j)=>y.h===se.n?j:-1).filter(j=>j>=0);const after=hk.filter(j=>j>k);next=after.find(j=>X.shots[j].lat==null);if(next==null)next=null});
   se.sel=next;seOpenNow()};
-function shotsTab(L,n){const u=pUl();const here=shotList({shots:L.shots||[],par:L.par}).filter(s=>s.h===n);const bag=myBag();
-  const rows=here.map((s,k)=>`<div class="item"><span class="muted" style="width:18px">${k+1}.</span><select data-shotclub="${s.i}" style="flex:1;min-width:0">${[...((bag.includes(s.c)||isShort(s.c))?bag:[s.c,...bag]).map(c=>[c,c]),...SHORT].map(([c,l])=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(l)}</option>`).join('')}</select><b style="min-width:64px;text-align:right">${isShort(s.c)?`<span class="tiny muted">${s.c==='Trouble'?'trouble':'short'}</span>`:s.d!=null?`${s.est?'~':''}${pDu(s.d)} ${u}`:'–'}</b><button class="chip" data-act="pShotDel" data-v="${s.i}" aria-label="Remove">✕</button></div>`).join('');
+function shotsTab(L,n){const u=pUl();
   const today=shotList({shots:L.shots||[],par:L.par});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
   const used=Object.entries(by).sort((a,b)=>b[1].n-a[1].n).map(([c,b])=>`<div class="item"><div class="grow">${esc(c)}</div><span class="tiny muted">×${b.n}</span><b style="min-width:70px;text-align:right">${b.d.length?`${pDu(Math.round(b.d.reduce((x,y)=>x+y,0)/b.d.length))} ${u}`:'–'}</b></div>`).join('');
   const drive=today.filter(s=>s.drive&&s.d!=null).sort((a,b)=>b.d-a.d)[0];
   const sgl=[[sg.Chip,'chip'],[sg.Pitch,'pitch'],[sg.Bunker,'bunker shot'],[sg.Trouble,'trouble shot']].filter(([k])=>k).map(([k,w])=>`${k} ${w}${k===1?'':(w==='pitch'?'es':'s')}`).join(', ');
-  return `<div class="card"><h3 style="margin:0 0 6px">Shots on the ${ordinalN(n)}</h3>${rows?`<div class="list">${rows}</div><p class="tiny muted" style="margin:6px 0 0">Change a club with its drop-down, or ✕ to remove a shot.</p>`:'<p class="small muted" style="margin:0">No shots yet on this hole.</p>'}</div>
-    <div class="card"><h3 style="margin:0 0 6px">Clubs used today</h3>${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}${sgl?`<p class="small" style="margin:8px 0 0">Short game and trouble: ${sgl}</p>`:''}</div>
+  return `<details class="card"><summary><b>📊 Clubs used today</b></summary><div style="margin-top:6px">${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}${sgl?`<p class="small" style="margin:8px 0 0">Short game and trouble: ${sgl}</p>`:''}</div></details>
     ${L.test?'':trackToggleRow({id:'personal'},false)}`}
 function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
@@ -7300,8 +7298,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   const sum=`<div class="tiny" style="text-align:center;margin:-4px 0 8px">After ${T.n} hole${T.n===1?'':'s'}: <b>${T.g}</b> (${T.vp>0?'+':''}${T.vp}) · <b>${T.p}</b> pts</div>`;
   const fin=done?`<button class="btn block" style="margin-top:8px" data-act="pFinish">${L.test?'🧪 Finish the test round':'✅ Finish and save the round'}</button>`:'';
   let body='';
-  if(tab==='gps')body=(tracking?shotPanel(L,n):shotTracker(L,n))+gps+`<div class="tiny" style="text-align:right;margin:-2px 2px 8px"><a href="#" data-act="pGps">Hide GPS</a></div>`+(L.test?`<details class="card small" style="padding:8px 12px"><summary>🧪 Jump to another spot (test only)</summary><div class="tiny muted" style="margin:6px 0">Handy if you want to try the distances from somewhere on the hole without playing the shots to get there.</div>${simCard(L,n)}</details>`:'');
-  else if(tab==='shots')body=shotsTab(L,n);
+  if(tab==='gps')body=(tracking?shotPanel(L,n):shotTracker(L,n)+((L.shots||[]).some(x=>x.h===n)?`<button class="btn sec block" style="margin:0 0 8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`:''))+gps+`<div class="tiny" style="text-align:right;margin:-2px 2px 8px"><a href="#" data-act="pGps">${L.gps===false?'Show GPS':'Hide GPS'}</a></div>`+shotsTab(L,n)+(L.test?`<details class="card small" style="padding:8px 12px"><summary>🧪 Jump to another spot (test only)</summary><div class="tiny muted" style="margin:6px 0">Handy if you want to try the distances from somewhere on the hole without playing the shots to get there.</div>${simCard(L,n)}</details>`:'');
   else if(tab==='score')body=score+(L.gps===false?`<div class="tiny" style="text-align:center;margin-bottom:8px"><a href="#" data-act="pGps">Show GPS distances</a></div>`:'');
   else body=card+`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Tap a hole to go to it.</div>`+(done?'':`<p class="tiny muted" style="text-align:center">Enter all 18 holes to ${L.test?'finish the test round':'save it as a social round'}.</p>`)+`<button class="btn ghost block" data-act="pQuit" style="margin-top:6px">${L.test?'End the test round':'Abandon this round'}</button>`;
   return `<div class="plive">`+tb+head+(liveTab(L)==='score'?'':sum)+liveTabs(L)+body+fin+`</div>`}

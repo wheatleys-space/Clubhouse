@@ -1554,11 +1554,11 @@ async function page(live, noSession) {
       const scored = L.holes[0] === 4 && L.putts[0] === 2 && L.stage === 'done';
       ACT.pPen(); L = lsGet('pers-live'); const pen = L.pen[0] === 1;
       ACT.pHole({ dataset: { v: '1' } }); L = lsGet('pers-live'); const next = L.n === 2 && !L.stage;
-      UI.pView = 'play'; const tabs = ['gps', 'shots', 'score', 'card'].every(k => { UI.pLive = k; return VIEWS.personal().length > 200 });
-      UI.pLive = 'shots'; L.n = 1; lsSet('pers-live', L); const sh = VIEWS.personal(); const shotsTab = /data-shotclub="0"/.test(sh) && /Clubs used today/.test(sh);
+      UI.pView = 'play'; const tabs = ['gps', 'score', 'card'].every(k => { UI.pLive = k; return VIEWS.personal().length > 200 }) && /GPS &amp; Shots|GPS & Shots/.test(VIEWS.personal()) && !/data-v="shots"/.test(VIEWS.personal());
+      UI.pLive = 'shots'; L.n = 1; L.track = true; lsSet('pers-live', L); const sh = VIEWS.personal(); L.track = false; lsSet('pers-live', L); const shotsTab = /data-shotclub="0"/.test(sh) && /Clubs used today/.test(sh);
       const r = { scored, pen, next, tabs, shotsTab }; return Object.values(r).every(Boolean) || JSON.stringify(r);
     } finally { syncMe = sm; Object.assign(S, { players: keep.players, courses: keep.courses }); PS.clubs = keep.clubs; UI.me = keep.me; UI.pLive = keep.pl; try { localStorage.removeItem('pers-live') } catch (e) {} }
-  }) === true, 'Personal app live round: GPS / Shots / Score / Card tabs; on the green, putts score the hole; penalties count');
+  }) === true, 'Personal app live round: GPS & Shots / Score / Card tabs; on the green, putts score the hole; penalties count');
   ok(await pg.evaluate(() => {
     const keep = { clubs: PS.clubs }; try { localStorage.removeItem('pers-live') } catch (e) {}
     PS.clubs = { bag: { list: ['Driver', '9 iron', 'Putter'], dist: { Driver: 220, '9 iron': 120 } } };
