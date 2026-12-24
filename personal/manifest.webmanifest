@@ -3,7 +3,7 @@
   "short_name": "My Golf",
   "description": "Your own rounds, virtual golf, Toptracer and a golf coach",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#f5f1e6",
   "theme_color": "#a87a00",

@@ -1020,14 +1020,14 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const t = curTrip(); const nr = meNextRound(t, tripPlayers(t)[0]); if (!nr) return true; const me = tripPlayers(t)[0]; const g = myDrawGroup(t, nr.id, me); if (!g) return true; const was = [UI.tab, UI.meView, UI.me]; UI.me = me; UI.tab = 'board'; UI.meView = 'round'; render(); const v = document.querySelector('#view').innerHTML; [UI.tab, UI.meView, UI.me] = was; render(); return /Group \d+:<\/b> <b>You<\/b>/.test(v); }), "Me › Round shows your group with you first, e.g. 'Group 4: You, Stevo, Nicko, Doug'");
   ok(await pg.evaluate(async () => { const t = curTrip(); const was = [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet]; const real = t.puttCfg;
     UI.tab = 'more'; UI.more = 'settings'; UI.setTab = 'poker'; render(); let v = document.querySelector('#view').innerHTML;
-    const tabs = /data-act="setTab" data-v="golfx"/.test(v) && /data-act="setTab" data-v="betx"/.test(v) && !/data-act="setTab" data-v="poker"/.test(v) && !/data-act="setTab" data-v="committee"/.test(v);
+    const tabs = !/data-act="setTab" data-v="golfx"/.test(v) && /data-act="setTab" data-v="golfpro"/.test(v) && /data-act="setTab" data-v="committee"[^>]*>📐 Handicap &amp; Rules|data-act="setTab" data-v="committee"[^>]*>📐 Handicap & Rules/.test(v) && /data-act="setTab" data-v="betx"/.test(v) && !/data-act="setTab" data-v="poker"/.test(v);
     const bet = UI.setTab === 'betx' && /data-k="setBet" data-v="poker"[^>]*class|class="chip on" data-act="setSub" data-k="setBet" data-v="poker"/.test(v) && /data-v="putting"/.test(v) && /data-v="calcutta"/.test(v);
-    UI.setTab = 'committee'; render(); v = document.querySelector('#view').innerHTML; const golf = UI.setTab === 'golfx' && /data-k="setGolf" data-v="golfpro"/.test(v) && /data-k="setGolf" data-v="committee"/.test(v);
+    UI.setTab = 'committee'; render(); v = document.querySelector('#view').innerHTML; const golf = UI.setTab === 'committee' && /class="chip on" data-act="setTab" data-v="committee"/.test(v) && ROLES.committee.name === 'Handicap & Rules committee';
     UI.setTab = 'putting'; render(); v = document.querySelector('#view').innerHTML; const pform = /data-form="puttCfg"/.test(v);
     await saveTrip(t, { puttCfg: { stake: 25, buyback: false, step: 0, allMiss: 'split' } }); await new Promise(r => setTimeout(r, 50));
     modalPuttNew(); const m = document.querySelector('#sheet').innerHTML; closeModal(); const defs = /name="stake"[^>]*value="25"/.test(m) && /value="split" checked/.test(m);
     await saveTrip(curTrip(), { puttCfg: real || null }); [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet] = was; render();
-    return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf (golf pro + handicap committee) and Betting (bookmaker, Calcutta, poker, putting) tabs; putting defaults feed new comps');
+    return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf pro and Handicap & Rules are top-level tabs; Betting (bookmaker, Calcutta, poker, putting) tabs; putting defaults feed new comps');
   ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
     const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
     const r = { moreClean: !/Start something new|data-act="invite"|data-act="testEnter"|data-act="retire"/.test(m) && /data-act="retire"/.test(b), meBtn: /data-act="compNew"/.test(b),
