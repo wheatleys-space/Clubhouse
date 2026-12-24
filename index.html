@@ -7305,11 +7305,14 @@ window.seMapPlaced=p=>{const se=UI.se;if(!se||!$('#modal.open'))return;
     const from=se.sel==='tee'?-1:se.sel;next=hk.find(k=>k>from&&X.shots[k].c!=='Putter'&&!(seFin(X,k)&&seFin(X,k).lat!=null));if(next==null)next=null});
   se.sel=next;se.focus=null;seOpenNow()};
 function shotsTab(L,n){const u=pUl();
-  const today=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[]};b.n++;if(s.d!=null)b.d.push(s.d)});
-  const used=Object.entries(by).sort((a,b)=>b[1].n-a[1].n).map(([c,b])=>`<div class="item"><div class="grow">${esc(c)}</div><span class="tiny muted">×${b.n}</span><b style="min-width:70px;text-align:right">${b.d.length?`${pDu(Math.round(b.d.reduce((x,y)=>x+y,0)/b.d.length))} ${u}`:'–'}</b></div>`).join('');
+  const today=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId});const by={};const sg={Chip:0,Pitch:0,Bunker:0,Trouble:0};today.forEach(s=>{if(s.c==='Putter')return;if(isShort(s.c)){sg[s.c]++;return}const b=by[s.c]=by[s.c]||{n:0,d:[],out:0};b.n++;if(s.d==null)return;const base=bagDist(s.c);
+    if(s.lie==='pen'||s.lie==='ob'||(base&&s.d<base*0.8)){b.out++;return}b.d.push(s.d)});
+  const order=myBag();const pos=c=>{const k=order.indexOf(c);return k<0?999:k};
+  const outN=Object.values(by).reduce((t,b)=>t+b.out,0);
+  const used=Object.entries(by).sort((a,b)=>pos(a[0])-pos(b[0])).map(([c,b])=>`<div class="item"><div class="grow">${esc(c)}${bagDist(c)?`<div class="tiny muted">Your distance ${pDu(bagDist(c))} ${u}</div>`:''}</div><span class="tiny muted">×${b.n}${b.out?` <span title="left out">(${b.out} left out)</span>`:''}</span><b style="min-width:70px;text-align:right">${b.d.length?`${pDu(Math.round(b.d.reduce((x,y)=>x+y,0)/b.d.length))} ${u}`:'–'}</b></div>`).join('');
   const drive=today.filter(s=>s.drive&&s.d!=null).sort((a,b)=>b.d-a.d)[0];
   const sgl=[[sg.Chip,'chip'],[sg.Pitch,'pitch'],[sg.Bunker,'bunker shot'],[sg.Trouble,'trouble shot']].filter(([k])=>k).map(([k,w])=>`${k} ${w}${k===1?'':(w==='pitch'?'es':'s')}`).join(', ');
-  return `<details class="card"><summary><b>📊 Clubs used today</b></summary><div style="margin-top:6px">${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}${sgl?`<p class="small" style="margin:8px 0 0">Short game and trouble: ${sgl}</p>`:''}</div></details>
+  return `<details class="card"><summary><b>📊 Clubs used today</b></summary><div style="margin-top:6px">${used?`<div class="list">${used}</div><p class="tiny muted" style="margin:6px 0 0">Average distance with each club this round, in the order of your bag. Shots under 80% of your distance, or that cost a penalty, are left out${outN?` (${outN} today)`:''}.${drive?` 🚀 Longest drive: <b>${pDu(drive.d)} ${u}</b> on the ${ordinalN(drive.h)}.`:''}</p>`:'<p class="small muted" style="margin:0">Nothing logged yet.</p>'}${sgl?`<p class="small" style="margin:8px 0 0">Short game and trouble: ${sgl}</p>`:''}</div></details>
     ${L.test?'':trackToggleRow({id:'personal'},false)}`}
 function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);

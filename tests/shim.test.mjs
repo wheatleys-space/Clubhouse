@@ -1356,6 +1356,16 @@ async function page(live, noSession) {
       const r = c => P.rows.find(x => x.c === c) || {};
       return P.holes === 3 && r('1').made === 1 && r('6-10').tries === 1 && r('6-10').made === 0 && r('6-10').firstPutts === 2 && r('10+').three === 1 && r('2').made === 1 && r('t').made === 1 && r('3').made === 0;
     }), 'Putting by length: tries, holes made, putts from a first putt and 3-putts');
+  ok(await pg.evaluate(() => { const keep = PS.clubs; try {
+      PS.clubs = { ...(PS.clubs || {}), bag: { list: ['Driver', '7 iron', 'PW', 'Putter'], dist: { Driver: 200, '7 iron': 140, PW: 100 }, order: 'custom' } };
+      const mv = (lat) => ({ lat, lon: 151.3 }); const m = 1 / 111195;
+      const L = { par: Array(18).fill(4), shots: [
+        { h: 1, c: 'PW', ...mv(-33.7) }, { h: 1, c: '7 iron', ...mv(-33.7 - 100 * m) }, { h: 1, c: 'Driver', ...mv(-33.7 - 240 * m) }, { h: 1, c: 'Putter', ...mv(-33.7 - 440 * m) },
+        { h: 2, c: 'Driver', ...mv(-33.8) }, { h: 2, c: 'Driver', ...mv(-33.8 - 120 * m), lie: 'pen' }, { h: 2, c: 'Putter', ...mv(-33.8 - 330 * m) } ] };
+      const h = shotsTab(L, 1); const names = [...h.matchAll(/<div class="grow">([^<]+)/g)].map(x => x[1]);
+      // PW 100 m kept; 7 iron 140 kept; Driver: 200 kept, 120 (under 80%) out, the penalty one out
+      return names.join(',') === 'Driver,7 iron,PW' && /×3 <span title="left out">\(2 left out\)/.test(h) && /\(2 today\)/.test(h);
+    } finally { PS.clubs = keep } }), 'Clubs used today: in bag order; shots under 80% of your distance or with a penalty are left out');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {
