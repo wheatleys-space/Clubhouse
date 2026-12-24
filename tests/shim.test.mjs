@@ -760,7 +760,7 @@ async function page(live, noSession) {
     await obFlush(); const stillQ = obCount() === 1;
     db.collection = real; await obFlush(); const sent = obCount() === 0; const doc = await db.collection(CP + 'scores').doc('zz_off').get(); await new Promise(r => setTimeout(r, 400));
     const gone = document.getElementById('obPill').style.display === 'none'; await del('scores', 'zz_off');
-    window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return queued && shown && stillQ && sent && doc.exists && gone; }), 'No signal: a score waits on the phone, shows "waiting to send", and is saved when the signal is back');
+    window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return (queued && shown && stillQ && sent && doc.exists && gone) || JSON.stringify(window.__ob); }).then(r => { if (r !== true) console.log('OBDBG ' + r); return r === true; }), 'No signal: a score waits on the phone, shows "waiting to send", and is saved when the signal is back');
 
   ok(await pg.evaluate(() => { const o = OWNS, sp = SPEND; OWNS = { month_step: 5, trip_step: 5, low: 5, balance: null, balance_at: null, balance_est: null, trips: [] }; SPEND = { cap: 12, spent: 3, calls: 4, month: '2026-12', people: [] };
     const h = ownerSettingsHtml(); OWNS = o; SPEND = sp; return /Monthly Claude cap/.test(h) && /data-form="ownCap"/.test(h) && /name="cap"[^>]*value="12"/.test(h) && /25%/.test(h) && typeof FORMS.ownCap === 'function'; }), 'Owners › Settings: change the monthly Claude cap in the app');
@@ -1366,6 +1366,13 @@ async function page(live, noSession) {
       // PW 100 m kept; 7 iron 140 kept; Driver: 200 kept, 120 (under 80%) out, the penalty one out
       return names.join(',') === 'Driver,7 iron,PW' && /×3 <span title="left out">\(2 left out\)/.test(h) && /\(2 today\)/.test(h);
     } finally { PS.clubs = keep } }), 'Clubs used today: in bag order; shots under 80% of your distance or with a penalty are left out');
+  ok(await pg.evaluate(() => { const t = curTrip(); const hon = S.honours; const was = [UI.tab, UI.setTab, UI.adminView]; try {
+      const has = compHasHistory(); const acts = roleActions(t).filter(a => a.go === 'importpast');
+      const page = (UI.tab = 'settings', UI.setTab = 'admintab', UI.adminView = 'import', render(), document.querySelector('#view').innerHTML);
+      const guide = /Bringing in/.test(page) && /One year at a time/.test(page) && /data-v="19-import-past"/.test(page);
+      S.honours = { ...(hon || {}), zz: { year: 2001, venue: 'X', champion: tripPlayers(t)[0] } }; const gone = !roleActions(t).some(a => a.go === 'importpast');
+      return guide && gone && (has ? acts.length === 0 : (isAdmin() ? acts.length === 1 : true)) || JSON.stringify({ guide, gone, has, n: acts.length });
+    } finally { S.honours = hon; [UI.tab, UI.setTab, UI.adminView] = was; render() } }) === true, 'Import: guide on the Import page, and an admin to-do until the comp has some history');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {
