@@ -326,6 +326,7 @@
     var pts = [].concat(info.line || [tee], info.green || [green], [green]);
     info.hazards.forEach(function (h) { pts = pts.concat(h.poly); });
     if (info.extraPts) pts = pts.concat(info.extraPts);
+    if (G.liveShots && G.liveShots.n === n) G.liveShots.pts.forEach(function (p) { if (dist(p, green) < 900) pts.push(p); });
     if (pos && dist(pos, green) < 700) pts.push(pos);
     var rs = pts.map(rot), minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     rs.forEach(function (v) { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y); });
@@ -354,6 +355,11 @@
         var sx = function (x, t) { var hw = t.length * 7.5 + 4; return Math.max(hw, Math.min(236 - hw, x)); };
         svg += lab(sx(mx1 - 14 - t1.length * 7, t1), my1 + 8, t1, '#fff');
         svg += lab(sx(mx2 - 14 - t2.length * 7, t2), my2 + 8, t2, '#ffe066');
+      }
+      if (G.liveShots && G.liveShots.n === n && G.liveShots.pts.length) {
+        var lp = G.liveShots.pts.filter(function (p) { return dist(p, green) < 900; }).map(function (p) { var q = S(p); q.l = p.label; return q; });
+        if (lp.length > 1) svg += '<polyline points="' + lp.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ') + '" fill="none" stroke="#ffe066" stroke-width="2.5" stroke-dasharray="5 4"/>';
+        lp.forEach(function (q) { svg += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="10" fill="#1d2420" stroke="#ffe066" stroke-width="2.5"/><text x="' + q.x.toFixed(1) + '" y="' + (q.y + 4.5).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" style="font-family:Inter,system-ui,sans-serif">' + q.l + '</text>'; });
       }
       if (G.mark) { var mk = S(G.mark); svg += '<circle cx="' + mk.x.toFixed(1) + '" cy="' + mk.y.toFixed(1) + '" r="6" fill="#c49a3a" stroke="#fff" stroke-width="2"/>'; }
       svg += '<circle cx="' + me.x.toFixed(1) + '" cy="' + me.y.toFixed(1) + '" r="8" fill="#2f7fd6" stroke="#fff" stroke-width="3"/>';
