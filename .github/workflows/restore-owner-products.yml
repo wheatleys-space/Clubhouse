@@ -38,6 +38,7 @@ jobs:
             jq '[.docs[]|select(.collection=="billing" and .id=="_owner")][0].data // {}' b.json > own.json
             cnt=$(jq '[(.products//{})|to_entries[]|select(.value.link or .value.cost!=null)]|length' own.json)
             echo "$(echo "$n" | cut -c11-26): $cnt items with a website or cost"
+            echo "   owner settings: $(jq -c 'keys' own.json) · product entries: $(jq -c '(.products//{})|keys' own.json) · billing docs: $(jq -c '[.docs[]|select(.collection=="billing")|.id]|length' b.json) · Pro Shop extras: $(jq -c '[.docs[]|select(.collection=="billing" and .id=="_merch")][0].data.extra // [] | length' b.json)"
             if [ "$cnt" -gt 0 ]; then found="$n"; break; fi
           done < names.txt
           [ -n "$found" ] || { echo "No backup has supplier websites or costs. Nothing changed."; exit 0; }
