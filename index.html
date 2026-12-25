@@ -2159,6 +2159,7 @@ function merchSvg(kind,col){const L=compLogo(),dark=['#1d1d1f','#1f2d4d','#1f4d3
   <rect x="58" y="160" width="36" height="6" rx="2" fill="#155a30" stroke="#0004"/><rect x="126" y="160" width="36" height="6" rx="2" fill="#155a30" stroke="#0004"/>
   <rect x="134" y="94" width="30" height="5" rx="1.5" fill="#155a30" stroke="#0004"/>${logo(136,100,26)}
   <circle cx="22" cy="168" r="2" fill="#d9c27a"/><circle cx="198" cy="168" r="2" fill="#d9c27a"/></svg>`;
+  if(kind==='jug')return `<img src="/jug.webp" alt="The champion's jug" style="display:block;margin:0 auto;width:100%;max-width:220px;height:200px;object-fit:contain">`;
   return `<svg viewBox="0 0 200 200" width="100%" style="max-width:220px"><defs><linearGradient id="gld" x1="0" x2="1"><stop offset="0" stop-color="#8a6512"/><stop offset=".35" stop-color="#f7dd84"/><stop offset=".55" stop-color="#e2b64a"/><stop offset="1" stop-color="#7a5a10"/></linearGradient></defs>
   <path d="M84 14 Q100 8 116 14 L114 26 Q100 22 86 26 Z" fill="url(#gld)" stroke="#5a420c" stroke-width=".8"/><circle cx="100" cy="10" r="5" fill="url(#gld)" stroke="#5a420c" stroke-width=".8"/>
   <path d="M80 28 Q100 22 120 28 Q124 40 132 62 Q140 92 124 112 Q112 124 100 124 Q88 124 76 112 Q60 92 68 62 Q76 40 80 28 Z" fill="url(#gld)" stroke="#5a420c" stroke-width="1"/>
