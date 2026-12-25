@@ -1698,6 +1698,10 @@ let chatStick=true,chatCount=0;
   document.addEventListener('focusin',e=>{if(typing(e.target)){const d=dk();if(d)d.classList.add('kb')}});
   document.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))settle()},80));
   if(window.visualViewport){let last=visualViewport.height;visualViewport.addEventListener('resize',()=>{const h=visualViewport.height;if(h>last+80&&!typing(document.activeElement))setTimeout(settle,60);last=h})}
+  /* If the box you were typing in vanished in a redraw, the phone never says typing stopped: bring the bar back on the next tap, scroll or redraw. */
+  const check=()=>{const d=dk();if(d&&d.classList.contains('kb')&&!typing(document.activeElement))settle()};window.kbCheck=check;
+  ['click','touchend','scroll'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(check,120),{passive:true,capture:true}));
+  setInterval(check,1500);
   window.addEventListener('pageshow',settle);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(settle,60)});
 })();
 window.addEventListener('scroll',()=>{if(UI.tab!=='chat')return;chatStick=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-80},{passive:true});
