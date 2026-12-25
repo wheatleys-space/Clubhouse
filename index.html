@@ -523,7 +523,7 @@ async function connect(){
   const t=setTimeout(()=>{if(loaded.size<COLS.length){STALE=true;schedule()}},10000);
   try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;COMPS_LOADED=true;schedule();setTimeout(joinPending,0)})}catch(e){}
   try{db.collection('feedback').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());FEEDBACK=o;schedule()})}catch(e){}
-  try{db.collection('billing').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());BILL=o;schedule()})}catch(e){}
+  try{db.collection('billing').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());BILL=o;BILL_READY=true;schedule()})}catch(e){}
   COLS.forEach(c=>{
     const q=c==='messages'?db.collection(CP+c).orderBy('ts','desc').limit(200):db.collection(CP+c);
     q.onSnapshot(snap=>{
@@ -2638,12 +2638,12 @@ setInterval(()=>{try{if(MODE==='live'&&loaded.size>=COLS.length){chargeSync(curT
    are locked; planning, chat and everything else work. The pass is then added to the trip's expenses, paid by
    the organiser and shared by everyone, so they get it back at settle-up. Plans and passes are in the
    "billing" collection, which only an owner can change (supabase/step26-billing.sql). */
-let BILL={};
+let BILL={},BILL_READY=false;
 const BILL_FROM=Date.parse('2026-12-05T00:00:00+11:00');/* comps created from here are paid unless an owner says otherwise */
 const PASS_GRACE_DAYS=7;
 function billLocal(){try{return JSON.parse(localStorage.getItem('clubhouse-billing')||'{}')}catch(e){return {}}}
 const billAll=()=>MODE==='live'?BILL:billLocal();
-async function billPut(id,data){if(MODE==='live'&&db){await db.collection('billing').doc(id).set(data);BILL={...BILL,[id]:data}}else{const a=billLocal();a[id]=data;localStorage.setItem('clubhouse-billing',JSON.stringify(a))}}
+async function billPut(id,data){if(id==='_owner'&&MODE==='live'&&db&&!BILL_READY)throw new Error('Still loading, try again in a moment');if(MODE==='live'&&db){await db.collection('billing').doc(id).set(data);BILL={...BILL,[id]:data}}else{const a=billLocal();a[id]=data;localStorage.setItem('clubhouse-billing',JSON.stringify(a))}}
 /* One trip pass price for every paid comp (owner sets it; copied onto each comp so members' apps see it) */
 function passPricing(){const g=billAll()._pricing||{};const d=billAll()[COMP]||{};return {pp:num(g.pp)??num(d.pp)??5,cap:num(g.cap)??num(d.cap)??60}}
 function billOf(key){key=key||COMP;const d=billAll()[key]||{};const c=(compsAll()[key]||{});
@@ -5995,7 +5995,7 @@ const ownCfg=()=>{const c={usdPerAud:0.65,rateAuto:true,stripePct:1.75,stripeFix
 const ownRate=()=>Number(ownCfg().usdPerAud)||0.65;
 const toAud=u=>(Number(u)||0)/ownRate();
 /* Keep the owner's A$/US$ rate up to date (weekly) */
-let OWNFX_TRY=0;async function ownFxAuto(){const C=ownCfg();if(!IS_OWNER||MODE!=='live'||!C.rateAuto||Date.now()-(C.rateAt||0)<7*864e5||Date.now()-OWNFX_TRY<36e5)return;OWNFX_TRY=Date.now();
+let OWNFX_TRY=0;async function ownFxAuto(){const C=ownCfg();if(!IS_OWNER||MODE!=='live'||!BILL_READY||!C.rateAuto||Date.now()-(C.rateAt||0)<7*864e5||Date.now()-OWNFX_TRY<36e5)return;OWNFX_TRY=Date.now();
   try{const r=await fetchFx('AUD','USD');if(r&&r.rate>0.2&&r.rate<2){await billPut('_owner',{...(billAll()._owner||{}),usdPerAud:Math.round(r.rate*10000)/10000,rateAt:Date.now(),rateSrc:r.src||''});schedule()}}catch(e){}}
 const audf=v=>(v<-0.004?'−':'')+'A$'+Math.abs(v).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 async function ostatsLoad(force){if(!ownersOn()||OSTATS_BUSY||(!force&&OSTATS&&Date.now()-OSTATS_AT<300000))return;OSTATS_BUSY=true;OSTATS_ERR='';schedule();
