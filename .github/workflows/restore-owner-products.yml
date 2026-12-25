@@ -1,0 +1,51 @@
+# One-off: put the owner's Pro Shop supplier websites and costs back from the newest full backup
+# that still has them (they were wiped by an early exchange-rate save). Anything entered since is kept.
+# The log shows counts and the backup date only, never the websites themselves.
+name: Restore owner supplier links
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "yes = restore; anything else = just report what would be restored"
+        required: true
+        default: "no"
+permissions:
+  contents: read
+concurrency: db-step
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find and restore
+        env:
+          TOKEN: ${{ secrets.SUPABASE_DB_TOKEN }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          REF=lbllimydqbxkssyzdfko; API=https://$REF.supabase.co
+          [ -n "$TOKEN" ] || { echo "SUPABASE_DB_TOKEN is missing"; exit 1; }
+          KEY=$(curl -sS "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" | jq -r '[.[]|select(.name=="service_role" or .id=="service_role" or (.secret_jwt_template.role?=="service_role"))|.api_key][0] // empty')
+          if [ -z "$KEY" ]; then KEY=$(curl -sS "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" | jq -r '[.[]|select(.type=="secret")|.api_key][0] // empty'); fi
+          [ -n "$KEY" ] || { echo "Couldn't get the server key"; exit 1; }
+          echo "::add-mask::$KEY"
+          curl -sS -X POST "$API/storage/v1/object/list/backups" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            --data '{"prefix":"","limit":200,"sortBy":{"column":"name","order":"desc"}}' > list.json
+          jq -r '.[]|select(.name|test("^clubhouse-.*\\.json$"))|.name' list.json > names.txt
+          echo "Full backups found: $(wc -l < names.txt)"
+          found=""
+          while read -r n; do
+            curl -sS -o b.json "$API/storage/v1/object/backups/$n" -H "Authorization: Bearer $KEY" -H "apikey: $KEY"
+            jq '[.docs[]|select(.collection=="billing" and .id=="_owner")][0].data // {}' b.json > own.json
+            cnt=$(jq '[(.products//{})|to_entries[]|select(.value.link or .value.cost!=null)]|length' own.json)
+            echo "$(echo "$n" | cut -c11-26): $cnt items with a website or cost"
+            if [ "$cnt" -gt 0 ]; then found="$n"; break; fi
+          done < names.txt
+          [ -n "$found" ] || { echo "No backup has supplier websites or costs. Nothing changed."; exit 0; }
+          echo "Using the backup from $(echo "$found" | cut -c11-26)"
+          echo "Websites: $(jq '[(.products//{})[]|select(.link)]|length' own.json), costs: $(jq '[(.products//{})[]|select(.cost!=null)]|length' own.json), owner names: $(jq '(.names//{})|length' own.json)"
+          if [ "$APPLY" != "yes" ]; then echo "Report only (apply=$APPLY). Nothing changed."; exit 0; fi
+          jq -c '{products:(.products//{}), names:(.names//{}), fees:({stripePct,stripeFixed}|with_entries(select(.value!=null)))}' own.json > keep.json
+          jq -n --rawfile k keep.json '{query: ("with b as (select $q$" + $k + "$q$::jsonb as k) update public.docs d set data = d.data || jsonb_build_object($q$products$q$, (b.k->$q$products$q$) || coalesce(d.data->$q$products$q$, $q${}$q$::jsonb)) || case when coalesce(d.data->$q$names$q$, $q${}$q$::jsonb) = $q${}$q$::jsonb then jsonb_build_object($q$names$q$, b.k->$q$names$q$) else $q${}$q$::jsonb end || (b.k->$q$fees$q$ - array(select jsonb_object_keys(d.data))) from b where d.collection = $q$billing$q$ and d.id = $q$_owner$q$ returning jsonb_array_length(jsonb_path_query_array(d.data->$q$products$q$, $q$$.*.link$q$)) as websites_now")}' > body.json
+          code=$(curl -sS -o out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data @body.json)
+          echo "HTTP $code"; cat out.json; echo
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
