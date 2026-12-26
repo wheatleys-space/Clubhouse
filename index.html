@@ -7172,9 +7172,9 @@ function puttStats(rounds){const b={};PUTT_D.forEach(([c])=>b[c]={tries:0,made:0
   (rounds||[]).forEach(r=>{const pd=Array.isArray(r.pd)?r.pd:[];const pu=Array.isArray(r.putts)?r.putts:[];
     pd.forEach((v,i)=>{const p=pu[i];if(!v||!(p>0))return;const a=pdArr(v).slice(0,p);if(!a.some(x=>x))return;holes++;
       a.forEach((c,k)=>{if(!c||!b[c])return;b[c].tries++;if(k===p-1)b[c].made++;if(k===0){b[c].first++;b[c].firstPutts+=p;if(p>=3)b[c].three++}})})});
-  return {holes,rows:PUTT_D.map(([c,l])=>({c,l,...b[c]})).filter(x=>x.tries)}}
+  return {holes,rows:PUTT_D.map(([c])=>({c,l:puttDLbl(c),...b[c]})).filter(x=>x.tries)}}
 function persPuttCard(){const P=puttStats(mySocial());
-  if(!P.holes)return `<div class="card"><h3 style="margin:0 0 6px">🟢 Putting by length</h3><p class="small muted" style="margin:0">When you hole out in a round, tap how long each putt was (tap in, 1 m, 2 m and so on). Your make rate from each length shows here once you've added some.</p></div>`;
+  if(!P.holes)return `<div class="card"><h3 style="margin:0 0 6px">🟢 Putting by length</h3><p class="small muted" style="margin:0">When you hole out in a round, tap how long each putt was (tap in, ${myUnit('ntp')==='ft'?'3 ft, 7 ft':'1 m, 2 m'} and so on). Your make rate from each length shows here once you've added some.</p></div>`;
   const pc=(a,b)=>b?Math.round(a/b*100)+'%':'–';
   const bar=(a,b)=>{const v=b?a/b:0;return `<div style="height:8px;border-radius:4px;background:var(--bg2,#efe9da);overflow:hidden"><div style="height:100%;width:${Math.round(v*100)}%;background:${v>=.66?'#2f8f5b':v>=.33?'#e0b31f':'#c2412d'}"></div></div>`};
   const rows=P.rows.map(x=>`<tr><td style="padding:6px 4px;white-space:nowrap"><b>${esc(x.l)}</b></td><td style="padding:6px 4px;width:40%">${bar(x.made,x.tries)}</td><td style="padding:6px 4px;text-align:right;white-space:nowrap"><b>${pc(x.made,x.tries)}</b> <span class="tiny muted">${x.made}/${x.tries}</span></td><td style="padding:6px 4px;text-align:right">${x.first?(x.firstPutts/x.first).toFixed(1):'–'}</td><td style="padding:6px 4px;text-align:right">${x.first?pc(x.three,x.first):'–'}</td></tr>`).join('');
@@ -7331,11 +7331,15 @@ function seGet(){const se=UI.se;if(!se)return null;
 function seRecount(X,n,live){const i=n-1;if(X.holes[i]===0)return;if(!live&&UI.se&&(UI.se.fixed||[]).includes(n))return;const sh=X.shots.filter(x=>x.h===n).length;const pu=X.putts&&X.putts[i];
   if(X.holes[i]==null&&(pu==null||live&&!sh))return;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+(pu||0))}
 const PUTT_D=[['t','Tap in'],['0.5','0.5 m'],['1','1 m'],['1.5','1.5 m'],['2','2 m'],['3','3 m'],['4-5','4–5 m'],['6-10','6–10 m'],['10+','10 m+']];
-const puttDLbl=c=>(PUTT_D.find(x=>x[0]===c)||[0,''])[1];
+/* Shown in each golfer's choice of feet or metres (the same setting as nearest the pin). Stored the same either way. */
+const PUTT_FT={t:'Tap in','0.5':'2 ft','1':'3 ft','1.5':'5 ft','2':'7 ft','3':'10 ft','4-5':'13–16 ft','6-10':'20–33 ft','10+':'33 ft+'};
+const puttDLbl=c=>myUnit('ntp')==='ft'&&PUTT_FT[c]?PUTT_FT[c]:(PUTT_D.find(x=>x[0]===c)||[0,''])[1];
+/* Short two-line chip label: the number on top, the unit underneath. */
+function puttChip(c){if(c==='t')return 'Tap<br>in';const l=puttDLbl(c);const m=l.match(/^([\d.–]+)\s*(ft|m)(\+?)$/);const n=m?m[1]+m[3]:'';return m?`${n.length>=5?`<span style="font-size:11.5px;letter-spacing:-.4px">${n}</span>`:n}<br><span style="font-size:11px;opacity:.8">${m[2]}</span>`:esc(l)}
 /* One row of length chips per putt. act gets data-v="k|code". */
 function pdArr(v){return v?String(v).split(',').map(x=>x||null):[]}
 function puttDistRows(pd,p,act){if(!(p>0))return '';const a=pdArr(pd);
-  return `<div style="margin-top:10px"><div class="small" style="margin-bottom:4px"><b>How long was each putt?</b> <span class="tiny muted">(optional)</span></div>${[...Array(p)].map((_,k)=>`<div style="margin-top:6px"><div class="tiny muted" style="margin-bottom:3px">Putt ${k+1}${k===p-1?' (holed)':''}${a[k]?': <b>'+esc(puttDLbl(a[k]))+'</b>':''}</div><div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px">${PUTT_D.map(([c,l])=>`<button class="chip${a[k]===c?' on':''}" style="flex:0 0 auto;font-size:15px;padding:6px 10px" data-act="${act}" data-v="${k}|${c}">${l}</button>`).join('')}</div></div>`).join('')}</div>`}
+  return `<div style="margin-top:10px"><div class="small" style="margin-bottom:4px"><b>How long was each putt?</b> <span class="tiny muted">(optional)</span></div>${[...Array(p)].map((_,k)=>`<div style="margin-top:6px"><div class="tiny muted" style="margin-bottom:3px">Putt ${k+1}${k===p-1?' (holed)':''}${a[k]?': <b>'+esc(puttDLbl(a[k]))+'</b>':''}</div><div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px">${PUTT_D.map(([c])=>`<button class="chip${a[k]===c?' on':''}" style="min-width:0;margin:0;font-size:13px;line-height:1.15;padding:5px 0;text-align:center;white-space:nowrap;letter-spacing:-.2px" data-act="${act}" data-v="${k}|${c}" aria-label="${esc(puttDLbl(c))}">${puttChip(c)}</button>`).join('')}</div></div>`).join('')}</div>`}
 function setPd(X,i,k,c){X.pd=X.pd||Array(18).fill(null);const p=(X.putts&&X.putts[i])||0;const a=pdArr(X.pd[i]).slice(0,p);while(a.length<p)a.push(null);a[k]=a[k]===c?null:c;X.pd[i]=a.some(x=>x)?a.map(x=>x||'').join(','):null}
 function seApply(fn){const se=UI.se;const g=seGet();if(!g)return;
   if(g.live){liveSet(L=>{L.pen=L.pen||Array(18).fill(null);L.putts=L.putts||Array(18).fill(null);fn(L,true)});return}
