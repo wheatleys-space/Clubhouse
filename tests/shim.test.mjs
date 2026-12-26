@@ -305,7 +305,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { betLiveLock = window.__keepLock; UI.market = 'trip'; UI.tab = 'me'; render(); });
 
   // Betting rules, comp fees with the golf pro, and the hole in one on Comps
-  ok(await pg.evaluate(() => { const h = VIEWS.bets(); return /📜 Betting rules/.test(h) && /No betting on yourself/.test(h) && /\$20\.00<\/b> a bet/.test(h); }), 'the Bets page has the betting rules, using this trip\'s limits');
+  ok(await pg.evaluate(() => { const was = UI.betSub; UI.betSub = 'rules'; const h = VIEWS.bets(); UI.betSub = was; return /📜 Betting rules/.test(h) && /No betting on yourself/.test(h) && /\$20\.00<\/b> a bet/.test(h); }), 'the Bets page has the betting rules, using this trip\'s limits');
   ok(await pg.evaluate(() => !/data-form="compFees"/.test(VIEWS.comps())), 'entry fees are no longer on the Comps page');
   ok(await pg.evaluate(() => { const cfg = S.config.main; S.config.main = { ...cfg, roles: { ...(cfg.roles || {}), golfpro: ['pb'] } }; const was = IS_OWNER; IS_OWNER = false; UI.me = 'pc'; const st = UI.setTab; UI.setTab = 'golfpro'; UI.gpView = 'comps'; const no = !/data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pb'; const yes = /data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pa'; UI.setTab = st; IS_OWNER = was; S.config.main = cfg; return no && yes; }), 'only the golf pro sees the entry fees (another golfer doesn\'t)');
   ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'golfpro'; UI.gpView = 'comps'; const h = VIEWS.settings(); UI.setTab = st; return /Comp entry fees/.test(h); }), 'the golf pro sets them in Settings › Golf pro › Comps & kitty');
@@ -636,7 +636,11 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'betting'; const h = VIEWS.settings(); UI.setTab = st; return /<input[^>]*type="range" name="margin" min="0" max="25" step="1"/.test(h) && /Bookie margin: <b class="mgv"/.test(h); }), 'the bookie margin is a slider from 0% to 25%');
 
-  ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = k => h.indexOf(k); return i('Betting rules') > -1 && i('My stakes') > -1 && i('Odds update live from scores, handicaps') > -1 && i('1. PICK A COURSE') > i('Betting rules') && i('1. PICK A COURSE') > i('My stakes') && i('1. PICK A COURSE') > i('Odds update live from scores, handicaps') && i('2. PICK A POSITION') < i('<table'); }), 'Bets: rules, totals, notices and the Clubhouse Cartel sit above Pick a course');
+  ok(await pg.evaluate(() => { const was = UI.betSub; const v = k => { UI.betSub = k; return VIEWS.bets() }; const M = v('market'), Y = v('mine'), O = v('others'), R = v('rules'); UI.betSub = was; const i = k => M.indexOf(k);
+    const tabs = ['📈 Market', '🎟️ My bets', '👥 Others', '📜 Rules'].every(x => M.includes(x));
+    const r = { tabs, market: i('Odds update live from scores, handicaps') > -1 && i('1. PICK A COURSE') > i('Odds update live from scores, handicaps') && i('2. PICK A POSITION') < i('<table') && !/Betting rules/.test(M) && !/My stakes/.test(M),
+      mine: /My stakes/.test(Y) && !/PICK A COURSE/.test(Y), others: !/PICK A COURSE/.test(O) && !/My stakes/.test(O), rules: /Betting rules/.test(R) && !/PICK A COURSE/.test(R) };
+    return Object.values(r).every(Boolean) || JSON.stringify(r); }) === true, 'Bets: split into Market, My bets, Others (filter by golfer and market) and Rules');
 
   ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = h.indexOf('Click on a golfer to open Form Guide'); return i > -1 && i < h.indexOf('<th>Player</th>') && /data-act="profile"/.test(h); }), 'Bets: a note before the odds table says clicking a golfer opens their Form Guide');
 
