@@ -1306,12 +1306,12 @@ async function page(live, noSession) {
       free: /🎁 Free golfers/.test(h) && /Charge again/.test(h), billOf: bo.pp === 7 && bo.cap === 70 };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Charges: one pass price for every paid comp, Free/Paid per comp, and a list of free golfers');
   ok(await pg.evaluate(() => { const was = lsGet('me19Hide', false); lsSet('me19Hide', false); const open = me19th(); lsSet('me19Hide', true); const shut = me19th(); lsSet('me19Hide', was);
-    const r = { chat: /💬 Clubhouse Chat/.test(open) && /data-form="meChat"/.test(open), help: /❓ How do I…\?/.test(open) && /data-form="meHelp"/.test(open) && /data-room="help"/.test(open),
-      hide: /Hide/.test(open) && /Show/.test(shut) && !/data-form="meChat"/.test(shut) && !/data-form="meHelp"/.test(shut) };
-    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Me › 19th Hole: Clubhouse Chat and How do I…? sections, and it can be hidden');
+    const r = { chat: /💬 Clubhouse Chat/.test(open) && /data-form="meChat"/.test(open), help: !/data-form="meHelp"/.test(open) && /❓ How do I…\?/.test(me19th('help')) && /data-form="meHelp"/.test(me19th('help')) && /data-room="help"/.test(me19th('help')),
+      hide: /Hide/.test(open) && /Show/.test(shut) && !/data-form="meChat"/.test(shut) && /data-form="meHelp"/.test((lsSet('me19Hide', true), me19th('help'))) };
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Me › 19th Hole: Clubhouse Chat (can be hidden), with How do I…? in its own box');
   ok(await pg.evaluate(() => { const was = { a: S.askbot, me: UI.me, h: lsGet('me19Hide', false) }; lsSet('me19Hide', false); const [p1, p2] = Object.keys(S.players); UI.me = p1; const now = Date.now();
     S.askbot = { q1: { pid: p1, text: 'My question', ts: now - 9000 }, a1: { pid: 'claude', bot: true, re: 'q1', text: 'Answer to me', ts: now - 8000 }, q2: { pid: p2, text: 'Their question', ts: now - 5000 }, a2: { pid: 'claude', bot: true, re: 'q2', text: 'Answer to them', ts: now - 4000 } };
-    const h = me19th(); S.askbot = was.a; UI.me = was.me; lsSet('me19Hide', was.h);
+    const h = me19th('help'); S.askbot = was.a; UI.me = was.me; lsSet('me19Hide', was.h);
     return /Answer to me/.test(h) && !/Answer to them/.test(h) && !/Their question/.test(h) }), 'Me › How do I…? shows only the answer to your own last question');
   ok(await pg.evaluate(() => {
     const keep = { me: UI.me, players: S.players, courses: S.courses, social: S.social, tab: UI.tab }; const sm = syncMe; syncMe = () => {};
@@ -1638,7 +1638,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => isVirtualSoc({course:'Swing Factory'}) && isVirtualSoc({course:'Pebble Beach (simulator)'}) && !isVirtualSoc({course:'Long Reef Golf Club'})), 'simulator rounds are spotted so they never trigger round alerts');
   ok(await pg.evaluate(() => { const me = UI.me || Object.keys(S.players)[0]; UI.me = me; try { lsSet('me19Hide', false) } catch (e) {}
     S.askbot = S.askbot || {}; S.askbot.tq = { pid: me, text: 'How do I add a round?', ts: Date.now() - 5000 }; S.askbot.ta = { pid: 'claude', bot: true, re: 'tq', text: 'Tap Add a round.', ts: Date.now() - 4000 };
-    const before = me19th(); ACT.helpRate({ dataset: { id: 'ta', v: '1' } }); const after = me19th();
+    const before = me19th('help'); ACT.helpRate({ dataset: { id: 'ta', v: '1' } }); const after = me19th('help');
     return before.includes('Was this helpful?') && before.includes('How do I add a round?') && before.includes('Tap Add a round.') && !after.includes('Tap Add a round.') && after.includes('Thanks for rating') && S.askbot.ta.rated[me] === 1 }), 'rating a How do I answer hides it from the Me page');
   ok(await pg.evaluate(async () => { const was = UI.tab; PENDING_GO = 'access'; runPendingGo(); await new Promise(r => setTimeout(r, 50)); const ok = (UI.tab === 'settings' || UI.tab === 'more') && UI.adminView === 'roles' && UI.rolesView === 'access' && PENDING_GO === null; const dbg = [UI.tab, UI.rolesView, PENDING_GO, MODE, UI.me, typeof PERSONAL_APP].join(','); UI.tab = was; render(); return ok || dbg }) === true, 'a join-request notification (?go=access) opens the approval screen');
   // Social golf gives both reasons
