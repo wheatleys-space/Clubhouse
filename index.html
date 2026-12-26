@@ -134,6 +134,8 @@ body.chat #view .btn.sm{font-size:15px}
 input[data-ro]:disabled,select[data-ro]:disabled,textarea[data-ro]:disabled{background:#f3f1ea;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .golfnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
 .golfnav.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.golfnav:not(.menu4):not(.g4) .chip{white-space:normal;line-height:1.15}.golfnav.menu4 .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:7px 1px}.golfnav.menu4 .chip .badge{padding:0 5px;margin-left:2px}.golfnav.g4 .chip{font-size:13.5px;letter-spacing:-.2px;padding:7px 2px}
+.golfnav.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.golfnav.g5 .chip{white-space:normal;line-height:1.2;padding:6px 1px;text-align:center}
 .golfnav .chip{text-align:center;padding:7px 4px;font-size:14.5px;justify-content:center}
 .megrid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px;text-align:center;gap:4px}
 .megrid b{display:block;font-size:17px;min-height:24px;word-break:break-all}.megrid span{font-size:14px;color:var(--muted)}
@@ -3736,8 +3738,9 @@ VIEWS.bets=()=>{
   const oth=shown.filter(b=>b.bettorId!==UI.me&&(!UI.obG||b.selection===UI.obG)&&(!UI.obM||b.market===UI.obM));
   h+=oth.length?`<div class="card flush list">`+oth.map(b=>{const r=b.pending||b.rejected?null:betResult(t,b);return `<div class="item"><div class="grow"><div><b>${esc(short(b.bettorId))}</b> · ${money(b.stake)} on ${esc(short(b.selection))} @ $${Number(b.odds).toFixed(2)}</div><div class="tiny muted">${esc(marketName(t,b.market))}${b.ew?' · each way':''}${b.ts?' · '+esc(stamp(b.ts)):''}${b.confirmedAt?' · confirmed '+esc(stamp(b.confirmedAt)):''}${b.rejectedAt?' · rejected '+esc(stamp(b.rejectedAt)):''}</div></div>
     <div class="amt ${r==null?'':r>0?'pos-amt':'neg-amt'}">${b.rejected?'<span class="tiny muted">Rejected</span>':b.pending?'<span class="tiny" style="color:var(--gold,#b8860b)">Awaiting bookie</span>':r==null?'Open':(r>0?'+':'')+money(r)}</div>${(!b.rejected&&r==null&&(b.bettorId===UI.me||can('bookie')))?`<button class="btn ghost sm" data-act="delBet" data-v="${b.id}" aria-label="Cancel bet">✕</button>`:''}</div>`}).join('')+`</div>`:`<div class="card muted small">${shown.some(b=>b.bettorId!==UI.me)?'No bets match these filters.':'Nobody else has placed a bet yet.'}</div>`;
-  h+='<!--G:rules-->'+rulesH+cartelH;
-  return subBtns(h,[['market','📈 Market'],['mine','🎟️ My bets'],['others','👥 Others'],['rules','📜 Rules']],'betSub',true);
+  h+='<!--G:rules-->'+betRulesFigs(t)+rulesH;
+  h+='<!--G:cartel-->'+cartelH+cartelFigs(t);
+  return subBtns(h,[['market','📈<br>Market'],['mine','🎟️<br>Mine'],['others','👥<br>Others'],['rules','📜<br>Rules'],['cartel','💼<br>Cartel']],'betSub',true);
 };
 
 /* ---------- Money ---------- */
@@ -4464,7 +4467,7 @@ function subBtns(html,list,key,tight,title){const parts=html.split(/<!--G:(\w+)-
   if(!L.length)return top;const v=L.some(([k])=>k===UI[key])?UI[key]:L[0][0];
   const badge=k=>{const n=key==='tmView'&&k==='players'?joinReqs(curTrip()).length:key==='hcpView'&&k==='req'?requestsFor(curTrip()).filter(r=>r.status==='pending').length:key==='meView'&&k==='todo'?ME_TODO_N:key==='rolesView'&&k==='links'&&isAdmin()?linkReqs().length:key==='rolesView'&&k==='access'&&joinOn()?((ACCESS&&ACCESS.pending)||[]).length:key==='moneyView'?(MONEY_N[k]||0):0;return n?` <span class="badge warn">${n}</span>`:''};
   if(OWNER_APP&&key==='ownView')return top+g[v];
-  return top+(title?`<div class="sec-title">${title}</div>`:'')+`<div class="${tight?'golfnav g4 menu4':'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]+(key==='meView'?meVidBtns(v,g[v]):'')}
+  return top+(title?`<div class="sec-title">${title}</div>`:'')+`<div class="${tight?'golfnav g4 menu4'+(key==='betSub'?' g5':''):'chips'}" style="margin:0 0 12px;flex-wrap:wrap">${L.map(([k,l])=>`<button class="chip ${k===v?'on':''}" data-act="subView" data-k="${key}" data-v="${k}">${l}${badge(k)}</button>`).join('')}</div>`+g[v]+(key==='meView'?meVidBtns(v,g[v]):'')}
 /* My Need to Know: the how-to videos that go with each section. They open in a pop-up, so closing one leaves you where you were. */
 const ME_VIDS={todo:['07-phone-calendar','06-pro-shop'],round:['02-entering-scores','03-gps'],board:['02-entering-scores'],money:['05-betting'],record:[],cal:['07-phone-calendar'],mine:['01-sign-in']};
 const VID_SHORT={'01-sign-in':'Signing in','02-entering-scores':'Scoring','03-gps':'GPS','04-social-round':'Social round','05-betting':'Betting','06-pro-shop':'Pro Shop','07-phone-calendar':'Calendar','08-19th-hole':'19th Hole','09-social-scoring':'Social scoring','19-import-past':'Importing'};
@@ -4854,7 +4857,34 @@ function betRulesCard(t){const bc=betCfg(t);const bk=bookies(t).length;const co=
     `If your golfer doesn't play enough rounds to qualify, your stake is returned.`,
     `Markets settle when the round (or the trip) is complete. You can cancel an open bet until then.`,
     `Every Clubhouse Cartel member shares what the book wins or loses. Opt out on this page before betting starts if you'd rather not.`];
-  return `<details class="card"><summary><b>📜 Betting rules</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${li.map(x=>`<li style="margin-bottom:4px">${x}</li>`).join('')}</ul><p class="tiny muted" style="margin:6px 0 0">The bookmaker sets the limits in Settings › Betting.</p></details>`}
+  return `<details class="card"${UI.tab==='betting'&&UI.betSub==='rules'?' open':''}><summary><b>📜 Betting rules</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${li.map(x=>`<li style="margin-bottom:4px">${x}</li>`).join('')}</ul><p class="tiny muted" style="margin:6px 0 0">The bookmaker sets the limits in Settings › Betting.</p></details>`}
+/* Read-only figures for the Bets page, each with a line saying what it means. */
+function figList(rows){return `<div class="card flush list">${rows.filter(Boolean).map(([l,v,x])=>`<div class="item" style="align-items:flex-start"><div class="grow"><b>${l}</b><div class="tiny muted" style="margin-top:2px">${x}</div></div><div class="amt" style="white-space:nowrap;font-size:18px">${v}</div></div>`).join('')}</div>`}
+function betRulesFigs(t){const bc=betCfg(t);const bk=bookies(t).length;const co=num(bc.confirmOver)||0;const m=num(bc.margin)||0;
+  const mine=liveBets(t).filter(b=>b.bettorId===UI.me);const used=sum(mine.map(b=>b.stake));
+  return `<div class="sec-title">The limits on ${esc(t.name)}</div>`+figList([
+    ['Max per bet',money(bc.maxStake),'The biggest single bet anyone can place.'],
+    ['Max per person',money(bc.maxPerPerson),UI.me&&tripPlayers(t).includes(UI.me)?`The most you can have on across the whole trip. You've used ${money(used)}, so ${money(Math.max(0,bc.maxPerPerson-used))} is left.`:'The most one person can have on across the whole trip.'],
+    ['Longest odds','$'+num(bc.maxOdds),bc.maxOddsAuto?`No golfer is offered longer than this. It's 4 × the ${bk} Cartel members, plus $1.`:'No golfer is offered longer than this. The bookmaker has set it.'],
+    ['Max loss to you, per golfer',money(payoutCap(t)),`The most the Cartel can lose to one person on one golfer in one market: what it pays out, less their stakes. That's ${money(bc.perBookie)} for each of the ${bk} Cartel members.`],
+    ['Bookie margin',m+'%',m>0?`The cut built into every price. A golfer with a fair price of $10 is offered at about $${(10/(1+m/100)).toFixed(2)}.`:'There\'s no cut, so the odds are fair.'],
+    ['Bookie confirms over',co>0?money(co):'Never',co>0?'Bets that would pay more than this (with your earlier bets on the same outcome) wait for the bookmaker to OK them.':'No bet needs the bookmaker\'s OK.']])}
+/* The Cartel's figures: what it has taken, what it has won or lost, and how much it could lose on open bets. */
+function cartelFigs(t){const bc=betCfg(t);const bk=bookies(t);const n=bk.length||1;const inBank=UI.me&&bk.includes(UI.me);
+  const L=liveBets(t).filter(b=>!b.pending);const open=L.filter(b=>betResult(t,b)==null),done=L.filter(b=>betResult(t,b)!=null);
+  const res=-sum(done.map(b=>betResult(t,b)));
+  const byM={};open.forEach(b=>{(byM[b.market]=byM[b.market]||[]).push(b)});
+  const worst=sum(Object.entries(byM).map(([mk,bs])=>{const pay={};bs.forEach(b=>pay[b.selection]=(pay[b.selection]||0)+b.stake*b.odds);const top=Object.values(pay).sort((a,b)=>b-a).slice(0,isTop3(mk)?3:1);return Math.max(0,sum(top)-sum(bs.map(b=>b.stake)))}));
+  const sg=v=>(v>0?'+':v<0?'−':'')+money(Math.abs(v));
+  return `<div class="sec-title">The Cartel on ${esc(t.name)}</div>`+figList([
+    ['Members',String(bk.length),`Everyone on the trip is in unless they opt out. Each member owns ${stakePct(n)} of the Cartel.`],
+    ['Bets taken',`${L.length} · ${money(sum(L.map(b=>b.stake)))}`,'How many bets the Cartel has taken, and the total staked. Bets still waiting for the bookmaker aren\'t counted.'],
+    ['Result so far',sg(res),done.length?`What the Cartel has won (+) or lost (−) on the ${done.length} settled bet${done.length===1?'':'s'}: losing stakes kept, less winnings paid out.`:'Nothing has settled yet. This fills in as rounds finish.'],
+    inBank?['Your share so far',sg(res/n),`Your ${stakePct(n)} of the result. It's already counted in your betting total on Summary and in Money.`]:null,
+    ['Open bets',`${open.length} · ${money(sum(open.map(b=>b.stake)))}`,'Bets still riding on rounds that aren\'t finished.'],
+    ['Worst case on open bets',money(worst),inBank?`What the Cartel would lose if every open market went its worst way, about ${money(worst/n)} each. In practice it's usually far less.`:'What the Cartel would lose if every open market went its worst way. In practice it\'s usually far less.'],
+    bankCap(t)>0?['Max on one golfer',money(bankCap(t)),`The most the Cartel will pay out on one golfer in a market, all bettors together (${money(bc.bankPerGolfer)} × ${bk.length} members). Odds shorten from ${num(bc.shortenAt)??50}% of this${bankHard(t)?', and the golfer closes once it\'s reached':''}.`]:null,
+    ['Bookie margin',(num(bc.margin)||0)+'%',(num(bc.margin)||0)>0?'The cut built into the odds, so over plenty of bets the Cartel should come out ahead. A lucky long shot can still sting.':'No cut, so over time the Cartel should roughly break even.']])}
 function modalBetEW(pid){const t=curTrip();const bc=betCfg(t);const wm=ewWin(UI.market),pm=ewPlace(UI.market);const o=marketOdds(t,wm)[pid],q=marketOdds(t,pm)[pid];
   if(!UI.me||!tripPlayers(t).includes(UI.me)){toast('Pick who you are first');return modalMe()}
   if(pid===UI.me)return toast('You can\'t bet on yourself');if(!o||!q)return toast('That golfer isn\'t in the top 3 market');if(o.full||q.full)return toast(short(pid)+' is fully backed. The Cartel can\'t take more on them');

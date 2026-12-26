@@ -636,11 +636,12 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'betting'; const h = VIEWS.settings(); UI.setTab = st; return /<input[^>]*type="range" name="margin" min="0" max="25" step="1"/.test(h) && /Bookie margin: <b class="mgv"/.test(h); }), 'the bookie margin is a slider from 0% to 25%');
 
-  ok(await pg.evaluate(() => { const was = UI.betSub; const v = k => { UI.betSub = k; return VIEWS.bets() }; const M = v('market'), Y = v('mine'), O = v('others'), R = v('rules'); UI.betSub = was; const i = k => M.indexOf(k);
-    const tabs = ['📈 Market', '🎟️ My bets', '👥 Others', '📜 Rules'].every(x => M.includes(x));
+  ok(await pg.evaluate(() => { const was = UI.betSub; const v = k => { UI.betSub = k; return VIEWS.bets() }; const M = v('market'), Y = v('mine'), O = v('others'), R = v('rules'), C = v('cartel'); UI.betSub = was; const i = k => M.indexOf(k);
+    const tabs = ['Market', 'Mine', 'Others', 'Rules', 'Cartel'].every(x => M.includes('<br>' + x));
     const r = { tabs, market: i('Odds update live from scores, handicaps') > -1 && i('1. PICK A COURSE') > i('Odds update live from scores, handicaps') && i('2. PICK A POSITION') < i('<table') && !/Betting rules/.test(M) && !/My stakes/.test(M),
-      mine: /My stakes/.test(Y) && !/PICK A COURSE/.test(Y), others: !/PICK A COURSE/.test(O) && !/My stakes/.test(O), rules: /Betting rules/.test(R) && !/PICK A COURSE/.test(R) };
-    return Object.values(r).every(Boolean) || JSON.stringify(r); }) === true, 'Bets: split into Market, My bets, Others (filter by golfer and market) and Rules');
+      mine: /My stakes/.test(Y) && !/PICK A COURSE/.test(Y), others: !/PICK A COURSE/.test(O) && !/My stakes/.test(O), rules: /Betting rules/.test(R) && /Max per bet/.test(R) && /Longest odds/.test(R) && !/Worst case on open bets/.test(R),
+      cartel: /Worst case on open bets/.test(C) && /Result so far/.test(C) && /Members/.test(C) && !/Betting rules/.test(C) };
+    return Object.values(r).every(Boolean) || JSON.stringify(r); }) === true, 'Bets: split into Market, Mine, Others (filter by golfer and market), Rules and Cartel, with key figures explained');
 
   ok(await pg.evaluate(() => { const h = VIEWS.bets(); const i = h.indexOf('Click on a golfer to open Form Guide'); return i > -1 && i < h.indexOf('<th>Player</th>') && /data-act="profile"/.test(h); }), 'Bets: a note before the odds table says clicking a golfer opens their Form Guide');
 
