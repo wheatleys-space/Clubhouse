@@ -929,7 +929,7 @@ const SB_MARGIN=3;
 const VIRT_RX=/simulat|swing factory|toptracer|trackman|gs ?pro|golfzon|x-?golf|foresight|full ?swing|indoor|virtual|\bsim\b/i;
 function isVirtualSoc(x){if(!x)return false;return !!(x.virtual||x.sim||x.kind==='virtual'||VIRT_RX.test(String(x.course||x.src||'')+' '+String(x.tee||'')))}
 function sandbags(t){if(!t)return [];const out=[];tripPlayers(t).forEach(p=>{const cur=hiFor(p,t).hi;const rv=num(P(p).sbReviewed)||0;
-  [...socialRecords(p),...hrSocialRecords(p)].forEach(r=>{if(isVirtualSoc(S.social[r.id]||r))return;const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d!=null&&r.d<=ref-SB_MARGIN)out.push({p,r,ref,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
+  [...socialRecords(p),...hrSocialRecords(p)].forEach(r=>{if(isVirtualSoc(S.social[r.id]||r))return;const ref=cur??socialPts(p,r).hi;if(ref!=null&&r.d!=null&&r.d<=ref-SB_MARGIN)out.push({p,r,ref,trip:cur!=null,isNew:(r.ts||0)>rv})})});return out.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0))}
 /* ---- Pre-trip handicap check (5 days out) ---- */
 const HCP_BIG=2;
 /* Has any golf been played on this trip yet? Pre-trip to-dos drop off once it has. */
@@ -1284,7 +1284,7 @@ function checkSocAlerts(){if(socTimer||MODE==='connecting'||!UI.me)return;socTim
   if(!(MODE==='local'||loaded.size>=COLS.length))return;
   const items=[];
   hcpChanges(t).filter(x=>!x.reviewed).forEach(x=>items.push({self:x.pid===UI.me,key:'hc_'+x.id+'_'+x.ts,em:'📐',msg:`${short(x.pid)} has updated their handicap from ${fHI(x.was)} to ${fHI(x.now)} (${x.now>x.was?'+':''}${r1(x.now-x.was)}). Over to the handicap & rules committee.`}));
-  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({self:z.p===UI.me,key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}${z.r.date?' on '+fmtDateY(z.r.date):''}, off a handicap of ${fHI(z.ref)}. Committee, over to you.`}));
+  sandbags(t).filter(z=>z.isNew).forEach(z=>items.push({self:z.p===UI.me,key:'sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,''),em:'🚨',msg:`Sandbagger alert! ${short(z.p)} played to ${fHI(z.r.d)} at ${cleanCourse(z.r.src)}${z.r.date?' on '+fmtDateY(z.r.date):''}. ${z.trip?`Their trip handicap is ${fHI(z.ref)}`:`Their handicap at the time was ${fHI(z.ref)}`}. Committee, over to you.`}));
   /* Everyone sees these in chat (posted once, with a fixed id so no duplicates). Only the committee gets the pop-up. */
   /* Tidy up: hide any earlier sandbagger alert whose round no longer counts (e.g. from before the margin rule). */
   {const ok=new Set(sandbags(t).map(z=>'al_'+t.id+'_sb_'+String(z.r.id||z.p+'_'+z.r.date).replace(/[^\w-]/g,'')));
