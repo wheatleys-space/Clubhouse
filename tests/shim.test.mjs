@@ -756,11 +756,13 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(async () => { const real = db.collection; const fail = () => Promise.reject({ code: 'unavailable', message: 'Failed to fetch' });
     db.collection = (n) => ({ doc: () => ({ set: fail, delete: fail }) });
-    await put('scores', 'zz_off', { gross: [5], ts: 1 }); const queued = obCount() === 1; await new Promise(r => setTimeout(r, 400)); const pill = document.getElementById('obPill'); const shown = pill.style.display === '' && /1 change waiting/.test(pill.textContent);
+    await put('scores', 'zz_off', { gross: [5], ts: 1 }); const queued = obCount() === 1; await new Promise(r => setTimeout(r, 400)); const pill = document.getElementById('obPill'); const noPill = pill.style.display === 'none';
+    const o0 = obAll(); Object.values(o0).forEach(x => { x.ts = Date.now() - 6 * 60000 }); localStorage.setItem('clubhouse-outbox', JSON.stringify(o0));
+    const td = personalTodos(curTrip(), UI.me).find(x => x[2] === 'outbox'); const shown = noPill && !!td && /a scorecard/i.test(td[3]);
     await obFlush(); const stillQ = obCount() === 1;
     db.collection = real; await obFlush(); const sent = obCount() === 0; const doc = await db.collection(CP + 'scores').doc('zz_off').get(); await new Promise(r => setTimeout(r, 400));
     const gone = document.getElementById('obPill').style.display === 'none'; await del('scores', 'zz_off');
-    window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return (queued && shown && stillQ && sent && doc.exists && gone) || JSON.stringify(window.__ob); }).then(r => { if (r !== true) console.log('OBDBG ' + r); return r === true; }), 'No signal: a score waits on the phone, shows "waiting to send", and is saved when the signal is back');
+    window.__ob = { queued, shown, stillQ, sent, ex: doc.exists, gone, mode: MODE, cp: CP }; return (queued && shown && stillQ && sent && doc.exists && gone) || JSON.stringify(window.__ob); }).then(r => { if (r !== true) console.log('OBDBG ' + r); return r === true; }), 'No signal: a score waits on the phone (no banner; a to-do once stuck 5 minutes) and is saved when the signal is back');
 
   ok(await pg.evaluate(() => { const o = OWNS, sp = SPEND; OWNS = { month_step: 5, trip_step: 5, low: 5, balance: null, balance_at: null, balance_est: null, trips: [] }; SPEND = { cap: 12, spent: 3, calls: 4, month: '2026-12', people: [] };
     const h = ownerSettingsHtml(); OWNS = o; SPEND = sp; return /Monthly Claude cap/.test(h) && /data-form="ownCap"/.test(h) && /name="cap"[^>]*value="12"/.test(h) && /25%/.test(h) && typeof FORMS.ownCap === 'function'; }), 'Owners › Settings: change the monthly Claude cap in the app');
