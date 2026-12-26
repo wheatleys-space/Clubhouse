@@ -1373,6 +1373,12 @@ async function page(live, noSession) {
       S.honours = { ...(hon || {}), zz: { year: 2001, venue: 'X', champion: tripPlayers(t)[0] } }; const gone = !roleActions(t).some(a => a.go === 'importpast');
       return guide && gone && (has ? acts.length === 0 : (isAdmin() ? acts.length === 1 : true)) || JSON.stringify({ guide, gone, has, n: acts.length });
     } finally { S.honours = hon; [UI.tab, UI.setTab, UI.adminView] = was; render() } }) === true, 'Import: guide on the Import page, and an admin to-do until the comp has some history');
+  ok(await pg.evaluate(() => { const t = curTrip(); const keep = [S.merch, BILL, localStorage.getItem('clubhouse-billing'), merchClosed]; try {
+      merchClosed = () => false; S.merch = {}; localStorage.setItem('clubhouse-billing', JSON.stringify({ _merch: {} })); if (MODE === 'live') BILL = { _merch: {} };
+      const me = tripPlayers(t)[0]; const has = () => personalTodos(t, me).some(x => String(x[2] || '').startsWith('merch:'));
+      const none = !has(); S.merch = { _tmsettings: { on: { cap: true } } }; const shownWhenOn = has();
+      return (none && shownWhenOn) || JSON.stringify({ none, shownWhenOn });
+    } finally { merchClosed = keep[3]; S.merch = keep[0]; if (MODE === 'live') BILL = keep[1]; keep[2] == null ? localStorage.removeItem('clubhouse-billing') : localStorage.setItem('clubhouse-billing', keep[2]) } }).then(r => { if (r !== true) console.log('SHOPDBG ' + r); return r === true; }), 'Pro Shop to-do: hidden when nothing is available in either shop');
   ok(await pg.evaluate(async () => {
     const keep = { virtual: PS.virtual, sample: SAMPLE, drafts: UI.pDrafts };
     try {
