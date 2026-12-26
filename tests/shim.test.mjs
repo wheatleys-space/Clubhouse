@@ -959,8 +959,10 @@ async function page(live, noSession) {
     const back = [fromU('ld', 250, 'yd'), fromU('ntp', 3.05, 'm')];
     lsSet('clubhouse-units', { ld: 'm', ntp: 'ft' }); const mine = [myUnit('ld'), myUnit('ntp'), fmtD('ld', 228.6), fmtD('ntp', 10)]; const card = unitsCard();
     c.units = oldU; if (oldP == null) localStorage.removeItem('clubhouse-units'); else localStorage.setItem('clubhouse-units', oldP); if (seen) S.seen[UI.me] = seen; else if (S.seen && UI.me) delete S.seen[UI.me];
-    return def.join('|') === 'yd|m|250 yd|3.05 m' && back[0] === 228.6 && Math.abs(back[1] - 10.01) < 0.02 && mine.join('|') === 'm|ft|229 m|10 ft' && /data-act="unitPick"/.test(card) && /Yards/.test(card) && /: yards and metres/.test(card); }),
+    return def.join('|') === 'yd|m|250 yd|3.05 m' && back[0] === 228.6 && Math.abs(back[1] - 10.01) < 0.02 && mine.join('|') === 'm|ft|229 m|10 ft' && /data-act="unitPick"/.test(card) && /Yards/.test(card) && /: yards, metres for nearest the pin and metres for putting/.test(card) && /🟢 Putting/.test(card); }),
     'Units: comp default, personal choice, and conversions (yards/metres, feet/metres)');
+  ok(await pg.evaluate(() => { const oldP = localStorage.getItem('clubhouse-units'); try { lsSet('clubhouse-units', {}); const a = [myUnit('putt'), puttDLbl('1')]; lsSet('clubhouse-units', { ntp: 'm' }); const b = [myUnit('putt'), myUnit('ntp')]; lsSet('clubhouse-units', { putt: 'ft', ntp: 'm' }); const c = [myUnit('putt'), myUnit('ntp'), puttDLbl('1')];
+    return a.join('|') === 'm|1 m' && b.join('|') === 'm|m' && c.join('|') === 'ft|m|3 ft' || JSON.stringify({ a, b, c }) } finally { oldP == null ? localStorage.removeItem('clubhouse-units') : localStorage.setItem('clubhouse-units', oldP) } }) === true, 'Units: putting has its own setting, metres by default, separate from nearest the pin');
   ok(await pg.evaluate(() => { UI.hof = 'fame'; UI.fameView = 'ntp'; const ids = Object.keys(S.players); const t = curTrip(); const old = { ...S.shots };
     S.shots.zzu1 = { kind: 'ntp', pid: ids[0], v: 6.5, tripId: t.id, course: 'X', hole: 3 }; const h = VIEWS.history(); UI.fameView = 'ld';
     S.shots.zzu2 = { kind: 'ld', pid: ids[0], v: 400, tripId: t.id, course: 'X', hole: 5 }; const h2 = VIEWS.history(); S.shots = old; UI.fameView = null;
