@@ -3711,7 +3711,7 @@ VIEWS.bets=()=>{
   let h='';
   // Rules, totals, notices and the Clubhouse Cartel first; then pick a course and position
   const rulesH=betRulesCard(t);
-  const statH=`<div class="stat"><div><b>${money(myStake)}</b><span>My stakes</span></div><div><b>${money(payoutCap(t))}</b><span>Max loss / golfer</span></div><div><b>${money(Math.max(0,bc.maxPerPerson-myStake))}</b><span>Left to bet</span></div></div>`;
+  const statH=`<div class="stat"><div><b>${money(myStake)}</b><span>My stakes</span></div><div><b>${money(payoutCap(t))}</b><span>Max profit / bet</span></div><div><b>${money(Math.max(0,bc.maxPerPerson-myStake))}</b><span>Left to bet</span></div></div>`;
   const gl=betLiveLock(t)||(betTooEarly(t)?{name:'early'}:null);if(betTooEarly(t))h+=`<div class="banner">📅 <b>Betting opens ${esc(fmtDate(betOpensOn(t)))}</b>, a week before the trip. Have a look at the odds in the meantime.</div>`;else if(!bc.open)h+=`<div class="banner">The bookmaker has closed the book.</div>`;else if(gl)h+=`<div class="banner">⛳ <b>Betting's locked while golf is on.</b> ${esc(gl.name||'The round')} is in progress. The book reopens once every card is in.</div>`;
   {const q=betsToConfirm(t);if(q.length)h+=`<div class="sec-title">Waiting for you to confirm (${q.length})</div><div class="card flush list">${q.map(b=>`<div class="item"><div class="grow"><div><b>${esc(short(b.bettorId))}</b> · ${money(b.stake)} on ${esc(short(b.selection))} @ $${Number(b.odds).toFixed(2)}</div><div class="tiny muted">${esc(marketName(t,b.market))} · pays ${money(b.stake*b.odds)}${(()=>{const o=liveBets(t).filter(x=>x.id!==b.id&&x.bettorId===b.bettorId&&x.market===b.market&&x.selection===b.selection);return o.length?` · <b style="color:var(--ink)">${money(sum(o.map(x=>x.stake*x.odds))+b.stake*b.odds)} combined</b> with ${o.length} earlier bet${o.length===1?'':'s'}`:''})()}</div></div><button class="btn sm" data-act="betOk" data-v="${b.id}">Confirm</button><button class="btn ghost sm" data-act="betNo" data-v="${b.id}">Reject</button></div>`).join('')}</div>`}
   const bk=bookies(t);const inBank=UI.me&&bk.includes(UI.me);const anyBets=betsFor(t).length>0;const canSwitch=!anyBets;
@@ -4846,11 +4846,10 @@ function saleOwnerNote(){const t=curTrip();const g=$('#sheet [name=golferId]');i
 /* The rules, from this trip's settings. */
 function betRulesCard(t){const bc=betCfg(t);const bk=bookies(t).length;const co=num(bc.confirmOver)||0;
   const li=[
-    `Bet up to <b>${money(bc.maxStake)}</b> a bet and <b>${money(bc.maxPerPerson)}</b> in total for the trip.`,
-    `The most the Cartel can lose to you on one golfer in one market is <b>${money(payoutCap(t))}</b> (${money(bc.perBookie)} × ${bk} Clubhouse Cartel members): what it pays out, less your stakes. All your bets on the same golfer in the same market count together.`,
+    `All your bets on the same golfer in the same market count together towards the limits.`,
     `No betting on yourself, including the wooden spoon and last place.`,
     `Odds move live with scores, handicaps and form. Your bet keeps the odds you took.`,
-    co>0?`Bets that would pay over <b>${money(co)}</b> (together with your earlier bets on that outcome) wait for the bookmaker to confirm. A bookmaker's own bets go to the other bookmaker.`:`The bookmaker doesn't need to confirm bets on this trip.`,
+    `A bookmaker's own bets go to the other bookmaker to confirm.`,
     betCfg(t).lockLive!==false?`Betting is locked while golf is being played, and reopens once every card is in.`:`Betting stays open while golf is being played.`,
     `Winner markets pay the golfer on top of the leaderboard (with the usual countback). Top 3 pays anyone who finishes 3rd or better, ties included.`,
     `Each way is two bets: one to win and one to finish top 3, the same stake on each.`,
@@ -4858,6 +4857,9 @@ function betRulesCard(t){const bc=betCfg(t);const bk=bookies(t).length;const co=
     `Markets settle when the round (or the trip) is complete. You can cancel an open bet until then.`,
     `Every Clubhouse Cartel member shares what the book wins or loses. Opt out on this page before betting starts if you'd rather not.`];
   return `<details class="card"${UI.tab==='betting'&&UI.betSub==='rules'?' open':''}><summary><b>📜 Betting rules</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${li.map(x=>`<li style="margin-bottom:4px">${x}</li>`).join('')}</ul><p class="tiny muted" style="margin:6px 0 0">The bookmaker sets the limits in Settings › Betting.</p></details>`}
+/* Which limit a cut-down stake hit, in words. */
+function capWhy(bc,mx,perPerson,room){return Math.abs(mx-bc.maxStake)<0.005?'the max per bet':Math.abs(mx-perPerson)<0.005?'what\'s left of your '+money(bc.maxPerPerson)+' for the trip':'the max profit per bet'}
+function cutMsg(asked,stake,why,ew){return `⚠️ ${money(asked)}${ew?' each way':''} is over ${why}, so your bet was cut to ${money(stake)}${ew?' each way':''}, the most allowed.`}
 /* Read-only figures for the Bets page, each with a line saying what it means. */
 function figList(rows){return `<div class="card flush list">${rows.filter(Boolean).map(([l,v,x])=>`<div class="item" style="align-items:flex-start"><div class="grow"><b>${l}</b><div class="tiny muted" style="margin-top:2px">${x}</div></div><div class="amt" style="white-space:nowrap;font-size:18px">${v}</div></div>`).join('')}</div>`}
 function betRulesFigs(t){const bc=betCfg(t);const bk=bookies(t).length;const co=num(bc.confirmOver)||0;const m=num(bc.margin)||0;
@@ -4866,7 +4868,7 @@ function betRulesFigs(t){const bc=betCfg(t);const bk=bookies(t).length;const co=
     ['Max per bet',money(bc.maxStake),'The biggest single bet anyone can place.'],
     ['Max per person',money(bc.maxPerPerson),UI.me&&tripPlayers(t).includes(UI.me)?`The most you can have on across the whole trip. You've used ${money(used)}, so ${money(Math.max(0,bc.maxPerPerson-used))} is left.`:'The most one person can have on across the whole trip.'],
     ['Longest odds','$'+num(bc.maxOdds),bc.maxOddsAuto?`No golfer is offered longer than this. It's 4 × the ${bk} Cartel members, plus $1.`:'No golfer is offered longer than this. The bookmaker has set it.'],
-    ['Max loss to you, per golfer',money(payoutCap(t)),`The most the Cartel can lose to one person on one golfer in one market: what it pays out, less their stakes. That's ${money(bc.perBookie)} for each of the ${bk} Cartel members.`],
+    ['Max loss per Cartel member',money(bc.perBookie),`The most the Cartel can lose to one person on one golfer in one market (what it pays out, less their stakes) is this × the ${bk} Cartel members: ${money(payoutCap(t))} at the moment.`],
     ['Bookie margin',m+'%',m>0?`The cut built into every price. A golfer with a fair price of $10 is offered at about $${(10/(1+m/100)).toFixed(2)}.`:'There\'s no cut, so the odds are fair.'],
     ['Bookie confirms over',co>0?money(co):'Never',co>0?'Bets that would pay more than this (with your earlier bets on the same outcome) wait for the bookmaker to OK them.':'No bet needs the bookmaker\'s OK.']])}
 /* The Cartel's figures: what it has taken, what it has won or lost, and how much it could lose on open bets. */
@@ -4893,7 +4895,7 @@ function modalBetEW(pid){const t=curTrip();const bc=betCfg(t);const wm=ewWin(UI.
   openModal(mHead('Each way bet')+`<form data-form="bet" data-p="${pid}" data-ew="1" data-odds="${o.odds}" data-podds="${q.odds}">
   <p><b>${esc(pname(pid))}</b> each way in the ${esc(marketName(t,wm).toLowerCase())}: <b>$${o.odds.toFixed(2)}</b> to win, <b>$${q.odds.toFixed(2)}</b> to finish top 3</p>
   <div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#eef3f8">🎯 ${EW_NOTE}</div>
-  <label class="f"><span>Stake $ each way (max ${money(mx)})</span><input type="number" step="any" min="1" max="${mx}" name="stake" value="${v}" inputmode="decimal" required oninput="ewNote(this,${o.odds},${q.odds})"></label>
+  <label class="f"><span>Stake $ each way (max ${money(mx)})</span><input type="number" step="any" min="1" data-max="${mx}" name="stake" value="${v}" inputmode="decimal" required oninput="ewNote(this,${o.odds},${q.odds})"></label>
   ${mx>=1?`<button type="button" class="btn sm sec" style="margin:-4px 0 10px" onclick="const i=this.form.stake;i.value=${mx};i.dispatchEvent(new Event('input'))">Bet the max: ${money(mx)} each way</button>`:''}
   <p class="small" id="ewNote" style="margin:-4px 0 10px">${ewText(v,o.odds,q.odds)}</p>
   <p class="small muted">Odds are locked when you place the bet. If the total payout is big enough to need the bookie's OK, both bets go to them together.</p>
@@ -4908,7 +4910,7 @@ function modalBet(pid){if(isEW(UI.market))return modalBetEW(pid);const t=curTrip
   const prior=priorPayout(t,UI.me,UI.market,pid);const room=payoutRoom(t,UI.me,UI.market,pid,o.odds);const capStake=Math.floor(room/o.odds*100)/100;const mx=Math.max(0,Math.min(bc.maxStake,left,capStake));
   openModal(mHead('Place a bet')+howtoLink('05-betting')+`<form data-form="bet" data-p="${pid}" data-odds="${o.odds}">
   <p><b>${esc(pname(pid))}</b> to win the ${esc(marketName(t,UI.market).toLowerCase())} at <b>$${o.odds.toFixed(2)}</b></p>${o.shortened?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#fbf3dc">↓ Shortened from $${o.base.toFixed(2)}: plenty of money is already on ${esc(short(pid))}.</div>`:''}
-  <label class="f"><span>Stake $ (max ${money(mx)})</span><input type="number" step="any" min="1" max="${mx}" name="stake" value="${Math.min(5,mx)}" inputmode="decimal" required oninput="betNote(this,${o.odds},${num(bc.confirmOver)||0},${prior})"></label>
+  <label class="f"><span>Stake $ (max ${money(mx)})</span><input type="number" step="any" min="1" data-max="${mx}" name="stake" value="${Math.min(5,mx)}" inputmode="decimal" required oninput="betNote(this,${o.odds},${num(bc.confirmOver)||0},${prior})"></label>
   ${mx>=1?`<button type="button" class="btn sm sec" style="margin:-4px 0 10px" onclick="const i=this.form.stake;i.value=${mx};i.dispatchEvent(new Event('input'))">Bet the max: ${money(mx)} to win ${money(mx*o.odds)}</button>`:''}
   ${prior>0?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:10px;background:#eef3f8">You already stand to collect <b>${money(prior)}</b> on ${esc(short(pid))} in this market. Limits count all your bets on the same outcome together. <span id="betCombined">With this bet: <b>${money(prior+Math.min(5,mx)*o.odds)}</b>.</span></div>`:''}
   <div id="betNote" class="banner" style="display:${num(bc.confirmOver)>0&&prior+Math.min(5,mx)*o.odds>num(bc.confirmOver)?'block':'none'};margin:0 0 10px">⏳ ${prior>0?'Together with your earlier bets this':'This'} pays over ${money(num(bc.confirmOver)||0)}, so ${approverLabel({bettorId:UI.me})} needs to confirm it before it counts. You'll get a heads-up when they do.</div>
@@ -5645,28 +5647,28 @@ const FORMS={
     const first=!tradesFor(t).some(x=>x.golferId===g);let sp;
     if(!seller)sp={pot:price,toGolfer:0,toSeller:0};else if(first){const pot=Math.round(price*c.potPct)/100;sp={pot,toGolfer:0,toSeller:price-pot}}else sp={pot:0,toGolfer:0,toSeller:price};
     put('trades',newId(),{tripId:t.id,golferId:g,sellerId:seller||null,buyerId:buyer,price,session:Number(fd.get('session'))||1,...sp,ts:Date.now()});closeModal();toast('Sold!')},
-  bet:(fd,f)=>{const t=curTrip();const bc=betCfg(t);const stake=num(fd.get('stake'));const mine=sum(liveBets(t).filter(b=>b.bettorId===UI.me).map(b=>b.stake));
+  bet:(fd,f)=>{const t=curTrip();const bc=betCfg(t);let stake=num(fd.get('stake')),cut=0,why='';const mine=sum(liveBets(t).filter(b=>b.bettorId===UI.me).map(b=>b.stake));
     if(betTooEarly(t)){closeModal();return toast('Betting opens '+fmtDate(betOpensOn(t))+', a week before the trip')}
     if(f.dataset.ew){const sel=f.dataset.p,wm=ewWin(UI.market),pm=ewPlace(UI.market);
-      if(!(stake>=1))return toast('Enter a stake');if(stake>bc.maxStake)return toast('Max bet is '+money(bc.maxStake)+' each way');if(mine+2*stake>bc.maxPerPerson)return toast('Each way costs '+money(2*stake)+', which takes you over your '+money(bc.maxPerPerson)+' limit');
+      if(!(stake>=1))return toast('Enter a stake');
       if(sel===UI.me)return toast('You can\'t bet on yourself');if(!marketField(t,wm).includes(sel)||!marketField(t,pm).includes(sel))return toast('That golfer isn\'t in this market');
       if(!feat(t,'bets')){closeModal();return toast('Bets are off for this trip')}if(marketSettled(t,wm)||marketSettled(t,pm)||!bc.open)return toast('Market is closed');if(betLiveLock(t)){closeModal();return toast('Betting is locked while golf is in progress')}if(!bookies(t).length)return toast('Nobody owns a stake in the Clubhouse Cartel');
       const ow=Math.min(marketOdds(t,wm)[sel].odds,Number(f.dataset.odds)),op=Math.min(marketOdds(t,pm)[sel].odds,Number(f.dataset.podds));
-      if(stake*ow>payoutRoom(t,UI.me,wm,sel,ow)+0.005||stake*op>payoutRoom(t,UI.me,pm,sel,op)+0.005){const mx=Math.min(bc.maxStake,Math.floor((bc.maxPerPerson-mine)/2*100)/100,Math.floor(payoutRoom(t,UI.me,wm,sel,ow)/ow*100)/100,Math.floor(payoutRoom(t,UI.me,pm,sel,op)/op*100)/100);
-        if(mx<1)return toast(roomMsg(t,sel,wm));f.stake.value=mx;f.stake.dispatchEvent(new Event('input'));return toast(`Most you can bet now is ${money(mx)} each way. Stake updated: tap Place each way bet to confirm`)}
+      {const pp=Math.floor((bc.maxPerPerson-mine)/2*100)/100,rm=Math.min(Math.floor(payoutRoom(t,UI.me,wm,sel,ow)/ow*100)/100,Math.floor(payoutRoom(t,UI.me,pm,sel,op)/op*100)/100);const mx=Math.min(bc.maxStake,pp,rm);
+       if(stake>mx+0.005){if(mx<1)return toast(pp<1?'Each way costs double, and you don\'t have enough left of your '+money(bc.maxPerPerson)+' for the trip':roomMsg(t,sel,wm));cut=stake;why=capWhy(bc,mx,pp,rm);stake=mx}}
       const prior=priorPayout(t,UI.me,wm,sel)+priorPayout(t,UI.me,pm,sel);const pend=num(bc.confirmOver)>0&&prior+stake*ow+stake*op>num(bc.confirmOver);const appr=approverLabel({bettorId:UI.me});if(pend&&isBookie(UI.me)&&!coBookies(UI.me).length)return toast('You need a co-bookie to approve this one. Ask an admin to appoint a second bookmaker.');
       const ew=newId(),ts=Date.now(),base={tripId:t.id,bettorId:UI.me,selection:sel,stake,ts,ew,...(pend?{pending:true}:{})};
       put('bets',newId(),{...base,market:wm,odds:ow});put('bets',newId(),{...base,market:pm,odds:op});closeModal();
-      return toast(pend?`It pays over ${money(bc.confirmOver)}, so both bets have gone to ${appr} to confirm`:`Each way bet placed: $${ow.toFixed(2)} to win, $${op.toFixed(2)} top 3`)}
-    if(!(stake>=1))return toast('Enter a stake');if(stake>bc.maxStake)return toast('Max bet is '+money(bc.maxStake));if(mine+stake>bc.maxPerPerson)return toast('That takes you over your '+money(bc.maxPerPerson)+' limit');
+      return toast((cut?cutMsg(cut,stake,why,true)+' ':'')+(pend?`It pays over ${money(bc.confirmOver)}, so both bets have gone to ${appr} to confirm`:`Each way bet placed: $${ow.toFixed(2)} to win, $${op.toFixed(2)} top 3`),cut?7000:undefined)}
+    if(!(stake>=1))return toast('Enter a stake');
     if(f.dataset.p===UI.me)return toast('You can\'t bet on yourself');
     if(!marketField(t,UI.market).includes(f.dataset.p))return toast('That golfer isn\'t in this market');
     if(!feat(t,'bets')){closeModal();return toast('Bets are off for this trip')}if(marketSettled(t,UI.market)||!bc.open)return toast('Market is closed');if(betLiveLock(t)){closeModal();return toast('Betting is locked while golf is in progress')}if(!bookies(t).length)return toast('Nobody owns a stake in the Clubhouse Cartel');
     const fresh=marketOdds(t,UI.market)[f.dataset.p].odds;const odds=Math.min(fresh,Number(f.dataset.odds));
-    {const room=payoutRoom(t,UI.me,UI.market,f.dataset.p,odds);if(stake*odds>room+0.005){const mx=Math.min(bc.maxStake,bc.maxPerPerson-mine,Math.floor(room/odds*100)/100);
-      if(mx<1)return toast(roomMsg(t,f.dataset.p,UI.market));f.stake.value=mx;f.stake.dispatchEvent(new Event('input'));return toast(`Most you can bet now is ${money(mx)}, paying ${money(mx*odds)}. Stake updated: tap Place bet to confirm`)}}
+    {const pp=bc.maxPerPerson-mine,rm=Math.floor(payoutRoom(t,UI.me,UI.market,f.dataset.p,odds)/odds*100)/100;const mx=Math.min(bc.maxStake,pp,rm);
+      if(stake>mx+0.005){if(mx<1)return toast(pp<1?'You\'ve used all of your '+money(bc.maxPerPerson)+' for the trip':roomMsg(t,f.dataset.p,UI.market));cut=stake;why=capWhy(bc,mx,pp,rm);stake=mx}}
     const prior=priorPayout(t,UI.me,UI.market,f.dataset.p);const pend=num(bc.confirmOver)>0&&prior+stake*odds>num(bc.confirmOver);const appr=approverLabel({bettorId:UI.me});if(pend&&isBookie(UI.me)&&!coBookies(UI.me).length)return toast('You need a co-bookie to approve this one. Ask an admin to appoint a second bookmaker.');
-    put('bets',newId(),{tripId:t.id,bettorId:UI.me,market:UI.market,selection:f.dataset.p,stake,odds,ts:Date.now(),...(pend?{pending:true}:{})});closeModal();toast(pend?`${prior?'With your earlier bets it':'It'} pays over ${money(bc.confirmOver)}, so it's gone to ${appr} to confirm`:'Bet placed at $'+odds.toFixed(2))},
+    put('bets',newId(),{tripId:t.id,bettorId:UI.me,market:UI.market,selection:f.dataset.p,stake,odds,ts:Date.now(),...(pend?{pending:true}:{})});closeModal();toast((cut?cutMsg(cut,stake,why)+' ':'')+(pend?`${prior?'With your earlier bets it':'It'} pays over ${money(bc.confirmOver)}, so it's gone to ${appr} to confirm`:'Bet placed at $'+odds.toFixed(2)),cut?7000:undefined)},
   group:(fd)=>{if(!canPickGroup()){closeModal();return toast('Only the trip manager can change scoring groups')}const t=curTrip();UI.group=fd.getAll('g');UI.groupKey=t?grpKey(t,UI.roundId):null;UI.groupAuto=false;saveUI();closeModal()},
   groupAuto:()=>{const t=curTrip();if(t)autoGroup(t,UI.roundId);saveUI();closeModal();render()},
   adjust:(fd,f)=>{if(!isCommittee())return toast('Only the handicap & rules committee can adjust handicaps');const t=curTrip();const pid=f.dataset.p;const reason=fd.get('reason').trim();const st=num(fd.get('strokes'))||0;const man=num(fd.get('manual'));

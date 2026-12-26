@@ -305,7 +305,7 @@ async function page(live, noSession) {
   await pg.evaluate(() => { betLiveLock = window.__keepLock; UI.market = 'trip'; UI.tab = 'me'; render(); });
 
   // Betting rules, comp fees with the golf pro, and the hole in one on Comps
-  ok(await pg.evaluate(() => { const was = UI.betSub; UI.betSub = 'rules'; const h = VIEWS.bets(); UI.betSub = was; return /📜 Betting rules/.test(h) && /No betting on yourself/.test(h) && /\$20\.00<\/b> a bet/.test(h); }), 'the Bets page has the betting rules, using this trip\'s limits');
+  ok(await pg.evaluate(() => { const was = UI.betSub; UI.betSub = 'rules'; const h = VIEWS.bets(); UI.betSub = was; return /📜 Betting rules/.test(h) && /No betting on yourself/.test(h) && /<b>Max per bet<\/b>[\s\S]{0,200}\$20\.00/.test(h) && !/a bet and <b>/.test(h); }), 'the Bets page has the betting rules, using this trip\'s limits (figures above, no repeats in the list)');
   ok(await pg.evaluate(() => !/data-form="compFees"/.test(VIEWS.comps())), 'entry fees are no longer on the Comps page');
   ok(await pg.evaluate(() => { const cfg = S.config.main; S.config.main = { ...cfg, roles: { ...(cfg.roles || {}), golfpro: ['pb'] } }; const was = IS_OWNER; IS_OWNER = false; UI.me = 'pc'; const st = UI.setTab; UI.setTab = 'golfpro'; UI.gpView = 'comps'; const no = !/data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pb'; const yes = /data-form="compFees"/.test(VIEWS.settings()); UI.me = 'pa'; UI.setTab = st; IS_OWNER = was; S.config.main = cfg; return no && yes; }), 'only the golf pro sees the entry fees (another golfer doesn\'t)');
   ok(await pg.evaluate(() => { const st = UI.setTab; UI.setTab = 'golfpro'; UI.gpView = 'comps'; const h = VIEWS.settings(); UI.setTab = st; return /Comp entry fees/.test(h); }), 'the golf pro sets them in Settings › Golf pro › Comps & kitty');
@@ -855,9 +855,12 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { const bl = betLiveLock, me = UI.me, mk = UI.market; betLiveLock = () => null; UI.me = 'pa'; UI.market = 'trip'; const n0 = Object.keys(S.bets).length; let ok1 = false, ok2 = false;
     try { modalBet('pb'); const f = document.querySelector('#sheet form[data-form=bet]'); ok1 = !!f && /Bet the max:/.test(f.innerHTML); if (f) { const mx = Number(f.stake.max); const od = Number(f.dataset.odds); const room = payoutRoom(curTrip(), 'pa', 'trip', 'pb', od);
-      if (room / od < 1000) { f.stake.max = 99999; f.stake.value = Math.ceil(room / od) + 5; FORMS.bet(new FormData(f), f); ok2 = Number(f.stake.value) <= Math.floor(room / od * 100) / 100 + 0.001 && Object.keys(S.bets).length === n0 } else ok2 = true } }
+      const bc = betCfg(curTrip()); const mine = sum(liveBets(curTrip()).filter(b => b.bettorId === 'pa').map(b => b.stake)); const lim = Math.min(bc.maxStake, bc.maxPerPerson - mine, Math.floor(room / od * 100) / 100);
+      const noMax = !f.stake.hasAttribute('max'); f.stake.value = Math.ceil(lim) + 50; const tw = window.toast; let msg = ''; window.toast = m => { msg = String(m) }; try { FORMS.bet(new FormData(f), f) } finally { window.toast = tw }
+      const nb = Object.values(S.bets).filter(b => b.bettorId === 'pa' && b.selection === 'pb').sort((a, b) => b.ts - a.ts)[0]; ok2 = noMax && Object.keys(S.bets).length === n0 + 1 && nb && Math.abs(nb.stake - lim) < 0.01 && /cut to/.test(msg) || JSON.stringify({ noMax, n: Object.keys(S.bets).length - n0, st: nb && nb.stake, lim, msg });
+      if (nb) delete S.bets[Object.keys(S.bets).find(k => S.bets[k] === nb)] } }
     finally { closeModal(); betLiveLock = bl; UI.me = me; UI.market = mk }
-    return ok1 && ok2; }), 'Bet screen offers Bet the max, and an over-the-limit stake is cut to the max instead of refused');
+    return (ok1 && ok2 === true) || JSON.stringify({ ok1, ok2 }); }).then(r => { if (r !== true) console.log('BETDBG ' + r); return r === true }), 'Bet screen offers Bet the max, and an over-the-limit stake is cut to the max, with a warning, and placed');
 
   ok(await pg.evaluate(() => { const ob = window.billOf, of = window.firstTripId, io = IS_OWNER; const t = curTrip(); const os = t.start, oc = t.passClaim;
     const main = passState(t);
