@@ -3611,8 +3611,10 @@ function scoreInner(t){
     return h;
   }
   const i=UI.hole-1;const gps=UI.holeMode==='gps';
+  if(gps&&UI.me&&tripPlayers(t).includes(UI.me)&&!scoreClosed(rd)){const ldH=feat(t,'ld')&&compHole(t,rd,'ld')===i;
+    h+=trackGet(rd)===true?shotAddBtn(tripLive(t,rd),UI.hole,ldH):ldH&&window.gpsShotButtons?window.gpsShotButtons(UI.hole):''}
   h+=`<div class="seg2"><button class="${gps?'':'on'}" data-act="holeMode" data-v="card">📝 Scorecard</button><button class="${gps?'on':''}" data-act="holeMode" data-v="gps">📍 GPS</button></div>`;
-  if(gps){h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';if(!scoreClosed(rd))h+=trackGet(rd)===true?tripShotHtml(t,rd)+tripCompCards(t,rd).replace(/<details[\s\S]*?<\/details>/,'').replace(/Tap <b>Hit shot<\/b>[^<]*<b>At my ball<\/b>[^<]*/,'Your drive is measured from the tee when you log your next shot. Say where it finished, so a miss counts as a miss.'):tripCompCards(t,rd);h+=trackToggleRow(rd,typeof feat==='function'&&feat(t,'ld'));return h}
+  if(gps){h+=window.gpsView?gpsView(t,rd,UI.hole):'<div class="card small muted">GPS is loading…</div>';if(!scoreClosed(rd))h+=trackGet(rd)===true?tripShotHtml(t,rd)+tripCompCards(t,rd):tripCompCards(t,rd);h+=trackToggleRow(rd,typeof feat==='function'&&feat(t,'ld'));return h}
   if(window.gpsStop)gpsStop(); // not on the GPS tab: stop using location
   if(scoreClosed(rd))return h+`<div class="card empty"><div class="big">🔒</div><h3>${esc(scoreLockMsg(rd))}</h3><p class="muted">Come back on the day to enter scores. Until then, have a look at the GPS for the course, or the draw under Groups.</p></div>`;
   {const hp=UI.group.includes(UI.me)?UI.me:UI.group[0];const hc=hp?calcCard(t,rd.id,hp):null;const hg=hc&&!hc.summary?hc.gross[i]:null;const hst=hc&&hc.st?hc.st[i]:0;
@@ -7299,6 +7301,16 @@ function shotLieAt(X,k,lie){const s=X.shots&&X.shots[k];if(!s)return;const n=s.h
 function holeRecount(X,n){const i=n-1;if(X.holes[i]==null||X.holes[i]===0)return;const sh=(X.shots||[]).filter(s=>s.h===n).length;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+((X.putts&&X.putts[i])||0))}
 function shotNextClub(L,n,here,to){const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const lie=here.length&&here[here.length-1].lie;const sug=to!=null&&to>12?clubFor(to):null;
   return lie==='gbunker'?'Bunker':lie==='fbunker'?'Trouble':to!=null&&to<=30&&here.length?'Chip':to!=null&&to<=60&&here.length?'Pitch':sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0])}
+/* The main shot button, shown at the top above the tabs. On the longest-drive hole it says so. */
+function shotAddBtn(L,n,ld){const i=n-1,u=pUl(),G=window.GPSS||{};if(!L||L.holes[i]!=null)return '';
+  if(L.test&&window.gpsSim&&['err','finding','nohole'].includes(window.gpsSim.status()))return '';
+  const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);const last=here[here.length-1];
+  if(here.some(s=>s.lie==='holed')||last&&(last.lie==='green'||last.c==='Putter'))return '';
+  const to=G.pos?liveTo(L,n):null;const sug=to!=null&&to>12?clubFor(to):null;
+  const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;const next=shotNextClub(L,n,here,to);
+  const lbl=here.length?(ld&&here.length===1?'🚀 My ball: longest drive finished here':`📍 My ball: shot ${shotNo(here.length-1)} finished here`):(ld?'🚀 Longest drive: tee off from here':'⛳ Tee off from here');
+  return `<div style="margin:0 0 8px"><button class="btn block" style="font-size:17px;padding:12px" data-act="pAdd" data-v="${esc(next)}">${lbl}${G.pos?'':' (waiting for GPS)'}</button>
+    <div class="tiny muted" style="margin-top:4px;text-align:center">${sug?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}</div></div>`}
 function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);
   const pen=(L.pen&&L.pen[i])||0,done=L.holes[i]!=null;
   if(L.test&&window.gpsSim){const st=window.gpsSim.status();
@@ -7313,8 +7325,6 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   const rows=here.map((s,k)=>`<div style="display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 56px 34px;gap:5px;align-items:center;margin-top:6px"><span class="muted" style="font-size:16px">${shotNo(k)}.</span>${clubSel(s)}${lieSel(s)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(s.c)?'':s.d!=null?`<b>${s.est?'~':''}${pDu(s.d)}</b><span class="tiny"> ${u}</span>`:k===here.length-1?'<span class="muted">…</span>':'–'}</span><button class="chip" style="padding:4px 0;min-width:0" data-act="pShotDel" data-v="${s.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`).join('');
   const tally=`<div class="row" style="justify-content:space-between;align-items:center;background:var(--bg2,#f3efe4);border-radius:10px;padding:8px 12px;margin-bottom:6px"><div><div style="font-size:20px;font-weight:800;line-height:1.2">${done?(L.holes[i]===0?'Picked up':`Done in ${L.holes[i]}`):here.length?`Shot ${played+1} next`:'Shot 1'}</div><div class="small muted">${to!=null&&!done?`<b>${pDu(to)} ${u}</b> to the middle`:played?`${played} shot${played===1?'':'s'}${pen?` (incl. ${pen} penalty)`:''}${L.putts&&L.putts[i]!=null?` + ${L.putts[i]} putt${L.putts[i]===1?'':'s'}`:''}`:'Par '+L.par[i]}</div></div><button class="chip" data-act="pPickup">✋ ${L.holes[i]===0?'Undo pick up':'Pick up'}</button></div>`;
   const next=shotNextClub(L,n,here,to);
-  const addBtn=done?'':`<button class="btn block" style="margin-top:10px;font-size:17px;padding:12px" data-act="pAdd" data-v="${esc(next)}">${here.length?`📍 My ball: shot ${shotNo(here.length-1)} finished here`:'⛳ Tee off from here'}${G.pos?'':' (waiting for GPS)'}</button>
-    <div class="tiny muted" style="margin-top:4px;text-align:center">${sug?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}. Change it on the line once it's added.</div>`;
   const lastS=here[here.length-1];const greenBtn=!done&&here.length&&lastS.c!=='Putter'&&lastS.lie!=='green'?`<button class="btn sec block" style="margin-top:6px" data-act="pOnGreen">⛳ On the green here (shot ${shotNo(here.length-1)} finished)</button>`:'';
   const puSel=L.putts&&L.putts[i];const puDone=done&&L.holes[i]>0&&puSel>0;
   const puChips=sel=>`<div class="row" style="gap:6px;align-items:stretch">${[1,2,3,4,5].map(p=>{const f={1:'🥳',2:'😊',3:'😔',4:'😫',5:'😡'}[p];const on=p===sel;return `<button class="${on?'btn':'chip'}" style="flex:${on?1.5:1};min-width:0;padding:6px 0;line-height:1.15;display:block;text-align:center" data-act="pPutts" data-v="${p}"${on&&puDone?' aria-pressed="true"':''}><span style="font-size:18px">${f}</span><br>${p}</button>`}).join('')}</div>`;
@@ -7322,7 +7332,7 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   const nextBtn=n<18?`<button class="btn block" style="margin-top:10px" data-act="pHole" data-v="1">Next hole ›</button>`:`<button class="btn block" style="margin-top:10px" data-act="pLiveTab" data-v="card">See your card ›</button>`;
   const fin=done?`${L.holes[i]>0?puttDistRows(L.pd&&L.pd[i],L.putts&&L.putts[i],'livePd'):''}${nextBtn}<div class="tiny muted" style="margin-top:6px;text-align:center">Not finished? <a href="#" data-act="pReopen">Reopen this hole</a></div>`:'';
   const edit=`<button class="btn sec block" style="margin-top:8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`;
-  return `<div class="card">${tally}${rows||'<p class="small muted" style="margin:6px 0 0">No shots yet. On the tee, tap <b>⛳ Tee off from here</b>. After each shot, walk to your ball and tap <b>📍 My ball</b> so the shot is measured to where it finished.</p>'}${edit}${here.length&&here[here.length-1].lie==='green'?putts+addBtn:addBtn+greenBtn+putts}${fin}</div>`}
+  return `<div class="card">${tally}${rows||'<p class="small muted" style="margin:6px 0 0">No shots yet. On the tee, tap <b>Tee off from here</b> at the top. After each shot, walk to your ball and tap <b>📍 My ball</b> so the shot is measured to where it finished.</p>'}${edit}${here.length&&here[here.length-1].lie==='green'?putts:greenBtn+putts}${fin}</div>`}
 /* Shot editor: every shot on a hole, drawn on the hole map. Add a shot you forgot, move one by tapping the
    map where you hit it from, change the club or where it finished. Works during a round and after it. */
 function seGet(){const se=UI.se;if(!se)return null;
@@ -7452,7 +7462,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(tab==='gps')body=(tracking?shotPanel(L,n):shotTracker(L,n)+((L.shots||[]).some(x=>x.h===n)?`<button class="btn sec block" style="margin:0 0 8px" data-act="seOpen" data-v="live" data-n="${n}">✏️ Add or fix shots on the map</button>`:''))+gps+`<div class="tiny" style="text-align:right;margin:-2px 2px 8px"><a href="#" data-act="pGps">${L.gps===false?'Show GPS':'Hide GPS'}</a></div>`+shotsTab(L,n)+(L.test?`<details class="card small" style="padding:8px 12px"><summary>🧪 Jump to another spot (test only)</summary><div class="tiny muted" style="margin:6px 0">Handy if you want to try the distances from somewhere on the hole without playing the shots to get there.</div>${simCard(L,n)}</details>`:'');
   else if(tab==='score')body=score+(L.gps===false?`<div class="tiny" style="text-align:center;margin-bottom:8px"><a href="#" data-act="pGps">Show GPS distances</a></div>`:'');
   else body=card+`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Tap a hole to go to it.</div>`+(done?'':`<p class="tiny muted" style="text-align:center">Enter all 18 holes to ${L.test?'finish the test round':'save it as a social round'}.</p>`)+`<button class="btn ghost block" data-act="pQuit" style="margin-top:6px">${L.test?'End the test round':'Abandon this round'}</button>`;
-  return `<div class="plive">`+tb+sum.replace('margin:-4px 0 8px','margin:0 0 6px')+`<div class="plock">`+head+liveTabs(L)+`</div>`+body+fin+`</div>`}
+  return `<div class="plive">`+tb+sum.replace('margin:-4px 0 8px','margin:0 0 6px')+`<div class="plock">`+head+(tab==='gps'&&tracking?shotAddBtn(L,n,false):'')+liveTabs(L)+`</div>`+body+fin+`</div>`}
 
 /* ---------- Virtual rounds and Toptracer ---------- */
 const PV_KINDS=[['round','🎮 Virtual round (simulator or Toptracer course)'],['tt','🎯 Toptracer30 handicap estimate'],['other','📊 Other stats']];
@@ -7753,11 +7763,10 @@ function tripCompCards(t,rd){if(!UI.me||!tripPlayers(t).includes(UI.me)||scoreCl
     <form data-form="tripNtp" class="row" style="gap:6px;margin-top:6px;align-items:center"><input name="v" type="number" step="0.1" min="0" inputmode="decimal" placeholder="On the green? Distance in ${u}" style="flex:1;min-width:0"><button class="btn" type="submit">Save</button></form>
     <div class="row" style="gap:6px;margin-top:6px"><button class="btn sec" style="flex:1" data-act="tripComp" data-k="ntp" data-v="miss">Missed the green</button>${c.ntp!=null&&c.ntp!==''?`<button class="btn ghost" data-act="tripComp" data-k="ntp" data-v="">Clear</button>`:''}</div>
     <div class="tiny muted" style="margin-top:6px">Measure with a tape or by pacing it out. Phone GPS is only good to 3 to 5 m, too rough for this.</div></div>`}
-  if(lh===i){h+=`<div class="card" style="padding:10px 12px"><b>🚀 Longest drive hole</b><div class="small" style="margin:4px 0">${c.ld!=null&&c.ld!==''?`Yours: <b>${cur('ld',c.ld)}</b>`:'Tap <b>Hit shot</b> on the tee, then <b>At my ball</b> when you reach it, if it\'s on the fairway.'}</div>
-    <details class="small" style="margin-top:4px"><summary>🛠️ Fix it or type it in</summary>
+  if(lh===i){h+=`<details class="card small" style="padding:8px 12px"><summary>🚀 ${c.ld!=null&&c.ld!==''?`Your longest drive: <b>${cur('ld',c.ld)}</b> · fix it`:'Longest drive: type it in instead'}</summary>
     <form data-form="tripLd" class="row" style="gap:6px;margin-top:6px;align-items:center"><input name="v" type="number" min="0" inputmode="numeric" placeholder="Drive in ${DU.ld[myUnit('ld')][0]}" style="flex:1;min-width:0"><button class="btn" type="submit">Save</button></form>
     <div class="row" style="gap:6px;margin-top:6px"><button class="btn sec" style="flex:1" data-act="tripComp" data-k="ld" data-v="miss">Missed the fairway</button>${c.ld!=null&&c.ld!==''?`<button class="btn ghost" data-act="tripComp" data-k="ld" data-v="">Clear</button>`:''}</div>
-    <div class="tiny muted" style="margin-top:6px">Tapped too early, or forgot to tap Hit shot? Clear it and type it in.</div></details></div>`}
+    <div class="tiny muted" style="margin-top:6px">Tapped too early, or forgot to tap the 🚀 button at the top? Type it in here.</div></details>`}
   return h}
 Object.assign(ACT,{
   tripComp:(el)=>{const t=curTrip();const rd=roundOf(t,UI.roundId);if(!rd||!UI.me)return;const v=el.dataset.v;saveComp(rd.id,UI.me,el.dataset.k,v===''?null:v);toast(v==='miss'?'Saved as a miss':v===''?'Cleared':'Saved');render()},
