@@ -5151,7 +5151,7 @@ const ACT={
   socialNew:()=>{location.href='personal/#add'},
   socialPlay:()=>openModal(mHead('⛳ Play a social round')+`<p class="small" style="margin-top:0">Live rounds are played in <b>Social</b>, the yellow side of The Clubhouse for your own golf. You'll get hole-by-hole scoring, GPS distances and your stats.</p>
     <p class="small">When you finish, the round is saved to your Social rounds and also shows up here in the comp's social rounds, so the handicap & rules committee and the betting odds use it.</p>
-    <div class="card" style="background:#fff8e1;border-color:#e6c15a;margin:10px 0"><b class="small">Getting back here</b><p class="small" style="margin:4px 0 0">When you're done, tap <b>🏠 Home</b> in Social, then <b>Return to your Clubhouse comp</b> (it has the green Clubhouse logo).</p></div>
+    <div class="card" style="background:#fff8e1;border-color:#e6c15a;margin:10px 0"><b class="small">Getting back here</b><p class="small" style="margin:4px 0 0">When you're done, tap the green <b>Clubhouse</b> button at the bottom right of Social.</p></div>
     <a class="btn block" style="background:#a87a00;border-color:#a87a00;text-align:center;text-decoration:none" href="personal/#play">Take me to Social ›</a>`),
   gossipDel:(el)=>{if(!isAdmin())return;const g=S.gossip[el.dataset.v];if(!g)return;put('gossip',el.dataset.v,{...g,gone:true,text:''});toast('Tip removed');modalFeedRoast()},
   socNewCourse:()=>{const f=document.querySelector('form[data-form=socialAdd]');const fd=f?new FormData(f):null;UI.returnSocial={date:fd&&fd.get('date'),tee:fd&&fd.get('tee'),gross:fd&&fd.get('gross'),pid:fd&&fd.get('pid'),mode:fd&&fd.get('mode'),pts:fd&&(fd.get('mode')==='pts'?fd.get('pts2'):fd.get('pts')),ch:fd&&fd.get('ch')};closeModal();setTimeout(()=>modalCourse(),60)},
@@ -6644,7 +6644,7 @@ function persBackCard(){return '<a class="card flush list menu" href="/" style="
 VIEWS.personal=()=>{persLoad();if(PERS_ADD&&MODE!=='connecting'&&UI.me&&S.players[UI.me]){PERS_ADD=false;setTimeout(()=>{try{modalSocial()}catch(e){}},0)}
   if(MODE==='live'&&!(UI.me&&S.players[UI.me]))return `<div class="card empty"><div class="big">⛳</div><h2>Who are you?</h2><p class="muted">Pick your golfer so your rounds are saved under your name.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>`;
   const deny=PS_DENIED?`<div class="banner">Your virtual rounds, Toptracer and Coach chat can't be saved yet: the Personal app's private storage needs switching on. Social rounds still save as normal.</div>`:'';
-  const v=pTab();return deny+persBackCard()+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='cal'?persCalView():v==='stats'?persStatsView():persHome())};
+  const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='cal'?persCalView():v==='stats'?persStatsView():persHome())};
 
 /* "Played to": the score differential, (adjusted gross - course rating) x 113 / slope. Nine-hole virtual rounds are doubled. */
 function playedTo(x,virt){if(!x)return null;if(virt){if(x.kind!=='round')return null;const g=num(x.gross),par=num(x.par);if(g==null||par==null||par<27)return null;const nine=par<=40,cr=num(x.rating)??par,sl=num(x.slope)||113;return r1(113/sl*(g-cr)*(nine?2:1))}
@@ -7309,7 +7309,7 @@ function shotAddBtn(L,n,ld){const i=n-1,u=pUl(),G=window.GPSS||{};if(!L||L.holes
   const to=G.pos?liveTo(L,n):null;const sug=to!=null&&to>12?clubFor(to):null;
   const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;const next=shotNextClub(L,n,here,to);
   const lbl=here.length?(ld&&here.length===1?'🚀 My ball: longest drive finished here':`📍 My ball: shot ${shotNo(here.length-1)} finished here`):(ld?'🚀 Longest drive: tee off from here':'⛳ Tee off from here');
-  return `<div style="margin:0 0 8px"><button class="btn block" style="font-size:17px;padding:12px" data-act="pAdd" data-v="${esc(next)}">${lbl}${G.pos?'':' (waiting for GPS)'}</button>
+  return `<div style="margin:0 0 8px"><button class="btn block" style="font-size:17px;padding:12px;background:#0f6b40;border-color:#0f6b40;color:#fff" data-act="pAdd" data-v="${esc(next)}">${lbl}${G.pos?'':' (waiting for GPS)'}</button>
     <div class="tiny muted" style="margin-top:4px;text-align:center">${sug?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}</div></div>`}
 function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);
   const pen=(L.pen&&L.pen[i])||0,done=L.holes[i]!=null;

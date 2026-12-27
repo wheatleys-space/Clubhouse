@@ -492,10 +492,10 @@
   /* Longest-drive hole with shot tracking off: the one button, shown by the app at the top. */
   function shotButtons(n) {
     if (G.mark && G.mark.n === n) {
-      return '<div style="margin:0 0 8px"><div class="row" style="gap:8px"><button class="btn" data-act="gpsAtBall" style="flex:1;min-width:0;font-size:17px;padding:12px">🚀 At my ball' + (G.pos ? ': ' + du(dist(G.mark, G.pos)) + ' ' + ul() + ' so far' : '') + '</button><button class="btn ghost" data-act="gpsCancelShot">Cancel</button></div>' +
+      return '<div style="margin:0 0 8px"><div class="row" style="gap:8px"><button class="btn" data-act="gpsAtBall" style="flex:1;min-width:0;font-size:17px;padding:12px;background:#0f6b40;border-color:#0f6b40;color:#fff">🚀 At my ball' + (G.pos ? ': ' + du(dist(G.mark, G.pos)) + ' ' + ul() + ' so far' : '') + '</button><button class="btn ghost" data-act="gpsCancelShot">Cancel</button></div>' +
         '<div class="tiny muted" style="margin-top:4px;text-align:center">Walk to your ball, then tap it. Your drive is saved as your longest drive.</div></div>';
     }
-    return '<div style="margin:0 0 8px"><button class="btn block" data-act="gpsHit" style="font-size:17px;padding:12px">🚀 Longest drive: tap as you hit</button><div class="tiny muted" style="margin-top:4px;text-align:center">Then tap At my ball when you reach it, if it\'s on the fairway.</div></div>';
+    return '<div style="margin:0 0 8px"><button class="btn block" data-act="gpsHit" style="font-size:17px;padding:12px;background:#0f6b40;border-color:#0f6b40;color:#fff">🚀 Longest drive: tap as you hit</button><div class="tiny muted" style="margin-top:4px;text-align:center">Then tap At my ball when you reach it, if it\'s on the fairway.</div></div>';
   }
   window.gpsShotButtons = function (n) { if (G.preview && G.preview.on) return ''; return shotButtons(n); };
   function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
