@@ -1108,7 +1108,7 @@ function golfLive(t){const r=liveRound(t);if(!r)return null;if(r.date&&String(r.
 function liveRound(t){if(t&&t.status==='complete')return null;const rs=rounds(t);return rs.find(r=>!roundComplete(t,r.id)&&tripPlayers(t).some(pid=>calcCard(t,r.id,pid).holes>0))||null}
 
 /* ---------- Alerts ---------- */
-const ALERTS={comp:['🚀','Longest drive and nearest the pin coming up'],eagle:['🦅','Eagles & holes-in-one'],birdie:['🐦','Birdies'],four:['🔥','4+ point holes'],streak:['🔥','3 x 3+ pointers in a row'],wipes:['🧽','3 wipes in a row'],bunkers:['🏖️','5+ bunkers in a round'],par5in2:['💪','Par 5 green in 2'],threeputt:['🤦','3-putt bogeys'],lost:['🔍','5+ lost balls in a round']};
+const ALERTS={comp:['🚀','Longest drive and nearest the pin coming up'],eagle:['🦅','Eagles & holes-in-one'],birdie:['🐦','Birdies'],four:['🔥','4+ point holes'],streak:['🔥','3 x 3+ pointers in a row'],wipes:['🧽','3 wipes in a row'],bunkers:['🏖️','5+ bunkers in a round'],par5in2:['💪','Par 5 green in 2'],threeputt:['🤦','3-putt bogeys'],lost:['🔍','5+ penalties in a round']};
 function eventsFor(t){
   const ev=[];if(!t)return ev;
   rounds(t).forEach(rd=>tripPlayers(t).forEach(pid=>{
@@ -2490,7 +2490,7 @@ function lbFacts(t,rids,label){const lb=leaderboard(t,rids).filter(r=>r.holes);i
 const phTag=(c)=>` [playing hcp ${c.ph}]`;
 function roundStats(t,rid){const out=[];const rows=tripPlayers(t).map(pid=>({pid,c:calcCard(t,rid,pid)})).filter(x=>x.c.full&&!x.c.summary);if(!rows.length)return '';
   const top=(f,lbl)=>{const r=rows.map(x=>({pid:x.pid,c:x.c,v:sum(x.c[f].map(v=>num(v)||0))})).sort((a,b)=>b.v-a.v)[0];if(r&&r.v)out.push(`most ${lbl}: ${nk(r.pid)} (${r.v})${phTag(r.c)}`)};
-  top('bunkers','bunkers');top('lost','lost balls');top('putts','putts');
+  top('bunkers','bunkers');top('lost','penalties');top('putts','putts');
   const w=rows.map(x=>({pid:x.pid,c:x.c,v:x.c.per.filter(p=>p===0).length})).sort((a,b)=>b.v-a.v)[0];if(w&&w.v)out.push(`most wipes: ${nk(w.pid)} (${w.v})${phTag(w.c)}`);
   const rd=roundOf(t,rid);
   const bird=rd?rows.map(x=>({pid:x.pid,c:x.c,v:x.c.gross.filter((g,i)=>num(g)>0&&num(g)<rd.par[i]).length})).filter(x=>x.v):[];
@@ -3551,7 +3551,7 @@ function roundStats(t,rd){const R=holeRange(rd);const stroke=isStroke(t);
     ['🟢','Most greens in regulation',top(r=>r.gir,0,false,v=>v+' greens',r=>r.girN>=6)],
     [stroke?'💥':'🥚',stroke?'Most doubles or worse':'Most blobs',top(r=>stroke?r.dbl:r.blob,0)],
     ['🏖️','Beach holiday (most bunkers)',top(r=>r.bunk,0)],
-    ['🔎','Ball donor (most lost balls)',top(r=>r.lost,0)]].filter(x=>x[2]);
+    ['🔎','Ball donor (most penalties)',top(r=>r.lost,0)]].filter(x=>x[2]);
   if(HL.length)h+=`<div class="card"><h3>Highlights</h3><div class="list">${HL.map(([em,l,x])=>`<div class="item" style="padding:8px 0;gap:8px"><span style="font-size:20px;flex:none">${em}</span><div class="grow" style="min-width:0"><div class="tiny muted">${l}</div><div class="name">${x.who.map(esc).join(' & ')}</div></div><b style="flex:none">${x.val}</b></div>`).join('')}</div></div>`;
   // Longest drive and nearest the pin
   {const cards=['ld','ntp'].map(k=>{const b=compBoard(t,rd,k);if(!b)return '';const isN=k==='ntp';
@@ -3635,7 +3635,7 @@ function scoreInner(t){
     const lbr=LBm[pid];const lbTxt=lbr&&lbr.holes?`<b style="font-size:18px;color:${lbr.toPar<0?'#c2412d':'var(--ink)'}">${fPar(lbr.toPar)}</b> <span class="small muted">${lbr.dnq?'DNQ':(lbr.tied?'T':'')+ord(lbr.pos)}</span>`:'<span class="small muted">–</span>';
     h+=`<div class="pblock" style="padding-top:8px;padding-bottom:10px"><div class="row" style="align-items:center;gap:8px"><div class="grow" style="min-width:0"><div class="name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${amb?'👥 '+esc(teamLabel(t,rd,pid)):esc(short(pid))} <span class="dots">${st>0?'●'.repeat(st):''}</span> <span class="small muted" style="font-weight:400">${amb?'Team PH '+tc.teamPh:'PH '+c.ph}</span></div>${teamLine}</div>
       <div style="white-space:nowrap">${p==null?'':`<span class="small muted">Pts</span> <b style="font-size:18px">${p}</b><span class="small muted">,</span> `}${lbTxt}</div></div>
-      <div class="srow" style="margin-top:6px">${sbox('Score',g==null?null:g===0?'X'+(rd.par[i]+2+st):g,`data-act="gross" data-p="${pid}"`,1)}${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Lost',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
+      <div class="srow" style="margin-top:6px">${sbox('Score',g==null?null:g===0?'X'+(rd.par[i]+2+st):g,`data-act="gross" data-p="${pid}"`,1)}${sbox('Putts',pt,`data-act="stat" data-k="putts" data-p="${pid}"`)}${sbox('Bunkers',bk,`data-act="stat" data-k="bunkers" data-p="${pid}"`)}${sbox('Penalty',lb,`data-act="stat" data-k="lost" data-p="${pid}"`)}</div>
       <div class="srow2"><button class="pu ${g===0?'on':''}" data-act="pickup" data-p="${pid}">${g===0?'✓ Picked<br>up':'✋ Pick<br>up'}</button>${fwToggle(fwv===1?'hit':fwv===0?'miss':null,`data-act="fw" data-p="${pid}"`,par3)}${girTile(g,pt,rd.par[i])}${g!=null||pt!=null||bk||lb||fwv!=null?`<button class="pu" data-act="clearHole" data-p="${pid}" aria-label="Clear hole ${i+1}">🧹 Clear<br>hole</button>`:''}</div>${compInputRow(t,rd,pid,i)}</div>`;
   });
   h+=`</div><div class="holes">${holeRange(rd).map(k=>{const done=UI.group.every(pid=>calcCard(t,rd.id,pid).gross[k]!=null);return `<button class="${done?'done':''} ${k===i?'cur':''}" data-act="goHole" data-v="${k+1}">${k+1}</button>`}).join('')}</div>
@@ -3675,7 +3675,7 @@ function cardTable(t,rd,pid){
   ${rowF('Fairway',c.fw.map((v,k)=>rd.par[k]<=3?null:v),v=>v===1?'<span style="color:#1a8a4e">✓</span>':v===0?'<span style="color:#c2412d">✗</span>':'',(a,b)=>{const x=c.fw.slice(a,b).map((v,k)=>rd.par[a+k]>3?v:null).filter(v=>v!=null);return x.length?sum(x)+'/'+x.length:''})}
   ${rowF('Putts',c.putts,v=>v??'',s(c.putts))}
   ${rowF('Bunkers',c.bunkers,v=>v?v:'',s(c.bunkers))}
-  ${rowF('Lost',c.lost,v=>v?v:'',s(c.lost))}
+  ${rowF('Pens',c.lost,v=>v?v:'',s(c.lost))}
   </tbody></table></div>
   ${c.locked&&can('committee')?`<div class="row" style="margin-top:8px"><button class="btn sm sec" data-act="resyncPH" data-p="${pid}" data-r="${rd.id}">Reset PH to current handicap</button><button class="btn sm sec" data-act="editPH" data-p="${pid}" data-r="${rd.id}">Set PH</button></div>`:''}</div>`;
 }
@@ -3883,6 +3883,7 @@ VIEWS.handicaps=()=>{
 VIEWS.lrules=()=>{const t=curTrip();if(!t)return '<div class="card muted">Pick a weekend first.</div>';const com=isCommittee();let h='';
   {const all=lrulesFor(t),live=all.filter(x=>x.status==='approved'),pendL=all.filter(x=>x.status==='pending'),dec=all.filter(x=>x.status==='declined').slice(0,5);
     h+=`<p class="small muted" style="margin:0 4px 10px">Local rules for ${esc(t.name)}, a single round, or every weekend in ${esc(compName(COMP))}. Anyone can ask for one, for the whole group or for one golfer (say an injury, like teeing it up in the fairway with a bad wrist). The handicap & rules committee approves or rejects it, and can attach a handicap change.</p>`;
+    {const dr=t.lostRule==='drop';h+=`<div class="card" style="padding:10px 14px"><b class="small">🚫 Out of bounds and lost balls</b><div class="small" style="margin:4px 0 ${com?'8px':'0'}">${dr?'<b>Local rule:</b> 1 penalty shot, then drop near where it was lost and play on (like a penalty area).':'<b>Stroke and distance</b> (the Rules of Golf): 1 penalty shot, then play again from where you hit it.'}</div>${com?`<div class="row" style="gap:6px"><button class="chip${dr?'':' on'}" style="flex:1" data-act="lrLost" data-v="sd">Stroke and distance</button><button class="chip${dr?' on':''}" style="flex:1" data-act="lrLost" data-v="drop">1 penalty, drop</button></div>`:''}<div class="tiny muted" style="margin-top:6px">Shot tracking uses this for ${esc(t.name)}.</div></div>`}
     h+=`<button class="btn gold block" data-act="lrNew" style="margin-bottom:12px">📜 Request a local rule</button>`;
     h+=`<div class="sec-title">In force (${live.length})</div>`+(live.length?`<div class="card flush list">${live.map(x=>`<div class="item"><div class="grow"><div class="small"><b>${lrWho(x)}</b>${lrScope(x,t)}</div><div style="margin-top:2px">${esc(x.text)}</div><div class="tiny muted">${x.decidedBy&&S.players[x.decidedBy]?'Approved by '+esc(short(x.decidedBy)):'Approved'}${x.decidedTs?' · '+fmtDate(new Date(x.decidedTs).toISOString().slice(0,10)):''}${lrHcp(x)}</div></div>${com?`<button class="btn ghost small" data-act="lrDel" data-v="${x.id}">Remove</button>`:''}</div>`).join('')}</div>`:`<div class="card muted small">No local rules yet. Play it as it lies.</div>`);
     if(pendL.length)h+=`<div class="sec-title" style="margin-top:14px">Waiting for the committee (${pendL.length})</div><div class="card flush list">${pendL.map(x=>{const v=x.votes||{};const yes=Object.values(v).filter(y=>y==='yes').length,no=Object.values(v).filter(y=>y==='no').length;const myV=v[UI.me||'admin'];const own=x.pid&&x.pid===UI.me;
@@ -3928,7 +3929,7 @@ function holeStats(pid){let fwh=0,fwn=0,hr=0,putts=0,pr=0,three=0,bunk=0,lost=0,
     for(let i=0;i<18;i++){const g=cc.gross[i],pp=num(cc.putts[i]),par=rd.par[i];if(pp!=null){putts+=pp;pr+=1/18;if(pp>=3)three++}bunk+=num(cc.bunkers[i])||0;lost+=num(cc.lost[i])||0;if(cc.per[i]===0)wipes++;if(par>3&&cc.fw[i]!=null){fwn++;fwh+=cc.fw[i]}if(g>0){if(g<=par-2)eag++;else if(g===par-1)bird++}}}));
   return {fwh,fwn,hr,putts:pr?r1(putts/pr):null,three,bunk,lost,bird,eag,wipes}}
 function statFacts(pid){const x=holeStats(pid);if(!x.hr)return '';const per=v=>r1(v/x.hr);
-  return ` Hole-by-hole data from ${x.hr} scored round${x.hr>1?'s':''}: ${per(x.wipes)} wipes (0-point holes) per round, ${per(x.bunk)} bunkers per round, ${per(x.lost)} lost balls per round${x.putts!=null?', '+x.putts+' putts per round, '+x.three+' three-putts in total':''}, ${x.bird} birdies and ${x.eag} eagles in total${x.fwn?', fairways hit '+Math.round(100*x.fwh/x.fwn)+'% ('+x.fwh+'/'+x.fwn+')':''}.`}
+  return ` Hole-by-hole data from ${x.hr} scored round${x.hr>1?'s':''}: ${per(x.wipes)} wipes (0-point holes) per round, ${per(x.bunk)} bunkers per round, ${per(x.lost)} penalties per round${x.putts!=null?', '+x.putts+' putts per round, '+x.three+' three-putts in total':''}, ${x.bird} birdies and ${x.eag} eagles in total${x.fwn?', fairways hit '+Math.round(100*x.fwh/x.fwn)+'% ('+x.fwh+'/'+x.fwn+')':''}.`}
 async function ensureRoastDoc(id,sig,build,lease){
   if(!SAMPLE||cfg().roastOff===true||proastBusy.has(id))return;const cur=S.proasts[id];if(cur&&cur.sig===sig&&cur.text)return;
   proastBusy.add(id);
@@ -3958,7 +3959,7 @@ function roundFacts(t,rd,pid){const c=calcCard(t,rd.id,pid);const holes=[];const
   return `${rd.name} at ${rd.courseName||'the course'}: ${c.pts} Stableford pts (front 9 ${front}, back 9 ${back}), gross ${c.grossTot}, playing handicap ${c.ph}.`+
     (lst(h=>h.g>0&&h.g<h.par)?` Under par on holes ${lst(h=>h.g>0&&h.g<h.par)}.`:'')+(lst(h=>h.p===0)?` Wipes (0 pts) on holes ${lst(h=>h.p===0)}.`:'')+(lst(h=>h.p>=4)?` 4+ points on holes ${lst(h=>h.p>=4)}.`:'')+
     (putts.length?` ${sum(putts.map(h=>h.pt))} putts${lst(h=>h.pt>=3)?', three-putts on '+lst(h=>h.pt>=3):''}.`:'')+
-    (sum(holes.map(h=>h.bk))?` ${sum(holes.map(h=>h.bk))} bunkers.`:'')+(sum(holes.map(h=>h.lb))?` ${sum(holes.map(h=>h.lb))} lost balls.`:'')+
+    (sum(holes.map(h=>h.bk))?` ${sum(holes.map(h=>h.bk))} bunkers.`:'')+(sum(holes.map(h=>h.lb))?` ${sum(holes.map(h=>h.lb))} penalties.`:'')+
     (fws.length?` Fairways hit ${sum(fws.map(h=>h.fw))}/${fws.length}.`:'')+
     (me?` Placed ${me.tied?'T':''}${ord(me.pos)} of ${lb.length} for the round${fieldAvg!=null?' (field average '+fieldAvg+' pts)':''}.`:'')+
     (w&&rounds(t).length>1?` ${w.tied?'T':''}${ord(w.pos)} for the trip on ${w.tot} pts.`:'')}
@@ -4031,7 +4032,7 @@ function roundRepHtml(t,rd){const SP=isStroke(t);const lb=leaderboard(t,[rd.id])
   const rows=tripPlayers(t).map(pid=>({pid,c:calcCard(t,rd.id,pid)})).filter(x=>x.c.full&&!x.c.summary);
   const g=rows.filter(x=>x.c.grossTot).sort((a,b)=>a.c.grossTot-b.c.grossTot)[0];if(g)hi.push(`⛳ Best gross: ${repWho(g.pid)} with ${g.c.grossTot}`);
   const top=(f,em,l)=>{const r=rows.map(x=>({pid:x.pid,v:f(x.c)})).sort((a,b)=>b.v-a.v)[0];if(r&&r.v)hi.push(`${em} ${l}: ${repWho(r.pid)} (${r.v})`)};
-  top(c=>c.per.filter(p=>p===0).length,'🧹','Most wipes');top(c=>sum(c.lost.map(v=>num(v)||0)),'🔍','Most lost balls');top(c=>sum(c.putts.map(v=>num(v)||0)),'🏌️','Most putts');
+  top(c=>c.per.filter(p=>p===0).length,'🧹','Most wipes');top(c=>sum(c.lost.map(v=>num(v)||0)),'🔍','Most penalties');top(c=>sum(c.putts.map(v=>num(v)||0)),'🏌️','Most putts');
   h+=repSec('✨','Highlights and lowlights',hi.length?hi.map(x=>`<div style="margin:0 0 6px">${x}</div>`).join(''):'');
   const cm=[];repComps(t,rd).forEach(c=>cm.push(`${c.em} <b>${c.lbl}</b> (${ordinalN(c.hole)}): ${repList(c.pids.map(repWho))}, ${c.dist}${c.pot?' · wins '+money(c.pot/c.pids.length):''}`));
   repPutts(t,rd).forEach(c=>cm.push(`⛳ <b>Putting comp</b>: ${repList(c.pids.map(repWho))} · wins ${money(c.pot/c.pids.length)}`));
@@ -4185,7 +4186,7 @@ function analysisExtras(pid,t){
     for(let i=0;i<18;i++){const g=cc.gross[i],pp=num(cc.putts[i]),par=rd.par[i];if(pp!=null){putts+=pp;pr+=1/18;if(pp>=3)three++}bunk+=num(cc.bunkers[i])||0;lost+=num(cc.lost[i])||0;if(cc.per[i]===0)wipes++;
       if(g>0){if(g<=par-2)eag++;else if(g===par-1)bird++;else if(g===par)pars++}if(byPar[par])byPar[par].push(cc.per[i]||0)}}));
   if(hr){const per=v=>r1(v/hr);h+=`<div class="sec-title">Hole-by-hole stats (${hr} round${hr>1?'s':''})</div><div class="card flush"><table><tbody>`+
-    rowH('Putts per round',pr?r1(putts/(pr)):'–',three?three+' three-putts':'')+rowH('Birdies / eagles',bird+' / '+eag,pars+' gross pars')+rowH('Bunkers per round',per(bunk),'')+rowH('Lost balls per round',per(lost),'')+rowH('Wipes per round',per(wipes),'')+(()=>{const q=holeStats(pid);return q.fwn?rowH('Fairways hit',Math.round(100*q.fwh/q.fwn)+'%',q.fwh+' of '+q.fwn):''})()+
+    rowH('Putts per round',pr?r1(putts/(pr)):'–',three?three+' three-putts':'')+rowH('Birdies / eagles',bird+' / '+eag,pars+' gross pars')+rowH('Bunkers per round',per(bunk),'')+rowH('Penalties per round',per(lost),'')+rowH('Wipes per round',per(wipes),'')+(()=>{const q=holeStats(pid);return q.fwn?rowH('Fairways hit',Math.round(100*q.fwh/q.fwn)+'%',q.fwh+' of '+q.fwn):''})()+
     [3,4,5].filter(k=>byPar[k].length).map(k=>rowH('Avg pts on par '+k+'s',r1(sum(byPar[k])/byPar[k].length),byPar[k].length+' holes')).join('')+`</tbody></table></div>`}
   // money: calcutta & bets
   const sales=Object.values(S.trades).filter(z=>z.golferId===pid);const myBets=Object.values(S.bets).filter(b=>b.bettorId===pid);const onMe=Object.values(S.bets).filter(b=>b.selection===pid);
@@ -5447,9 +5448,9 @@ document.addEventListener('change',e=>{const el=e.target;if(el&&el.dataset&&el.d
     const L=lsGet(LIVE_K,{});
     if(v==='holed'&&!last)toast('Only your last shot can go in the hole');
     else if(v==='holed')toast('In the hole! 🎉');
-    else if(v==='ob')toast('Out of bounds or lost: 1 penalty shot. Play again from where you hit it.',5000);
+    else if(v==='ob')toast(lostDrop(L)?'Lost: 1 penalty shot under the local rule. Drop near where it was lost and play on.':'Out of bounds or lost: 1 penalty shot. Play again from where you hit it (stroke and distance).',5000);
     else if(v==='pen')toast('Penalty area: 1 penalty shot, then drop and play on.',5000);
-    if(L.test&&window.gpsSim&&last&&n){const sh=L.shots&&L.shots[k];if(v==='ob'&&sh&&sh.gc)window.gpsSim.move(n,String(Math.round(hav(sh,sh.gc))));else if(v==='green')window.gpsSim.move(n,'green');else if(v==='fringe'||v==='gbunker')window.gpsSim.move(n,'15')}
+    if(L.test&&window.gpsSim&&last&&n){const sh=L.shots&&L.shots[k];if(v==='ob'&&sh&&sh.gc&&!lostDrop(L))window.gpsSim.move(n,String(Math.round(hav(sh,sh.gc))));else if(v==='green')window.gpsSim.move(n,'green');else if(v==='fringe'||v==='gbunker')window.gpsSim.move(n,'15')}
     render();return}
   if(el&&el.dataset&&el.dataset.shotclub!=null){const k=+el.dataset.shotclub;liveSet(L=>{if(L.shots&&L.shots[k])L.shots[k].c=el.value});toast('Club changed');render()}});
 /* Fields marked data-keep remember what was picked or typed in UI, so a redraw (or reload) can't lose it. */
@@ -7304,7 +7305,11 @@ function shotLieAt(X,k,lie){const s=X.shots&&X.shots[k];if(!s)return;const n=s.h
   if(lie)s.lie=lie;else delete s.lie;X.pen=X.pen||Array(18).fill(null);X.pen[i]=Math.max(0,(X.pen[i]||0)+(pen(lie)?1:0)-(pen(was)?1:0))||null;
   if(X.shots.findIndex(x=>x.h===n)===k&&X.par[i]>=4){X.fir=X.fir||Array(18).fill(null);if(lie==='fairway')X.fir[i]='hit';else if(X.fir[i]==='hit')X.fir[i]=null}}
 function holeRecount(X,n){const i=n-1;if(X.holes[i]==null||X.holes[i]===0)return;const sh=(X.shots||[]).filter(s=>s.h===n).length;X.holes[i]=Math.max(1,sh+((X.pen&&X.pen[i])||0)+((X.putts&&X.putts[i])||0))}
+/* Out of bounds or lost: stroke and distance (play again from where you hit it), unless a local rule lets you
+   take one penalty and drop where it was lost, like a penalty area. The committee sets it for a weekend; in Social you choose. */
+function lostDrop(L){if(L&&L.lostRule)return L.lostRule==='drop';if(PERSONAL_APP)return false;const t=typeof curTrip==='function'&&curTrip();return !!(t&&t.lostRule==='drop')}
 function shotNextClub(L,n,here,to){const st=clubStats();const bag=myBag().filter(c=>c!=='Putter');const lie=here.length&&here[here.length-1].lie;const sug=to!=null&&to>12?clubFor(to):null;
+  if(lie==='ob'&&!lostDrop(L))return here[here.length-1].c;
   return lie==='gbunker'?'Bunker':lie==='fbunker'?'Trouble':to!=null&&to<=30&&here.length?'Chip':to!=null&&to<=60&&here.length?'Pitch':sug?sug.club:(bag.find(c=>clubDist(c,st)!=null)||bag[0])}
 /* The main shot button, shown at the top above the tabs. On the longest-drive hole it says so. */
 function shotAddBtn(L,n,ld){const i=n-1,u=pUl(),G=window.GPSS||{};if(!L||L.holes[i]!=null)return '';
@@ -7313,9 +7318,11 @@ function shotAddBtn(L,n,ld){const i=n-1,u=pUl(),G=window.GPSS||{};if(!L||L.holes
   if(here.some(s=>s.lie==='holed')||last&&(last.lie==='green'||last.c==='Putter'))return '';
   const to=G.pos?liveTo(L,n):null;const sug=to!=null&&to>12?clubFor(to):null;
   const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;const next=shotNextClub(L,n,here,to);
-  const lbl=here.length?(ld&&here.length===1?'🚀 My ball: longest drive finished here':`📍 My ball: shot ${shotNo(here.length-1)} finished here`):(ld?'🚀 Longest drive: tee off from here':'⛳ Tee off from here');
+  const ob=last&&last.lie==='ob',drop=ob&&lostDrop(L);
+  const lbl=ob?(drop?`📍 Dropped here: shot ${shotNo(here.length)} from here`:`↩️ Hit again from here: shot ${shotNo(here.length)}`):here.length?(ld&&here.length===1?'🚀 My ball: longest drive finished here':`📍 My ball: shot ${shotNo(here.length-1)} finished here`):(ld?'🚀 Longest drive: tee off from here':'⛳ Tee off from here');
+  const obNote=ob?`<div class="tiny" style="margin-top:4px;text-align:center">${drop?'🚫 Lost: 1 penalty shot under the local rule. Drop near where it was lost and play on.':'🚫 Out of bounds or lost: 1 penalty shot, then play again from where you hit it (stroke and distance).'}${PERSONAL_APP?` <a href="#" data-act="pLostRule">${drop?'Back to stroke and distance':'Playing a local rule? Drop where it was lost'}</a>`:''}</div>`:'';
   return `<div style="margin:0 0 8px"><button class="btn block" style="font-size:17px;padding:12px;background:#0f6b40;border-color:#0f6b40;color:#fff" data-act="pAdd" data-v="${esc(next)}">${lbl}${G.pos?'':' (waiting for GPS)'}</button>
-    <div class="tiny muted" style="margin-top:4px;text-align:center">${sug?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}</div></div>`}
+    ${obNote}<div class="tiny muted" style="margin-top:4px;text-align:center">${sug&&!(ob&&!drop)?`🎯 Suggested: <b>${esc(sug.club)}</b> (about ${pDu(sug.t)} ${u}${sug.left>0?`, leaving ${pDu(sug.left)}`:''})`:`Next club: <b>${esc(shotLbl(next))}</b>`}</div></div>`}
 function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);
   const pen=(L.pen&&L.pen[i])||0,done=L.holes[i]!=null;
   if(L.test&&window.gpsSim){const st=window.gpsSim.status();
@@ -7327,7 +7334,7 @@ function shotPanel(L,n){const i=n-1,u=pUl(),G=window.GPSS||{};const here=shotLis
   const clubSel=s=>{const list=(bag.includes(s.c)||isShort(s.c)||s.c==='Putter')?bag:[s.c,...bag];return `<select data-shotclub="${s.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px"><optgroup label="Full shots">${list.map(c=>`<option value="${esc(c)}"${c===s.c?' selected':''}>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Short game and trouble">${SHORT.map(([k,l])=>`<option value="${k}"${k===s.c?' selected':''}>${l}</option>`).join('')}</optgroup></select>`};
   const lieSel=s=>`<select data-shotlie="${s.i}" style="min-width:0;width:100%;font-size:16px;padding:7px 4px;${s.lie?'':'color:var(--muted,#6b726c)'}">${LIE_OPTS.map(([k,l])=>`<option value="${k}"${(s.lie||'')===k?' selected':''}>${l}</option>`).join('')}</select>`;
   const shotNo=k=>k+1+here.slice(0,k).filter(x=>x.lie==='pen'||x.lie==='ob').length;
-  const rows=here.map((s,k)=>`<div style="display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 56px 34px;gap:5px;align-items:center;margin-top:6px"><span class="muted" style="font-size:16px">${shotNo(k)}.</span>${clubSel(s)}${lieSel(s)}<span style="text-align:right;white-space:nowrap;font-size:15px">${isShort(s.c)?'':s.d!=null?`<b>${s.est?'~':''}${pDu(s.d)}</b><span class="tiny"> ${u}</span>`:k===here.length-1?'<span class="muted">…</span>':'–'}</span><button class="chip" style="padding:4px 0;min-width:0" data-act="pShotDel" data-v="${s.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`).join('');
+  const rows=here.map((s,k)=>`<div style="display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 56px 34px;gap:5px;align-items:center;margin-top:6px"><span class="muted" style="font-size:16px">${shotNo(k)}.</span>${clubSel(s)}${lieSel(s)}<span style="text-align:right;white-space:nowrap;font-size:15px">${s.lie==='ob'?'<span class="muted">OB</span>':isShort(s.c)?'':s.d!=null?`<b>${s.est?'~':''}${pDu(s.d)}</b><span class="tiny"> ${u}</span>`:k===here.length-1?'<span class="muted">…</span>':'–'}</span><button class="chip" style="padding:4px 0;min-width:0" data-act="pShotDel" data-v="${s.i}" aria-label="Remove shot ${shotNo(k)}">✕</button></div>`).join('');
   const tally=`<div class="row" style="justify-content:space-between;align-items:center;background:var(--bg2,#f3efe4);border-radius:10px;padding:8px 12px;margin-bottom:6px"><div><div style="font-size:20px;font-weight:800;line-height:1.2">${done?(L.holes[i]===0?'Picked up':`Done in ${L.holes[i]}`):here.length?`Shot ${played+1} next`:'Shot 1'}</div><div class="small muted">${to!=null&&!done?`<b>${pDu(to)} ${u}</b> to the middle`:played?`${played} shot${played===1?'':'s'}${pen?` (incl. ${pen} penalty)`:''}${L.putts&&L.putts[i]!=null?` + ${L.putts[i]} putt${L.putts[i]===1?'':'s'}`:''}`:'Par '+L.par[i]}</div></div><button class="chip" data-act="pPickup">✋ ${L.holes[i]===0?'Undo pick up':'Pick up'}</button></div>`;
   const next=shotNextClub(L,n,here,to);
   const lastS=here[here.length-1];const greenBtn=!done&&here.length&&lastS.c!=='Putter'&&lastS.lie!=='green'?`<button class="btn sec block" style="margin-top:6px" data-act="pOnGreen">⛳ On the green here (shot ${shotNo(here.length-1)} finished)</button>`:'';
@@ -7653,6 +7660,8 @@ Object.assign(ACT,{
   pOnGreen:()=>{const G=window.GPSS;if(!G||!G.pos)return toast('Waiting for GPS');liveSet(L=>{const n=L.n||1;const hk=(L.shots||[]).map((x,j)=>x.h===n?j:-1).filter(j=>j>=0);if(!hk.length)return;const x=L.shots[hk[hk.length-1]];x.end={lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6)};lieSet(L,n,'green')});toast('On the green. Now tap your putts.');render()},
   pPutts:(el)=>{const p=+el.dataset.v;liveSet(L=>{const n=L.n||1,i=n-1;const here=(L.shots||[]).filter(s=>s.h===n).length;L.putts=L.putts||Array(18).fill(null);L.putts[i]=p;L.holes[i]=Math.max(1,here+((L.pen&&L.pen[i])||0)+p);L.stage='done'});render()},
   pFix:()=>fixModal(),
+  pLostRule:()=>{liveSet(L=>{L.lostRule=lostDrop(L)?'sd':'drop'});const L=lsGet(LIVE_K,{});toast(lostDrop(L)?'Local rule: 1 penalty, drop where it was lost':'Stroke and distance: play again from where you hit it');render()},
+  lrLost:(el)=>{const t=curTrip();if(!t||!isCommittee())return toast('Only the handicap & rules committee can change this');saveTrip(t,{lostRule:el.dataset.v==='drop'?'drop':'sd'});toast('Saved');render()},
   pAdd:(el)=>{const G=window.GPSS;if(!G||!G.pos)return toast('Waiting for GPS');const club=el.dataset.v||'Driver';let no=0,from=null;
     liveSet(L=>{const n=Math.min(18,Math.max(1,L.n||1));L.shots=L.shots||[];const gc=liveGreen(L,n);from=liveTo(L,n);
       L.shots.push({h:n,c:club,lat:+G.pos.lat.toFixed(6),lon:+G.pos.lon.toFixed(6),acc:Math.round(G.pos.acc||0),...(gc?{gc:{lat:+gc.lat.toFixed(6),lon:+gc.lon.toFixed(6)}}:{}),ts:Date.now()});
