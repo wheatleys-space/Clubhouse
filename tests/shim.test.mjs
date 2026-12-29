@@ -1683,6 +1683,11 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const was = UI.tab; PENDING_GO = 'access'; runPendingGo(); await new Promise(r => setTimeout(r, 50)); const ok = (UI.tab === 'settings' || UI.tab === 'more') && UI.adminView === 'roles' && UI.rolesView === 'access' && PENDING_GO === null; const dbg = [UI.tab, UI.rolesView, PENDING_GO, MODE, UI.me, typeof PERSONAL_APP].join(','); UI.tab = was; render(); return ok || dbg }) === true, 'a join-request notification (?go=access) opens the approval screen');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
+  ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
+    S.social = S.social || {}; S.social.zzOther = { pid: other, date: todayStr(), src: 'Zebra Park GC', gross: 90, par: 72, rating: 71, slope: 125 }; S.social.zzSim = { pid: other, date: todayStr(), src: 'Swing Factory', course: 'Swing Factory', gross: 80, par: 72, rating: 71, slope: 125 };
+    const was = UI.socView; UI.socView = 'mine'; const mine = VIEWS.social(); UI.socView = 'others'; const others = VIEWS.social(); UI.socView = was; delete S.social.zzOther; delete S.social.zzSim;
+    return /data-k="socView" data-v="mine"/.test(mine) && /data-k="socView" data-v="others"/.test(mine) && /Your social handicap/.test(mine) && !/Social rounds by golfers on/.test(mine)
+      && /Social rounds by golfers on/.test(others) && others.includes(esc(short(other))) && !/Your social handicap/.test(others) && (others.match(/played to<\/div>/g) || []).length >= 1 && !/Swing Factory/.test(others) }), 'Golf › Social splits into Mine and Others, and Others leaves out virtual rounds');
 
   // Betting opens a week before the trip
   ok(await pg.evaluate(() => { const real = S.trips.tc; S.trips.tc = { ...real, start: addDays(todayStr(), 10) }; const early = betTooEarly(curTrip()); const h = VIEWS.bets(); S.trips.tc = real; return early && /Betting opens/.test(h) && /class="odds"[^>]*disabled/.test(h); }), 'betting is locked until a week before the trip, with the opening date shown');
