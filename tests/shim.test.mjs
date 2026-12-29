@@ -1681,6 +1681,22 @@ async function page(live, noSession) {
     const before = me19th('help'); ACT.helpRate({ dataset: { id: 'ta', v: '1' } }); const after = me19th('help');
     return before.includes('Was this helpful?') && before.includes('How do I add a round?') && before.includes('Tap Add a round.') && !after.includes('Tap Add a round.') && after.includes('Thanks for rating') && S.askbot.ta.rated[me] === 1 }), 'rating a How do I answer hides it from the Me page');
   ok(await pg.evaluate(async () => { const was = UI.tab; PENDING_GO = 'access'; runPendingGo(); await new Promise(r => setTimeout(r, 50)); const ok = (UI.tab === 'settings' || UI.tab === 'more') && UI.adminView === 'roles' && UI.rolesView === 'access' && PENDING_GO === null; const dbg = [UI.tab, UI.rolesView, PENDING_GO, MODE, UI.me, typeof PERSONAL_APP].join(','); UI.tab = was; render(); return ok || dbg }) === true, 'a join-request notification (?go=access) opens the approval screen');
+  // Pre-publish check: pictures must not flicker. Every loaded picture has to survive a redraw as the same element.
+  { const flick = await pg.evaluate(async () => {
+      const was = [UI.tab, UI.meView, UI.golfView]; const bad = [];
+      const views = [['board', null], ['board', 'todo'], ['score', 'social'], ['merch', null], ['chat', null], ['hall', null], ['more', null]];
+      for (const [tab, sub] of views) {
+        UI.tab = tab; if (tab === 'board' && sub) UI.meView = sub; if (tab === 'score' && sub) UI.golfView = sub; render();
+        const imgs = () => [...document.querySelectorAll('#view img[src]')];
+        await Promise.all(imgs().map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 3000) })));
+        const before = imgs().filter(i => i.naturalWidth > 1); before.forEach(i => { i.__keep = 1 });
+        render(); await new Promise(r => setTimeout(r, 30)); render();
+        imgs().filter(i => i.naturalWidth > 1 || before.some(b => b.getAttribute('src') === i.getAttribute('src'))).forEach(i => { if (!i.__keep) bad.push(tab + (sub ? '/' + sub : '') + ': ' + i.getAttribute('src').slice(0, 60)) });
+      }
+      [UI.tab, UI.meView, UI.golfView] = was; render(); return bad;
+    });
+    ok(flick.length === 0, 'no picture flickers when the page redraws' + (flick.length ? ' (' + flick.slice(0, 4).join('; ') + ')' : '')); }
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
