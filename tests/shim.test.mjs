@@ -967,7 +967,7 @@ async function page(live, noSession) {
     S.shots.zzu1 = { kind: 'ntp', pid: ids[0], v: 6.5, tripId: t.id, course: 'X', hole: 3 }; const h = VIEWS.history(); UI.fameView = 'ld';
     S.shots.zzu2 = { kind: 'ld', pid: ids[0], v: 400, tripId: t.id, course: 'X', hole: 5 }; const h2 = VIEWS.history(); S.shots = old; UI.fameView = null;
     return /6.5 ft/.test(h) && /1.98 m/.test(h) && /Holes in one are on the Hole-in-Ones list/.test(h) && !/>0 ft</.test(h) && /400 m/.test(h2) && /437 yd/.test(h2); }), 'Hall: nearest the pin and longest drive show both units, and holes in one are left off');
-  ok(await pg.evaluate(async () => { const cid = 'zzsc'; S.courses.zzsc = { name: 'Zed Social GC', par: Array(18).fill(4), si: [...Array(18).keys()].map(i => i + 1), rating: 70, slope: 120 }; modalSocial({}); const f = document.querySelector('#sheet form[data-form=socialAdd]');
+  ok(await pg.evaluate(async () => { const cid = 'zzsc'; S.courses.zzsc = { name: 'Zed Social GC', par: Array(18).fill(4), si: [...Array(18).keys()].map(i => i + 1), rating: 70, slope: 120 }; modalSocial({ method: 'type' }); const f = document.querySelector('#sheet form[data-form=socialAdd]');
     const quick = !!f.querySelector('[data-act=socNewCourse]') && /Course not in the list/.test(f.innerHTML) && /Quick add/.test(f.innerHTML);
     const r = f.querySelector('input[name=mode][value=pts]'); r.checked = true; socMode(r); const sw = f.gross.required === false && f.pts2.required && f.ch.required && f.querySelector('[data-sm=pts]').style.display === '';
     f.courseId.value = cid; f.pts2.value = 30; f.ch.value = 18; const before = new Set(Object.keys(S.social)); FORMS.socialAdd(new FormData(f));
@@ -1171,6 +1171,18 @@ async function page(live, noSession) {
     const r = { off: !off.includes('>' + nm + '<'), on: on.includes('>' + nm + '<'), notShirt: !shirt.includes('>' + nm + '<'), setting: /Trip name under the logo/.test(set) && /data-act="merchTname" data-s="tm" data-k="cap" data-v="1"/.test(set), blurb: merchSection('tm').p.includes('just below the logo') };
     del('merch', '_tmsettings'); await wait(60);
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
+  ok(await pg.evaluate(() => { const was = [SAMPLE, SAMPLE_IMG]; SAMPLE = true; SAMPLE_IMG = true; try {
+    const q = () => document.getElementById('sheet');
+    modalSocial(); const pick = q().innerHTML; const chooser = /id="socCamIn"/.test(pick) && /id="socUpIn"/.test(pick) && /data-act="socMethod" data-v="type"/.test(pick) && !q().querySelector('form[data-form=socialAdd]');
+    ACT.socMethod({ dataset: { v: 'type' } }); const f = q().querySelector('form[data-form=socialAdd]'); const typed = !!f && document.getElementById('socFormWrap').style.display === '' && !document.getElementById('socScanStatus');
+    modalSocial({ method: 'scan' }); const hidden = document.getElementById('socFormWrap').style.display === 'none' && !!document.getElementById('socScanStatus'); socReveal(); const shown = document.getElementById('socFormWrap').style.display === '';
+    closeModal(); const r = { chooser, typed, hidden, shown }; return Object.values(r).every(Boolean) ? true : JSON.stringify(r) } finally { [SAMPLE, SAMPLE_IMG] = was } }) === true, 'Add a social round: Take a photo, Upload photos or Type it in, each showing only what it needs');
+  ok(await pg.evaluate(() => { const o = MS_OVR; MS_OVR = 'club'; const ms = window.merchSw; const base = ms(); try {
+    window.merchSw = () => ({ ...base, hideCol: { cap: ['Navy'] }, sizes: { towel: ['Small', 'Large'], shirt: [] } });
+    const r = { hidden: !MERCH_COLOURS.cap.some(c => c[0] === 'Navy') && MERCH_COLOURS.cap.length > 0, towelSized: mSized('towel') && mSizes('towel').join() === 'Small,Large', shirtOne: !mSized('shirt'), jacketStd: mSizes('jacket').join() === MERCH_SIZES.join() };
+    MS_OVR = 'tm'; r.diyKeeps = MERCH_COLOURS.cap.some(c => c[0] === 'Navy') && mSized('shirt');
+    MS_OVR = 'club'; UI.ownShop = 'items'; const h = ownerShopHtml(); r.form = (h.match(/data-form="ownSizes"/g) || []).length === MERCH_ITEMS.length && /data-act="ownColBack" data-k="cap" data-v="Navy"/.test(h) && /data-act="ownColDel" data-k="cap" data-v="Black"/.test(h);
+    return Object.values(r).every(Boolean) ? true : JSON.stringify(r) } finally { window.merchSw = ms; MS_OVR = o } }) === true, 'Owner: remove any colour (and bring back a standard one) and set each item\'s sizes');
   ok(await pg.evaluate(() => { const o = MS_OVR, lg = window.compLogo; try {
     MS_OVR = 'club'; window.compLogo = () => 'data:image/png;base64,QUJD'; const withComp = merchSvg('towel', '#1f2d4d');
     window.compLogo = () => ''; const noComp = merchSvg('towel', '#1f2d4d');
@@ -1319,7 +1331,7 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const e = Object.entries(S.social).find(([, x]) => x.course === 'Nowhere GC'); const ok = e && e[1].pid === 'pc' && e[1].fromHistoric && e[1].gross === 85 && !Object.values(S.hrounds).some(x => x.course === 'Nowhere GC'); if (e) del('social', e[0]); return !!ok }), 'a historic round entered with no trip on its date is saved as a social round instead');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
     const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 4,
-      sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
+      sizes: /name="sizes"[^>]*value="S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Pro Shop: a product card per item (switch, pictures, colours, sizes, price, minimum, cost, supplier), with Orders and Settings separate');
   ok(await pg.evaluate(() => { const B = billAll(); const was = { p: B._pricing, g: B._golfers }; B._pricing = { pp: 7, cap: 70 }; B._golfers = { ...(B._golfers || {}), free: ['main:' + Object.keys(S.players)[0]] };
     const h = ownerChargesHtml(); const bo = billOf(); B._pricing = was.p; B._golfers = was.g;
@@ -1434,8 +1446,8 @@ async function page(live, noSession) {
     const keep = SAMPLE; let seen = null;
     try {
       const fake = async () => ''; fake.json = async (q, o) => { if (/scorecard/.test(q)) seen = { n: (o.images || []).length, same: /parts of the SAME round/.test(q) }; return { players: [] } }; SAMPLE = fake;
-      modalSocial(); await socScan([new Blob(['a'], { type: 'image/png' }), new Blob(['b'], { type: 'image/png' })]); closeModal();
-      const one = { ...seen }; modalSocial(); await socScan(new Blob(['c'], { type: 'image/png' })); closeModal();
+      modalSocial({ method: 'scan' }); await socScan([new Blob(['a'], { type: 'image/png' }), new Blob(['b'], { type: 'image/png' })]); closeModal();
+      const one = { ...seen }; modalSocial({ method: 'scan' }); await socScan(new Blob(['c'], { type: 'image/png' })); closeModal();
       return one.n === 2 && one.same && seen.n === 1 && !seen.same && !/persLink|Paste a link/.test(VIEWS.personal ? (UI.pView = 'rounds', VIEWS.personal()) : '');
     } finally { SAMPLE = keep }
   }), 'Social round scan: several images of one card are read together as one round; the paste-a-link option is gone');
