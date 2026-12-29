@@ -1171,6 +1171,13 @@ async function page(live, noSession) {
     const r = { off: !off.includes('>' + nm + '<'), on: on.includes('>' + nm + '<'), notShirt: !shirt.includes('>' + nm + '<'), setting: /Trip name under the logo/.test(set) && /data-act="merchTname" data-s="tm" data-k="cap" data-v="1"/.test(set), blurb: merchSection('tm').p.includes('just below the logo') };
     del('merch', '_tmsettings'); await wait(60);
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
+  ok(await pg.evaluate(() => { const o = MS_OVR; MS_OVR = 'club'; const ms = window.merchSw; const base = ms(); try {
+    window.merchSw = () => ({ ...base, outCol: { cap: ['Navy'] }, outSize: { shirt: ['XL'] } });
+    const r = { col: mOut('col', 'cap', 'Navy') && !mOut('col', 'cap', 'Black'), size: mOut('size', 'shirt', 'XL') };
+    let msg = ''; const tw = window.toast; window.toast = m => { msg = m }; UI.merch = {}; ACT.merchPick({ dataset: { k: 'capC', v: 'Navy', out: '1' } }); window.toast = tw; r.blocked = !UI.merch.capC && /unavailable/.test(msg);
+    UI.ownShop = 'items'; const h = ownerShopHtml(); r.owner = /data-act="ownOut" data-t="col" data-k="cap" data-v="Navy"/.test(h) && /data-act="ownOut" data-t="size" data-k="shirt" data-v="XL"/.test(h);
+    MS_OVR = 'tm'; r.diy = !mOut('col', 'cap', 'Navy');
+    return Object.values(r).every(Boolean) ? true : JSON.stringify(r) } finally { window.merchSw = ms; MS_OVR = o } }) === true, 'Owner: mark a colour or size as currently unavailable; golfers see it crossed out and can\'t pick it');
   ok(await pg.evaluate(() => { const was = [SAMPLE, SAMPLE_IMG]; SAMPLE = true; SAMPLE_IMG = true; try {
     const q = () => document.getElementById('sheet');
     modalSocial(); const pick = q().innerHTML; const chooser = /id="socCamIn"/.test(pick) && /id="socUpIn"/.test(pick) && /data-act="socMethod" data-v="type"/.test(pick) && !q().querySelector('form[data-form=socialAdd]');
