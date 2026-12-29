@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
   // ------------------------------- the owner switched a merch item on (to every comp's admins, trip managers and merch managers)
   if (body.kind === "merch") {
     const item = String(body.item || "");
-    const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", stubby: "Stubby holders", jug: "The champion's jug", jacket: "The green jacket" };
+    const NAMES: Record<string, string> = { cap: "Caps", shirt: "Golf polos", stubby: "Stubby holders", towel: "Golf towels", jug: "The champion's jug", jacket: "The green jacket" };
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(item)) return reply(400, { code: "bad_request" });
     if (!(await ownerUids(admin)).includes(uid)) return reply(403, { code: "owner_only" });
     const { data: b } = await admin.from("docs").select("data").eq("collection", "billing").eq("id", "_merch").maybeSingle();

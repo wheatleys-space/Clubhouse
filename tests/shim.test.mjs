@@ -1171,6 +1171,17 @@ async function page(live, noSession) {
     const r = { off: !off.includes('>' + nm + '<'), on: on.includes('>' + nm + '<'), notShirt: !shirt.includes('>' + nm + '<'), setting: /Trip name under the logo/.test(set) && /data-act="merchTname" data-s="tm" data-k="cap" data-v="1"/.test(set), blurb: merchSection('tm').p.includes('just below the logo') };
     del('merch', '_tmsettings'); await wait(60);
     return Object.values(r).every(Boolean) === true ? true : JSON.stringify(r) }) === true, 'Pro Shop: the trip manager can add the trip name under the logo on caps, polos and stubby holders');
+  ok(await pg.evaluate(() => { const o = MS_OVR, lg = window.compLogo; try {
+    MS_OVR = 'club'; window.compLogo = () => 'data:image/png;base64,QUJD'; const withComp = merchSvg('towel', '#1f2d4d');
+    window.compLogo = () => ''; const noComp = merchSvg('towel', '#1f2d4d');
+    MS_OVR = 'tm'; const diy = merchSvg('towel', '#1f2d4d'); MS_OVR = 'club';
+    const own = ownerShopHtml();
+    const r = { item: MERCH_ITEMS.some(x => x[0] === 'towel'), cols: (MERCH_COLOURS.towel || []).length >= 4,
+      comp: withComp.includes('QUJD') && !withComp.includes('href="' + CH_LOGO + '"') && withComp.includes('theclubhousegolfweekend.com'),
+      club: noComp.includes('href="' + CH_LOGO + '"') && noComp.includes('theclubhousegolfweekend.com'),
+      diy: !diy.includes('theclubhousegolfweekend.com'),
+      link: own.includes('value="https://bespokethreads.net.au/promotional-golf-towels/"') };
+    return Object.values(r).every(Boolean) ? true : JSON.stringify(r) } finally { MS_OVR = o; window.compLogo = lg } }) === true, 'Pro Shop: golf towel with the comp logo (or The Clubhouse logo if none) and the web address below, and its supplier website');
   ok(await pg.evaluate(() => { const a = [UI.tab, UI.setTab, UI.adminView, UI.rolesView]; ACT.meGo({ dataset: { v: 'access' } }); const r = ['settings', 'more'].includes(UI.tab) && UI.setTab === 'admintab' && UI.adminView === 'roles' && UI.rolesView === 'access' && /go:'access'/.test(String(accessActions));
     [UI.tab, UI.setTab, UI.adminView, UI.rolesView] = a; render(); return r }), 'To-do: a join request opens Roles › Access directly');
   ok(await pg.evaluate(() => { const t = curTrip(); const pid = t && tripPlayers(t)[0]; const o = pid && oddsFor(pid);
@@ -1307,7 +1318,7 @@ async function page(live, noSession) {
   await pg.waitForFunction(() => Object.values(S.social).some(x => x.course === 'Nowhere GC'));
   ok(await pg.evaluate(() => { const e = Object.entries(S.social).find(([, x]) => x.course === 'Nowhere GC'); const ok = e && e[1].pid === 'pc' && e[1].fromHistoric && e[1].gross === 85 && !Object.values(S.hrounds).some(x => x.course === 'Nowhere GC'); if (e) del('social', e[0]); return !!ok }), 'a historic round entered with no trip on its date is saved as a social round instead');
   ok(await pg.evaluate(() => { const was = UI.ownShop; UI.ownShop = 'items'; const p = ownerShopHtml(); UI.ownShop = 'orders'; const o = ownerShopHtml(); UI.ownShop = 'set'; const st = ownerShopHtml(); UI.ownShop = was;
-    const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 3,
+    const r = { cards: MERCH_ITEMS.every(([k]) => p.includes('data-k="' + k + '" data-v="1"')), forms: (p.match(/data-form="ownItem"/g) || []).length === MERCH_ITEMS.length, colours: (p.match(/data-form="ownColAdd"/g) || []).length === 4,
       sizes: /Sizes: S, M, L/.test(p), noOrdersInProducts: !/Delivery for/.test(p), orders: /Delivery for/.test(o), settings: /data-change="merchOwnerWeeks"/.test(st) && !/data-form="ownItem"/.test(st) };
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Owner › Pro Shop: a product card per item (switch, pictures, colours, sizes, price, minimum, cost, supplier), with Orders and Settings separate');
   ok(await pg.evaluate(() => { const B = billAll(); const was = { p: B._pricing, g: B._golfers }; B._pricing = { pp: 7, cap: 70 }; B._golfers = { ...(B._golfers || {}), free: ['main:' + Object.keys(S.players)[0]] };

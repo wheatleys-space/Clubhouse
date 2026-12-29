@@ -2,8 +2,8 @@
 // The trip manager (or an admin) pays The Clubhouse for every Clubhouse-sourced item in one go; the golfers'
 // shares are already on the trip expenses. Used by `checkout` (to charge) and `stripe` (to record what was paid).
 
-export const SHOP_PRICE: Record<string, number> = { cap: 35, shirt: 85, stubby: 15, jug: 250, jacket: 180 };
-export const SHOP_NAME: Record<string, string> = { cap: "Cap", shirt: "Golf polo", stubby: "Stubby holder", jug: "Champion's jug", jacket: "Green jacket" };
+export const SHOP_PRICE: Record<string, number> = { cap: 35, shirt: 85, stubby: 15, towel: 30, jug: 250, jacket: 180 };
+export const SHOP_NAME: Record<string, string> = { cap: "Cap", shirt: "Golf polo", stubby: "Stubby holder", towel: "Golf towel", jug: "Champion's jug", jacket: "Green jacket" };
 const ITEMS = Object.keys(SHOP_PRICE);
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -67,7 +67,7 @@ export async function shopOrder(admin: any, prefix: string) {
     }
     const min = Math.floor(Number(mins[k] ?? ex?.min) || 0);
     if (n && min > n && k !== "jug" && k !== "jacket") short.push(`${nm}: ${n} of ${min}`);
-    const tname = st?.tname?.[k] && t?.name && ["cap", "shirt", "stubby"].includes(k) ? String(t.name).slice(0, 40) : "";
+    const tname = st?.tname?.[k] && t?.name && ["cap", "shirt", "stubby", "towel"].includes(k) ? String(t.name).slice(0, 40) : "";
     if (n) lines.push({ k, name: nm + (tname ? ` with "${tname}" under the logo` : ""), n, price, detail });
   }
   const total = Math.round(lines.reduce((a, l) => a + l.n * l.price, 0) * 100) / 100;
