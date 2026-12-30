@@ -4360,7 +4360,7 @@ function adminSec(){const v=['courses','roles','chat','email'].includes(UI.admin
   const items=[['players','👥','Players'],['courses','🗺️','Courses'],['roles','🎖️','Roles'],['chat','💬','Chat'],['email','📧','Email & logo'],...(isAdmin()?[['import','📥','Import'],['clear','🧹','Clear test']]:[])];
   return `<div class="admgrid">${items.map(([k,ic,l])=>`<button class="chip ${v===k?'on':''}" data-act="adminView" data-v="${k}"><span class="ic">${ic}</span><span>${esc(l)}${k==='roles'&&isAdmin()&&linkReqs().length?` <span class="badge warn">${linkReqs().length}</span>`:''}</span></button>`).join('')}${isMgr()?`<button class="chip" data-act="newTrip"><span class="ic">⛳</span><span>New weekend</span></button>`:''}</div>`+(v==='clear'&&isAdmin()?clearSec():v==='import'?importSec():v==='courses'?VIEWS.courses():v==='roles'?VIEWS.roles():v==='chat'?chatAdminSec():v==='email'?emailLogoSec():VIEWS.players())}
 /* Comp admin email (people asking to join go here) and the comp's logo for the banner. */
-function compLogo(){const l=cfg().logo;return typeof l==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(l)?l:''}
+function compLogo(){const l=cfg().logo;return typeof l==='string'&&/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(l)?l:''}
 function logoShape(){return cfg().logoShape==='circle'?'circle':'square'}
 function logoHtml(size){const l=compLogo();const c=logoShape()==='circle';return l?`<img src="${l}" alt="" style="width:${size}px;height:${size}px;object-fit:${c?'cover':'contain'};border-radius:${c?'50%':Math.round(size/5)+'px'};vertical-align:middle;flex:none">`:''}
 function emailLogoSec(){const c=cfg();const A=isAdmin();const custom=c.adminEmailUse==='custom';const dis=A?'':'disabled';
