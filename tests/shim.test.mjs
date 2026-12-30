@@ -1797,6 +1797,12 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const real = window.curTrip; try { window.curTrip = () => null; const h = VIEWS.settings(); return /data-act="setTab" data-v="mine"/.test(h) && (!isAdmin() || /data-act="setTab" data-v="admintab"/.test(h)) } finally { window.curTrip = real } }),
     'Settings keeps its tab buttons before a comp has its first weekend');
 
+  ok(await pg.evaluate(async () => { if (!isAdmin()) return true; const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><circle cx="500" cy="500" r="480" fill="#123456"/></svg>';
+    const url = 'data:image/svg+xml;base64,' + btoa(svg); const realP = window.logoPrint, realS = SAMPLE; let asked = ''; try { window.logoPrint = () => url; SAMPLE = Object.assign(async p => { asked = p; return { text: svg } }, realS || {});
+      ACT.logoEdit(); const h1 = document.getElementById('sheet').innerHTML; const fm = document.getElementById('lmForm'); fm.tweak.value = 'add a surfboard'; await ACT.lmGo({ dataset: { v: 'tweak' } });
+      return /Keep the current logo/.test(h1) && /✏️ Change it/.test(h1) && asked.includes('add a surfboard') && asked.includes('#123456') && LM.list.length === 2 } finally { window.logoPrint = realP; SAMPLE = realS; closeModal() } }),
+    'Logo maker: edit the saved logo, starting from it as "Current"');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
