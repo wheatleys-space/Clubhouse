@@ -29,7 +29,7 @@ function fold(line: string): string {
 }
 const ymd = (d: string) => d.replace(/-/g, "");
 // Calendar event types besides golf: icon, name, usual length in hours (drives and flights use their worked-out length)
-const EV: Record<string, [string, string, number]> = { breakfast: ["🍳", "Breakfast", 1], dinner: ["🍽️", "Dinner", 2], beers: ["🍻", "Beers", 1], drive: ["🚗", "Drive", 0], flight: ["✈️", "Flight", 0], other: ["📅", "Other", 1] };
+const EV: Record<string, [string, string, number]> = { breakfast: ["🍳", "Breakfast", 1], lunch: ["🥪", "Lunch", 1], dinner: ["🍽️", "Dinner", 2], beers: ["🍻", "Beers", 1], aftergolf: ["🍻", "Beers after golf", 1], drive: ["🚗", "Drive", 0], flight: ["✈️", "Flight", 0], checkin: ["🏨", "Hotel check-in", 0.5], checkout: ["🧳", "Hotel check-out", 0.5], other: ["📅", "Other", 1] };
 const isDate = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const isTime = (t: unknown) => typeof t === "string" && /^\d{1,2}:\d{2}/.test(t);
 function local(date: string, time: string, addMin = 0): string {
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       const title = ev ? `${ev[0]} ${ev[1]}${place ? (x.kind === "other" ? " " : ": ") + place : ""}`
         : `${sim ? "🎮" : lesson ? "🏌️" : "⛳"} ${lesson ? "Golf lesson" + (place ? ": " + place : "") : place || (sim ? "Simulator golf" : "Golf")}${course && x.hole && Number(x.hole) !== 1 ? ` (off the ${x.hole}${Number(x.hole) === 10 ? "th" : ""})` : ""}`;
       const mins = Math.round((Number(x.hours) > 0 && Number(x.hours) <= 24 ? Number(x.hours) : ev ? ev[2] : sim ? 1.5 : lesson ? 1 : 4.5) * 60);
-      const notes = [course && x.hole ? `Tee off hole ${x.hole}` : "", String(x.travel || ""), String(x.notes || "")].filter(Boolean).join("\n");
+      const notes = [course && x.hole ? `Tee off hole ${x.hole}` : "", x.fno ? `Flight ${String(x.fno).slice(0, 12)}` : "", String(x.travel || ""), String(x.notes || "")].filter(Boolean).join("\n");
       lines.push(...vevent(`plan-${p.id}`, title, x.date, isTime(x.tee) ? x.tee : null, mins, sim ? place : place, notes));
     }
 
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
               if (b > a) mins = b - a;
             }
             else if (EV[String(E.kind || "")] && EV[String(E.kind)][2]) mins = Math.round(EV[String(E.kind)][2] * 60);
-            lines.push(...vevent(`event-${pre}${e.id}`, `${(EV[String(E.kind || "")] || ["📅"])[0]} ${String(E.title || "Event")}`, E.date, isTime(E.time) ? E.time : null, mins, String(E.location || ""), [String(E.travel || ""), String(E.notes || "")].filter(Boolean).join("\n")));
+            lines.push(...vevent(`event-${pre}${e.id}`, `${(EV[String(E.kind || "")] || ["📅"])[0]} ${String(E.title || "Event")}`, E.date, isTime(E.time) ? E.time : null, mins, String(E.location || ""), [E.fno ? `Flight ${String(E.fno).slice(0, 12)}` : "", String(E.travel || ""), String(E.notes || "")].filter(Boolean).join("\n")));
           }
         }
       }

@@ -1706,6 +1706,18 @@ async function page(live, noSession) {
     return okDefaults && d.mins === 205 && d.km === 296 && d.how === 'road' && fl.how === 'flight' && fl.mins > 35 && !!bad.err && addMins('23:30', 90) === '01:00' && fmtDur(205) === '3h 25m' && g === 'Dinner|19:30|21:30' }),
     'calendar event types: breakfast 8am 1h, dinner 7:30pm 2h, beers 6pm 1h, others 7am 1h; drives and flights are timed from where to where');
 
+  ok(await pg.evaluate(() => {
+    const real = S.trips.tc; const day = real.start; S.trips.tc = { ...real, rounds: (real.rounds || []).map((r, i) => i === 0 ? { ...r, date: day, tee: '13:00' } : r) };
+    const after = evAutoTime('aftergolf', day), cin = evAutoTime('checkin', day), cout = evAutoTime('checkout', day), free = evAutoTime('checkin', '2099-01-01'), freeOut = evAutoTime('checkout', '2099-01-01');
+    S.trips.tc = real;
+    const cats = EV_CATS.map(c => c[0]).join(','); const lunch = EV_TYPES.lunch;
+    return after === '17:30' && cin === '18:30' && cout === '10:00' && free === '14:00' && freeOut === '10:00' && cats === 'golf,food,drinks,travel,accom,other' && lunch[2] === '12:00' && lunch[3] === 1 && EV_TYPES.checkin[3] === 0.5 && EV_TYPES.checkout[3] === 0.5 }),
+    'after-golf beers start when golf finishes; check-in is 2pm or an hour after golf, check-out 10am or an hour before golf; events are grouped into categories');
+  ok(await pg.evaluate(async () => { const fd = new FormData(); fd.set('kind', 'flight'); fd.set('title', 'Flight to Canberra'); fd.set('date', '2099-02-02'); fd.set('time', '07:00'); fd.set('end', '08:00'); fd.set('from', 'Sydney'); fd.set('to', 'Canberra'); fd.set('fno', 'qf 1471'); fd.set('location', ''); fd.set('notes', '');
+    const f = document.createElement('form'); f.dataset.id = ''; FORMS.event(fd, f); await new Promise(r => setTimeout(r, 100));
+    const e = Object.entries(S.events).find(([, x]) => x.date === '2099-02-02'); if (e) del('events', e[0]);
+    return !!e && !e[1].pend && e[1].fno === 'QF 1471' && e[1].location === 'Sydney → Canberra' }), 'flights keep an optional flight number, and events save straight away with no approval step');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
