@@ -1723,6 +1723,14 @@ async function page(live, noSession) {
     const before = has(); const id = 'calTodoTest'; put('events', id, { tripId: t.id, kind: 'dinner', title: 'Dinner', date: t.start, time: '19:30', by: me }); await new Promise(r => setTimeout(r, 100));
     const after = has(); del('events', id); return before && !after }), 'to-do: add to the trip calendar shows until you have added an entry');
 
+  ok(await pg.evaluate(async () => { const d = new Date(), p = n => String(n).padStart(2, '0'), ds = x => `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; const t = curTrip();
+    const soon = new Date(d.getTime() + 2 * 36e5), far = ds(new Date(d.getTime() + 4 * 864e5));
+    put('events', 'cd1', { tripId: t.id, kind: 'dinner', title: 'SoonDinner', date: ds(soon), time: p(soon.getHours()) + ':' + p(soon.getMinutes()) }); put('events', 'cd2', { tripId: t.id, kind: 'beers', title: 'FarBeers', date: far, time: '18:00' });
+    await new Promise(r => setTimeout(r, 100)); UI.calDay = ''; const a = VIEWS.calendar(); UI.calDay = far; const b = VIEWS.calendar(); UI.calDay = '';
+    del('events', 'cd1'); del('events', 'cd2');
+    return a.includes('SoonDinner') && !a.includes('FarBeers') && a.includes('Next 24 hours') && a.includes(`data-v="${far}"`) && b.includes('FarBeers') && !b.includes('SoonDinner') }),
+    'trip calendar shows the next 24 hours, with a button for each day');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

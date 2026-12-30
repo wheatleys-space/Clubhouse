@@ -4663,12 +4663,17 @@ VIEWS.calendar=()=>{
   const items=[];const LG=can('logistics');
   Object.entries(S.trips).forEach(([tid,t])=>{if(t.approxDates)return;rounds(t).forEach(r=>{if(r.date)items.push({date:r.date,time:r.tee||'',title:'⛳ '+r.name+(r.courseName?' · '+r.courseName:''),sub:t.name,trip:tid})})});
   Object.entries(S.events).forEach(([id,e])=>items.push({date:e.date,time:e.time||'',end:e.end||'',title:(EV_TYPES[e.kind]&&e.kind!=='other'?EV_TYPES[e.kind][0]+' ':'')+e.title,sub:[e.location,e.fno?'Flight '+e.fno:'',e.travel,e.notes].filter(Boolean).join(' · '),id,pend:e.pend}));
-  const today=todayStr();const showPast=UI.calPast;
-  const list=items.filter(x=>x.date&&(showPast||x.date>=today)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  /* Next 24 hours by default (anything still going counts), or one chosen day. */
+  const today=todayStr();const D=new Date(),pad=n=>String(n).padStart(2,'0'),stamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const now=stamp(D),soon=stamp(new Date(D.getTime()+864e5));const startOf=x=>x.date+'T'+(x.time||'00:00'),endOf=x=>x.date+'T'+(x.end||x.time||'23:59');
+  const all=items.filter(x=>x.date).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const days=[...new Set(all.filter(x=>x.date>=today).map(x=>x.date))];const hasPast=all.some(x=>x.date<today);
+  let day=UI.calDay||'';if(day&&day!=='past'&&!days.includes(day))day='';if(day==='past'&&!hasPast)day='';
+  const list=day==='past'?all.filter(x=>x.date<today).reverse():day?all.filter(x=>x.date===day):all.filter(x=>endOf(x)>=now&&startOf(x)<=soon);
   let h=back()+`<div class="spread" style="margin-bottom:6px"><h2>Calendar</h2><button class="btn sm" data-act="editEvent">＋ Add</button></div><p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove meals, drinks, travel and hotel times.</p>
   <p class="tiny muted" style="margin:0 4px 8px">⛳ Rounds come from the round settings. Changes to golf (course, date, tee time) are made by ${esc(roleList('logistics').map(short).join(' or ')||'the trip manager')} in ⚙️ Settings › ✈️ Trip manager.</p>
-  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to phone calendar</button><div class="chips"><button class="chip ${!showPast?'on':''}" data-act="calPast" data-v="0">Upcoming</button><button class="chip ${showPast?'on':''}" data-act="calPast" data-v="1">All</button></div>`;
-  if(!list.length)return h+`<div class="card muted small">Nothing coming up. Tee times come from rounds in trip settings; add dinners or travel here.</div>`;
+  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to phone calendar</button><div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px"><button class="chip ${!day?'on':''}" data-act="calDay" data-v="" style="flex:none">Next 24 hours</button>${days.map(d=>`<button class="chip ${day===d?'on':''}" data-act="calDay" data-v="${d}" style="flex:none">${d===today?'Today':esc(fmtDate(d))}${d.slice(0,4)!==today.slice(0,4)?' '+d.slice(0,4):''}</button>`).join('')}${hasPast?`<button class="chip ${day==='past'?'on':''}" data-act="calDay" data-v="past" style="flex:none">Past</button>`:''}</div>`;
+  if(!list.length)return h+`<div class="card muted small">${day?'Nothing on that day.':`Nothing in the next 24 hours.${days.length?' Tap a day above to see what\'s coming.':' Tee times come from rounds in trip settings; add dinners or travel here.'}`}</div>`;
   let last='';
   list.forEach(x=>{if(x.date!==last){if(last)h+='</div>';h+=`<div class="cal-date">${fmtDate(x.date)}${x.date.slice(0,4)!==today.slice(0,4)?' '+x.date.slice(0,4):''}</div><div class="card flush list">`;last=x.date}
     const P=x.pend;const pl=P?{add:'New event',edit:'Change',del:'Removal'}[P.kind]+' requested by '+short(P.by):'';
@@ -5326,6 +5331,7 @@ const ACT={
   evNo:(el)=>{if(!can('logistics'))return;const id=el.dataset.v,e=S.events[id];if(!e||!e.pend)return;const P=e.pend;
     if(P.kind==='add')del('events',id);else put('events',id,{...e,pend:null});evPost(P,e,false);closeModal();toast('Rejected')},
   delEvent:(el)=>{if(false){const e=S.events[el.dataset.v];if(!e)return;put('events',el.dataset.v,{...e,pend:{kind:'del',by:UI.me,ts:Date.now()}});closeModal();return toast('Sent to the trip manager to approve')}del('events',el.dataset.v);closeModal()},
+  calDay:(el)=>{UI.calDay=el.dataset.v||'';render()},
   calPast:(el)=>{UI.calPast=el.dataset.v==='1';render()},
   season:(el)=>{UI.season=el.dataset.v;saveUI();render()},
   editRole:(el)=>modalRole(el.dataset.v),
