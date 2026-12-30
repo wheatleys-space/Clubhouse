@@ -1741,6 +1741,10 @@ async function page(live, noSession) {
     return soc(b) >= 0 && soc(b) < al(b) && al(b) === b.length - 1 && (exp(b) < 0 || exp(b) < home(b)) && c[c.length - 1] === 'My alerts' && todoDue(t, ['', '', 'socialNew']) === '' }),
     'to-do order: due this week first, then undated, then later; My alerts drops to the bottom once opened; social round score has no date');
 
+  ok(await pg.evaluate(() => { modalEvent(); const f = document.querySelector('#sheet form[data-form=event]'); const set = (n, v, fn) => { f[n].value = v; fn(f[n]) };
+    set('time', '09:00', evTimeMove); const a = f.end.value; set('end', '11:30', evEndMove); const b = f.querySelector('[data-dur]').textContent; set('time', '10:00', evTimeMove); const c = f.end.value; closeModal();
+    return a === '10:00' && b === 'Lasts 2h 30m' && c === '12:30' }), 'event times: moving the start keeps the length, moving the end changes it');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

@@ -5126,20 +5126,24 @@ function evKindPick(r){const f=r.closest('form');const k=r.value;const T=EV_TYPE
   if(!ti.dataset.dirty)ti.value=k==='other'?'':evTitle(k);
   if(!dt.dataset.dirty&&!f.dataset.id&&t&&t.start)dt.value=k==='checkout'?(t.end||t.start):t.start;evFillTimes(f,k)}
 function evFillTimes(f,k){const T=EV_TYPES[k];const st=f.querySelector('[name=time]'),en=f.querySelector('[name=end]');if(!T)return;
-  if(!st.dataset.dirty)st.value=evAutoTime(k,f.querySelector('[name=date]').value);if(!en.dataset.dirty)en.value=T[3]&&st.value?addMins(st.value,T[3]*60):''}
+  if(!st.dataset.dirty)st.value=evAutoTime(k,f.querySelector('[name=date]').value);if(!en.dataset.dirty){en.value=T[3]&&st.value?addMins(st.value,T[3]*60):'';delete f.dataset.mins}evDurShow(f)}
 function evDateMove(d){d.dataset.dirty=1;const f=d.closest('form');evFillTimes(f,(f.querySelector('[name=kind]:checked')||{}).value)}
-function evTimeMove(st){st.dataset.dirty=1;const f=st.closest('form');const en=f.querySelector('[name=end]');const k=(f.querySelector('[name=kind]:checked')||{}).value;if(en.dataset.dirty)return;
-  const m=EV_TRAVEL(k)?num(f.dataset.mins):(EV_TYPES[k]||[])[3]*60;if(m)en.value=addMins(st.value,m)}
+/* Start and end stay linked: moving the start keeps the length (the end moves with it); moving the end changes the length. */
+const minsOf=t=>/^\d\d:\d\d/.test(t||'')?+t.slice(0,2)*60+ +t.slice(3,5):null;
+function evDurShow(f){const a=minsOf(f.time.value),b=minsOf(f.end.value);const o=f.querySelector('[data-dur]');if(!o)return;if(a==null||b==null){o.textContent='';return}const m=(b-a+1440)%1440;f.dataset.mins=m;o.textContent=m?'Lasts '+fmtDur(m):''}
+function evTimeMove(st){st.dataset.dirty=1;const f=st.closest('form');const en=f.querySelector('[name=end]');const k=(f.querySelector('[name=kind]:checked')||{}).value;
+  const m=f.dataset.mins!==undefined&&f.dataset.mins!==''?num(f.dataset.mins):(EV_TYPES[k]||[])[3]*60;if(m&&st.value)en.value=addMins(st.value,m);evDurShow(f)}
+function evEndMove(en){en.dataset.dirty=1;evDurShow(en.closest('form'))}
 function evEnd(fd){const a=String(fd.get('time')||''),b=String(fd.get('end')||'');return a&&b&&b>a?b:''}
 function evPost(P,e,ok){const t=curTrip();const what={add:'add',edit:'change',del:'remove'}[P.kind];const title=(P.data&&P.data.title)||e.title;put('messages','ev_'+Date.now(),{pid:'claude',bot:true,text:`🗓️ ${short(UI.me)} ${ok?'approved':'turned down'} ${short(P.by)}'s request to ${what} "${title}"${ok&&P.kind!=='del'?` (${fmtDate((P.data&&P.data.date)||e.date)}${((P.data&&P.data.time)||e.time)?' '+((P.data&&P.data.time)||e.time):''})`:''}.`,ts:Date.now(),tripId:t?t.id:null,reactions:{}})}
 function evDiff(e){if(!e||!e.pend||!e.pend.data)return '';const d=e.pend.data,L={title:'What',date:'Date',time:'Start',end:'End',location:'Where',notes:'Notes'};return Object.keys(L).filter(k=>(d[k]||'')!==(e[k]||'')).map(k=>`${L[k]}: ${k==='date'?fmtDate(d[k]):d[k]||'(blank)'}`).join(' · ')}
 function modalEvent(id){const LG=can('logistics');const e0=id?S.events[id]:{date:(curTrip()||{}).start||'',kind:'breakfast',title:'Breakfast',time:EV_TYPES.breakfast[2],end:addMins(EV_TYPES.breakfast[2],60)};const e=e0.pend&&e0.pend.data?{...e0,...e0.pend.data}:e0;const ek=EV_TYPES[e.kind]?e.kind:'other';
-  openModal(mHead(id?'Edit event':'Add event')+`<form data-form="event" data-id="${id||''}"><input type="hidden" name="travel" value="${esc(e.travel||'')}">
+  openModal(mHead(id?'Edit event':'Add event')+`<form data-form="event" data-id="${id||''}" ${e.time&&e.end?`data-mins="${(minsOf(e.end)-minsOf(e.time)+1440)%1440}"`:''}><input type="hidden" name="travel" value="${esc(e.travel||'')}">
   ${evPicker(ek,false,'evKindPick')}
   <label class="f"><span>What</span><input type="text" name="title" value="${esc(e.title||'')}" placeholder="Dinner, flights, Calcutta auction…" oninput="this.dataset.dirty=1" required></label>
   ${evRouteHtml(e,EV_TRAVEL(ek))}
   <label class="f"><span>Date</span><input type="date" name="date" value="${esc(e.date||'')}" onchange="evDateMove(this)" required></label>
-  <div class="grid2"><label class="f"><span>Start time</span><input type="time" name="time" value="${esc(e.time||'')}" oninput="evTimeMove(this)"></label><label class="f"><span>End time (optional)</span><input type="time" name="end" value="${esc(e.end||'')}" oninput="this.dataset.dirty=1"></label></div>
+  <div class="grid2"><label class="f"><span>Start time</span><input type="time" name="time" value="${esc(e.time||'')}" oninput="evTimeMove(this)" onchange="evTimeMove(this)"></label><label class="f"><span>End time (optional)</span><input type="time" name="end" value="${esc(e.end||'')}" oninput="evEndMove(this)" onchange="evEndMove(this)"></label></div><div class="tiny muted" data-dur style="margin:-6px 4px 10px">${e.time&&e.end?'Lasts '+fmtDur((minsOf(e.end)-minsOf(e.time)+1440)%1440):''}</div>
   <label class="f" data-pk="place" style="${EV_TRAVEL(ek)?'display:none':''}"><span>Where</span><input type="text" name="location" value="${esc(e.location||'')}"></label><label class="f"><span>Notes</span><input type="text" name="notes" value="${esc(e.notes||'')}"></label>
   ${e0.pend?`<p class="small" style="margin:0 0 10px"><span class="badge warn">⏳ ${{add:'New event',edit:'Change',del:'Removal'}[e0.pend.kind]} requested by ${esc(short(e0.pend.by))}</span></p>`:''}
   ${LG&&e0.pend?`<div class="row" style="margin-bottom:8px"><button type="button" class="btn grow" data-act="evOk" data-v="${id}">✓ Approve</button><button type="button" class="btn sec grow" data-act="evNo" data-v="${id}">Reject</button></div>`:''}
@@ -7734,7 +7738,7 @@ Object.assign(ACT,{
     if(r.err){out.textContent=r.err;return}
     const txt=`${k==='flight'?'✈️ About':'🚗 About'} ${fmtDur(r.mins)} · ${r.km.toLocaleString()} km${r.how==='guess'?' (rough guess)':k==='flight'?' (estimate)':''}`;out.textContent=txt;f.travel.value=txt;f.dataset.mins=r.mins;
     if(f.hours){f.hours.value=String(Math.max(0.25,Math.round(r.mins/15)/4));f.hours.dataset.dirty=1}
-    if(f.end){const st=f.time.value||'07:00';if(!f.time.value)f.time.value=st;f.end.value=addMins(st,r.mins);f.end.dataset.dirty=1}
+    if(f.end){const st=f.time.value||'07:00';if(!f.time.value)f.time.value=st;f.end.value=addMins(st,r.mins);f.end.dataset.dirty=1;evDurShow(f)}
     if(f.title&&!f.title.dataset.dirty){f.title.value=(k==='flight'?'Flight':'Drive')+' to '+to}},
   planDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this planned round?','planDel',el.dataset.v);pdel('plans',el.dataset.v);closeModal();toast('Deleted')},
   calSync:()=>{persLoad();setTimeout(calSyncModal,PS.cal&&PS.cal.feed?0:700)},
