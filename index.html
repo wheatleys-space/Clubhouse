@@ -5124,8 +5124,10 @@ function evKindPick(r){const f=r.closest('form');const k=r.value;const T=EV_TYPE
   const tv=EV_TRAVEL(k);f.querySelector('[data-pk=route]').style.display=tv?'':'none';f.querySelector('[data-pk=place]').style.display=tv?'none':'';f.querySelector('[data-pk=fno]').style.display=k==='flight'?'':'none';
   const ti=f.querySelector('[name=title]'),dt=f.querySelector('[name=date]'),t=curTrip();
   if(!ti.dataset.dirty)ti.value=k==='other'?'':evTitle(k);
-  if(!dt.dataset.dirty&&!f.dataset.id&&t&&t.start)dt.value=k==='checkout'?(t.end||t.start):t.start;evFillTimes(f,k)}
-function evFillTimes(f,k){const T=EV_TYPES[k];const st=f.querySelector('[name=time]'),en=f.querySelector('[name=end]');if(!T)return;
+  if(!dt.dataset.dirty&&!f.dataset.id&&t&&t.start)dt.value=k==='checkout'?(t.end||t.start):t.start;evFillTimes(f,k,true)}
+/* Picking a type always resets the times to that type's usual ones; changing the date only updates times you haven't set yourself. */
+function evFillTimes(f,k,force){const T=EV_TYPES[k];const st=f.querySelector('[name=time]'),en=f.querySelector('[name=end]');if(!T)return;
+  if(force){delete st.dataset.dirty;delete en.dataset.dirty;delete f.dataset.mins;const o=f.querySelector('[data-tt]');if(o&&!EV_TRAVEL(k))o.textContent='';if(!EV_TRAVEL(k)&&f.travel)f.travel.value=''}
   if(!st.dataset.dirty)st.value=evAutoTime(k,f.querySelector('[name=date]').value);if(!en.dataset.dirty){en.value=T[3]&&st.value?addMins(st.value,T[3]*60):'';delete f.dataset.mins}evDurShow(f)}
 function evDateMove(d){d.dataset.dirty=1;const f=d.closest('form');evFillTimes(f,(f.querySelector('[name=kind]:checked')||{}).value)}
 /* Start and end stay linked: moving the start keeps the length (the end moves with it); moving the end changes the length. */
