@@ -756,7 +756,7 @@ function modalTest(){const t=curTrip();const ps=Object.entries(S.players).sort((
   <button class="btn block" data-act="testExit" style="margin-top:14px;background:#1a1a1a">Exit Test mode</button>`)}
 function seedNewComp(){let sd=null;try{sd=JSON.parse(localStorage.getItem('clubhouse-newcomp-seed')||'null')}catch(e){}if(!sd||sd.comp!==COMP||COMP==='main')return;
   if(Date.now()-(sd.ts||0)>86400000){try{localStorage.removeItem('clubhouse-newcomp-seed')}catch(e){}return}
-  if(MODE==='live'&&(!uid||loaded.size<COLS.length))return;try{localStorage.removeItem('clubhouse-newcomp-seed')}catch(e){}
+  if(MODE!=='local'&&(MODE!=='live'||!uid||loaded.size<COLS.length))return;try{localStorage.removeItem('clubhouse-newcomp-seed')}catch(e){}
   if(Object.keys(S.players).length&&MODE==='live'&&S.members[uid]&&S.players[S.members[uid].playerId])return;
   let pid=Object.keys(S.players).find(k=>S.players[k]&&sd.name&&S.players[k].name===sd.name);
   if(!pid){pid=newId();let nm=sd.name;if(!nm){try{nm=String((window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.name)||'')}catch(e){}}

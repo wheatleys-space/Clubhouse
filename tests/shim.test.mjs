@@ -1782,6 +1782,8 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const realAll = window.compsAll; try { window.compsAll = () => ({ main: { name: 'M' }, tc1: { name: 'Test One', test: true, createdBy: myId() }, rc1: { name: 'Real One', createdBy: myId() } });
     const l = myComps(); return (TEST ? l.includes('tc1') : !l.includes('tc1')) && l.includes('rc1') } finally { window.compsAll = realAll } }),
     'New comp: comps made in Test mode only show in Test mode');
+  ok(await pg.evaluate(() => { const realMode = MODE; try { localStorage.setItem('clubhouse-newcomp-seed', JSON.stringify({ comp: 'zz9', ts: Date.now(), name: 'X' })); MODE = 'connecting'; seedNewComp(); return !!localStorage.getItem('clubhouse-newcomp-seed') } finally { MODE = realMode; localStorage.removeItem('clubhouse-newcomp-seed') } }),
+    'New comp: setting yourself up waits until the app has connected and loaded');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
