@@ -1579,8 +1579,8 @@ async function page(live, noSession) {
     const card = persCalCard(); const end = p && planEnd(p);
     UI.pView = 'cal'; const v = VIEWS.personal();
     if (p) pdel('plans', p.id);
-    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('Phone calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar');
-  }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My golf calendar");
+    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('＋ Add') && card.includes('Phone calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My calendar');
+  }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My calendar");
   ok(await pg.evaluate(async () => {
     const was = UI.tab, ob = VIEWS.board; UI.tab = 'board'; VIEWS.board = () => '<div class="card"><details><summary>✍️ Or type it in</summary><p>form</p></details></div>';
     const find = () => [...document.querySelectorAll('#view details')].find(x => /Or type it in/.test(x.textContent));
@@ -1696,6 +1696,15 @@ async function page(live, noSession) {
       [UI.tab, UI.meView, UI.golfView] = was; render(); return bad;
     });
     ok(flick.length === 0, 'no picture flickers when the page redraws' + (flick.length ? ' (' + flick.slice(0, 4).join('; ') + ')' : '')); }
+
+  // Calendar event types: usual start times and lengths, and drive/flight times
+  ok(await pg.evaluate(async () => {
+    const T = EV_TYPES; const okDefaults = T.breakfast[2] === '08:00' && T.breakfast[3] === 1 && T.dinner[2] === '19:30' && T.dinner[3] === 2 && T.beers[2] === '18:00' && T.beers[3] === 1 && T.drive[2] === '07:00' && T.flight[2] === '07:00' && T.other[2] === '07:00' && T.other[3] === 1;
+    const of = window.fetch; window.fetch = async (u) => { u = String(u); if (u.includes('nominatim')) { const q = new URL(u).searchParams.get('q'); return new Response(JSON.stringify(/^Manly/.test(q) ? [{ lat: -33.797, lon: 151.288 }] : /^Canberra/.test(q) ? [{ lat: -35.281, lon: 149.13 }] : [])) } if (u.includes('project-osrm')) return new Response(JSON.stringify({ routes: [{ duration: 12300, distance: 296000 }] })); return of(u) };
+    let d, fl, bad; try { d = await travelTime('drive', 'Manly', 'Canberra'); fl = await travelTime('flight', 'Manly', 'Canberra'); bad = await travelTime('drive', 'Nowhere', 'Canberra') } finally { window.fetch = of }
+    modalEvent(); const f = document.querySelector('#sheet form[data-form=event]'); const r = f.querySelector('input[name=kind][value=dinner]'); r.checked = true; evKindPick(r); const g = [f.title.value, f.time.value, f.end.value].join('|'); closeModal();
+    return okDefaults && d.mins === 205 && d.km === 296 && d.how === 'road' && fl.how === 'flight' && fl.mins > 35 && !!bad.err && addMins('23:30', 90) === '01:00' && fmtDur(205) === '3h 25m' && g === 'Dinner|19:30|21:30' }),
+    'calendar event types: breakfast 8am 1h, dinner 7:30pm 2h, beers 6pm 1h, others 7am 1h; drives and flights are timed from where to where');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');

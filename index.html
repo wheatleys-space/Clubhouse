@@ -4661,7 +4661,7 @@ VIEWS.history=()=>{
 VIEWS.calendar=()=>{
   const items=[];const LG=can('logistics');
   Object.entries(S.trips).forEach(([tid,t])=>{if(t.approxDates)return;rounds(t).forEach(r=>{if(r.date)items.push({date:r.date,time:r.tee||'',title:'⛳ '+r.name+(r.courseName?' · '+r.courseName:''),sub:t.name,trip:tid})})});
-  Object.entries(S.events).forEach(([id,e])=>items.push({date:e.date,time:e.time||'',end:e.end||'',title:e.title,sub:[e.location,e.notes].filter(Boolean).join(' · '),id,pend:e.pend}));
+  Object.entries(S.events).forEach(([id,e])=>items.push({date:e.date,time:e.time||'',end:e.end||'',title:(EV_TYPES[e.kind]&&e.kind!=='other'?EV_TYPES[e.kind][0]+' ':'')+e.title,sub:[e.location,e.travel,e.notes].filter(Boolean).join(' · '),id,pend:e.pend}));
   const today=todayStr();const showPast=UI.calPast;
   const list=items.filter(x=>x.date&&(showPast||x.date>=today)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   let h=back()+`<div class="spread" style="margin-bottom:6px"><h2>Calendar</h2><button class="btn sm" data-act="editEvent">＋ Add</button></div>${LG?'':`<p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove an event. ${esc(roleList('logistics').map(short).join(' or ')||'The trip manager')} approves it first.</p>`}
@@ -5104,14 +5104,24 @@ function modalHonour(id){const x=id?S.honours[id]:{month:3};
   <label class="f"><span>Venue</span><input type="text" name="venue" value="${esc(x.venue||'')}"></label>${(()=>{const d=PAST_DATES[String(x.year||'')+'-'+String(x.month||3).padStart(2,'0')]||[];return `<div class="grid2"><label class="f"><span>First day</span><input type="date" name="start" value="${esc(x.start||d[0]||'')}"></label><label class="f"><span>Last day</span><input type="date" name="end" value="${esc(x.end||d[1]||'')}"></label></div>`})()}<label class="f"><span>Champion</span><input type="text" name="champion" value="${esc(x.champion||'')}" required></label><label class="f"><span>Runner-up</span><input type="text" name="runnerUp" value="${esc(x.runnerUp||'')}"></label><label class="f"><span>Last place 🥄</span><input type="text" name="loser" value="${esc(x.loser||'')}"></label>
   <button class="btn block" type="submit">Save</button>${id?`<button class="btn ghost block" type="button" data-act="delHonour" data-v="${id}" style="color:var(--red);margin-top:6px">Delete</button>`:''}</form>`)}
 /* End time only counts with a start time, and only if it's later. */
+/* Picking a type fills in its usual name, start time and length, unless you've already typed your own. */
+function evKindPick(r){const f=r.closest('form');const k=r.value;const T=EV_TYPES[k];f.querySelectorAll('.chips .chip').forEach(c=>c.classList.toggle('on',c.contains(r)));
+  const tv=EV_TRAVEL(k);f.querySelector('[data-pk=route]').style.display=tv?'':'none';f.querySelector('[data-pk=place]').style.display=tv?'none':'';
+  const ti=f.querySelector('[name=title]'),st=f.querySelector('[name=time]'),en=f.querySelector('[name=end]');
+  if(!ti.dataset.dirty)ti.value=k==='other'?'':T[1];if(!st.dataset.dirty)st.value=T[2];if(!en.dataset.dirty)en.value=T[3]?addMins(st.value,T[3]*60):''}
+function evTimeMove(st){st.dataset.dirty=1;const f=st.closest('form');const en=f.querySelector('[name=end]');const k=(f.querySelector('[name=kind]:checked')||{}).value;if(en.dataset.dirty)return;
+  const m=EV_TRAVEL(k)?num(f.dataset.mins):(EV_TYPES[k]||[])[3]*60;if(m)en.value=addMins(st.value,m)}
 function evEnd(fd){const a=String(fd.get('time')||''),b=String(fd.get('end')||'');return a&&b&&b>a?b:''}
 function evPost(P,e,ok){const t=curTrip();const what={add:'add',edit:'change',del:'remove'}[P.kind];const title=(P.data&&P.data.title)||e.title;put('messages','ev_'+Date.now(),{pid:'claude',bot:true,text:`🗓️ ${short(UI.me)} ${ok?'approved':'turned down'} ${short(P.by)}'s request to ${what} "${title}"${ok&&P.kind!=='del'?` (${fmtDate((P.data&&P.data.date)||e.date)}${((P.data&&P.data.time)||e.time)?' '+((P.data&&P.data.time)||e.time):''})`:''}.`,ts:Date.now(),tripId:t?t.id:null,reactions:{}})}
 function evDiff(e){if(!e||!e.pend||!e.pend.data)return '';const d=e.pend.data,L={title:'What',date:'Date',time:'Start',end:'End',location:'Where',notes:'Notes'};return Object.keys(L).filter(k=>(d[k]||'')!==(e[k]||'')).map(k=>`${L[k]}: ${k==='date'?fmtDate(d[k]):d[k]||'(blank)'}`).join(' · ')}
-function modalEvent(id){const LG=can('logistics');const e0=id?S.events[id]:{date:(curTrip()||{}).start||''};const e=e0.pend&&e0.pend.data?{...e0,...e0.pend.data}:e0;
-  openModal(mHead(id?'Edit event':'Add event')+`<form data-form="event" data-id="${id||''}"><label class="f"><span>What</span><input type="text" name="title" value="${esc(e.title||'')}" placeholder="Dinner, flights, Calcutta auction…" required></label>
+function modalEvent(id){const LG=can('logistics');const e0=id?S.events[id]:{date:(curTrip()||{}).start||'',kind:'other',time:EV_TYPES.other[2],end:addMins(EV_TYPES.other[2],60)};const e=e0.pend&&e0.pend.data?{...e0,...e0.pend.data}:e0;const ek=EV_TYPES[e.kind]?e.kind:'other';
+  openModal(mHead(id?'Edit event':'Add event')+`<form data-form="event" data-id="${id||''}"><input type="hidden" name="travel" value="${esc(e.travel||'')}">
+  <div class="chips" style="margin-bottom:10px">${Object.entries(EV_TYPES).map(([k,[em,l]])=>`<label class="chip ${ek===k?'on':''}"><input type="radio" name="kind" value="${k}" ${ek===k?'checked':''} style="display:none" onchange="evKindPick(this)">${em} ${l}</label>`).join('')}</div>
+  <label class="f"><span>What</span><input type="text" name="title" value="${esc(e.title||'')}" placeholder="Dinner, flights, Calcutta auction…" oninput="this.dataset.dirty=1" required></label>
+  ${evRouteHtml(e,EV_TRAVEL(ek))}
   <label class="f"><span>Date</span><input type="date" name="date" value="${esc(e.date||'')}" required></label>
-  <div class="grid2"><label class="f"><span>Start time</span><input type="time" name="time" value="${esc(e.time||'')}"></label><label class="f"><span>End time (optional)</span><input type="time" name="end" value="${esc(e.end||'')}"></label></div>
-  <label class="f"><span>Where</span><input type="text" name="location" value="${esc(e.location||'')}"></label><label class="f"><span>Notes</span><input type="text" name="notes" value="${esc(e.notes||'')}"></label>
+  <div class="grid2"><label class="f"><span>Start time</span><input type="time" name="time" value="${esc(e.time||'')}" oninput="evTimeMove(this)"></label><label class="f"><span>End time (optional)</span><input type="time" name="end" value="${esc(e.end||'')}" oninput="this.dataset.dirty=1"></label></div>
+  <label class="f" data-pk="place" style="${EV_TRAVEL(ek)?'display:none':''}"><span>Where</span><input type="text" name="location" value="${esc(e.location||'')}"></label><label class="f"><span>Notes</span><input type="text" name="notes" value="${esc(e.notes||'')}"></label>
   ${e0.pend?`<p class="small" style="margin:0 0 10px"><span class="badge warn">⏳ ${{add:'New event',edit:'Change',del:'Removal'}[e0.pend.kind]} requested by ${esc(short(e0.pend.by))}</span></p>`:''}
   ${LG&&e0.pend?`<div class="row" style="margin-bottom:8px"><button type="button" class="btn grow" data-act="evOk" data-v="${id}">✓ Approve</button><button type="button" class="btn sec grow" data-act="evNo" data-v="${id}">Reject</button></div>`:''}
   <button class="btn ${LG&&e0.pend?'sec':''} block" type="submit">${LG?'Save':id?'Ask to change':'Ask to add'}</button>${id&&!(e0.pend&&e0.pend.kind==='del')?`<button class="btn ghost block" type="button" data-act="delEvent" data-v="${id}" style="color:var(--red);margin-top:6px">${LG?'Delete':'Ask to remove'}</button>`:''}
@@ -5759,11 +5769,13 @@ const FORMS={
       const {ph,ch}=playingHcp(p,t,rd);put('scores',id,{tripId:t.id,roundId:rd.id,pid:p,ph:prev?prev.ph:ph,ch:prev?prev.ch:ch,summary:{pts,gross},ts:Date.now()});n++});
     closeModal();toast(n+' totals saved')},
   honour:(fd,f)=>{const id=f.dataset.id||newId();const st=fd.get('start')||null,en=fd.get('end')||null;if(st&&en&&en<st)return toast('The last day is before the first day');put('honours',id,{...(S.honours[id]||{}),start:st,end:en,year:num(fd.get('year')),month:num(fd.get('month')),venue:fd.get('venue').trim(),champion:fd.get('champion').trim(),runnerUp:fd.get('runnerUp').trim(),loser:fd.get('loser').trim(),score:num(fd.get('score'))});closeModal()},
-  event:(fd,f)=>{const id0=f.dataset.id;if(!can('logistics')){const d={title:fd.get('title').trim(),date:fd.get('date'),time:fd.get('time'),end:evEnd(fd),location:fd.get('location').trim(),notes:fd.get('notes').trim()};
+  event:(fd,f)=>{const id0=f.dataset.id;const kind=EV_TYPES[fd.get('kind')]?fd.get('kind'):'other';const tv=EV_TRAVEL(kind);const from=String(fd.get('from')||'').trim().slice(0,80),to=String(fd.get('to')||'').trim().slice(0,80);
+    const xtra={kind,...(tv?{from,to,travel:String(fd.get('travel')||'').slice(0,120),location:from&&to?from+' → '+to:to||from}:{from:null,to:null,travel:null})};
+    if(!can('logistics')){const d={title:fd.get('title').trim(),date:fd.get('date'),time:fd.get('time'),end:evEnd(fd),location:fd.get('location').trim(),notes:fd.get('notes').trim(),...xtra};
       if(id0){const e=S.events[id0];if(e&&e.pend&&e.pend.kind==='add'&&e.pend.by===UI.me)put('events',id0,{...e,...d});else put('events',id0,{...e,pend:{kind:'edit',by:UI.me,ts:Date.now(),data:d}})}
       else put('events',newId(),{...d,tripId:(curTrip()||{}).id||null,pend:{kind:'add',by:UI.me,ts:Date.now()}});
       closeModal();return toast('Sent to the trip manager to approve')}
-    const id=id0||newId();put('events',id,{pend:null,title:fd.get('title').trim(),date:fd.get('date'),time:fd.get('time'),end:evEnd(fd),location:fd.get('location').trim(),notes:fd.get('notes').trim(),tripId:(curTrip()||{}).id||null});closeModal()},
+    const id=id0||newId();put('events',id,{pend:null,title:fd.get('title').trim(),date:fd.get('date'),time:fd.get('time'),end:evEnd(fd),location:fd.get('location').trim(),notes:fd.get('notes').trim(),tripId:(curTrip()||{}).id||null,...xtra});closeModal()},
   ph:(fd,f)=>{const t=curTrip();const id=cid(t.id,f.dataset.r,f.dataset.p);const c=S.scores[id]||ensureCard(t,f.dataset.r,f.dataset.p);put('scores',id,{...c,ph:num(fd.get('ph'))||0});closeModal()},
   role:(fd,f)=>{const mn=(ROLES[f.dataset.k]||{}).min;const sel=fd.getAll('p');if(mn&&sel.length&&sel.length<mn)return toast(`Pick ${mn} people. Each bookie needs a co-bookie to approve their big bets.`);const roles={...(cfg().roles||{})};roles[f.dataset.k]=fd.getAll('p');saveCfg({roles});closeModal();toast('Role updated')},
 };
@@ -6737,7 +6749,7 @@ function persSoon(){const today=todayStr(),wk=addDays(today,7);const out=[];
 function persTopCards(){const td=persTodos(),sn=persSoon();
   const dayLbl=d=>d===todayStr()?'Today':d===addDays(todayStr(),1)?'Tomorrow':new Date(d+'T12:00').toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'});
   return (td.length?`<div class="card"><h3 style="margin:0 0 4px">✅ To do</h3><div class="list">${td.map(([em,t,v,sub])=>`<div class="item click" data-act="pTodo" data-v="${esc(v)}"><span style="font-size:20px;width:28px">${em}</span><div class="grow"><div class="small"><b>${esc(t)}</b></div>${sub?`<div class="tiny muted">${esc(sub)}</div>`:''}</div><span class="muted">›</span></div>`).join('')}</div></div>`:'')
-   +`<div class="card"><h3 style="margin:0 0 4px">🗓️ Coming up this week</h3>${sn.length?`<div class="list">${sn.map(x=>`<div class="item"><span style="font-size:20px;width:28px">${x.em}</span><div class="grow"><div class="small"><b>${esc(dayLbl(x.date))}</b> · ${esc(x.what)}</div>${x.sub?`<div class="tiny muted">${esc(x.sub)}</div>`:''}</div></div>`).join('')}</div>`:`<p class="small muted" style="margin:0">Nothing in the next 7 days. <a href="#" data-act="planEdit">Plan a round</a></p>`}</div>`}
+   +`<div class="card"><h3 style="margin:0 0 4px">🗓️ Coming up this week</h3>${sn.length?`<div class="list">${sn.map(x=>`<div class="item"><span style="font-size:20px;width:28px">${x.em}</span><div class="grow"><div class="small"><b>${esc(dayLbl(x.date))}</b> · ${esc(x.what)}</div>${x.sub?`<div class="tiny muted">${esc(x.sub)}</div>`:''}</div></div>`).join('')}</div>`:`<p class="small muted" style="margin:0">Nothing in the next 7 days. <a href="#" data-act="planEdit">Add something</a></p>`}</div>`}
 Object.assign(ACT,{pTodo:(el)=>{const v=el.dataset.v;const go=(view,k,sv)=>{UI.pView=view;if(k)UI[k]=sv;window.scrollTo(0,0);render()};
   if(v==='outbox')return modalOutbox();if(v==='live')return go('play');if(v==='push')return modalPush();if(v==='home')return ACT.homeScreen();if(v==='cal')return calSyncModal();
   if(v==='bag')return go('stats','pStatSub','bag');if(v==='notes')return go('coach','pCoachSub','notes');
@@ -6970,15 +6982,36 @@ function myUseCard(){if(MODE!=='live')return `<div class="card"><h3 style="margi
    Planned rounds are private (p_<login>_plans). The iPhone feed is the calendar function, unlocked
    by a secret link the golfer creates in p_<login>_cal/feed. */
 const PLAN_HRS=4.5;
-/* Planned rounds come in three kinds, each with its own usual length and icon. */
-const PLAN_KINDS={course:['⛳','On a course',4.5],sim:['🎮','Simulator',1.5],lesson:['🏌️','Lesson',1]};
+/* Calendar event types besides golf: icon, name, usual start time, usual length in hours (0 = worked out from the route). */
+const EV_TYPES={breakfast:['🍳','Breakfast','08:00',1],dinner:['🍽️','Dinner','19:30',2],beers:['🍻','Beers','18:00',1],drive:['🚗','Drive','07:00',0],flight:['✈️','Flight','07:00',0],other:['📅','Other','07:00',1]};
+const EV_TRAVEL=k=>k==='drive'||k==='flight';
+function addMins(t,m){const x=/^(\d{1,2}):(\d{2})/.exec(t||'');if(!x)return '';const v=((+x[1]*60+ +x[2]+Math.round(m))%1440+1440)%1440;return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
+function fmtDur(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h}h${r?' '+String(r).padStart(2,'0')+'m':''}`:`${r} min`}
+/* Drive and flight times. Places are found on OpenStreetMap; drives are timed on the road network,
+   flights from the distance between the airports (cruise plus about 35 minutes for take-off and landing). */
+async function geoFind(q,air){const tries=air?[q+' airport',q]:[q];for(const t of tries){try{const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q:t,format:'jsonv2',limit:'1',...(air?{}:{countrycodes:'au,nz'})}));const j=await r.json();if(j&&j[0])return {lat:+j[0].lat,lon:+j[0].lon,name:j[0].name||t}}catch(e){}}return null}
+function kmBetween(a,b){const R=6371,d=x=>x*Math.PI/180;const h=Math.sin(d(b.lat-a.lat)/2)**2+Math.cos(d(a.lat))*Math.cos(d(b.lat))*Math.sin(d(b.lon-a.lon)/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function travelTime(kind,from,to){const air=kind==='flight';const [a,b]=await Promise.all([geoFind(from,air),geoFind(to,air)]);
+  if(!a||!b)return {err:`Couldn't find ${!a?'"'+from+'"':'"'+to+'"'}. Try adding the suburb or city.`};const km=kmBetween(a,b);
+  if(air)return {mins:Math.round(km/780*60+35),km:Math.round(km),how:'flight'};
+  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);const j=await r.json();const rt=j&&j.routes&&j.routes[0];if(rt)return {mins:Math.round(rt.duration/60),km:Math.round(rt.distance/1000),how:'road'}}catch(e){}
+  return {mins:Math.round(km*1.3/75*60),km:Math.round(km*1.3),how:'guess'}}
+/* The From/To boxes and the Work out the time button, shared by both calendars */
+function evRouteHtml(f,show){return `<div data-pk="route" style="${show?'':'display:none'}"><div class="grid2"><label class="f"><span>From</span><input type="text" name="from" value="${esc(f.from||'')}" placeholder="e.g. Manly"></label><label class="f"><span>To</span><input type="text" name="to" value="${esc(f.to||'')}" placeholder="e.g. Canberra"></label></div>
+  <button type="button" class="btn sec block" data-act="evRoute" style="margin:-2px 0 6px">⏱️ Work out the time</button><div class="tiny muted" data-tt style="margin:0 2px 10px">${f.travel?esc(f.travel):'Fill in From and To, then tap Work out the time.'}</div></div>`}
+/* Planned rounds come in three kinds, each with its own usual length and icon; other events use EV_TYPES. */
+const PLAN_KINDS={course:['⛳','On a course',4.5],sim:['🎮','Simulator',1.5],lesson:['🏌️','Lesson',1],...Object.fromEntries(Object.entries(EV_TYPES).map(([k,[em,l,,h]])=>[k,[em,l,h||1]]))};
+const PLAN_GOLF=k=>!k||k==='course'||k==='sim'||k==='lesson';
 const planEm=k=>(PLAN_KINDS[k]||PLAN_KINDS.course)[0];
 const planHrs=k=>(PLAN_KINDS[k]||PLAN_KINDS.course)[2];
 /* Your last venue for each kind, so a new simulator session or lesson starts at the same place. */
 function planLastPlace(k){const p=pList('plans').filter(x=>(x.kind||'course')===k&&x.place).sort((a,b)=>(b.ts||0)-(a.ts||0)||String(b.date).localeCompare(String(a.date)))[0];return p?p.place:''}
+function planPh(k){return k==='course'||!k?'Course':k==='sim'?'Simulator venue':k==='lesson'?'Where, or who with':k==='breakfast'||k==='dinner'?'Café or restaurant':k==='beers'?'Pub or bar':'Where'}
 function planKindPick(r){const f=r.closest('form');const k=r.value;f.querySelectorAll('.chips .chip').forEach(c=>c.classList.toggle('on',c.contains(r)));f.querySelector('[data-pk=hole]').style.display=k==='course'?'':'none';
-  const pl=f.querySelector('[name=place]'),hr=f.querySelector('[name=hours]');if(!pl.dataset.dirty){pl.value=(JSON.parse(f.dataset.last||'{}'))[k]||''}if(!hr.dataset.dirty)hr.value=planHrs(k);
-  pl.placeholder=k==='course'?'Course':k==='sim'?'Simulator venue':'Where, or who with'}
+  const tv=EV_TRAVEL(k);f.querySelector('[data-pk=place]').style.display=tv?'none':'';f.querySelector('[data-pk=route]').style.display=tv?'':'none';f.querySelector('[data-pk=teelbl]').textContent=PLAN_GOLF(k)?'Tee time':'Start time';
+  const pl=f.querySelector('[name=place]'),hr=f.querySelector('[name=hours]'),te=f.querySelector('[name=tee]');pl.required=!tv;
+  if(!pl.dataset.dirty){pl.value=(JSON.parse(f.dataset.last||'{}'))[k]||''}if(!hr.dataset.dirty)hr.value=planHrs(k);
+  if(!te.dataset.dirty)te.value=EV_TYPES[k]?EV_TYPES[k][2]:'';pl.placeholder=planPh(k)}
 function planTime(t){return t?fmtTime(t):''}
 function planEnd(x){if(!x.tee)return '';const [h,m]=String(x.tee).split(':').map(Number);const mins=h*60+m+Math.round((Number(x.hours)||PLAN_HRS)*60);return fmtTime(String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0'))}
 function myPlans(){return pList('plans').filter(x=>x.date).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
@@ -6986,26 +7019,27 @@ function myPlans(){return pList('plans').filter(x=>x.date).sort((a,b)=>(a.date+(
 function myTripRounds(){const out=[];Object.entries(S.trips||{}).forEach(([tid,t])=>{if(!t||t.approxDates||!(t.players||[]).includes(UI.me))return;rounds(t).forEach(r=>{if(r.date)out.push({date:r.date,tee:r.tee||'',title:r.name+(r.courseName&&!String(r.name).includes(r.courseName)?' · '+r.courseName:''),trip:t.name,_c:1})})});return out}
 function persCalItems(past){const today=todayStr();return [...myPlans().map(x=>({...x,_p:1})),...myTripRounds()].filter(x=>past?x.date<today:x.date>=today).sort((a,b)=>(a.date+(a.tee||'')).localeCompare(b.date+(b.tee||'')))}
 function calRow(x){const when=x.tee?`${planTime(x.tee)}${x._p?`<div class="tiny muted">to ${planEnd(x)}</div>`:''}`:'<span class="tiny muted">Any time</span>';
-  const t=x._p?`${planEm(x.kind)} ${esc(x.place||(x.kind==='sim'?'Simulator golf':'Golf'))}`:`🏌️ ${esc(x.title)}`;
-  const sub=x._p?[x.kind!=='sim'&&x.hole?`Off the ${esc(String(x.hole))}${String(x.hole)==='1'?'st':String(x.hole)==='10'?'th':''}`:'',x.notes?esc(x.notes):''].filter(Boolean).join(' · '):esc(x.trip||'The Clubhouse');
+  const t=x._p?(PLAN_GOLF(x.kind)?`${planEm(x.kind)} ${esc(x.place||(x.kind==='sim'?'Simulator golf':'Golf'))}`:`${planEm(x.kind)} ${esc(EV_TYPES[x.kind][1])}${x.place&&x.kind!=='other'?': '+esc(x.place):x.place?' '+esc(x.place):''}`):`🏌️ ${esc(x.title)}`;
+  const sub=x._p?[x.travel?esc(x.travel):'',x.kind==='course'&&x.hole?`Off the ${esc(String(x.hole))}${String(x.hole)==='1'?'st':String(x.hole)==='10'?'th':''}`:'',x.notes?esc(x.notes):''].filter(Boolean).join(' · '):esc(x.trip||'The Clubhouse');
   return `<div class="row ${x._p?'click':''}" ${x._p?`data-act="planEdit" data-v="${esc(x.id)}"`:''} style="gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:flex-start;${x._p?'cursor:pointer':''}"><div style="width:62px;flex:none" class="small">${when}</div><div style="min-width:0;flex:1"><div class="small"><b>${t}</b></div>${sub?`<div class="tiny muted">${sub}</div>`:''}</div>${x._p?'<span class="muted">›</span>':''}</div>`}
 function calList(items){let h='',last='';items.forEach(x=>{if(x.date!==last){h+=`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:10px 0 2px">${esc(fmtDate(x.date))}${x.date.slice(0,4)!==todayStr().slice(0,4)?' '+x.date.slice(0,4):''}</div>`;last=x.date}h+=calRow(x)});return h}
 function persCalCard(full){const up=persCalItems(false);const show=full?up:up.slice(0,4);
-  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📅 My golf calendar</h3>${!full&&up.length>4?`<a href="#" class="tiny" data-act="subView" data-k="pView" data-v="cal">See all ${up.length}</a>`:''}</div>
-  <div class="row" style="gap:8px;margin:10px 0 4px"><button class="btn" style="flex:1" data-act="planEdit">＋ Plan a round</button>${UI.me&&S.players[UI.me]&&S.players[UI.me].calSub?`<button class="btn sec" style="flex:1;opacity:.5" data-act="calSync" title="Already on your phone calendar">✅ On phone calendar</button>`:`<button class="btn sec" style="flex:1" data-act="calSync">📲 Phone calendar</button>`}</div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📅 My calendar</h3>${!full&&up.length>4?`<a href="#" class="tiny" data-act="subView" data-k="pView" data-v="cal">See all ${up.length}</a>`:''}</div>
+  <div class="row" style="gap:8px;margin:10px 0 4px"><button class="btn" style="flex:1" data-act="planEdit">＋ Add</button>${UI.me&&S.players[UI.me]&&S.players[UI.me].calSub?`<button class="btn sec" style="flex:1;opacity:.5" data-act="calSync" title="Already on your phone calendar">✅ On phone calendar</button>`:`<button class="btn sec" style="flex:1" data-act="calSync">📲 Phone calendar</button>`}</div>
   ${show.length?calList(show):'<p class="small muted" style="margin:8px 0 0">Nothing planned yet.</p>'}</div>`}
 function persCalView(){const past=persCalItems(true).reverse().slice(0,20);
   return `<button class="btn ghost" data-act="subView" data-k="pView" data-v="home" style="padding-left:0;margin-bottom:6px">‹ Home</button>${persCalCard(true)}
   ${past.length?`<div class="card"><h3 style="margin:0 0 4px">🕘 Recently</h3>${calList(past)}</div>`:''}`}
 function planModal(id){const x=id?(PS.plans||{})[id]:null;const last={course:'',sim:planLastPlace('sim'),lesson:planLastPlace('lesson')};const f=x||{date:todayStr(),kind:'course',hole:1,hours:PLAN_HRS};const cs=persCourses();
-  openModal(mHead(x?'Edit planned round':'Plan a round')+`<form data-form="planSave" data-last="${esc(JSON.stringify(last))}"><input type="hidden" name="id" value="${esc(id||'')}">
+  openModal(mHead(x?'Edit calendar entry':'Add to my calendar')+`<form data-form="planSave" data-last="${esc(JSON.stringify(last))}"><input type="hidden" name="id" value="${esc(id||'')}"><input type="hidden" name="travel" value="${esc(f.travel||'')}">
   <div class="chips" style="margin-bottom:10px">${Object.entries(PLAN_KINDS).map(([k,[em,l]])=>`<label class="chip ${f.kind===k?'on':''}"><input type="radio" name="kind" value="${k}" ${f.kind===k?'checked':''} style="display:none" onchange="planKindPick(this)">${em} ${l}</label>`).join('')}</div>
-  <label class="f"><span>Where</span><input type="text" name="place" list="planPlaces" value="${esc(f.place||'')}" placeholder="${f.kind==='sim'?'Simulator venue':f.kind==='lesson'?'Where, or who with':'Course'}" oninput="this.dataset.dirty=1" required></label>
+  <label class="f" data-pk="place" style="${EV_TRAVEL(f.kind)?'display:none':''}"><span>Where</span><input type="text" name="place" list="planPlaces" value="${esc(f.place||'')}" placeholder="${planPh(f.kind)}" oninput="this.dataset.dirty=1" ${EV_TRAVEL(f.kind)?'':'required'}></label>
+  ${evRouteHtml(f,EV_TRAVEL(f.kind))}
   <datalist id="planPlaces">${[...new Set([...persFavCourses().map(([cid])=>S.courses[cid].name),...cs.map(([,c])=>c.name),...myPlans().map(p=>p.place).filter(Boolean)])].slice(0,40).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}" required></label><label class="f"><span>Tee time</span><input type="time" name="tee" value="${esc(f.tee||'')}"></label></div>
+  <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${esc(f.date||todayStr())}" required></label><label class="f"><span data-pk="teelbl">${PLAN_GOLF(f.kind)?'Tee time':'Start time'}</span><input type="time" name="tee" value="${esc(f.tee||'')}" oninput="this.dataset.dirty=1"></label></div>
   <div class="grid2"><label class="f" data-pk="hole" style="${f.kind&&f.kind!=='course'?'display:none':''}"><span>Tee off hole</span><select name="hole">${[1,10,...[2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18]].map(n=>`<option value="${n}" ${String(f.hole||1)===String(n)?'selected':''}>${n}${n===1?' (front nine)':n===10?' (back nine)':' (shotgun)'}</option>`).join('')}</select></label>
-  <label class="f"><span>Hours</span><input type="number" name="hours" min="0.5" max="12" step="0.25" value="${esc(String(f.hours||planHrs(f.kind)))}" oninput="this.dataset.dirty=1"></label></div>
-  <label class="f"><span>Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Who you're playing with, booking number, cart…">${esc(f.notes||'')}</textarea></label>
+  <label class="f"><span>Hours</span><input type="number" name="hours" min="0.25" max="24" step="0.25" value="${esc(String(f.hours||planHrs(f.kind)))}" oninput="this.dataset.dirty=1"></label></div>
+  <label class="f"><span>Notes</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Who with, booking number, flight number…">${esc(f.notes||'')}</textarea></label>
   <button class="btn block">${x?'Save changes':'Add to my calendar'}</button>${x?`<button type="button" class="btn ghost block" data-act="planDel" data-v="${esc(id)}" style="color:var(--red);margin-top:6px">Delete</button>`:''}</form>`)}
 /* iPhone Calendar: a private link that calendar apps subscribe to */
 function calFeedUrl(tok){const C=window.CLUBHOUSE_CONFIG||{};const base=String(C.SUPABASE_URL||'').replace(/\/$/,'');return base&&tok?`${base}/functions/v1/calendar?t=${uid}.${tok}&apikey=${encodeURIComponent(C.SUPABASE_ANON_KEY||'')}`:''}
@@ -7651,6 +7685,15 @@ Object.assign(ACT,{
   persCardEdit:(el)=>{closeModal();persCardEdit(el.dataset.v)},
   myUseRefresh:()=>{myUseLoad(true)},
   planEdit:(el)=>planModal(el.dataset.v||null),
+  /* Work out how long a drive or flight takes, and fill in the length / end time */
+  evRoute:async(el)=>{const f=el.closest('form');const k=(f.querySelector('[name=kind]:checked')||{}).value;const from=f.from.value.trim(),to=f.to.value.trim();const out=f.querySelector('[data-tt]');
+    if(!from||!to){out.textContent='Fill in both From and To first.';return}out.textContent=k==='flight'?'Finding the airports…':'Working out the drive…';el.disabled=true;
+    let r;try{r=await travelTime(k,from,to)}catch(e){r={err:'Couldn\'t work it out just now. Check your signal and try again.'}}el.disabled=false;
+    if(r.err){out.textContent=r.err;return}
+    const txt=`${k==='flight'?'✈️ About':'🚗 About'} ${fmtDur(r.mins)} · ${r.km.toLocaleString()} km${r.how==='guess'?' (rough guess)':k==='flight'?' (estimate)':''}`;out.textContent=txt;f.travel.value=txt;f.dataset.mins=r.mins;
+    if(f.hours){f.hours.value=String(Math.max(0.25,Math.round(r.mins/15)/4));f.hours.dataset.dirty=1}
+    if(f.end){const st=f.time.value||'07:00';if(!f.time.value)f.time.value=st;f.end.value=addMins(st,r.mins);f.end.dataset.dirty=1}
+    if(f.title&&!f.title.dataset.dirty){f.title.value=(k==='flight'?'Flight':'Drive')+' to '+to}},
   planDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this planned round?','planDel',el.dataset.v);pdel('plans',el.dataset.v);closeModal();toast('Deleted')},
   calSync:()=>{persLoad();setTimeout(calSyncModal,PS.cal&&PS.cal.feed?0:700)},
   calNew:async()=>{const tok=calNewToken();await pput('cal','feed',{token:tok,at:Date.now()});calSyncModal();toast('Your private calendar link is ready')},
@@ -7883,9 +7926,10 @@ Object.assign(FORMS,{
      if(changed&&x.src==='personal'&&num(x.ch)!=null&&oldR!=null&&oldP){const par2=num(o.par)||oldP;const hi=(num(x.ch)-(oldR-oldP))*113/oldS;o.ch=Math.round(hi*(num(o.slope)||113)/113+((num(o.rating)??par2)-par2))}}if(ph!=null&&ph!==rdPtsHcp(x)){o.phcp=ph;o.phcpBy='me'}[['holes',holes],['putts',putts],['fir',fir],['sand',sand],['pen',pen]].forEach(([k,v])=>{if(v)o[k]=v;else delete o[k]});if(putts)delete o.gir;
     if(holes&&holes.every(v=>v!=null)){const calc=o.courseId?socialHoleCalc(o.pid,o.courseId,holes):null;o.gross=calc&&calc.ags!=null?calc.ags:sum(holes);const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts;else if(calc&&calc.pts!=null)o.pts=calc.pts;if(!o.par)o.par=sum(par)}else if(num(o.phcp)!=null){const t=cardTotals(o);if(t.pts!=null)o.pts=t.pts}
     put('social',id,o);closeModal();toast('Round updated');setTimeout(()=>persCardOpen(id),300)},
-  planSave:(fd)=>{const id=fd.get('id')||newId();const place=String(fd.get('place')||'').trim().slice(0,120);const date=fd.get('date');if(!place||!date)return toast('Add where and when');
-    const kind=PLAN_KINDS[fd.get('kind')]?fd.get('kind'):'course';const hours=Math.min(12,Math.max(0.5,num(fd.get('hours'))||planHrs(kind)));const c=kind==='course'?findCourse(place):null;
-    pput('plans',id,{date,kind,place,courseId:c||null,tee:String(fd.get('tee')||''),hole:kind!=='course'?null:num(fd.get('hole'))||1,hours,notes:String(fd.get('notes')||'').trim().slice(0,1000),ts:Date.now()});closeModal();toast(fd.get('id')?'Updated':'Added to your calendar')},
+  planSave:(fd)=>{const id=fd.get('id')||newId();const kind=PLAN_KINDS[fd.get('kind')]?fd.get('kind'):'course';const from=String(fd.get('from')||'').trim().slice(0,80),to=String(fd.get('to')||'').trim().slice(0,80);
+    const place=EV_TRAVEL(kind)?(from&&to?from+' → '+to:to||from):String(fd.get('place')||'').trim().slice(0,120);const date=fd.get('date');if(!place||!date)return toast(EV_TRAVEL(kind)?'Add where from, where to and when':'Add where and when');
+    const hours=Math.min(24,Math.max(0.25,num(fd.get('hours'))||planHrs(kind)));const c=kind==='course'?findCourse(place):null;
+    pput('plans',id,{date,kind,place,courseId:c||null,tee:String(fd.get('tee')||''),hole:kind!=='course'?null:num(fd.get('hole'))||1,hours,notes:String(fd.get('notes')||'').trim().slice(0,1000),...(EV_TRAVEL(kind)?{from,to,travel:String(fd.get('travel')||'').slice(0,120)}:{}),ts:Date.now()});closeModal();toast(fd.get('id')?'Updated':'Added to your calendar')},
   drSave:(fd)=>{const u=pUl();const dist=toM(num(fd.get('dist')),u),carry=toM(num(fd.get('carry')),u);if(dist==null&&carry==null)return toast('Add the distance');
     const r=drSaveMany([{date:fd.get('date')||todayStr(),venue:String(fd.get('venue')||'').trim(),club:fd.get('club')||'Driver',dist:dist??carry,carry,src:'typed'}]);toast(r.merged?'Already there: details combined':'Drive saved');render()},
   bagSave:(fd)=>{const extra=String(fd.get('extra')||'').split(',').map(x=>x.trim()).filter(Boolean);const ticked=fd.getAll('c');const order=[...BAG0,...myBag()];
