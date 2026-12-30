@@ -1788,6 +1788,12 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const realSw = window.compSwitch; let to = null; try { window.compSwitch = id => { to = id };
     COMP_GONE = false; compGone(); const stayMain = to === null; return stayMain } finally { window.compSwitch = realSw } }), 'A deleted comp: nothing happens while you are on Manly Masters');
 
+  ok(await pg.evaluate(async () => { if (!isAdmin()) return true; const good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><circle cx="500" cy="500" r="480" fill="#000000"/></svg>';
+    const realS = SAMPLE; let asked = ''; try { SAMPLE = Object.assign(async p => { asked = p; return { text: good } }, realS || {});
+      ACT.logoMake(); await ACT.lmGo({ dataset: { v: 'new' } }); const fm = document.getElementById('lmForm'); fm.c2.value = '#88bb44'; await ACT.lmGo({ dataset: { v: 'tweak' } });
+      return /accent colour #88bb44 instead of #f2c14e/.test(asked) && LM.list.length === 2 } finally { SAMPLE = realS; closeModal() } }),
+    'Logo maker: Change it picks up a new colour without typing anything');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

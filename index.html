@@ -6710,16 +6710,20 @@ ACT.logoMake=()=>{if(!isAdmin())return toast('Only an admin can do this');const 
 ACT.lmShape=(el)=>{if(!LM)return;lmRead();LM.f.shape=el.dataset.v;$('#sheet').innerHTML=lmHtml()};
 ACT.lmPick=(el)=>{if(!LM)return;lmRead();LM.i=Number(el.dataset.v)||0;$('#sheet').innerHTML=lmHtml()};
 ACT.lmGo=async(el)=>{if(!LM||LM.busy)return;lmRead();const f=LM.f;if(!f.name)return toast('Add the comp name first');if(!SAMPLE)return toast('Claude is not available right now');
-  const tweak=el.dataset.v==='tweak'&&LM.list[LM.i];if(el.dataset.v==='tweak'&&!f.tweak)return toast('Type the changes you want first');
+  const tweak=el.dataset.v==='tweak'&&LM.list[LM.i];const was=(LM.used||[])[LM.i]||{};
+  /* "Change it" also picks up new colours, name, year or shape set since this option was drawn. */
+  const diff=tweak?[['c1','main colour'],['c2','accent colour'],['c3','background colour']].filter(([k])=>was[k]&&was[k]!==f[k]).map(([k,l])=>`make the ${l} ${f[k]} instead of ${was[k]}`).concat(was.name&&was.name!==f.name?[`change the name to "${f.name}"`]:[],was.year!==undefined&&was.year!==f.year?[f.year?`change the year to ${f.year}`:'remove the year']:[],was.shape&&was.shape!==f.shape?[`change the shape to ${({circle:'a round badge',square:'a square badge',shield:'a shield crest'})[f.shape]||f.shape}`]:[]):[];
+  if(tweak&&!f.tweak&&!diff.length)return toast('Type the changes you want, or change a colour, then tap Change it');
+  const ask=[...diff,...(f.tweak?[f.tweak]:[])].join('; ');
   const shape={circle:'a round badge filling a 1000x1000 circle',square:'a square badge with slightly rounded corners',shield:'a classic golf-club shield crest'}[f.shape]||'a round badge';
   const prompt=`You design golf club crests. Draw a logo for a golf weekend competition as one self-contained SVG.
 Comp name: "${f.name}"${f.year?`\nYear established: ${f.year}`:''}${f.theme?`\nTheme: ${f.theme}`:''}
 Colours: main ${f.c1}, accent ${f.c2}, background ${f.c3} (shades of these are fine).
 Shape: ${shape}.
 Rules: viewBox="0 0 1000 1000" with width="1000" height="1000". Put the comp name in capitals around the top (use <textPath> on a curve) and ${f.year?`"EST. ${f.year}" or "ESTABLISHED ${f.year}"`:'a short motto'} along the bottom. A clear central illustration of the theme that still reads when shown at 40px, so keep shapes bold and simple. Use only basic SVG shapes, paths, gradients and text with font-family "Georgia, 'Times New Roman', serif" or "Arial, sans-serif". No <image>, no <script>, no external links or fonts, no hrefs except "#id" references. Keep it under 15000 characters.
-${tweak?`Here is the current version. Keep its overall design and make only these changes: ${f.tweak}\n${tweak}\n`:LM.list.length?'Make it a clearly different idea from a typical crest you might draw first.\n':''}Reply with the SVG only, nothing else.`;
+${tweak?`Here is the current version. Keep its overall design and make only these changes: ${ask}. Apply colour changes everywhere that colour is used.\n${tweak}\n`:LM.list.length?'Make it a clearly different idea from a typical crest you might draw first.\n':''}Reply with the SVG only, nothing else.`;
   LM.busy=true;LM.err='';$('#sheet').innerHTML=lmHtml();
-  try{const r=await SAMPLE(prompt);const v=lmSafe(r&&r.text);if(!v)throw {code:'bad'};LM.list.push(v);LM.i=LM.list.length-1}
+  try{const r=await SAMPLE(prompt);const v=lmSafe(r&&r.text);if(!v)throw {code:'bad'};LM.list.push(v);(LM.used=LM.used||[])[LM.list.length-1]={...f};LM.i=LM.list.length-1}
   catch(e){LM.err=e&&e.code==='bad'?"Claude's drawing didn't come through cleanly. Tap again to try another.":((e&&e.message)||"Claude isn't available right now. Try again in a minute.")}
   finally{LM.busy=false;if($('#lmForm'))$('#sheet').innerHTML=lmHtml()}};
 ACT.lmSave=async()=>{if(!LM||!isAdmin())return;const v=LM.list[LM.i];if(!v)return;const u=lmUrl(v);const c=cfg();
