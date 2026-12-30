@@ -1785,6 +1785,9 @@ async function page(live, noSession) {
   ok(await pg.evaluate(() => { const realMode = MODE; try { localStorage.setItem('clubhouse-newcomp-seed', JSON.stringify({ comp: 'zz9', ts: Date.now(), name: 'X' })); MODE = 'connecting'; seedNewComp(); return !!localStorage.getItem('clubhouse-newcomp-seed') } finally { MODE = realMode; localStorage.removeItem('clubhouse-newcomp-seed') } }),
     'New comp: setting yourself up waits until the app has connected and loaded');
 
+  ok(await pg.evaluate(() => { const realSw = window.compSwitch; let to = null; try { window.compSwitch = id => { to = id };
+    COMP_GONE = false; compGone(); const stayMain = to === null; return stayMain } finally { window.compSwitch = realSw } }), 'A deleted comp: nothing happens while you are on Manly Masters');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
