@@ -1719,6 +1719,10 @@ async function page(live, noSession) {
     const e = Object.entries(S.events).find(([, x]) => x.date === '2099-02-02'); if (e) del('events', e[0]);
     return !!e && !e[1].pend && e[1].fno === 'QF 1471' && e[1].location === 'Sydney → Canberra' }), 'flights keep an optional flight number, and events save straight away with no approval step');
 
+  ok(await pg.evaluate(async () => { const t = curTrip(); const me = UI.me; const has = () => personalTodos(t, me).some(x => x[2] === 'calAdd');
+    const before = has(); const id = 'calTodoTest'; put('events', id, { tripId: t.id, kind: 'dinner', title: 'Dinner', date: t.start, time: '19:30', by: me }); await new Promise(r => setTimeout(r, 100));
+    const after = has(); del('events', id); return before && !after }), 'to-do: add to the trip calendar shows until you have added an entry');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
