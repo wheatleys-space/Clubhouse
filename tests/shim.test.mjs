@@ -1807,7 +1807,7 @@ async function page(live, noSession) {
     const v = document.getElementById('view').innerHTML; const box = document.getElementById('msgBox'); box.value = 'Scores vanish when I tap Next'; ACT.sendMsg(); await new Promise(r => setTimeout(r, 100));
     const bug = Object.entries(S.suggestions).find(([, x]) => x.text === 'Scores vanish when I tap Next'); const inIdeas = ideasAll('idea').some(x => x.text === 'Scores vanish when I tap Next');
     if (bug) await del('suggestions', bug[0]); UI.me = keep; UI.room = 'club'; render();
-    return /🐞 Bugs/.test(v) && /Something not working/.test(v) && !!bug && bug[1].kind === 'bug' && !inIdeas }), '19th Hole: a Bugs room; bug reports go to the owner and stay out of Suggestions');
+    return /🐛 Bugs/.test(v) && /Something not working/.test(v) && !!bug && bug[1].kind === 'bug' && !inIdeas }), '19th Hole: a Bugs room; bug reports go to the owner and stay out of Suggestions');
 
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
