@@ -231,8 +231,9 @@ Deno.serve(async (req) => {
     const prefix = coll.slice(0, -"suggestions".length);
     const { data: p } = await admin.from("docs").select("data").eq("collection", prefix + "players").eq("id", String(x.pid || "")).maybeSingle();
     const who = p?.data?.nick || p?.data?.name || "Someone";
-    const sent = await sendTo(admin, await ownerUids(admin), { title: "💡 New suggestion", body: `${who}: ${String(x.text).slice(0, 250)}`, url: APP, tag: `sg:${id}` });
-    await sendEmail(ownerEmail(), `💡 New Clubhouse suggestion from ${who}`, `${who} suggested:\n\n${String(x.text).slice(0, 600)}\n\nReference: #${id.slice(0, 6)}. Mark it Done or Sorry, unable in the 19th Hole › Suggestions.\n${APP}`);
+    const bug = x.kind === "bug";
+    const sent = await sendTo(admin, await ownerUids(admin), { title: bug ? "🐞 New bug report" : "💡 New suggestion", body: `${who}: ${String(x.text).slice(0, 250)}`, url: APP, tag: `sg:${id}` });
+    await sendEmail(ownerEmail(), bug ? `🐞 New Clubhouse bug report from ${who}` : `💡 New Clubhouse suggestion from ${who}`, `${who} ${bug ? "reported a bug" : "suggested"}:\n\n${String(x.text).slice(0, 600)}\n\nReference: #${id.slice(0, 6)}. Mark it ${bug ? "Fixed" : "Done"} or Sorry, unable in the 19th Hole › ${bug ? "Bugs" : "Suggestions"}.\n${APP}`);
     return reply(200, { sent });
   }
 
