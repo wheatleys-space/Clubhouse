@@ -1577,10 +1577,11 @@ async function page(live, noSession) {
     FORMS.planSave(fd); await new Promise(r => setTimeout(r, 200));
     const p = myPlans().find(x => x.date === '2099-01-10');
     const card = persCalCard(); const end = p && planEnd(p);
+    const planModalHasFood = () => { planModal(); const h = document.querySelector('#sheet').innerHTML; closeModal(); return /Breakfast|data-cat=/.test(h) };
     UI.pView = 'cal'; const v = VIEWS.personal();
     if (p) pdel('plans', p.id);
-    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('＋ Add') && card.includes('Phone calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My calendar');
-  }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My calendar");
+    return p && p.hole === 10 && p.kind === 'course' && card.includes('Long Reef GC') && card.includes('Plan a round') && card.includes('Phone calendar') && /^12(:00)? ?pm$|noon/i.test(end || '') && v.includes('My golf calendar') && !planModalHasFood();
+  }), "Personal app: plan a round (course, tee time, tee-off hole, 4.5 hours) and see it in My golf calendar (golf only)");
   ok(await pg.evaluate(async () => {
     const was = UI.tab, ob = VIEWS.board; UI.tab = 'board'; VIEWS.board = () => '<div class="card"><details><summary>✍️ Or type it in</summary><p>form</p></details></div>';
     const find = () => [...document.querySelectorAll('#view details')].find(x => /Or type it in/.test(x.textContent));
