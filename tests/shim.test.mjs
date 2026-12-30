@@ -1762,6 +1762,16 @@ async function page(live, noSession) {
     window.merchCfg = () => ({ tname: { cap: false } }); const off = !merchTnameOn('cap') && merchTnameOn('towel'); return def && off } finally { window.merchCfg = real } }),
     'Pro Shop: weekend name under the logo is on by default for caps, polos, stubby holders and towels, never for group items');
 
+  ok(await pg.evaluate(async () => { if (!isAdmin()) return true; const good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><defs><path id="a" d="M100,500 A400,400 0 0 1 900,500"/></defs><circle cx="500" cy="500" r="480" fill="#0b3d2e"/><text><textPath href="#a">TEST CUP</textPath></text></svg>';
+    const r = { safe: !!lmSafe('Here you go ' + good), script: !lmSafe('<svg><script>alert(1)</script></svg>'), ext: !lmSafe('<svg><image href="https://x.com/a.png"/></svg>'), on: !lmSafe('<svg onload="x()"></svg>') };
+    const realS = SAMPLE, realSave = window.saveCfg; let saved = null; try {
+      SAMPLE = Object.assign(async () => ({ text: good }), realS || {}); window.saveCfg = async o => { saved = o };
+      ACT.logoMake(); const fm = document.getElementById('lmForm'); fm.theme.value = 'beach'; await ACT.lmGo({ dataset: { v: 'new' } });
+      r.preview = /<img src="data:image\/svg\+xml;base64,/.test(document.getElementById('sheet').innerHTML) && /Use option 1/.test(document.getElementById('sheet').innerHTML);
+      await ACT.lmSave(); r.saved = !!saved && saved.logo === saved.logoPrint && /^data:image\/svg/.test(saved.logo) && 'logoPrev' in saved;
+    } finally { SAMPLE = realS; window.saveCfg = realSave; closeModal() }
+    return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Logo maker: Claude draws an SVG badge, unsafe drawings are refused, saving keeps the old logo as a backup');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
