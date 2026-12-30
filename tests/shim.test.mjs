@@ -1749,6 +1749,10 @@ async function page(live, noSession) {
     f.time.value = '09:00'; evTimeMove(f.time); f.end.value = '08:11'; evEndMove(f.end); pick('beers'); const a = [f.time.value, f.end.value].join(); pick('dinner'); const b = [f.time.value, f.end.value].join(); closeModal();
     return a === '18:00,19:00' && b === '19:30,21:30' }), 'event times: switching type resets the times to that type, even after changing them');
 
+  ok(await pg.evaluate(() => { modalEvent(); const f = document.querySelector('#sheet form[data-form=event]'); const r = f.querySelector('input[name=kind][value=drive]'); r.checked = true; evKindPick(r);
+    f.from.value = 'Manly'; f.to.value = 'Canberra Airport'; evRouteName(f); const a = f.title.value; f.title.value = 'Road trip'; f.title.dataset.dirty = 1; f.to.value = 'Yass'; evRouteName(f); const b = f.title.value; closeModal();
+    return a === 'Manly to Canberra Airport' && b === 'Road trip' }), 'travel entries are named From to To unless you type your own name');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

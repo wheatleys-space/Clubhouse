@@ -5123,7 +5123,7 @@ function modalHonour(id){const x=id?S.honours[id]:{month:3};
 function evKindPick(r){const f=r.closest('form');const k=r.value;const T=EV_TYPES[k];evSubOn(f,r);
   const tv=EV_TRAVEL(k);f.querySelector('[data-pk=route]').style.display=tv?'':'none';f.querySelector('[data-pk=place]').style.display=tv?'none':'';f.querySelector('[data-pk=fno]').style.display=k==='flight'?'':'none';
   const ti=f.querySelector('[name=title]'),dt=f.querySelector('[name=date]'),t=curTrip();
-  if(!ti.dataset.dirty)ti.value=k==='other'?'':evTitle(k);
+  if(!ti.dataset.dirty){ti.value=k==='other'?'':evTitle(k);if(tv)evRouteName(f)}
   if(!dt.dataset.dirty&&!f.dataset.id&&t&&t.start)dt.value=k==='checkout'?(t.end||t.start):t.start;evFillTimes(f,k,true)}
 /* Picking a type always resets the times to that type's usual ones; changing the date only updates times you haven't set yourself. */
 function evFillTimes(f,k,force){const T=EV_TYPES[k];const st=f.querySelector('[name=time]'),en=f.querySelector('[name=end]');if(!T)return;
@@ -7043,7 +7043,9 @@ async function travelTime(kind,from,to){const air=kind==='flight';const [a,b]=aw
   try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);const j=await r.json();const rt=j&&j.routes&&j.routes[0];if(rt)return {mins:Math.round(rt.duration/60),km:Math.round(rt.distance/1000),how:'road'}}catch(e){}
   return {mins:Math.round(km*1.3/75*60),km:Math.round(km*1.3),how:'guess'}}
 /* The From/To boxes and the Work out the time button, shared by both calendars */
-function evRouteHtml(f,show){return `<div data-pk="route" style="${show?'':'display:none'}"><div class="grid2"><label class="f"><span>From</span><input type="text" name="from" value="${esc(f.from||'')}" placeholder="e.g. Manly"></label><label class="f"><span>To</span><input type="text" name="to" value="${esc(f.to||'')}" placeholder="e.g. Canberra"></label></div>
+/* Travel entries are named "From to To", e.g. "Manly to Canberra Airport", unless you've typed your own name. */
+function evRouteName(f){if(!f||!f.title||f.title.dataset.dirty)return;const a=f.from.value.trim(),b=f.to.value.trim();if(a||b)f.title.value=a&&b?a+' to '+b:(a?'From '+a:'To '+b)}
+function evRouteHtml(f,show){return `<div data-pk="route" style="${show?'':'display:none'}"><div class="grid2"><label class="f"><span>From</span><input type="text" name="from" value="${esc(f.from||'')}" placeholder="e.g. Manly" oninput="evRouteName(this.form)"></label><label class="f"><span>To</span><input type="text" name="to" value="${esc(f.to||'')}" placeholder="e.g. Canberra" oninput="evRouteName(this.form)"></label></div>
   <label class="f" data-pk="fno" style="${f.kind==='flight'?'':'display:none'}"><span>Flight number (optional)</span><input type="text" name="fno" value="${esc(f.fno||'')}" placeholder="e.g. QF 1471" maxlength="12" autocapitalize="characters"></label>
   <button type="button" class="btn sec block" data-act="evRoute" style="margin:-2px 0 6px">⏱️ Work out the time</button><div class="tiny muted" data-tt style="margin:0 2px 10px">${f.travel?esc(f.travel):'Fill in From and To, then tap Work out the time.'}</div></div>`}
 /* Planned rounds come in three kinds, each with its own usual length and icon; other events use EV_TYPES. */
@@ -7741,7 +7743,7 @@ Object.assign(ACT,{
     const txt=`${k==='flight'?'✈️ About':'🚗 About'} ${fmtDur(r.mins)} · ${r.km.toLocaleString()} km${r.how==='guess'?' (rough guess)':k==='flight'?' (estimate)':''}`;out.textContent=txt;f.travel.value=txt;f.dataset.mins=r.mins;
     if(f.hours){f.hours.value=String(Math.max(0.25,Math.round(r.mins/15)/4));f.hours.dataset.dirty=1}
     if(f.end){const st=f.time.value||'07:00';if(!f.time.value)f.time.value=st;f.end.value=addMins(st,r.mins);f.end.dataset.dirty=1;evDurShow(f)}
-    if(f.title&&!f.title.dataset.dirty){f.title.value=(k==='flight'?'Flight':'Drive')+' to '+to}},
+    evRouteName(f)},
   planDel:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this planned round?','planDel',el.dataset.v);pdel('plans',el.dataset.v);closeModal();toast('Deleted')},
   calSync:()=>{persLoad();setTimeout(calSyncModal,PS.cal&&PS.cal.feed?0:700)},
   calNew:async()=>{const tok=calNewToken();await pput('cal','feed',{token:tok,at:Date.now()});calSyncModal();toast('Your private calendar link is ready')},
