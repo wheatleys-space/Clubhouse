@@ -1772,6 +1772,17 @@ async function page(live, noSession) {
     } finally { SAMPLE = realS; window.saveCfg = realSave; closeModal() }
     return Object.values(r).every(Boolean) || JSON.stringify(r) }) === true, 'Logo maker: Claude draws an SVG badge, unsafe drawings are refused, saving keeps the old logo as a backup');
 
+  ok(await pg.evaluate(async () => { const realSw = window.compSwitch, realPut = window.compsPut; let sw = null, putD = null; try {
+    window.compSwitch = id => { sw = id }; window.compsPut = async (id, d) => { putD = d };
+    const fd = new FormData(); fd.set('name', 'Seed Test Cup'); fd.set('ok1', '1'); fd.set('ok2', '1'); await FORMS.compNew(fd); await new Promise(r => setTimeout(r, 700));
+    const sd = JSON.parse(localStorage.getItem('clubhouse-newcomp-seed') || 'null'); localStorage.removeItem('clubhouse-newcomp-seed');
+    const me = UI.me && S.players[UI.me];
+    return !!sw && !!putD && putD.name === 'Seed Test Cup' && !!sd && sd.comp === sw && (!me || sd.name === me.name) ? true : JSON.stringify({ sw, putD, sd }) } finally { window.compSwitch = realSw; window.compsPut = realPut } }) === true,
+    'New comp: remembers who created it so they are added as a golfer and admin when it opens');
+  ok(await pg.evaluate(() => { const realAll = window.compsAll; try { window.compsAll = () => ({ main: { name: 'M' }, tc1: { name: 'Test One', test: true, createdBy: myId() }, rc1: { name: 'Real One', createdBy: myId() } });
+    const l = myComps(); return (TEST ? l.includes('tc1') : !l.includes('tc1')) && l.includes('rc1') } finally { window.compsAll = realAll } }),
+    'New comp: comps made in Test mode only show in Test mode');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

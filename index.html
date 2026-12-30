@@ -564,10 +564,11 @@ function compName(id){if(id==='main')return (compsAll().main||{}).name||'Manly M
 function myId(){return uid||'local'}
 /* Someone who came in through another comp's invite (or to start their own) can't see Manly Masters (step 28). */
 function mainLocked(){return MODE==='live'&&!IS_OWNER&&!!window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.main===false}
-function myComps(){const all=compsAll();return [...(mainLocked()?[]:['main']),...Object.keys(all).filter(id=>id!=='main'&&((all[id].members||{})[myId()]||all[id].createdBy===myId())).sort((a,b)=>compName(a).localeCompare(compName(b)))]}
+function myComps(){const all=compsAll();return [...(mainLocked()?[]:['main']),...Object.keys(all).filter(id=>id!=='main'&&(TEST||!all[id].test)&&((all[id].members||{})[myId()]||all[id].createdBy===myId())).sort((a,b)=>compName(a).localeCompare(compName(b)))]}
 function isCompCreator(){if(COMP==='main')return false;const c=compsAll()[COMP];return !!(c&&c.createdBy&&c.createdBy===myId())}
 async function compsPut(id,data){if(MODE==='live'&&db){await db.collection('comps').doc(id).set(data);COMPS={...COMPS,[id]:data}}else{const all=compsLocal();all[id]=data;localStorage.setItem('clubhouse-comps',JSON.stringify(all))}}
-function compSwitch(id){testSet('clubhouse-comp',id==='main'?null:id);testSet('clubhouse-testmode',null);testSet('clubhouse-testme',null);testSet('clubhouse-testdate',null);reloadApp()}
+/* A comp made in Test mode is a test comp: it always opens in Test mode, and never shows outside it. */
+function compSwitch(id){const tc=id!=='main'&&!!(compsAll()[id]||{}).test;testSet('clubhouse-comp',id==='main'?null:id);testSet('clubhouse-testmode',tc?'1':null);testSet('clubhouse-testme',null);testSet('clubhouse-testdate',null);reloadApp()}
 function compBar(extra){const n=myComps().length;const hist=compHistory()?`<a href="#" data-act="histOpen" class="tiny" style="font-weight:600;white-space:nowrap">📜 History ›</a>`:isAdmin()?`<a href="#" data-act="histEdit" class="tiny muted" style="white-space:nowrap">＋ Add a history</a>`:'';
   return `<div class="card" style="padding:10px 14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px">${compLogo()?`<span data-act="compsOpen" style="display:flex">${logoHtml(32)}</span>`:'<span style="font-size:20px" data-act="compsOpen">🏆</span>'}<div class="grow" style="min-width:0"><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600" data-act="compsOpen">Your comp</div><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b data-act="compsOpen" style="cursor:pointer">${esc(compName(COMP))}</b>${hist}</div></div><a href="#" data-act="compsOpen" class="small muted" style="flex:none;text-decoration:none">${n>1?'Switch':'Comps'} ›</a></div>${extra?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px">${extra}</div>`:''}</div>`}
 function compHistory(){return String((compsAll()[COMP]||{}).history||'').trim()}
@@ -593,7 +594,8 @@ function startNewList(){const cur=compName(COMP);
 function modalCompNew(fresh){const cur=compName(COMP);
   openModal(mHead(fresh?'Set up your group':'Start a new comp?')+(fresh?`<p class="small" style="margin-top:0">Welcome! A comp is your group of golfers. It holds your players, golf weekends, handicaps, bets and money.</p><ol class="small" style="padding-left:20px;margin:0 0 12px;line-height:1.6"><li>Name your comp</li><li>Add your players (Settings › Admin)</li><li>Create your first weekend (More › ⛳ New weekend)</li><li>Send everyone your invite link</li></ol>`:`<div class="banner" style="margin-top:0">⚠️ <b>Planning another weekend with the same group?</b> Don't start a new comp. Add a new weekend inside <b>${esc(cur)}</b> instead (More › ⛳ New weekend in ${esc(cur)}), so handicaps, records, the honour roll and the Hole-in-One kitty carry over.</div>
   <p class="small">A new comp is a completely separate group, like a different club or another mates' comp. It starts empty and <b>won't share any data</b> with ${esc(cur)}: no players, trips, handicaps, history, bets or money. Historical results can be uploaded into it afterwards.</p>`)+`
-  <div class="banner" style="margin:0 0 12px">💳 ${priceNote()}</div>
+  ${TEST?`<div class="banner" style="margin:0 0 12px;background:#f3e8ff;border-color:#b794f4">🧪 <b>Test comp.</b> You're in Test mode, so this comp is only for testing: it opens in Test mode, doesn't show outside it, and isn't charged.</div>`:`<div class="banner" style="margin:0 0 12px">💳 ${priceNote()}</div>`}
+  <p class="tiny muted" style="margin:0 0 10px">You'll be added as a golfer in the new comp and made its admin.</p>
   <form data-form="compNew"><label class="f"><span>Comp name</span><input type="text" name="name" placeholder="e.g. Bunker Boys Invitational" maxlength="40" required></label>
   ${fresh?'<input type="hidden" name="ok1" value="1"><input type="hidden" name="ok2" value="1">':`<label class="row small" style="margin-bottom:8px;align-items:flex-start"><input type="checkbox" name="ok1" style="margin-top:3px"> I understand a new comp starts empty and won't share data with ${esc(cur)}.</label>
   <label class="row small" style="margin-bottom:12px;align-items:flex-start"><input type="checkbox" name="ok2" style="margin-top:3px"> This is a different group, not just another weekend for ${esc(cur)}.</label>`}
@@ -752,7 +754,17 @@ function modalTest(){const t=curTrip();const ps=Object.entries(S.players).sort((
   ${t&&rounds(t).length?`<div style="margin-top:14px"><div class="tiny muted" style="text-transform:uppercase;font-weight:600;letter-spacing:.04em;margin-bottom:6px">🎬 Mock trip for ${esc(t.name)}</div>${MOCK_STAGES.map(([k,l,d])=>`<button class="btn sec block" style="margin-bottom:6px;text-align:left" data-act="mockStage" data-v="${k}"><b>${l}</b><div class="tiny muted" style="font-weight:400">${d}</div></button>`).join('')}<p class="tiny muted" style="margin:0">Run them in order. Each one also moves the pretend date to suit. Copy the real data in again to start over.</p></div>`:''}
   <div style="margin-top:14px"><button class="btn sec block" data-act="testCopy">↻ Copy real data in again</button><p class="tiny muted" id="testStatus" style="margin:6px 0 0">Replaces all test data with a fresh copy of the real Clubhouse.</p></div>
   <button class="btn block" data-act="testExit" style="margin-top:14px;background:#1a1a1a">Exit Test mode</button>`)}
-function syncMe(){if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v&&S.players[v]){UI.me=v;return}}if(MODE==='live'){autoLink();const m=uid&&S.members[uid];UI.me=m&&S.players[m.playerId]?m.playerId:null}}
+function seedNewComp(){let sd=null;try{sd=JSON.parse(localStorage.getItem('clubhouse-newcomp-seed')||'null')}catch(e){}if(!sd||sd.comp!==COMP||COMP==='main')return;
+  if(Date.now()-(sd.ts||0)>86400000){try{localStorage.removeItem('clubhouse-newcomp-seed')}catch(e){}return}
+  if(MODE==='live'&&(!uid||loaded.size<COLS.length))return;try{localStorage.removeItem('clubhouse-newcomp-seed')}catch(e){}
+  if(Object.keys(S.players).length&&MODE==='live'&&S.members[uid]&&S.players[S.members[uid].playerId])return;
+  let pid=Object.keys(S.players).find(k=>S.players[k]&&sd.name&&S.players[k].name===sd.name);
+  if(!pid){pid=newId();let nm=sd.name;if(!nm){try{nm=String((window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.name)||'')}catch(e){}}
+    put('players',pid,{name:nm||'Me',nick:sd.nick||'',ga:sd.ga??null,gaId:sd.gaId||'',country:sd.country||'',city:sd.city||'',other:null,otherSource:''})}
+  if(MODE==='live')put('members',uid,{playerId:pid,ts:Date.now(),by:'creator'});
+  if(!roleList('admin').includes(pid))saveCfg({roles:{...(cfg().roles||{}),admin:[...roleList('admin'),pid]}});
+  if(TEST)testSet('clubhouse-testme',null);UI.me=pid;saveUI();setTimeout(()=>toast("You're in as a golfer and the comp's admin"),300)}
+function syncMe(){seedNewComp();if(TEST){const v=localStorage.getItem('clubhouse-testme');if(v&&S.players[v]){UI.me=v;return}}if(MODE==='live'){autoLink();const m=uid&&S.members[uid];UI.me=m&&S.players[m.playerId]?m.playerId:null}}
 /* Linking to a player needs an admin, except for admins, the comp creator, the owner, a comp with no admin yet,
    or the player the owner chose when approving this login. The database checks the same. */
 function linkDirect(pid){return MODE!=='live'||isAdmin()||!roleList('admin').length||(window.CLUBHOUSE_ME&&window.CLUBHOUSE_ME.player_id===pid)}
@@ -2767,7 +2779,7 @@ async function passRecoverSync(){if(passBusy||MODE!=='live'||TEST)return;passBus
     await put('expenses',id,{tripId:t.id,cat:'Other',day:'all',desc:'🎟️ Clubhouse trip pass',amount:x.amount,paidBy:x.paidBy,split,shares:null,ts:(prev&&prev.ts)||Date.now(),addedBy:null,status:'approved',approvedBy:'auto',approvedTs:Date.now(),auto:'pass'})}}
   catch(e){}finally{passBusy=false}}
 /* Owners › Charges */
-function ownerChargesHtml(){const keys=['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&/^[a-z0-9]{1,40}$/.test(k))];const pr=passPricing();
+function ownerChargesHtml(){const keys=['main',...Object.keys(compsAll()).filter(k=>k!=='main'&&!(compsAll()[k]||{}).test&&/^[a-z0-9]{1,40}$/.test(k))];const pr=passPricing();
   let h=`<div class="card"><h3 style="margin:0 0 4px">💲 Trip pass price</h3><p class="tiny muted" style="margin:0 0 8px">The same for every paid comp. Each golfer's first weekend is free, and golfers you make free never pay; the rest share the pass, up to the cap.</p>
     <form data-form="passPrice"><div class="grid2"><label class="f"><span>Per golfer A$</span><input type="number" name="pp" min="0" step="0.5" value="${pr.pp}" inputmode="decimal"></label><label class="f"><span>Cap per weekend A$</span><input type="number" name="cap" min="0" step="1" value="${pr.cap}" inputmode="decimal"></label></div><p class="tiny muted" style="margin:-4px 0 10px">A change only applies to passes not paid yet. Passes already paid keep the amount that was paid.</p><button class="btn sec block" type="submit">Save price</button></form>
     <p class="tiny muted" style="margin:8px 0 0">Card payments go through Stripe and unlock the trip by themselves. You can still mark a pass paid below if someone pays another way.</p></div>`;
@@ -5693,8 +5705,11 @@ const FORMS={
     put('payments',newId(),{tripId:t.id,from,to,amount,ts:Date.now(),status:direct?'confirmed':'pending',recordedBy:UI.me||null});closeModal();toast(direct?'Payment recorded':short(to)+' will be asked to confirm')},
   featSet:(fd,f)=>{const t=curTrip();const g=f.dataset.g;if(!canFeat(g))return;const ks=FEAT_GROUPS[g].keys;const fe={...(t.features||{})},fs={...(t.featSet||{})};ks.forEach(k=>{fe[k]=!!fd.get(k);fs[k]=true});saveTrip(t,{features:fe,featSet:fs});closeModal();toast('Saved for '+t.name)},
   compNew:async(fd)=>{const name=String(fd.get('name')||'').trim();if(!name)return toast('Give the comp a name');if(!fd.get('ok1')||!fd.get('ok2'))return toast('Tick both boxes to confirm');
-    const id=Math.random().toString(36).slice(2,8);try{await compsPut(id,{name,code:id,createdBy:myId(),createdTs:Date.now(),members:{[myId()]:true}})}catch(e){return toast('Could not create it: '+(e.message||e))}
-    toast('Created '+name);setTimeout(()=>compSwitch(id),600)},
+    const id=Math.random().toString(36).slice(2,8);const me=UI.me&&S.players[UI.me];
+    /* You're added to the new comp as a golfer, linked to your sign-in and made its admin, once it opens. */
+    try{localStorage.setItem('clubhouse-newcomp-seed',JSON.stringify({comp:id,ts:Date.now(),...(me?{name:me.name||'',nick:me.nick||'',ga:me.ga??null,gaId:me.gaId||'',country:me.country||'',city:me.city||''}:{})}))}catch(e){}
+    try{await compsPut(id,{name,code:id,createdBy:myId(),createdTs:Date.now(),members:{[myId()]:true},...(TEST?{test:true}:{})})}catch(e){return toast('Could not create it: '+(e.message||e))}
+    toast((TEST?'Created test comp ':'Created ')+name);setTimeout(()=>compSwitch(id),600)},
   expChallenge:(fd,f)=>{const id=f.dataset.v;const e=S.expenses[id];const r=String(fd.get('reason')||'').trim();if(!e||!r)return toast('Say what looks wrong');put('expenses',id,{...e,challenges:{...(e.challenges||{}),[UI.me]:{reason:r.slice(0,200),ts:Date.now()}}});closeModal();toast(`Challenge sent to ${short(e.paidBy)} and the financial controller`)},
   clearTest:(fd)=>{const t=curTrip();if(!t||!isAdmin())return toast('Only an admin can do this');const ks=fd.getAll('k');if(!ks.length)return toast('Tick what to clear');
     const D=testData(t);const list=ks.flatMap(k=>D[k]||[]);if(!list.length)return toast('Nothing to clear');
