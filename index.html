@@ -4675,9 +4675,9 @@ VIEWS.calendar=()=>{
   const days=[...new Set(all.filter(x=>x.date>=today).map(x=>x.date))];const hasPast=all.some(x=>x.date<today);
   let day=UI.calDay||'';if(day&&day!=='past'&&!days.includes(day))day='';if(day==='past'&&!hasPast)day='';
   const list=day==='past'?all.filter(x=>x.date<today).reverse():day?all.filter(x=>x.date===day):all.filter(x=>endOf(x)>=now&&startOf(x)<=soon);
-  let h=back()+`<div class="spread" style="margin-bottom:6px"><h2>Calendar</h2><button class="btn sm" data-act="editEvent">＋ Add</button></div><p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove meals, drinks, travel and hotel times.</p>
+  let h=back()+`<h2 style="margin-bottom:6px">Calendar</h2><p class="tiny muted" style="margin:0 4px 8px">Anyone can add, change or remove meals, drinks, travel and hotel times.</p>
   <p class="tiny muted" style="margin:0 4px 8px">⛳ Rounds come from the round settings. Changes to golf (course, date, tee time) are made by ${esc(roleList('logistics').map(short).join(' or ')||'the trip manager')} in ⚙️ Settings › ✈️ Trip manager.</p>
-  <button class="btn sec block" data-act="calSync" style="margin:0 0 10px">📲 Add to phone calendar</button>${(()=>{/* Short labels so the row fits on one line: weekdays when the days span under a week, else "6 Mar". */
+  <div class="row" style="gap:8px;margin:0 0 10px"><button class="btn" style="flex:1" data-act="editEvent">＋ Add event</button><button class="btn sec" style="flex:1" data-act="calSync">📲 Phone calendar</button></div>${(()=>{/* Short labels so the row fits on one line: weekdays when the days span under a week, else "6 Mar". */
     const span=days.length?Math.round((new Date(days[days.length-1]+'T00:00')-new Date(days[0]+'T00:00'))/864e5):0;const wk=span<7;
     const lab=d=>{const x=new Date(d+'T00:00');return wk?x.toLocaleDateString('en-AU',{weekday:'short'}):x.getDate()+' '+x.toLocaleDateString('en-AU',{month:'short'})};
     const n=1+days.length+(hasPast?1:0),tight=n>5,cs=`flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap;${tight?'padding-left:6px;padding-right:6px;font-size:13px':''}`;
