@@ -4374,13 +4374,14 @@ function emailLogoSec(){const c=cfg();const A=isAdmin();const custom=c.adminEmai
   h+=`<div class="card"><h3>🏆 Comp logo</h3><p class="small muted" style="margin:2px 0 10px">Shows next to ${esc(compName(COMP))} in the banner at the top, instead of the trophy. It's shrunk to fit, so the banner stays the same size.</p>
     <div class="row" style="gap:12px;align-items:center;margin-bottom:10px">${l?logoHtml(64):'<span style="font-size:44px">🏆</span>'}<div class="tiny muted">${l?'Current logo':'No logo yet, so the trophy shows'}</div></div>
     ${A&&l?`<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin-bottom:4px">Shape</div><div class="chips" style="margin-bottom:10px">${[['circle','◯ Circle'],['square','▢ Square']].map(([k,t])=>`<button class="chip ${logoShape()===k?'on':''}" data-act="logoShape" data-v="${k}">${t}</button>`).join('')}</div>`:''}
-    ${A?`<button class="btn sec block" data-act="logoPick">📷 ${l?'Change':'Upload'} logo</button>${l?'<button class="btn ghost block" data-act="logoClear" style="margin-top:6px">Remove logo (back to the trophy)</button>':''}`:'<p class="tiny muted">Only an admin can change this.</p>'}</div>`;
+    ${A?`<button class="btn sec block" data-act="logoPick">📷 ${l?'Change':'Upload'} logo</button><p class="tiny muted" style="margin:6px 0 0">An SVG is best: it's kept sharp for Pro Shop printing. A PNG or JPG works too.</p>${l?'<button class="btn ghost block" data-act="logoClear" style="margin-top:6px">Remove logo (back to the trophy)</button>':''}`:'<p class="tiny muted">Only an admin can change this.</p>'}${logoDlHtml()}</div>`;
   return h}
-/* Shrink a logo to fit 256px and keep it as a small image in the comp's settings. */
-async function logoData(file){const url=URL.createObjectURL(file);const bmp=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url}).finally(()=>URL.revokeObjectURL(url));const k=Math.min(1,256/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+/* Shrink a logo to fit (512px for the app) and keep it as a small image in the comp's settings. */
+async function logoData(file,max){max=max||512;const url=URL.createObjectURL(file);const bmp=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url}).finally(()=>URL.revokeObjectURL(url));const k=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
   const g=c.getContext('2d');g.drawImage(bmp,0,0,c.width,c.height);let u=c.toDataURL('image/png');
-  if(u.length>200000){const w=c.toDataURL('image/webp',0.9);if(w.startsWith('data:image/webp'))u=w}
-  if(u.length>200000){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);u=c.toDataURL('image/jpeg',0.88)}
+  const cap=max>600?1200000:300000;
+  if(u.length>cap){const w=c.toDataURL('image/webp',0.92);if(w.startsWith('data:image/webp'))u=w}
+  if(u.length>cap){g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);u=c.toDataURL('image/jpeg',0.88)}
   return u}
 /* My settings: things each person sets for themselves (names, units, alerts). */
 function mySettings(){const mine=myRoles();
@@ -6659,10 +6660,23 @@ ACT.editShot=(el)=>{const x=S.shots[el.dataset.v];if(!x)return;if(!(isAdmin()||x
 ACT.delShot=(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this shot?','delShot',el.dataset.v);del('shots',el.dataset.v);closeModal()};
 ACT.logoShape=(el)=>{if(!isAdmin())return toast('Only an admin can change this');saveCfg({logoShape:el.dataset.v==='circle'?'circle':'square'})};
 ACT.logoPick=()=>{if(!isAdmin())return toast('Only an admin can change this');let i=document.getElementById('logoFile');
-  if(!i){i=document.createElement('input');i.type='file';i.id='logoFile';i.accept='image/*';i.style.display='none';document.body.appendChild(i);
-    i.addEventListener('change',async()=>{const f=i.files&&i.files[0];if(!f)return;try{const u=await logoData(f);i.value='';await saveCfg({logo:u});toast('Logo saved')}catch(e){i.value='';toast("Couldn't read that image. Try a PNG or JPG")}})}
+  if(!i){i=document.createElement('input');i.type='file';i.id='logoFile';i.accept='image/*,.svg';i.style.display='none';document.body.appendChild(i);
+    i.addEventListener('change',async()=>{const f=i.files&&i.files[0];if(!f)return;try{const u=await logoData(f);const pr=await logoPrintData(f);i.value='';await saveCfg({logo:u,logoPrint:pr});toast('Logo saved')}catch(e){i.value='';toast("Couldn't read that image. Try an SVG, PNG or JPG")}})}
   i.click()};
-ACT.logoClear=()=>{if(!isAdmin())return;askYes('Remove the logo and go back to the trophy?',()=>{saveCfg({logo:null});toast('Logo removed')},'Remove')};
+ACT.logoClear=()=>{if(!isAdmin())return;askYes('Remove the logo and go back to the trophy?',()=>{saveCfg({logo:null,logoPrint:null});toast('Logo removed')},'Remove')};
+/* The print copy, for Pro Shop suppliers: an SVG as uploaded (sharp at any size), or else the picture at up to 1600px. */
+async function logoPrintData(f){if(/svg/i.test(f.type)||/\.svg$/i.test(f.name||'')){if(f.size>400000)return null;const t=await f.text();if(!/<svg[\s>]/i.test(t)||/<script|javascript:|\son[a-z]+\s*=/i.test(t))return null;return 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(t)))}
+  const u=await logoData(f,1600);return u.length<1300000?u:null}
+function logoPrint(){const l=cfg().logoPrint;return typeof l==='string'&&/^data:image\/(svg\+xml|png|jpeg|webp);base64,/.test(l)?l:''}
+function dlUrl(u,name){const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+ACT.logoDl=async(el)=>{const p=logoPrint()||compLogo();if(!p)return toast('No logo saved yet');const base=(compName(COMP)||'comp').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()+'-logo';
+  if(el.dataset.v==='svg'&&p.startsWith('data:image/svg'))return dlUrl(p,base+'.svg');
+  if(p.startsWith('data:image/svg')){toast('Making a 4000px PNG…');const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=p});const c=document.createElement('canvas');const k=4000/Math.max(im.naturalWidth||1,im.naturalHeight||1);c.width=Math.round((im.naturalWidth||1)*k);c.height=Math.round((im.naturalHeight||1)*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toBlob(b=>{const u=URL.createObjectURL(b);dlUrl(u,base+'-4000.png');setTimeout(()=>URL.revokeObjectURL(u),4000)},'image/png')}
+  dlUrl(p,base+'.'+(p.match(/^data:image\/(\w+)/)||[,'png'])[1].replace('jpeg','jpg'))};
+function logoDlHtml(){const p=logoPrint();if(!p&&!compLogo())return '';const svg=p.startsWith('data:image/svg');
+  return `<div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;margin:12px 0 4px">For printing</div>
+  <div class="row" style="gap:8px">${svg?`<button class="btn sec" style="flex:1" data-act="logoDl" data-v="svg">⬇️ SVG</button><button class="btn sec" style="flex:1" data-act="logoDl" data-v="png">⬇️ PNG 4000px</button>`:`<button class="btn sec block" data-act="logoDl">⬇️ Download logo</button>`}</div>
+  <p class="tiny muted" style="margin:6px 0 0">${svg?'Send the SVG to Pro Shop suppliers for caps, polos, towels and embroidery. It stays sharp at any size.':p?'This is the best copy saved. Suppliers prefer an SVG or PDF; upload one here if you have it.':'Only a small copy is saved. Upload the original artwork, ideally an SVG, for Pro Shop items.'}</p>`}
 ACT.pushLater=()=>{closeModal();toast('No worries. It stays on your to-do list.')};
 /* Once per phone, after sign-in, ask. */
 let pushAskN=0;function pushAsk(){if(lsFlag(PUSH_ASKED)||!pushWanted())return;if(!UI.me||document.getElementById('modal').classList.contains('open')){if(++pushAskN<60)setTimeout(pushAsk,5000);return}modalPush()}

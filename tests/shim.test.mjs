@@ -1753,6 +1753,11 @@ async function page(live, noSession) {
     f.from.value = 'Manly'; f.to.value = 'Canberra Airport'; evRouteName(f); const a = f.title.value; f.title.value = 'Road trip'; f.title.dataset.dirty = 1; f.to.value = 'Yass'; evRouteName(f); const b = f.title.value; closeModal();
     return a === 'Manly to Canberra Airport' && b === 'Road trip' }), 'travel entries are named From to To unless you type your own name');
 
+  ok(await pg.evaluate(async () => { const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="green"/></svg>';
+    const good = await logoPrintData(new File([svg], 'l.svg', { type: 'image/svg+xml' })); const bad = await logoPrintData(new File(['<svg onload="x()"></svg>'], 'b.svg', { type: 'image/svg+xml' }));
+    const keep = S.config.main; S.config.main = { ...(keep || {}), logoPrint: good }; const h = logoDlHtml(); S.config.main = keep;
+    return good.startsWith('data:image/svg+xml;base64,') && bad === null && h.includes('PNG 4000px') && h.includes('data-v="svg"') }), 'comp logo: an uploaded SVG is kept for printing, with SVG and 4000px PNG downloads');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
