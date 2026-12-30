@@ -1794,6 +1794,9 @@ async function page(live, noSession) {
       return /accent colour #88bb44 instead of #f2c14e/.test(asked) && LM.list.length === 2 } finally { SAMPLE = realS; closeModal() } }),
     'Logo maker: Change it picks up a new colour without typing anything');
 
+  ok(await pg.evaluate(() => { const real = window.curTrip; try { window.curTrip = () => null; const h = VIEWS.settings(); return /data-act="setTab" data-v="mine"/.test(h) && (!isAdmin() || /data-act="setTab" data-v="admintab"/.test(h)) } finally { window.curTrip = real } }),
+    'Settings keeps its tab buttons before a comp has its first weekend');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
