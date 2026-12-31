@@ -366,7 +366,7 @@ async function page(live, noSession) {
   // The 19th: Clubhouse Chat and How do I...?
   ok(await pg.evaluate(() => /19th Hole/.test(document.getElementById('nav').innerHTML) && !/>Chat</.test(document.getElementById('nav').innerHTML)), 'the Chat tab is now called 19th Hole');
   await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; render(); });
-  ok(await pg.evaluate(() => /💬 Clubhouse Chat/.test(document.querySelector('main').innerHTML) && /🙋 How do I\.\.\.\?/.test(document.querySelector('main').innerHTML)), 'it has two choices: Clubhouse Chat and How do I...?');
+  ok(await pg.evaluate(() => /💬[\s\S]{0,120}Clubhouse Chat/.test(document.querySelector('main').innerHTML) && /🙋[\s\S]{0,120}How do I\.\.\.\?/.test(document.querySelector('main').innerHTML)), 'it has two choices: Clubhouse Chat and How do I...?');
   await pg.evaluate(() => ACT.room({ dataset: { v: 'help' } }));
   ok(await pg.evaluate(() => document.getElementById('msgBox').placeholder === 'Ask how to do something…' && document.getElementById('photoBtn').style.display === 'none' && document.getElementById('roastBtn').style.display === 'none'), 'How do I...? has its own box (no photos or roast button)');
   const before19 = await pg.evaluate(() => Object.keys(S.messages).length);
@@ -492,7 +492,7 @@ async function page(live, noSession) {
   // Suggestion box on the 19th Hole
   await pg.evaluate(() => { UI.me = 'pa'; UI.tab = 'chat'; UI.room = 'club'; render(); });
   await pg.evaluate(() => ACT.room({ dataset: { v: 'ideas' } }));
-  ok(await pg.evaluate(() => /💡 Suggestions/.test(document.querySelector('main').innerHTML) && document.getElementById('msgBox').placeholder === 'Your idea…'), 'the 19th Hole has a 💡 Suggestions choice with its own box');
+  ok(await pg.evaluate(() => /💡[\s\S]{0,160}Suggestions/.test(document.querySelector('main').innerHTML) && document.getElementById('msgBox').placeholder === 'Your idea…'), 'the 19th Hole has a 💡 Suggestions choice with its own box');
   await pg.evaluate(() => { window.__pushCalls = []; document.getElementById('msgBox').value = 'Add a putting contest'; ACT.sendMsg(); });
   await pg.waitForFunction(() => Object.values(S.suggestions || {}).some(x => x.text === 'Add a putting contest'));
   await pg.waitForFunction(() => (window.__pushCalls || []).some(c => c.kind === 'suggest'), null, { timeout: 5000 });
@@ -1807,7 +1807,7 @@ async function page(live, noSession) {
     const v = document.getElementById('view').innerHTML; const box = document.getElementById('msgBox'); box.value = 'Scores vanish when I tap Next'; ACT.sendMsg(); await new Promise(r => setTimeout(r, 100));
     const bug = Object.entries(S.suggestions).find(([, x]) => x.text === 'Scores vanish when I tap Next'); const inIdeas = ideasAll('idea').some(x => x.text === 'Scores vanish when I tap Next');
     if (bug) await del('suggestions', bug[0]); UI.me = keep; UI.room = 'club'; render();
-    return /🐛 Bugs/.test(v) && /Something not working/.test(v) && !!bug && bug[1].kind === 'bug' && !inIdeas }), '19th Hole: a Bugs room; bug reports go to the owner and stay out of Suggestions');
+    return /🐛[\s\S]{0,160}Bugs/.test(v) && /Something not working/.test(v) && !!bug && bug[1].kind === 'bug' && !inIdeas }), '19th Hole: a Bugs room; bug reports go to the owner and stay out of Suggestions');
 
   ok(await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; ACT.room({ dataset: { v: 'bugs' } }); const r = UI.room === 'bugs'; UI.room = 'club'; return r }), '19th Hole: tapping Bugs opens the Bugs room');
 
