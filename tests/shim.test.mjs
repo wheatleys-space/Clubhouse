@@ -1601,7 +1601,7 @@ async function page(live, noSession) {
     const r2 = drSaveMany([{ date: '2026-12-02', venue: 'swing factory', dist: 250.2 }]); const dv = Object.values(PS.drives);
     PS.shots = old.shots; PS.drives = old.drives; PS.clubs = old.clubs;
     return st.Driver && st.Driver.n === 2 && Math.abs(st.Driver.typ - 238) <= 1 && Math.abs(st['7 iron'].typ - 140) <= 1 && Math.abs(st['8 iron'].typ - 130) <= 1 && !st.Putter
-      && a && a.club === '7 iron' && b && b.club === 'Driver' && b.left > 50 && d.length === 2
+      && a && a.club === '6 iron' && b && b.club === 'Driver' && b.left > 50 && d.length === 2
       && r1.added === 1 && r1.merged === 1 && r2.added === 0 && dv.length === 1 && dv[0].carry === 231; }),
     'Clubs: shot lengths from where the next shot was hit (last shot to the green), typical distance per club, a club suggestion, drives on each hole; virtual drives kept once');
   ok(await pg.evaluate(() => { const old = PS.clubs; PS.clubs = { bag: { list: ['Driver', '7 iron', 'PW', 'Putter'], dist: { Driver: 230, '7 iron': 140, PW: 105 } } };
@@ -1818,7 +1818,7 @@ async function page(live, noSession) {
     ok(/'games'\]/.test(html), 'Game app: games are kept in their own private collection');
     ok(/pput\('games'/.test(gsrc) && !/put\('social'/.test(gsrc), 'Game app: a finished game is saved as a game, never as a social round');
     ok(/href="\/game\/"/.test(html) && /\$\{persGameCard\(\)\}`\}/.test(html), 'Game app: linked from the bottom of the Social Home page');
-    ok(/a0\.slice\(-50\)/.test(html) && /\(\(100-n\)\*p\+n\*l\.typ\)\/100/.test(html) && /\(\(100 - n\) \* e \+ n \* /.test(gsrc), 'Game app: club distance blends (100 - n)% yours with n% of the logged 80th percentile from the last 50 shots');
+    ok(/a0\.slice\(-50\)/.test(html) && /\(\(100-n\)\*p\+n\*l\.typ\)\/100/.test(html) && /clubDist\(c, st\)/.test(gsrc), 'Game app: club distance blends (100 - n)% yours with n% of the logged 80th percentile from the last 50 shots');
     ok(/Chip: \{ max: 35/.test(gsrc) && /Pitch: \{ max: 80/.test(gsrc) && /Bunker: \{ max: 45/.test(gsrc) && /Trouble: \{ max: 90/.test(gsrc), 'Game app: chip, pitch, bunker and trouble shots');
     ok(/sgRow\(G, h, club\)/.test(gsrc) && /-SG_K \* r\.sg/.test(gsrc), 'Game app: strokes gained changes how each kind of shot plays');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');

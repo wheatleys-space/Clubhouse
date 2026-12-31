@@ -71,11 +71,9 @@
     var list = []; try { list = myBag(); } catch (e) { list = Object.keys(BASE).concat('Putter'); }
     var st = {}; try { st = clubStats(); } catch (e) {}
     return list.filter(function (c) { return c !== 'Putter' && !isShortC(c); }).map(function (c) {
-      var e = null, L = null; try { e = bagDist(c); L = clubLogged(c, st); } catch (x) {}
-      var fromBag = e != null; if (e == null) { var b = BASE[c] || guessBase(c); e = b ? Math.round(b * (1 - (sk.h - 15) * 0.006)) : null; }
-      if (e == null && !L) return null; if (e == null) e = L.typ;
-      var n = L ? Math.min(50, L.n) : 0, d = Math.round(((100 - n) * e + n * (L ? L.typ : 0)) / 100);
-      return { c: c, d: d, est: !fromBag && !n, base: Math.round(e), n: n, avg: L ? L.typ : null, w: L && L.w, wn: L && (L.wn || L.n), imp: L && L.imp };
+      var d = null, L = null, own = null; try { d = clubDist(c, st); L = clubLogged(c, st); own = bagDist(c); } catch (x) {}
+      if (d == null) return null; var n = L ? Math.min(50, L.n) : 0;
+      return { c: c, d: d, est: own == null && !n, base: own, n: n, avg: L ? L.typ : null, w: L && L.w, wn: L && (L.wn || L.n), imp: L && L.imp };
     }).filter(Boolean).sort(function (a, b) { return b.d - a.d; });
   }
   /* Short shots: furthest each goes, how it runs out, and how accurate it is (multiplies the spread). */
