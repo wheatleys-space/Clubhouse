@@ -1839,6 +1839,8 @@ async function page(live, noSession) {
     return virtSame(a, b) && m.list.length === 3 && bagMatch('7-iron', BAG0) === '7 iron' && bagMatch('Pitching wedge', BAG0) === 'PW' && bagMatch('3-hybrid', BAG0) === 'Hybrid'
       && p.length === 2 && p[1].club === 'PW' && p[1].n === 12 && p[1].d === 103 && p[1].w === 18;
   }), 'Club distances: read from a tracking app, matched to My bag and combined across screenshots');
+  ok(/bagDel:\(el\)=>/.test(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')) && await pg.evaluate(() => { const keep = PS.clubs; PS.clubs = { bag: { list: ['Driver', '7 iron', 'Putter'], removed: ['5 wood'] } }; bagModal(); const shown = [...document.querySelectorAll('.bagrow input[name=c]')].map(x => x.value); closeModal(); PS.clubs = keep; return !shown.includes('5 wood') && shown.includes('4 iron'); }), 'My bag: a removed club stays out of the list');
+  ok(/pct\(a, 0\.8\)/.test(fs.readFileSync(new URL('../game.js', import.meta.url), 'utf8')), 'Game app: expected distance is the 80th percentile shot, not the average');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
