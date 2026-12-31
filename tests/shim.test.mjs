@@ -1809,6 +1809,8 @@ async function page(live, noSession) {
     if (bug) await del('suggestions', bug[0]); UI.me = keep; UI.room = 'club'; render();
     return /🐛 Bugs/.test(v) && /Something not working/.test(v) && !!bug && bug[1].kind === 'bug' && !inIdeas }), '19th Hole: a Bugs room; bug reports go to the owner and stay out of Suggestions');
 
+  ok(await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; ACT.room({ dataset: { v: 'bugs' } }); const r = UI.room === 'bugs'; UI.room = 'club'; return r }), '19th Hole: tapping Bugs opens the Bugs room');
+
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

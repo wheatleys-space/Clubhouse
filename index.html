@@ -2870,8 +2870,8 @@ function roastTarget(v){const t=curTrip();
   const pid=v.slice(2);return {what:`Roast ${nk(pid)}.`,facts:playerFacts(pid,t)};
 }
 VIEWS.chat=()=>{const room=['help','bugs','ideas'].includes(UI.room)?UI.room:'club';const nI=IS_OWNER?ideasOpen('idea').length:0,nB=IS_OWNER?ideasOpen('bug').length:0;
-  const b=(k,l)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:14px;line-height:1.2">${l}</button>`;
-  const tabs=`<div style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin:0 -6px 10px;padding:6px 6px 0;background:var(--paper)"><div style="text-align:center;font-weight:800;font-size:clamp(18px,6vw,30px);line-height:1.2;white-space:nowrap;margin:0 0 6px">🍻 Welcome to the 19th hole 🍻</div><div class="seg2" style="grid-template-columns:1fr 1fr 1fr 1fr;margin:0;box-shadow:0 0 0 6px var(--paper)">${b('club','💬 Clubhouse Chat')}${b('help','🙋 How do I...?')}${b('bugs','🐛 Bugs'+(nB?` <span class="dotbadge">${nB}</span>`:''))}${b('ideas','💡 Suggestions'+(nI?` <span class="dotbadge">${nI}</span>`:''))}</div></div>`;
+  const b=(k,ic,l,n)=>`<button class="${room===k?'on':''}" data-act="room" data-v="${k}" style="font-size:13px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:6px 2px"><span style="font-size:20px;line-height:1.1;position:relative">${ic}${n?`<span class="dotbadge" style="position:absolute;top:-6px;right:-14px">${n}</span>`:''}</span><span>${l}</span></button>`;
+  const tabs=`<div style="position:sticky;top:calc(var(--hdrH,96px) + var(--ctxH,48px));z-index:15;margin:0 -6px 10px;padding:6px 6px 0;background:var(--paper)"><div style="text-align:center;font-weight:800;font-size:clamp(18px,6vw,30px);line-height:1.2;white-space:nowrap;margin:0 0 6px">🍻 Welcome to the 19th hole 🍻</div><div class="seg2" style="grid-template-columns:1fr 1fr 1fr 1fr;margin:0;box-shadow:0 0 0 6px var(--paper)">${b('club','💬','Clubhouse Chat')}${b('help','🙋','How do I...?')}${b('bugs','🐛','Bugs',nB)}${b('ideas','💡','Suggestions',nI)}</div></div>`;
   return tabs+(room==='help'?helpView():room==='ideas'?ideasView('idea'):room==='bugs'?ideasView('bug'):clubChat())};
 /* ---------- Suggestion box ----------
    Anyone suggests and +1s. The owners are notified, and mark each one Done, Won't do or Can't do (with a note);
@@ -5513,7 +5513,7 @@ const ACT={
   reactPick:(el)=>{const id=el.dataset.v;openModal(mHead('React')+`<div class="row" style="justify-content:space-around;font-size:30px">${REACTS.map(e=>`<button class="btn ghost" style="font-size:30px" data-act="react" data-v="${id}" data-e="${e}">${e}</button>`).join('')}</div>`)},
   react:(el)=>{if(!UI.me){toast('Pick who you are first');return}const id=el.dataset.v,e=el.dataset.e;const m=S.messages[id];if(!m)return;const rx={...(m.reactions||{})};const l=new Set(rx[e]||[]);l.has(UI.me)?l.delete(UI.me):l.add(UI.me);rx[e]=[...l];
     put('messages',id,{...m,reactions:rx});if($('#modal').classList.contains('open'))closeModal()},
-  room:(el)=>{UI.room=['help','ideas'].includes(el.dataset.v)?el.dataset.v:'club';UI.chatJump=true;saveNav();render()},
+  room:(el)=>{UI.room=['help','bugs','ideas'].includes(el.dataset.v)?el.dataset.v:'club';UI.chatJump=true;saveNav();render()},
   ideaVote:(el)=>{if(!UI.me){toast('Pick who you are first');return modalMe()}const x=S.suggestions[el.dataset.v];if(!x)return;const v={...(x.votes||{})};if(v[UI.me])delete v[UI.me];else v[UI.me]=true;put('suggestions',el.dataset.v,{...x,votes:v})},
   ideaSet:(el)=>{if(!IS_OWNER)return toast('Only the owner can do this');const id=el.dataset.v,st=el.dataset.s;const x=S.suggestions[id];if(!x)return;
     if(st==='open'){put('suggestions',id,{...x,status:'open',reply:null,decidedBy:null,decidedTs:null});return toast('Reopened')}
