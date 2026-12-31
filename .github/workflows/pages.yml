@@ -28,12 +28,13 @@ jobs:
           node --check claude-shim.js
           node --check config.js
           node --check gps.js
+          node --check game.js
           node -e "const s=require('fs').readFileSync('index.html','utf8');const m=s.match(/<script>([\s\S]*?)<\/script>/g);m.forEach((b,i)=>{require('fs').writeFileSync('/tmp/inline'+i+'.js',b.replace(/^<script>|<\/script>$/g,''))})"
           for f in /tmp/inline*.js; do node --check "$f"; done
       - name: Collect the site files (only these are published)
         run: |
           mkdir _site
-          cp index.html config.js claude-shim.js gps.js import.html setup.html _site/
+          cp index.html config.js claude-shim.js gps.js game.js import.html setup.html _site/
           for f in banner.jpg banner2.jpg logo.png jug.webp icon-180.png icon-192.png icon-512.png manifest.webmanifest sw.js suggestions-done.txt; do [ -f "$f" ] && cp "$f" _site/ || true; done
           [ -d videos ] && cp -r videos _site/ || true
           touch _site/.nojekyll
@@ -63,6 +64,23 @@ jobs:
           grep -c 'owner/manifest.webmanifest' _site/owner/index.html
           grep -c 'src="owner/logo.png"' _site/owner/index.html
           grep -c 'href="owner/icon-180.png"' _site/owner/index.html
+      - name: Make the Game app (theclubhousegolfweekend.com/game)
+        run: |
+          mkdir -p _site/game
+          cp game/manifest.webmanifest game/logo.png game/icon-180.png game/icon-192.png game/icon-512.png _site/game/
+          S="${GITHUB_SHA::8}"
+          sed -e 's|<head>|<head><base href="../"><script>window.PERSONAL_APP=true;window.GAME_APP=true</script>|' \
+              -e 's|<title>The Clubhouse</title>|<title>The Clubhouse Game</title>|' \
+              -e 's|<link rel="manifest" href="manifest.webmanifest">|<link rel="manifest" href="game/manifest.webmanifest">|' \
+              -e 's|content="The Clubhouse">|content="Golf Game">|' \
+              -e 's|name="theme-color" content="#0f6b40"|name="theme-color" content="#b3261e"|' \
+              -e 's|<img class="flag" src="logo.png"|<img class="flag" src="game/logo.png"|' \
+              -e 's|<link rel="apple-touch-icon" href="icon-180.png">|<link rel="apple-touch-icon" href="game/icon-180.png">|' \
+              -e "s|</body>|<script src=\"game.js?v=$S\"></script></body>|" \
+              _site/index.html > _site/game/index.html
+          grep -c 'window.GAME_APP=true' _site/game/index.html
+          grep -c 'game/manifest.webmanifest' _site/game/index.html
+          grep -c 'src="game.js?v=' _site/game/index.html
       - name: Make the Personal app (theclubhousegolfweekend.com/personal)
         run: |
           mkdir -p _site/personal

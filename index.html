@@ -70,6 +70,8 @@ header .sub{flex:1;min-width:0;align-self:flex-start;margin-top:-2px;font-size:1
 html.ownerapp #ctxbar{display:none!important}
 html.persapp #ctxbar{display:none!important}
 .coach .small{font-size:20px;line-height:1.5}.coach .tiny{font-size:17px}.coach h3{font-size:22px}.coach input,.coach textarea{font-size:19px!important}html.persapp{--green:#a87a00;--green2:#c99a06;--fairway:#d9a90f}
+html.gameapp{--green:#b3261e;--green2:#cc3a2f;--fairway:#d65a4f}
+html.gameapp header{background:linear-gradient(180deg,rgba(70,8,4,.55),rgba(140,24,16,.88)),url(banner.jpg) 60% 40%/cover,#b3261e!important}
 html.persapp header{background:linear-gradient(180deg,rgba(60,42,0,.5),rgba(120,86,0,.86)),url(banner.jpg) 60% 40%/cover,#a87a00}
 html.persapp .ownhd{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;text-align:center}
 .livetabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--card,#fffdf6);border:1px solid var(--line,#e6dfcc);border-radius:14px;padding:4px;margin:0 0 10px;position:sticky;top:6px;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.06)}
@@ -1587,6 +1589,8 @@ const NAV=[['board','👤','Me'],['score','⛳','Golf'],['betting','🎲','Betti
 /* The Hall lives in Golf, and Settings in More. Old links to either still land in the right place. */
 const OWNER_APP=!!window.OWNER_APP;if(OWNER_APP)document.documentElement.classList.add('ownerapp');
 const PERSONAL_APP=!!window.PERSONAL_APP;if(PERSONAL_APP)document.documentElement.classList.add('persapp');
+/* The red Game app is the Personal app with game.js on top (theclubhousegolfweekend.com/game). */
+const GAME_APP=!!window.GAME_APP;if(GAME_APP)document.documentElement.classList.add('gameapp');
 if(PERSONAL_APP&&location.hash==='#play'){UI.pView='play';try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 let PERS_ADD=PERSONAL_APP&&location.hash==='#add';/* Opened from the green app's Add a social round: go back there once it's saved or closed. */let PERS_RET=PERS_ADD,PERS_SAVED=false;if(PERS_ADD){UI.pView='rounds';try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 function normTab(){if(PERSONAL_APP){UI.tab='personal';return}if(UI.tab==='personal')UI.tab='board';if(OWNER_APP)UI.tab='owner';else if(UI.tab==='owner'||(UI.tab==='more'&&(UI.more==='owners'||UI.setTab==='owners'))){UI.tab='board';UI.more=null;UI.setTab=null}if(UI.tab==='more'&&UI.more==='owners'){UI.tab='owner';UI.more=null}if(UI.tab==='more'&&UI.setTab==='owners'){UI.tab='owner';UI.setTab=null}if(UI.tab==='score'&&UI.golfView==='hall'){UI.tab='hall';UI.golfView=null}if(UI.tab==='settings'){UI.tab='more';UI.more='settings'}if(UI.tab==='more'&&(UI.more==='weather'||UI.more==='calendar')){UI.meView=UI.more==='weather'?'wx':'cal';UI.more=null;UI.tab='board'}}
@@ -6780,7 +6784,7 @@ async function pushFlush(){const events=pushPend.splice(0,20);if(!events.length)
    collections named p_<your login id>_... (database step 30). */
 const SIM_IC='<svg viewBox="0 0 32 32" width="1.1em" height="1.1em" style="vertical-align:-.15em" aria-hidden="true"><rect x="3" y="4" width="26" height="17" rx="2" fill="#2b3a4a"/><rect x="5" y="6" width="22" height="13" rx="1" fill="#7cc4f0"/><path d="M5 15c5-2 11-2 22 0v4H5z" fill="#4caf50"/><path d="M19 8v7" stroke="#fff" stroke-width="1.2"/><path d="M19 8l4 1.6-4 1.6z" fill="#e53935"/><path d="M8 27h16" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/><path d="M4 28c4-2 20-2 24 0" stroke="#3f8f45" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="12" cy="25" r="2.2" fill="#fff" stroke="#9aa0a6" stroke-width=".6"/></svg>';
 const PERS_TABS=[['home','🏠','Home'],['rounds','⛳','Rounds'],['virtual',SIM_IC,'Virtual'],['stats','📈','Analysis'],['coach','💬','Coach']];
-const PCOLS=['virtual','coach','notes','plans','cal','drives','shots','clubs','profile'];
+const PCOLS=['virtual','coach','notes','plans','cal','drives','shots','clubs','profile','games'];
 let PS={virtual:{},coach:{},notes:{},plans:{},cal:{}},PS_ON=false,PS_DENIED=false,PS_BUSY=false,PS_READ=false;
 const pcol=c=>'p_'+uid+'_'+c;
 function persLoad(){if(PS_ON||MODE!=='live'||!db||!uid)return;PS_ON=true;
@@ -6815,7 +6819,7 @@ async function persLogoSet(file){try{const url=await new Promise((res,rej)=>{con
   c.getContext('2d').drawImage(im,(im.width-k)/2,(im.height-k)/2,k,k,0,0,S0,S0);const out=c.toDataURL('image/jpeg',.82);
   if(MODE==='live'&&!uid)return toast('Sign in first');await pput('profile','logo',{img:out,ts:Date.now()});closeModal();toast('Logo updated');render()}catch(e){toast('Couldn\'t use that photo. Try another one')}}
 document.addEventListener('change',e=>{const el=e.target;if(el&&el.id==='persLogoIn'&&el.files&&el.files[0]){const f=el.files[0];el.value='';persLogoSet(f)}});
-function persChrome(){document.body.classList.remove('chat');document.body.classList.add('haslogo');
+function persChrome(){if(GAME_APP&&window.GAME)return window.GAME.chrome();document.body.classList.remove('chat');document.body.classList.add('haslogo');
   {const cl=$('#complogo');const ch=`<span data-act="persLogo" title="Change your logo" style="display:flex;cursor:pointer">${socialLogo(78)}</span>`;if(cl.dataset.h!==ch){cl.innerHTML=ch;cl.dataset.h=ch}}
   ['#mename','#hdrow2','#mepill'].forEach(q=>{const el=$(q);if(el&&el.innerHTML)el.innerHTML=''});
   const me=UI.me&&S.players[UI.me];const hi=me?hcpOf(UI.me):null;const tt=ttLatest();const yr=String(new Date().getFullYear());
@@ -6830,7 +6834,7 @@ function persChrome(){document.body.classList.remove('chat');document.body.class
 ACT.goGreen=()=>{location.href=new URL('./',document.baseURI).href};
 /* Back to the green app: under the top banner on every Social page. */
 function persBackCard(){return '<a class="card flush list menu" href="/" style="display:block;text-decoration:none;color:inherit"><div class="item click"><img src="logo.png" data-v="applogo" alt="" width="68" height="68" style="width:68px;height:68px;border-radius:14px;flex:none;margin-right:12px"><div class="grow"><div class="name">Return to your Clubhouse comp</div><div class="tiny muted">Your trips, comp scores, betting and the 19th Hole</div></div><span class="muted">›</span></div></a>'}
-VIEWS.personal=()=>{persLoad();if(PERS_ADD&&MODE!=='connecting'&&UI.me&&S.players[UI.me]){PERS_ADD=false;setTimeout(()=>{try{modalSocial()}catch(e){}},0)}
+VIEWS.personal=()=>{if(GAME_APP&&window.GAME)return window.GAME.view();persLoad();if(PERS_ADD&&MODE!=='connecting'&&UI.me&&S.players[UI.me]){PERS_ADD=false;setTimeout(()=>{try{modalSocial()}catch(e){}},0)}
   if(MODE==='live'&&!(UI.me&&S.players[UI.me]))return `<div class="card empty"><div class="big">⛳</div><h2>Who are you?</h2><p class="muted">Pick your golfer so your rounds are saved under your name.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>`;
   const deny=PS_DENIED?`<div class="banner">Your virtual rounds, Toptracer and Coach chat can't be saved yet: the Personal app's private storage needs switching on. Social rounds still save as normal.</div>`:'';
   const v=pTab();return deny+(v==='play'?persPlay():v==='rounds'?persRounds():v==='virtual'?persVirtual():v==='coach'?persCoach():v==='cal'?persCalView():v==='stats'?persStatsView():persHome())};

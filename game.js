@@ -1,0 +1,349 @@
+/* The Clubhouse Game (red app, theclubhousegolfweekend.com/game).
+   Play 18 holes of a real course on its map, as yourself: you pick the club and aim, and the shot is worked out from
+   your club distances, handicap, current form, tracked shots, the lie, and the sand and water on the hole.
+   Games are kept apart from real rounds (private collection p_<login>_games). Loaded only by the red app. */
+(function () {
+  'use strict';
+  var R = 6371000, RAD = Math.PI / 180;
+  var LIVE = 'game-live';
+  var ANIM = null; // the shot being drawn: {from,to,start,ms,txt}
+
+  /* ---------------- geometry (metres, east = x, north = y) ---------------- */
+  function xy(p, o) { return { x: (p.lon - o.lon) * RAD * R * Math.cos(o.lat * RAD), y: (p.lat - o.lat) * RAD * R }; }
+  function ll(v, o) { return { lat: o.lat + v.y / (RAD * R), lon: o.lon + v.x / (RAD * R * Math.cos(o.lat * RAD)) }; }
+  function d2(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function inPoly(p, poly) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
+  function segDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); }
+  function lineDist(p, line) { var m = Infinity; for (var i = 1; i < line.length; i++) m = Math.min(m, segDist(p, line[i - 1], line[i])); return line.length === 1 ? d2(p, line[0]) : m; }
+  function cen(poly) { var x = 0, y = 0; poly.forEach(function (p) { x += p.x; y += p.y; }); return { x: x / poly.length, y: y / poly.length }; }
+  function gauss() { var u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function rot(v, a) { var c = Math.cos(a), s = Math.sin(a); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }
+
+  /* ---------------- the hole, from the downloaded map (or a plain made-up one) ---------------- */
+  function holeGeo(G, n) {
+    var M = window.gpsMaps && window.gpsMaps.get(G.courseId), data = M && M.data, par = G.par[n - 1];
+    var hs = data ? (data.holes || []).filter(function (h) { return h.n === n && h.pts && h.pts.length > 1; }) : [];
+    if (hs.length) {
+      if (hs.length > 1 && G.near) hs.sort(function (a, b) { return Math.hypot(a.pts[0].lat - G.near.lat, a.pts[0].lon - G.near.lon) - Math.hypot(b.pts[0].lat - G.near.lat, b.pts[0].lon - G.near.lon); });
+      var line = hs[0].pts, o = line[0], L = line.map(function (p) { return xy(p, o); });
+      var end = L[L.length - 1], green = null, bd = 80;
+      (data.greens || []).forEach(function (g) { var gp = g.map(function (p) { return xy(p, o); }), c = cen(gp), dd = d2(c, end); if (dd < bd) { bd = dd; green = gp; } });
+      var pin = green ? cen(green) : end;
+      var near = function (poly) { return poly.some(function (p) { return lineDist(p, L) < 70 || d2(p, pin) < 60; }); };
+      var conv = function (arr) { return (arr || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(near); };
+      var others = (data.greens || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g !== green && near(g) && d2(cen(g), pin) > 20; });
+      return { n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, real: true };
+    }
+    return madeUp(n, par);
+  }
+  function circle(c, r) { var a = []; for (var i = 0; i < 20; i++) a.push({ x: c.x + r * Math.cos(i / 20 * 2 * Math.PI), y: c.y + r * 0.8 * Math.sin(i / 20 * 2 * Math.PI) }); return a; }
+  function madeUp(n, par) {
+    var len = par === 3 ? 150 : par === 5 ? 465 : 355, pin = { x: 0, y: len }, fw = par === 3 ? [] : [[{ x: -16, y: 150 }, { x: 16, y: 150 }, { x: 18, y: len - 25 }, { x: -18, y: len - 25 }]];
+    return { n: n, par: par, o: null, line: [{ x: 0, y: 0 }, pin], tee: { x: 0, y: 0 }, pin: pin, green: circle(pin, 15), fairways: fw, bunkers: [circle({ x: 20, y: len - 12 }, 6), circle({ x: -21, y: len + 4 }, 5)], water: [], others: [], real: false };
+  }
+
+  /* ---------------- where the ball lies ---------------- */
+  function lieAt(h, p) {
+    if (inPoly(p, h.green) || d2(p, h.pin) < 0.5) return 'green';
+    if (h.water.some(function (w) { return inPoly(p, w); })) return 'water';
+    if (h.bunkers.some(function (b) { return inPoly(p, b); })) return d2(p, h.pin) < 45 ? 'gbunker' : 'fbunker';
+    if (h.fairways.some(function (f) { return inPoly(p, f); })) return 'fairway';
+    if (lineDist(p, h.line) > 55 && d2(p, h.pin) > 45 && !h.others.some(function (g) { return inPoly(p, g); })) return 'ob';
+    return 'rough';
+  }
+  var LIE = { tee: 'Tee', fairway: 'Fairway', rough: 'Rough', fbunker: 'Fairway bunker', gbunker: 'Greenside bunker', green: 'Green', water: 'Water', ob: 'Out of bounds' };
+
+  /* ---------------- the golfer: skill, clubs and putting ---------------- */
+  function skill() {
+    var hi = null, form = null; try { hi = hcpOf(UI.me); } catch (e) {} try { form = socialIndex(UI.me).hi; } catch (e) {}
+    hi = num(hi); form = num(form);
+    var h = hi != null && form != null ? 0.7 * hi + 0.3 * form : hi != null ? hi : form != null ? form : 18;
+    return { h: Math.max(-4, Math.min(40, h)), hi: hi, form: form };
+  }
+  var BASE = { Driver: 210, '3 wood': 190, '5 wood': 178, Hybrid: 170, '3 iron': 165, '4 iron': 160, '5 iron': 152, '6 iron': 144, '7 iron': 136, '8 iron': 126, '9 iron': 116, PW: 105, GW: 92, AW: 92, SW: 78, LW: 62 };
+  var WEDGE = /^(PW|GW|AW|SW|LW|Chip|Pitch)$|wedge/i;
+  function clubs(sk) {
+    var st = {}; try { st = clubStats(); } catch (e) {}
+    var list = []; try { list = myBag(); } catch (e) { list = Object.keys(BASE).concat('Putter'); }
+    return list.filter(function (c) { return c !== 'Putter' && !isShortC(c); }).map(function (c) {
+      var d = null; try { d = clubDist(c, st); } catch (e) {}
+      var est = d == null; if (d == null) { var b = BASE[c] || guessBase(c); d = b ? Math.round(b * (1 - (sk.h - 15) * 0.006)) : null; }
+      return d ? { c: c, d: d, est: est, n: (st[c] && st[c].n) || 0, long: st[c] && st[c].long } : null;
+    }).filter(Boolean).sort(function (a, b) { return b.d - a.d; });
+  }
+  function isShortC(c) { return c === 'Chip' || c === 'Pitch' || c === 'Bunker' || c === 'Trouble'; }
+  function guessBase(c) { var m = String(c).match(/(\d)\s*iron/i); if (m) return 190 - 8 * (+m[1]); m = String(c).match(/(\d)\s*wood/i); if (m) return 214 - 8 * (+m[1]); return null; }
+  function clubKind(c) { return /driver/i.test(c) ? 'driver' : /wood/i.test(c) ? 'wood' : /hybrid|rescue/i.test(c) ? 'hybrid' : WEDGE.test(c) ? 'wedge' : /[2-5]\s*iron/i.test(c) ? 'long' : /[89]\s*iron/i.test(c) ? 'short' : 'mid'; }
+  var LAT_K = { driver: 1.25, wood: 1.15, hybrid: 1.05, long: 1.1, mid: 1, short: 0.9, wedge: 0.8 };
+  function puttBuckets() { var P = null; try { P = puttStats(mySocial()); } catch (e) {} var o = {}; (P && P.rows || []).forEach(function (r) { o[r.c] = r; }); return o; }
+  function bucketOf(d) { return d < 0.5 ? 't' : d < 0.75 ? '0.5' : d < 1.25 ? '1' : d < 1.75 ? '1.5' : d < 2.5 ? '2' : d < 3.5 ? '3' : d < 5.5 ? '4-5' : d < 10.5 ? '6-10' : '10+'; }
+  function makeChance(d, sk, PB) {
+    if (d < 0.45) return 0.995;
+    var d50 = Math.max(1.2, 2.3 - 0.025 * sk.h), p = 1 / (1 + Math.exp(1.55 * (d - d50)));
+    var b = PB && PB[bucketOf(d)]; if (b && b.tries >= 4) { var w = b.tries / (b.tries + 10); p = (1 - w) * p + w * (b.made / b.tries); }
+    return Math.max(0.01, Math.min(0.995, p));
+  }
+
+  /* ---------------- one shot ---------------- */
+  // Planned shot: club full distance (or the aim distance for a wedge or chip), straight at the aim point.
+  function plan(G, h, club, sk) {
+    var lie = G.lie, from = G.ball, aim = G.aim || defaultAim(h, from, club, sk), toAim = d2(from, aim);
+    var c = clubs(sk).filter(function (x) { return x.c === club; })[0]; var full = c ? c.d : 120;
+    var kind = clubKind(club), part = (kind === 'wedge' && toAim < full) || d2(from, h.pin) < 40;
+    var mult = lie === 'rough' ? 0.88 : lie === 'fbunker' ? (kind === 'driver' || kind === 'wood' ? 0.55 : 0.78) : lie === 'gbunker' ? 0.6 : (kind === 'driver' && lie !== 'tee') ? 0.9 : 1;
+    var D = part ? Math.min(toAim, full * 1.05) : full * mult;
+    return { club: club, from: from, aim: aim, dir: Math.atan2(aim.x - from.x, aim.y - from.y), D: D, kind: kind, part: part, lie: lie, full: full };
+  }
+  function spread(P, sk) {
+    var h = sk.h, lieK = P.lie === 'rough' ? 1.2 : P.lie === 'fbunker' ? 1.35 : P.lie === 'gbunker' ? 1.6 : 1;
+    var ang = (P.part ? 3 + 0.2 * h : (2 + 0.18 * h) * LAT_K[P.kind]) * lieK * RAD;
+    var dsd = P.part ? Math.max(1.2, P.D * (0.07 + 0.005 * h)) * lieK : P.D * (0.04 + 0.003 * h) * lieK;
+    var mis = (0.02 + 0.009 * h) * (P.lie === 'rough' ? 1.6 : P.lie === 'fbunker' ? 2.2 : P.lie === 'gbunker' ? 2.6 : 1) * (P.part ? 0.6 : 1);
+    return { ang: ang, dsd: dsd, mis: Math.min(0.5, mis) };
+  }
+  function rollFrac(kind, lie) { if (lie === 'green') return kind === 'wedge' ? 0.03 : 0.06; if (lie === 'fairway') return { driver: 0.11, wood: 0.08, hybrid: 0.06, long: 0.05, mid: 0.04, short: 0.03, wedge: 0.015 }[kind]; if (lie === 'rough') return 0.02; return 0; }
+  function strike(G, h, P, sk, sp) {
+    var bad = Math.random() < sp.mis;
+    var dist = Math.max(1, P.D * (bad ? 0.35 + Math.random() * 0.35 : 1) + gauss() * sp.dsd);
+    var dir = P.dir + gauss() * sp.ang + (bad ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8) * RAD : 0);
+    var carryF = P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
+    var land = { x: P.from.x + Math.sin(dir) * dist * carryF, y: P.from.y + Math.cos(dir) * dist * carryF };
+    var ll1 = lieAt(h, land), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.part ? 0.15 : rollFrac(P.kind, ll1));
+    var end = { x: land.x + Math.sin(dir) * roll, y: land.y + Math.cos(dir) * roll };
+    // Rolling past the pin on the green: it doesn't run on for ever
+    if (ll1 === 'green' && d2(end, h.pin) > d2(land, h.pin) && d2(land, h.pin) < 6) end = { x: (land.x + end.x) / 2, y: (land.y + end.y) / 2 };
+    return { end: end, land: land, bad: bad, dist: d2(P.from, end) };
+  }
+  // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
+  function odds(G, h, P, sk) {
+    var sp = spread(P, sk), ok = 0, haz = 0, N = 300, close = d2(P.from, h.pin) < 60;
+    for (var i = 0; i < N; i++) { var s = strike(G, h, P, sk, sp), l = lieAt(h, s.end); if (l === 'water' || l === 'ob' || l === 'fbunker' || l === 'gbunker') haz++; else if (l === 'green' || (l === 'fairway' && !close) || (close && d2(s.end, h.pin) < 6)) ok++; }
+    return { ok: Math.round(ok / N * 100), haz: Math.round(haz / N * 100), sp: sp };
+  }
+  function defaultAim(h, from, club, sk) {
+    var c = clubs(sk).filter(function (x) { return x.c === club; })[0], full = c ? c.d : 150, toPin = d2(from, h.pin);
+    if (full >= toPin - 5) return { x: h.pin.x, y: h.pin.y };
+    // Along the hole's line, the club's distance out
+    var best = h.pin, bd = Infinity; for (var i = 1; i < h.line.length; i++) { var a = h.line[i - 1], b = h.line[i]; for (var t = 0; t <= 1; t += 0.02) { var q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, e = Math.abs(d2(from, q) - full); if (e < bd && d2(q, h.pin) < toPin) { bd = e; best = q; } } }
+    return best;
+  }
+  function suggest(h, G, sk) {
+    var to = d2(G.ball, h.pin), cs = clubs(sk), pick = null;
+    if (G.lie === 'green') return 'Putter';
+    if (G.lie === 'tee' && h.par >= 4) { pick = cs.filter(function (x) { return x.d <= to - 30; })[0] || cs[cs.length - 1]; return pick.c; }
+    var mult = G.lie === 'rough' ? 0.88 : G.lie === 'fbunker' ? 0.78 : 1;
+    cs = cs.filter(function (x) { return clubKind(x.c) !== 'driver'; }); if (G.lie === 'fbunker' || G.lie === 'gbunker') cs = cs.filter(function (x) { return !/wood|hybrid/i.test(x.c); });
+    pick = cs.slice().reverse().filter(function (x) { return x.d * mult >= to - 4; })[0]; return (pick || cs[0]).c;
+  }
+
+  /* ---------------- playing a hole ---------------- */
+  function live() { var G = lsGet(LIVE, null); return G && G.v === 1 ? G : null; }
+  function save(G) { lsSet(LIVE, G); }
+  function newHole(G, n) { G.n = n; G.ball = { x: 0, y: 0 }; G.lie = 'tee'; G.aim = null; G.club = null; G.cur = { g: 0, putts: 0, pen: 0, sand: 0, fw: null, shots: [], pd: [] }; var h = holeGeo(G, n); G.ball = { x: h.tee.x, y: h.tee.y }; return h; }
+  function hit(club) {
+    var G = live(); if (!G || ANIM) return; var h = holeGeo(G, G.n), sk = skill();
+    if (G.lie === 'green') return putt(G, h, sk);
+    var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = '';
+    G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(s.dist), bad: s.bad, was: G.lie };
+    if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
+    if (lie === 'water') { G.cur.g++; G.cur.pen++; var back = s.end; for (var k = 0; k < 80 && lieAt(h, back) === 'water'; k++) back = { x: back.x + (from.x - s.end.x) * 0.03, y: back.y + (from.y - s.end.y) * 0.03 }; G.ball = back; G.lie = 'rough'; note = '💦 In the water. One-shot penalty, dropped where it went in.'; }
+    else if (lie === 'ob') { G.cur.g++; G.cur.pen++; G.lie = G.lie === 'tee' ? 'tee' : G.lie; note = '🚫 Out of bounds. Stroke and distance: play again from where you were.'; }
+    else { G.ball = s.end; G.lie = lie; }
+    // Fairway hit: the tee shot on a par 4 or 5
+    if (shot.was === 'tee' && h.par >= 4 && G.cur.fw == null) G.cur.fw = lie === 'fairway' || lie === 'green';
+    var toPin = d2(G.ball, h.pin);
+    // A chip or approach that finishes very close can drop
+    if (lie === 'green' && d2(from, h.pin) < 50 && toPin < 3 && Math.random() < 0.09 * (1 - toPin / 3)) { G.ball = { x: h.pin.x, y: h.pin.y }; return finishHole(G, h, shot, '🎯 Holed it from off the green!'); }
+    if (lie === 'green' && G.cur.gir == null) G.cur.gir = G.cur.g <= h.par - 2;
+    G.cur.shots.push(shot); G.aim = null; G.club = null;
+    var txt = (s.bad ? '😬 Mishit. ' : '') + (note || (LIE[lie] + (lie === 'green' ? ', ' + fd(toPin, 'putt') + ' from the hole' : ', ' + fd(toPin) + ' to the pin')));
+    G.msg = txt; save(G); animate(from, lie === 'ob' ? s.end : G.ball, txt, h);
+  }
+  function putt(G, h, sk) {
+    var d = d2(G.ball, h.pin), PB = puttBuckets(), p = makeChance(d, sk, PB), from = G.ball;
+    G.cur.g++; G.cur.putts++; G.cur.pd.push(bucketOf(d));
+    if (Math.random() < p) { G.cur.shots.push({ c: 'Putter', from: from, to: h.pin, lie: 'holed', d: Math.round(d * 10) / 10 }); G.ball = { x: h.pin.x, y: h.pin.y }; save(G); return finishHole(G, h, null, d > 6 ? '🎉 Drained it from ' + fd(d, 'putt') + '!' : 'In the hole.', from); }
+    var long = Math.random() < 0.35, err = Math.abs(gauss() * (0.06 * d + 0.12) + (0.07 * d + 0.18)) * (1 + 0.015 * sk.h);
+    var dir = Math.atan2(h.pin.x - from.x, h.pin.y - from.y) + gauss() * (0.05 + 0.002 * sk.h), run = d + (long ? err : -err);
+    var end = { x: from.x + Math.sin(dir) * run, y: from.y + Math.cos(dir) * run };
+    if (d2(end, h.pin) < 0.25) end = { x: h.pin.x + 0.3, y: h.pin.y };
+    G.cur.shots.push({ c: 'Putter', from: from, to: end, lie: 'green', d: Math.round(d * 10) / 10 }); G.ball = end; G.lie = 'green';
+    var txt = (long ? 'Ran past. ' : 'Left it short. ') + fd(d2(end, h.pin), 'putt') + ' left.'; G.msg = txt; save(G); animate(from, end, txt, h, true);
+  }
+  function finishHole(G, h, shot, txt, from) {
+    if (shot) G.cur.shots.push(shot);
+    var st = strokesOn(G.ch, G.si[h.n - 1]), pts = holePts(G.cur.g, h.par, st);
+    if (G.cur.gir == null) G.cur.gir = G.cur.g - G.cur.putts <= h.par - 2;
+    G.holes[h.n - 1] = { g: G.cur.g, putts: G.cur.putts, pen: G.cur.pen, sand: G.cur.sand, fw: G.cur.fw, gir: !!G.cur.gir, pts: pts, pd: G.cur.pd, shots: G.cur.shots.map(function (s) { return { c: s.c, d: s.d, lie: s.lie, bad: !!s.bad }; }) };
+    var vp = G.cur.g - h.par, word = G.cur.g === 1 ? 'Hole in one!' : vp <= -3 ? 'Albatross!' : vp === -2 ? 'Eagle!' : vp === -1 ? 'Birdie!' : vp === 0 ? 'Par' : vp === 1 ? 'Bogey' : vp === 2 ? 'Double bogey' : '+' + vp;
+    G.done = G.holes.every(function (x) { return x; }); G.msg = txt + ' ' + word + ' (' + G.cur.g + ', ' + pts + ' pt' + (pts === 1 ? '' : 's') + ')';
+    G.holeDone = true; save(G);
+    var s = G.cur.shots[G.cur.shots.length - 1]; animate(from || (s && s.from) || G.ball, h.pin, G.msg, h, !!from);
+    if (G.done) store(G);
+  }
+  function store(G) {
+    var tot = totals(G), rec = { course: G.course, courseId: G.courseId, date: G.date, tee: G.tee || '', hi: G.hi, ch: G.ch, par: G.par, si: G.si, holes: G.holes, gross: tot.g, pts: tot.p, putts: tot.putts, ts: Date.now() };
+    try { pput('games', G.id, rec); } catch (e) {}
+  }
+  function totals(G) { var g = 0, p = 0, pu = 0, vp = 0, n = 0, fw = 0, fwN = 0, gir = 0, pen = 0, sand = 0; G.holes.forEach(function (x, i) { if (!x) return; n++; g += x.g; p += x.pts || 0; pu += x.putts; vp += x.g - G.par[i]; if (x.fw != null) { fwN++; if (x.fw) fw++; } if (x.gir) gir++; pen += x.pen; sand += x.sand; }); return { g: g, p: p, putts: pu, vp: vp, n: n, fw: fw, fwN: fwN, gir: gir, pen: pen, sand: sand }; }
+  function fd(m, kind) { if (m == null) return ''; if (kind === 'putt') { var ft = typeof myUnit === 'function' && myUnit('putt') === 'ft'; return ft ? Math.round(m / 0.3048) + ' ft' : (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + ' m'; } return pDu(m) + ' ' + pUl(); }
+
+  /* ---------------- drawing the hole ---------------- */
+  var W = 360, H = 520;
+  function view(h, G) {
+    var up = Math.atan2(h.pin.x - h.tee.x, h.pin.y - h.tee.y), pts = [G.ball, h.pin];
+    if (G.aim) pts.push(G.aim);
+    if (G.lie === 'tee') pts = h.line.concat([h.pin]);
+    if (G.lie === 'green') pts = [G.ball, h.pin].concat(h.green);
+    var rs = pts.map(function (p) { return rot(p, up); }), minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    rs.forEach(function (v) { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y); });
+    var m = G.lie === 'green' ? 4 : 30, sx = Math.max(maxX - minX + 2 * m, G.lie === 'green' ? 24 : 90), sy = Math.max(maxY - minY + 2 * m, G.lie === 'green' ? 34 : 130);
+    var k = Math.min(W / sx, H / sy), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    return { up: up, k: k, cx: cx, cy: cy, S: function (p) { var v = rot(p, up); return { x: W / 2 + (v.x - cx) * k, y: H / 2 - (v.y - cy) * k }; },
+      back: function (sxp, syp) { var v = { x: (sxp - W / 2) / k + cx, y: -(syp - H / 2) / k + cy }; return rot(v, -up); } };
+  }
+  function draw(h, G, V, sk) {
+    var S = V.S, f = function (v) { return v.toFixed(1); };
+    var poly = function (pp, fill, ex) { return '<polygon points="' + pp.map(function (p) { var s = S(p); return f(s.x) + ',' + f(s.y); }).join(' ') + '" fill="' + fill + '"' + (ex || '') + '/>'; };
+    var svg = '<rect width="' + W + '" height="' + H + '" fill="#5d8d4c"/>';
+    h.others.forEach(function (g) { svg += poly(g, '#7aa863'); });
+    h.fairways.forEach(function (g) { svg += poly(g, '#86bb67'); });
+    h.water.forEach(function (g) { svg += poly(g, '#4a8cc4'); });
+    h.bunkers.forEach(function (g) { svg += poly(g, '#ece0b6', ' stroke="#d6c58f" stroke-width="1"'); });
+    svg += poly(h.green, '#a6dd88', ' stroke="#f4fbef" stroke-width="2"');
+    var t = S(h.tee); svg += '<rect x="' + f(t.x - 7) + '" y="' + f(t.y - 4) + '" width="14" height="8" rx="2" fill="#9fcf80" stroke="#fff" stroke-width="1"/>';
+    var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="#d6392f"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
+    (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>'; });
+    var b = S(G.ball);
+    if (!G.holeDone && G.lie !== 'green' && G.club) {
+      var P = plan(G, h, G.club, sk), sp = spread(P, sk), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
+      var along = Math.max(6, sp.dsd * 2 * V.k), across = Math.max(6, Math.tan(sp.ang) * P.D * 2 * V.k), angDeg = Math.atan2(L.x - b.x, -(L.y - b.y)) / RAD;
+      svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
+      svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
+      svg += '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="7" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="2" fill="#fff"/>';
+      var lab = function (x, y, txt, c) { return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + txt + '</text>'; };
+      svg += lab((b.x + L.x) / 2 - 30, (b.y + L.y) / 2 + 6, String(pDu(P.D)), '#fff');
+      if (d2(land, h.pin) > 8) svg += lab((L.x + pin.x) / 2 + 34, (L.y + pin.y) / 2 + 6, pDu(d2(land, h.pin)) + ' left', '#ffe066');
+    }
+    if (!G.holeDone) svg += '<g id="gmGolfer"><text x="' + f(b.x - 16) + '" y="' + f(b.y + 2) + '" font-size="26" text-anchor="middle">🏌️</text></g>';
+    svg += '<circle id="gmBall" cx="' + f(b.x) + '" cy="' + f(b.y) + '" r="4.5" fill="#fff" stroke="#1d2420" stroke-width="1.5"/>';
+    return '<div style="position:relative;border-radius:14px;overflow:hidden;background:#5d8d4c"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:8px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div>';
+  }
+  function animate(from, to, txt, h, isPutt) {
+    var G = live(); if (!G) return; ANIM = { from: from, to: to, start: 0, ms: isPutt ? 900 : 1500, txt: txt, putt: !!isPutt };
+    render();
+    var V = view(h, G), A = V.S(from), B = V.S(to), ball = document.getElementById('gmBall'); if (!ball) { ANIM = null; return render(); }
+    var golfer = document.getElementById('gmGolfer'); if (golfer) golfer.setAttribute('transform', 'rotate(-12 ' + A.x + ' ' + A.y + ')');
+    var t0 = performance.now(), len = Math.hypot(B.x - A.x, B.y - A.y);
+    var step = function (now) {
+      var t = Math.min(1, (now - t0) / ANIM.ms), e = isPutt ? 1 - Math.pow(1 - t, 2) : t, lift = isPutt ? 0 : Math.sin(Math.PI * Math.min(1, t / 0.88)) * Math.min(70, len * 0.35);
+      ball.setAttribute('cx', (A.x + (B.x - A.x) * e).toFixed(1)); ball.setAttribute('cy', (A.y + (B.y - A.y) * e - lift).toFixed(1)); ball.setAttribute('r', (4.5 + lift / 18).toFixed(1));
+      if (t < 1) requestAnimationFrame(step); else { ANIM = null; render(); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ---------------- screens ---------------- */
+  function games() { try { return pList('games').sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (b.ts || 0) - (a.ts || 0); }); } catch (e) { return []; } }
+  function homeView() {
+    var G = live(), gs = games(), sk = skill();
+    var h = '<div class="card" style="text-align:center"><div style="font-size:44px">🎮</div><h2 style="margin:4px 0">The Clubhouse Game</h2><p class="small muted" style="margin:0 0 12px">Play a real course as yourself. You choose the club and where to aim; your distances, handicap, form and tracked shots decide where it goes.</p>' +
+      (G && !G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gplay">▶️ Carry on at ' + esc(G.course) + ' (hole ' + G.n + ')</button><button class="btn ghost block" style="margin-top:6px" data-act="gmQuit">✕ Abandon that game</button>' : '<button class="btn block" data-act="gmNew">⛳ Start a new game</button>') + '</div>';
+    h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Handicap used: <b>' + (Math.round(sk.h * 10) / 10) + '</b><span class="muted"> (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</span></div>' +
+      '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">* estimated from your handicap. Set your real distances in Social › My bag, or track shots on the course.</div></div>';
+    if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
+    return h;
+  }
+  function startView() {
+    var cs = []; try { cs = persCourses(); } catch (e) {}
+    if (!cs.length) return '<div class="card"><h3>No courses yet</h3><p class="small muted">Add a course with its par and index for all 18 holes in The Clubhouse (Settings › Golf pro › Courses) and it will show here.</p></div>';
+    var top = UI.gmPick && cs.some(function (x) { return x[0] === UI.gmPick; }) ? UI.gmPick : cs[0][0];
+    return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">⛳ New game</h3><button class="chip" data-act="subView" data-k="pView" data-v="home">✕</button></div>' +
+      '<form data-form="gmStart"><label class="f" style="margin-top:10px"><span>Course</span><select name="courseId" onchange="UI.gmPick=this.value;render()">' + cs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === top ? ' selected' : '') + '>' + esc(x[1].name) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">' + (typeof startMapBox === 'function' ? startMapBox(top) : '') + '</div>' +
+      '<label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label>' +
+      '<button class="btn block"' + (UI.mapBusy === 'game' ? ' disabled' : '') + '>' + (UI.mapBusy === 'game' ? '📥 Downloading the map…' : '🏌️ Tee off') + '</button>' +
+      '<p class="tiny muted" style="margin:8px 0 0">Holes that aren\'t on the online golf map are played as a plain hole of the right par.</p></form></div>';
+  }
+  function playView() {
+    var G = live(); if (!G) return startView();
+    var h = holeGeo(G, G.n), sk = skill(), tot = totals(G), toPin = d2(G.ball, h.pin), st = strokesOn(G.ch, G.si[G.n - 1]);
+    var head = '<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><div style="font-weight:800;font-size:20px">Hole ' + G.n + ' <span class="muted" style="font-weight:600;font-size:15px">Par ' + h.par + ' · Index ' + G.si[G.n - 1] + (st ? ' · ' + (st > 0 ? '●'.repeat(Math.min(st, 3)) : '+' + (-st)) : '') + '</span></div><div class="tiny muted">' + esc(G.course) + '</div></div>' +
+      '<div style="text-align:right"><div style="font-weight:800;font-size:18px">' + (tot.n ? (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) : 'E') + ' · ' + tot.p + ' pts</div><div class="tiny muted">After ' + tot.n + ' hole' + (tot.n === 1 ? '' : 's') + '</div></div></div>' +
+      '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="pill" style="background:#f3e3e1;color:#7a1d16">Shot ' + (G.cur.g + 1) + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + LIE[G.lie] + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + (G.lie === 'green' ? fd(toPin, 'putt') + ' to the hole' : fd(toPin) + ' to the pin') + '</span></div></div>';
+    var msg = (ANIM ? ANIM.txt : G.msg) ? '<div class="banner" style="margin:0 0 8px">' + esc(ANIM ? '…' : G.msg) + '</div>' : '';
+    var ctl = '';
+    if (ANIM) ctl = '<p class="small muted" style="text-align:center">…</p>';
+    else if (G.holeDone) ctl = G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">🏁 Round finished: see your card</button>' : '<button class="btn block" data-act="gmNext">Next: hole ' + (G.n + 1) + ' ›</button>';
+    else if (G.lie === 'green') { var p = makeChance(toPin, sk, puttBuckets()); ctl = '<div class="small muted" style="margin:0 0 6px;text-align:center">About a <b>' + Math.round(p * 100) + '%</b> chance of holing this, on your putting.</div><button class="btn block" data-act="gmHit" data-v="Putter">⛳ Putt</button>'; }
+    else {
+      var cs = clubs(sk), sug = suggest(h, G, sk), cur = G.club || sug;
+      if (!G.club) { G.club = cur; save(G); }
+      var P = plan(G, h, cur, sk), od = odds(G, h, P, sk), close = toPin < 60;
+      ctl = '<label class="f" style="margin:0 0 6px"><span>Club</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
+        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ Hit ' + esc(cur) + '</button>';
+    }
+    return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
+  }
+  function cardView(G) {
+    G = G || live(); if (!G) return '<div class="card empty"><div class="big">📋</div><p class="muted">No game in progress. Start one from Home.</p></div>';
+    var tot = totals(G), rows = G.holes.map(function (x, i) { var st = strokesOn(G.ch, G.si[i]); return '<tr><td>' + (i + 1) + '</td><td>' + G.par[i] + '</td><td class="muted">' + G.si[i] + '</td><td class="muted">' + (st > 0 ? st : st < 0 ? '+' + (-st) : '') + '</td><td><b>' + (x ? x.g : '') + '</b></td><td>' + (x ? x.pts : '') + '</td><td>' + (x ? x.putts : '') + '</td><td>' + (x && x.fw != null ? (x.fw ? '✓' : '✗') : '') + '</td><td>' + (x ? (x.gir ? '✓' : '✗') : '') + '</td><td>' + (x && x.pen ? x.pen : '') + '</td></tr>'; }).join('');
+    return '<div class="card"><h3 style="margin:0 0 4px">📋 ' + esc(G.course) + '</h3><div class="tiny muted" style="margin-bottom:8px">' + esc(G.date || '') + ' · Handicap ' + G.hi + ' · ' + G.ch + ' shots</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.g + ' (' + (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) + ')</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.p + ' pts</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.putts + ' putts</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Fairways ' + tot.fw + '/' + tot.fwN + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">GIR ' + tot.gir + '/' + tot.n + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Penalties ' + tot.pen + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Bunker shots ' + tot.sand + '</span></div>' +
+      '<div style="overflow-x:auto"><table class="small" style="width:100%;border-collapse:collapse;text-align:center"><thead><tr class="muted tiny"><th>Hole</th><th>Par</th><th>SI</th><th>Shots</th><th>Score</th><th>Pts</th><th>Putts</th><th>FW</th><th>GIR</th><th>Pen</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (G.done && G.id && !live() ? '' : '') + '</div>';
+  }
+
+  /* ---------------- actions ---------------- */
+  ACT.gmNew = function () { UI.pView = 'gplay'; lsSet(LIVE, null); window.scrollTo(0, 0); render(); };
+  ACT.gmQuit = function () { askYes('Abandon this game? It won\'t be saved.', function () { lsSet(LIVE, null); UI.pView = 'home'; render(); }, 'Abandon'); };
+  ACT.gmOpen = function (el) { var g = (PS.games || {})[el.dataset.v]; if (!g) return; openModal(mHead('📋 Game card') + cardView(g)); };
+  ACT.gmClub = function (el) { var G = live(); if (!G) return; G.club = el.value; G.aim = null; save(G); render(); };
+  ACT.gmHit = function (el) { hit(el.dataset.v); };
+  ACT.gmNext = function () { var G = live(); if (!G || !G.holeDone) return; G.holeDone = false; G.msg = ''; newHole(G, G.n + 1); save(G); window.scrollTo(0, 0); render(); };
+  ACT.gmTap = function (el, e) {
+    var G = live(); if (!G || ANIM || G.holeDone || G.lie === 'green' || !e) return;
+    var svg = document.getElementById('gmMap'), r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+    var h = holeGeo(G, G.n), V = view(h, G); G.aim = V.back(x, y); save(G); render();
+  };
+  FORMS.gmStart = async function (fd) {
+    var id = fd.get('courseId'), c = S.courses[id]; if (!c) return toast('Pick a course');
+    var mp = fd.get('map');
+    if (window.gpsMaps && (mp === 'new' || mp === 'again')) {
+      if (UI.mapBusy) return; UI.mapBusy = 'game'; render();
+      try { var r = await window.gpsMaps.download(id, c.name, String(fd.get('near') || '').trim()); toast('🗺️ Map saved: ' + r.holes + ' of 18 holes', 5000); }
+      catch (e) { toast(((e && e.msg) || 'Couldn\'t download the map just now.') + ' Holes without a map are played as plain holes.', 7000); }
+      UI.mapBusy = null;
+    }
+    var sk = skill(), hi = sk.hi != null ? sk.hi : Math.round(sk.h * 10) / 10, rd = { par: c.par.map(Number), si: c.si.map(Number), rating: num(c.rating), slope: num(c.slope) || 113 };
+    var G = { v: 1, id: newId(), courseId: id, course: c.name, tee: String(fd.get('tee') || '').trim(), date: todayStr(), hi: hi, ch: courseHcp(hi, rd), par: rd.par, si: rd.si, holes: Array(18).fill(null), ts: Date.now() };
+    newHole(G, 1); save(G); UI.pView = 'gplay'; window.scrollTo(0, 0); render();
+  };
+
+  /* ---------------- the red app's banner and bottom bar ---------------- */
+  var TABS = [['home', '🏠', 'Home'], ['gplay', '⛳', 'Play'], ['gcard', '📋', 'Card']];
+  window.GAME = {
+    tab: function () { return TABS.some(function (t) { return t[0] === UI.pView; }) ? UI.pView : 'home'; },
+    view: function () {
+      try { persLoad(); } catch (e) {}
+      if (MODE === 'live' && !(UI.me && S.players[UI.me])) return '<div class="card empty"><div class="big">🎮</div><h2>Who are you?</h2><p class="muted">Pick your golfer: you always play as yourself.</p><button class="btn block" data-act="pickMe">👤 Pick my golfer</button></div>';
+      var v = this.tab(); return v === 'gplay' ? playView() : v === 'gcard' ? cardView() : homeView();
+    },
+    chrome: function () {
+      document.body.classList.remove('chat'); document.body.classList.add('haslogo');
+      var cl = $('#complogo'), ch = '<img src="game/logo.png" alt="" width="78" height="78" style="width:78px;height:78px;border-radius:16px;display:block">'; if (cl.dataset.h !== ch) { cl.innerHTML = ch; cl.dataset.h = ch; }
+      ['#mename', '#hdrow2', '#mepill'].forEach(function (q) { var el = $(q); if (el && el.innerHTML) el.innerHTML = ''; });
+      var me = UI.me && S.players[UI.me], n = games().length, G = live();
+      var h = '<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">The Game</span><span class="tiny" style="opacity:.95">' + (me ? '<b>' + esc(nameOf(UI.me)) + '</b><br>' + n + ' game' + (n === 1 ? '' : 's') + ' played' + (G && !G.done ? ' · on hole ' + G.n + ' at ' + esc(G.course) : '') : (typeof MY_EMAIL !== 'undefined' && MY_EMAIL ? esc(MY_EMAIL) : '')) + '</span></div>';
+      if ($('#sub').dataset.h !== h) { $('#sub').innerHTML = h; $('#sub').dataset.h = h; }
+      var v = this.tab(), nv = TABS.map(function (t) { return '<button class="' + (v === t[0] ? 'on' : '') + '" data-act="subView" data-k="pView" data-v="' + t[0] + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>'; }).join('') +
+        '<button data-act="gmSocial"><span class="ic"><img src="personal/logo.png" alt="" width="28" height="28" style="width:28px;height:28px;border-radius:7px;display:block"></span>Social</button>' +
+        '<button data-act="goGreen"><span class="ic"><img src="logo.png" alt="" width="28" height="28" style="width:28px;height:28px;border-radius:7px;display:block"></span>Clubhouse</button>';
+      if ($('#nav').dataset.h !== nv) { $('#nav').innerHTML = nv; $('#nav').dataset.h = nv; }
+    }
+  };
+  ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
+  // For tests
+  window.GAME._ = { holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+})();

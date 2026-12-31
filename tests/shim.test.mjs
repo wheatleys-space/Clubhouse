@@ -1811,6 +1811,16 @@ async function page(live, noSession) {
 
   ok(await pg.evaluate(() => { UI.tab = 'chat'; UI.room = 'club'; ACT.room({ dataset: { v: 'bugs' } }); const r = UI.room === 'bugs'; UI.room = 'club'; return r }), '19th Hole: tapping Bugs opens the Bugs room');
 
+  {
+    // The red Game app: game.js plays a full 18 holes and keeps the card apart from real rounds
+    const gsrc = fs.readFileSync(new URL('../game.js', import.meta.url), 'utf8'); const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    ok(/window\.GAME_APP/.test(html) && /window\.GAME\.view\(\)/.test(html) && /window\.GAME\.chrome\(\)/.test(html), 'Game app: hooks into the Personal app when GAME_APP is set');
+    ok(/'games'\]/.test(html), 'Game app: games are kept in their own private collection');
+    ok(/pput\('games'/.test(gsrc) && !/put\('social'/.test(gsrc), 'Game app: a finished game is saved as a game, never as a social round');
+    ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
+    const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+    ok(/window\.GAME_APP=true/.test(wf) && /node --check game\.js/.test(wf) && /game\.js /.test(wf), 'Game app: built at /game and game.js is checked and copied');
+  }
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
