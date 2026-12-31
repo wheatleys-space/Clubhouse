@@ -656,7 +656,7 @@ async function page(live, noSession) {
     const hv = UI.hcpView; UI.hcpView = 'hist'; const hc = VIEWS.handicaps ? VIEWS.handicaps() : ''; UI.hcpView = hv; const av = UI.anView; UI.anView = 'rounds'; const fg = profileBody('pc'); UI.anView = av; delete S.hrounds.lk1; delete S.hrounds.lk2;
     return new RegExp('Linked Links</b> <span class="tiny muted"> · ' + t.name.replace(/[()]/g, '.')).test(fg) && /Orphan Park[\s\S]{0,160}Social rounds/.test(fg); }), 'linked historic rounds show their trip in Form Guide › Rounds');
 
-  ok(await pg.evaluate(() => { const ts = new Date('2026-12-03T05:12:00Z').getTime(); return stamp(ts) === '3 Dec, 4:12pm' && /2025/.test(stamp(new Date('2025-03-01T01:00:00Z').getTime())) && stamp(null) === ''; }), 'decisions and transactions are stamped with the date and time (Sydney time)');
+  ok(await pg.evaluate(() => { const ts = new Date('2026-12-03T05:12:00Z').getTime(); const thisYr = new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', year: 'numeric' }) === '2026'; return stamp(ts) === (thisYr ? '3 Dec, 4:12pm' : '3 Dec 2026, 4:12pm') && /2025/.test(stamp(new Date('2025-03-01T01:00:00Z').getTime())) && stamp(null) === ''; }), 'decisions and transactions are stamped with the date and time (Sydney time)');
 
   ok(await pg.evaluate(() => { const t = { id: 'tx', rounds: [] }; const rd = { id: 'rx' }; const set = (g, pt) => { S.scores[cid('tx', 'rx', 'pa')] = { gross: [g], putts: [pt] }; return ntpAuto(t, rd, 'pa', 0); };
     const r = [set(3, 2), set(2, 1), set(1, null), set(0, null), set(4, 2), set(3, 1), set(3, null)]; delete S.scores[cid('tx', 'rx', 'pa')];
@@ -1831,6 +1831,14 @@ async function page(live, noSession) {
     return c.length === 5 && c[0].name === 'Driving' && c[0].sg === -0.07 && c[1].lo === 183 && c[1].hi === 229 && c[1].sg === -0.41 && c[2].sg === 0.21 && c[3].lo === 91 && c[3].hi === 137 && c[4].sg === 0.1
       && PV_KINDS.some(k => k[0] === 'sg') && virtClean({ kind: 'sg', date: '2026-12-01', ref: 13, total: -0.04, cats: [{ name: 'Driving', sg: -0.07 }] }, 'scan').cats.length === 1;
   }), 'Strokes gained: lines and screenshots are read into parts and distance bands');
+  ok(await pg.evaluate(() => {
+    // Club distances from a shot-tracking app: names matched to the bag, two screenshots of one list combined
+    const a = virtClean({ kind: 'clubs', date: '2026-12-30', app: 'Golfshot', list: [{ club: '7-iron', n: 13, d: 136 }, { club: 'Pitching wedge', n: 12, d: 103 }] }, 'scan');
+    const b = virtClean({ kind: 'clubs', date: '2026-12-30', app: 'Golfshot', list: [{ club: 'Driver', n: 7, d: 198, w: 110 }] }, 'scan');
+    const m = virtMerge(a, b), p = clubsParse('7 iron 13 136\nPW 12 103 18');
+    return virtSame(a, b) && m.list.length === 3 && bagMatch('7-iron', BAG0) === '7 iron' && bagMatch('Pitching wedge', BAG0) === 'PW' && bagMatch('3-hybrid', BAG0) === 'Hybrid'
+      && p.length === 2 && p[1].club === 'PW' && p[1].n === 12 && p[1].d === 103 && p[1].w === 18;
+  }), 'Club distances: read from a tracking app, matched to My bag and combined across screenshots');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
