@@ -7257,11 +7257,20 @@ const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.l
 const BAG0=['Driver','3 wood','5 wood','Hybrid','4 iron','5 iron','6 iron','7 iron','8 iron','9 iron','PW','GW','SW','LW','Putter'];
 /* Your clubs, longest first (Putter last), unless you've put them in your own order. */
 function myBag(){const B=(PS.clubs&&PS.clubs.bag)||{};const l=Array.isArray(B.list)&&B.list.length?B.list:BAG0;if(B.order==='custom')return l;
-  let st={};try{st=clubStats()}catch(e){}const dv=c=>{const p=bagDist(c),g=st[c];return g&&(g.n>=3||p==null)?g.typ:p};
+  let st={};try{st=clubStats()}catch(e){}const dv=c=>clubDist(c,st);
   return l.map((c,i)=>({c,i,d:c==='Putter'?-2:dv(c)??-1})).sort((a,b)=>b.d-a.d||a.i-b.i).map(x=>x.c)}
 function bagDist(c){const d=PS.clubs&&PS.clubs.bag&&PS.clubs.bag.dist;return d&&num(d[c])!=null?num(d[c]):null}
 /* Your logged distance once you've 3 or more shots with a club; until then the distance you set in My bag. */
-function clubDist(c,st){st=st||clubStats();const l=st[c];const p=bagDist(c);return l&&(l.n>=3||p==null)?l.typ:p}
+/* Logged for one club: your own tracked shots plus any from a shot-tracking app (Social › Virtual › Club distances), up to 50.
+   An app only gives an average, so it's lifted to about the 80th percentile: 2% plus 0.3% per handicap shot. */
+function bagList(){const B=(PS.clubs&&PS.clubs.bag)||{};return Array.isArray(B.list)&&B.list.length?B.list:BAG0}
+function clubLogged(c,st){st=st||clubStats();const own=st[c]||null;let im=null;
+  try{const I=clubsImported(),bl=bagList();for(const k of Object.keys(I)){const x=I[k];if(bagMatch(x.club,bl)===c){im=x;break}}}catch(e){}
+  if(!im)return own;let h=18;try{const v=num(hcpOf(UI.me));if(v!=null)h=v}catch(e){}
+  const d=(im.carry?im.d/0.95:im.d)*(1+0.02+0.003*Math.max(0,h)),on=own?own.n:0,take=Math.min(Math.max(1,im.n||1),Math.max(0,50-on));
+  if(!take)return {...own,w:im.w,wn:im.n};return {n:on+take,typ:Math.round(((own?on*own.typ:0)+take*d)/(on+take)),long:own?own.long:null,w:im.w,wn:im.n,imp:take}}
+/* Expected distance: your distance from My bag blended with logged, (100 − shots)% yours + shots% logged (shots up to 50). */
+function clubDist(c,st){const l=clubLogged(c,st);const p=bagDist(c);if(p==null)return l?l.typ:null;if(!l)return p;const n=Math.min(50,l.n);return Math.round(((100-n)*p+n*l.typ)/100)}
 function myDrives(){return pList('drives').sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.dist||0)-(a.dist||0))}
 const drSame=(a,b)=>a.date===b.date&&Math.abs((a.dist||0)-(b.dist||0))<0.6&&(!a.venue||!b.venue||vNorm(a.venue)===vNorm(b.venue));
 function drClean(r,fd){const d=String(r&&r.date||'');const ok=/^\d{4}-\d\d-\d\d$/.test(d)&&d<=todayStr();const u=String(r&&r.unit||'').toLowerCase().startsWith('y')?'yd':'m';
@@ -7327,8 +7336,11 @@ function shotList(rec){const out=[];const sh=(rec&&rec.shots)||[];const par=rec&
     out.push({...s,i,d:d!=null&&d>=3?Math.round(d):null,est,drive:first&&par&&par[s.h-1]>=4&&s.c!=='Putter'&&!isShort(s.c)})});return out}
 function allShots(){const recs=pList('shots').map(r=>({...r}));const L=lsGet('pers-live',null);if(L&&L.shots&&L.shots.length)recs.push({id:'live',date:L.date||todayStr(),course:L.course,courseId:L.courseId,par:L.par,shots:L.shots});
   return recs.flatMap(r=>shotList(r).map(s=>({...s,date:r.date,course:r.course,rid:r.id})))}
-function clubStats(list){const by={};(list||allShots()).forEach(s=>{if(s.d==null||s.c==='Putter'||isShort(s.c))return;(by[s.c]=by[s.c]||[]).push(s.d)});
-  const out={};Object.entries(by).forEach(([c,a])=>{const srt=a.slice().sort((x,y)=>x-y);const med=srt[Math.floor(srt.length/2)];const good=srt.filter(v=>v>=med*0.7);const m2=good[Math.floor(good.length/2)];out[c]={n:a.length,typ:Math.round(m2),long:Math.round(Math.max(...good))}});return out}
+/* Logged distance per club: your 80th percentile shot from your last 50 with that club. Line them up shortest to longest:
+   8 in 10 go shorter than this one, so it's a good strike you can plan on, not the average (which duffs drag down). */
+function pctl(a,q){const s=a.slice().sort((x,y)=>x-y),i=(s.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)}
+function clubStats(list){const by={};(list||allShots()).filter(s=>s.d!=null&&s.c!=='Putter'&&!isShort(s.c)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||(a.i||0)-(b.i||0)).forEach(s=>{(by[s.c]=by[s.c]||[]).push(s.d)});
+  const out={};Object.entries(by).forEach(([c,a0])=>{const a=a0.slice(-50);out[c]={n:a.length,typ:Math.round(pctl(a,0.8)),long:Math.round(Math.max(...a))}});return out}
 function clubFor(d){const st=clubStats();const cs=myBag().filter(c=>c!=='Putter').map(c=>({c,t:clubDist(c,st)})).filter(x=>x.t!=null).sort((a,b)=>a.t-b.t);if(!cs.length||d==null)return null;
   const fit=cs.find(x=>x.t>=d-4);if(fit)return {club:fit.c,t:fit.t};const top=cs[cs.length-1];return {club:top.c,t:top.t,left:Math.round(d-top.t)}}
 function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};const here=shotList({shots:L.shots||[],par:L.par,courseId:L.courseId}).filter(s=>s.h===n);const u=pUl();
@@ -7345,9 +7357,9 @@ function shotTracker(L,n){if(L.gps===false)return '';const G=window.GPSS||{};con
 function persClubsCard(){const st=clubStats(),u=pUl();const rows=myBag().filter(c=>c!=='Putter');
   const drives=allShots().filter(s=>s.drive&&s.d!=null).sort((a,b)=>b.d-a.d);const ld=drives[0];const anyP=rows.some(c=>bagDist(c)!=null);
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">🏌️ My bag</h3><a href="#" class="tiny" data-act="bagEdit">Edit clubs and distances</a></div>
-  <p class="tiny muted" style="margin:2px 0 8px">Your distance is what you've set. Logged is your middle distance from shots you tap in during rounds, leaving out mishits. Once a club has 3 logged shots, suggestions use the logged distance.</p>
+  <p class="tiny muted" style="margin:2px 0 8px"><b>Yours</b> is the distance you've set. <b>Logged</b> is your 80th percentile shot from your last 50 with that club (from rounds, plus any club distances you've uploaded): line them up shortest to longest and 8 in 10 go shorter, so it's a good strike, not the average. <b>Expected</b> blends the two: with 10 logged shots it's 90% yours and 10% logged, reaching half and half at 50. Club suggestions and the Game use Expected.</p>
   ${ld?`<div class="small" style="margin-bottom:8px">🚀 Longest drive on the course: <b>${pDu(ld.d)} ${u}</b> · ${esc(fmtDate(ld.date)||'')}${ld.course?' · '+esc(ld.course):''} · ${ordinalN(ld.h)}${drives.length>1?` <span class="tiny muted">(avg drive ${pDu(sum(drives.map(x=>x.d))/drives.length)} ${u}, ${drives.length} drives)</span>`:''}</div>`:''}
-  <table class="small" style="width:100%;border-collapse:collapse"><tr class="tiny muted"><td>Club</td><td style="text-align:right">Your distance</td><td style="text-align:right">Logged</td><td style="text-align:right">Longest</td></tr>${rows.map(c=>{const l=st[c],p=bagDist(c);return `<tr style="border-top:1px solid var(--line)"><td style="padding:5px 0">${esc(c)}</td><td style="text-align:right">${p!=null?`<b>${pDu(p)} ${u}</b>`:'<span class="muted">–</span>'}</td><td style="text-align:right">${l?`${pDu(l.typ)} <span class="tiny muted">(${l.n})</span>`:'<span class="muted">–</span>'}</td><td style="text-align:right">${l?pDu(l.long):'<span class="muted">–</span>'}</td></tr>`}).join('')}</table>
+  <table class="small" style="width:100%;border-collapse:collapse"><tr class="tiny muted"><td>Club</td><td style="text-align:right">Yours</td><td style="text-align:right">Logged</td><td style="text-align:right">Expected</td></tr>${rows.map(c=>{const l=clubLogged(c,st),p=bagDist(c),x=clubDist(c,st);return `<tr style="border-top:1px solid var(--line)"><td style="padding:5px 0">${esc(c)}</td><td style="text-align:right">${p!=null?pDu(p):'<span class="muted">–</span>'}</td><td style="text-align:right">${l?`${pDu(l.typ)} <span class="tiny muted">(${l.n})</span>`:'<span class="muted">–</span>'}</td><td style="text-align:right">${x!=null?`<b>${pDu(x)} ${u}</b>`:'<span class="muted">–</span>'}</td></tr>`}).join('')}</table>
   ${anyP?'':`<button class="btn sec block" data-act="bagEdit" style="margin-top:10px">✏️ Add your distances</button>`}</div>`}
 function bagModal(){const b=myBag(),u=pUl();const B=(PS.clubs&&PS.clubs.bag)||{};const gone=Array.isArray(B.removed)?B.removed:[];const all=[...b,...BAG0.filter(c=>!b.includes(c)&&!gone.includes(c))];
   const mv='border:1px solid var(--line);background:none;border-radius:8px;width:34px;height:34px;padding:0;font-size:15px';

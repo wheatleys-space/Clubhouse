@@ -64,42 +64,18 @@
   var WEDGE = /^(PW|GW|AW|SW|LW|Chip|Pitch)$|wedge/i;
   /* Club distance = your estimate (My bag, or one from your handicap) blended with the average of your
      last 50 tracked shots with that club: (100 - n)% estimate + n% tracked average, n = shots used (max 50). */
-  function tracked() {
-    var by = {}, all = []; try { all = allShots(); } catch (e) {}
-    all.filter(function (s) { return s.d != null && s.c && s.c !== 'Putter' && !isShortC(s.c); })
-      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')) || (a.i || 0) - (b.i || 0); })
-      .forEach(function (s) { (by[s.c] = by[s.c] || []).push(s.d); });
-    // Expected distance = your 80th percentile shot of the last 50, not the average: duffs and wayward shots drag the
-    // average down, but you still plan for a good one.
-    var out = {}; Object.keys(by).forEach(function (c) { var a = by[c].slice(-50); out[c] = { n: a.length, avg: pct(a, 0.8) }; });
-    return out;
-  }
-  // Shots from a shot-tracking app (Social › Virtual › Club distances): added to your own tracked shots, newest first.
-  function imported(list) {
-    var I = {}, out = {}; try { I = clubsImported(); } catch (e) { return out; }
-    Object.keys(I).forEach(function (k) { var x = I[k], b = null; try { b = bagMatch(x.club, list); } catch (e) {} if (!b || out[b]) return;
-      var d = x.d; if (x.carry) d = d / (1 - (rollFrac(clubKind(b), 'fairway') || 0.03));
-      out[b] = { n: Math.max(1, x.n || 1), avg: d, w: x.w }; });
-    return out;
-  }
-  function importedP80(list, sk) {
-    var out = imported(list); Object.keys(out).forEach(function (b) { out[b].avg = p80FromAvg(out[b].avg, sk.h); });
-    return out;
-  }
-  function pct(a, q) { var s = a.slice().sort(function (x, y) { return x - y; }), i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
-  // An app's average only: lift it to roughly the 80th percentile (more for a higher handicap, whose average has more duffs in it).
-  function p80FromAvg(avg, h) { return avg * (1 + 0.02 + 0.003 * Math.max(0, h)); }
+  /* Club distances come from My bag in the Social app, so the two always agree: Expected = (100 − shots)% your distance
+     + shots% logged, where logged is your 80th percentile shot from your last 50 (own tracked shots plus any uploaded
+     from a shot-tracking app). Clubs with no distance set use one estimated from your handicap in its place. */
   function clubs(sk) {
     var list = []; try { list = myBag(); } catch (e) { list = Object.keys(BASE).concat('Putter'); }
-    var T = tracked(), I = importedP80(list, sk);
-    Object.keys(I).forEach(function (c) { var own = T[c] || { n: 0, avg: 0 }, im = I[c], take = Math.min(im.n, Math.max(0, 50 - own.n)); if (!take && own.n) { T[c].w = im.w; return; }
-      T[c] = { n: own.n + take, avg: (own.n * own.avg + take * im.avg) / (own.n + take), w: im.w, wn: im.n, imp: take }; });
+    var st = {}; try { st = clubStats(); } catch (e) {}
     return list.filter(function (c) { return c !== 'Putter' && !isShortC(c); }).map(function (c) {
-      var e = null; try { e = bagDist(c); } catch (x) {}
+      var e = null, L = null; try { e = bagDist(c); L = clubLogged(c, st); } catch (x) {}
       var fromBag = e != null; if (e == null) { var b = BASE[c] || guessBase(c); e = b ? Math.round(b * (1 - (sk.h - 15) * 0.006)) : null; }
-      var t = T[c]; if (e == null && !t) return null; if (e == null) e = t.avg;
-      var n = t ? t.n : 0, d = Math.round(((100 - n) * e + n * (t ? t.avg : 0)) / 100);
-      return { c: c, d: d, est: !fromBag && !n, base: Math.round(e), n: n, avg: t ? Math.round(t.avg) : null, w: t && t.w, wn: t && (t.wn || t.n), imp: t && t.imp };
+      if (e == null && !L) return null; if (e == null) e = L.typ;
+      var n = L ? Math.min(50, L.n) : 0, d = Math.round(((100 - n) * e + n * (L ? L.typ : 0)) / 100);
+      return { c: c, d: d, est: !fromBag && !n, base: Math.round(e), n: n, avg: L ? L.typ : null, w: L && L.w, wn: L && (L.wn || L.n), imp: L && L.imp };
     }).filter(Boolean).sort(function (a, b) { return b.d - a.d; });
   }
   /* Short shots: furthest each goes, how it runs out, and how accurate it is (multiplies the spread). */
@@ -336,7 +312,7 @@
     var h = '<div class="card" style="text-align:center"><div style="font-size:44px">🎮</div><h2 style="margin:4px 0">The Clubhouse Game</h2><p class="small muted" style="margin:0 0 12px">Play a real course as yourself. You choose the club and where to aim; your distances, handicap, form and tracked shots decide where it goes.</p>' +
       (G && !G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gplay">▶️ Carry on at ' + esc(G.course) + ' (hole ' + G.n + ')</button><button class="btn ghost block" style="margin-top:6px" data-act="gmQuit">✕ Abandon that game</button>' : '<button class="btn block" data-act="gmNew">⛳ Start a new game</button>') + '</div>';
     h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Handicap used: <b>' + (Math.round(sk.h * 10) / 10) + '</b><span class="muted"> (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</span></div>' +
-      (function () { var R = null; try { R = sgLatest(); } catch (e) {} return R ? '<div class="small" style="margin-top:6px">📈 Using your strokes gained from ' + esc(fmtDate(R.date) || R.date || '') + (R.ref != null ? ' (vs a ' + esc(String(R.ref)) + ' handicap)' : '') + ': each shot plays a bit better where you gain shots and worse where you lose them.</div>' : '<div class="tiny muted" style="margin-top:6px">Upload a strokes gained screenshot in Social › Virtual and the Game will use where you gain and lose shots.</div>'; })() + '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : '') + (c.w ? ' ±' + pDu(c.w / 2) : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">Each distance blends your estimate (from Social › My bag, or * from your handicap) with your 80th percentile shot from your last 50 tracked shots with that club, so a good strike rather than the average. With 5 tracked shots it\'s 95% estimate and 5% tracked; with 50 it\'s half and half. The small number is how many tracked shots are counted, including ones from Social › Virtual › Club distances; ± is your left-right spread from a dispersion chart.</div></div>';
+      (function () { var R = null; try { R = sgLatest(); } catch (e) {} return R ? '<div class="small" style="margin-top:6px">📈 Using your strokes gained from ' + esc(fmtDate(R.date) || R.date || '') + (R.ref != null ? ' (vs a ' + esc(String(R.ref)) + ' handicap)' : '') + ': each shot plays a bit better where you gain shots and worse where you lose them.</div>' : '<div class="tiny muted" style="margin-top:6px">Upload a strokes gained screenshot in Social › Virtual and the Game will use where you gain and lose shots.</div>'; })() + '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : '') + (c.w ? ' ±' + pDu(c.w / 2) : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">These are your Expected distances from Social › My bag (* where you haven\'t set one, estimated from your handicap). Each blends your own distance with your logged 80th percentile shot (8 in 10 go shorter), from your last 50 with that club. With 5 logged shots it\'s 95% yours and 5% logged; with 50 it\'s half and half. The small number is how many logged shots count; ± is your left-right spread from a dispersion chart.</div></div>';
     if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
     return h;
   }

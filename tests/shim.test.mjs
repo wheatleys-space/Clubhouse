@@ -1600,7 +1600,7 @@ async function page(live, noSession) {
     PS.drives = {}; const r1 = drSaveMany([{ date: '2026-12-02', venue: 'Swing Factory', dist: 250 }, { date: '2026-12-02', venue: 'Swing Factory', dist: 250, carry: 231 }]);
     const r2 = drSaveMany([{ date: '2026-12-02', venue: 'swing factory', dist: 250.2 }]); const dv = Object.values(PS.drives);
     PS.shots = old.shots; PS.drives = old.drives; PS.clubs = old.clubs;
-    return st.Driver && st.Driver.n === 2 && Math.abs(st.Driver.typ - 240) <= 1 && Math.abs(st['7 iron'].typ - 140) <= 1 && Math.abs(st['8 iron'].typ - 130) <= 1 && !st.Putter
+    return st.Driver && st.Driver.n === 2 && Math.abs(st.Driver.typ - 238) <= 1 && Math.abs(st['7 iron'].typ - 140) <= 1 && Math.abs(st['8 iron'].typ - 130) <= 1 && !st.Putter
       && a && a.club === '7 iron' && b && b.club === 'Driver' && b.left > 50 && d.length === 2
       && r1.added === 1 && r1.merged === 1 && r2.added === 0 && dv.length === 1 && dv[0].carry === 231; }),
     'Clubs: shot lengths from where the next shot was hit (last shot to the green), typical distance per club, a club suggestion, drives on each hole; virtual drives kept once');
@@ -1818,7 +1818,7 @@ async function page(live, noSession) {
     ok(/'games'\]/.test(html), 'Game app: games are kept in their own private collection');
     ok(/pput\('games'/.test(gsrc) && !/put\('social'/.test(gsrc), 'Game app: a finished game is saved as a game, never as a social round');
     ok(/href="\/game\/"/.test(html) && /\$\{persGameCard\(\)\}`\}/.test(html), 'Game app: linked from the bottom of the Social Home page');
-    ok(/slice\(-50\)/.test(gsrc) && /\(\(100 - n\) \* e \+ n \* /.test(gsrc), 'Game app: club distance blends (100 - n)% estimate with n% of the last 50 tracked shots');
+    ok(/a0\.slice\(-50\)/.test(html) && /\(\(100-n\)\*p\+n\*l\.typ\)\/100/.test(html) && /\(\(100 - n\) \* e \+ n \* /.test(gsrc), 'Game app: club distance blends (100 - n)% yours with n% of the logged 80th percentile from the last 50 shots');
     ok(/Chip: \{ max: 35/.test(gsrc) && /Pitch: \{ max: 80/.test(gsrc) && /Bunker: \{ max: 45/.test(gsrc) && /Trouble: \{ max: 90/.test(gsrc), 'Game app: chip, pitch, bunker and trouble shots');
     ok(/sgRow\(G, h, club\)/.test(gsrc) && /-SG_K \* r\.sg/.test(gsrc), 'Game app: strokes gained changes how each kind of shot plays');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
@@ -1840,7 +1840,8 @@ async function page(live, noSession) {
       && p.length === 2 && p[1].club === 'PW' && p[1].n === 12 && p[1].d === 103 && p[1].w === 18;
   }), 'Club distances: read from a tracking app, matched to My bag and combined across screenshots');
   ok(/bagDel:\(el\)=>/.test(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')) && await pg.evaluate(() => { const keep = PS.clubs; PS.clubs = { bag: { list: ['Driver', '7 iron', 'Putter'], removed: ['5 wood'] } }; bagModal(); const shown = [...document.querySelectorAll('.bagrow input[name=c]')].map(x => x.value); closeModal(); PS.clubs = keep; return !shown.includes('5 wood') && shown.includes('4 iron'); }), 'My bag: a removed club stays out of the list');
-  ok(/pct\(a, 0\.8\)/.test(fs.readFileSync(new URL('../game.js', import.meta.url), 'utf8')), 'Game app: expected distance is the 80th percentile shot, not the average');
+  ok(await pg.evaluate(() => { const st = clubStats(Array.from({ length: 100 }, (_, k) => ({ c: '7 iron', d: k + 1, date: '2026-11-01', i: k }))); return pctl(Array.from({ length: 100 }, (_, k) => k + 1), 0.8) > 80 && pctl(Array.from({ length: 100 }, (_, k) => k + 1), 0.8) < 81 && st['7 iron'].n === 50 && st['7 iron'].typ === 90; }), 'My bag: logged distance is the 80th percentile of the last 50 shots (8 in 10 go shorter)');
+  ok(/clubLogged\(c, st\)/.test(fs.readFileSync(new URL('../game.js', import.meta.url), 'utf8')), 'Game app: club distances come from My bag');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);
