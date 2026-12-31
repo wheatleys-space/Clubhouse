@@ -1818,6 +1818,8 @@ async function page(live, noSession) {
     ok(/'games'\]/.test(html), 'Game app: games are kept in their own private collection');
     ok(/pput\('games'/.test(gsrc) && !/put\('social'/.test(gsrc), 'Game app: a finished game is saved as a game, never as a social round');
     ok(/href="\/game\/"/.test(html) && /\$\{persGameCard\(\)\}`\}/.test(html), 'Game app: linked from the bottom of the Social Home page');
+    ok(/slice\(-50\)/.test(gsrc) && /\(\(100 - n\) \* e \+ n \* /.test(gsrc), 'Game app: club distance blends (100 - n)% estimate with n% of the last 50 tracked shots');
+    ok(/Chip: \{ max: 35/.test(gsrc) && /Pitch: \{ max: 80/.test(gsrc) && /Bunker: \{ max: 45/.test(gsrc) && /Trouble: \{ max: 90/.test(gsrc), 'Game app: chip, pitch, bunker and trouble shots');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
     ok(/window\.GAME_APP=true/.test(wf) && /node --check game\.js/.test(wf) && /game\.js /.test(wf), 'Game app: built at /game and game.js is checked and copied');

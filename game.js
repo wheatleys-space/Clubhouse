@@ -62,14 +62,37 @@
   }
   var BASE = { Driver: 210, '3 wood': 190, '5 wood': 178, Hybrid: 170, '3 iron': 165, '4 iron': 160, '5 iron': 152, '6 iron': 144, '7 iron': 136, '8 iron': 126, '9 iron': 116, PW: 105, GW: 92, AW: 92, SW: 78, LW: 62 };
   var WEDGE = /^(PW|GW|AW|SW|LW|Chip|Pitch)$|wedge/i;
+  /* Club distance = your estimate (My bag, or one from your handicap) blended with the average of your
+     last 50 tracked shots with that club: (100 - n)% estimate + n% tracked average, n = shots used (max 50). */
+  function tracked() {
+    var by = {}, all = []; try { all = allShots(); } catch (e) {}
+    all.filter(function (s) { return s.d != null && s.c && s.c !== 'Putter' && !isShortC(s.c); })
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')) || (a.i || 0) - (b.i || 0); })
+      .forEach(function (s) { (by[s.c] = by[s.c] || []).push(s.d); });
+    var out = {}; Object.keys(by).forEach(function (c) { var a = by[c].slice(-50); out[c] = { n: a.length, avg: a.reduce(function (x, y) { return x + y; }, 0) / a.length }; });
+    return out;
+  }
   function clubs(sk) {
-    var st = {}; try { st = clubStats(); } catch (e) {}
+    var T = tracked();
     var list = []; try { list = myBag(); } catch (e) { list = Object.keys(BASE).concat('Putter'); }
     return list.filter(function (c) { return c !== 'Putter' && !isShortC(c); }).map(function (c) {
-      var d = null; try { d = clubDist(c, st); } catch (e) {}
-      var est = d == null; if (d == null) { var b = BASE[c] || guessBase(c); d = b ? Math.round(b * (1 - (sk.h - 15) * 0.006)) : null; }
-      return d ? { c: c, d: d, est: est, n: (st[c] && st[c].n) || 0, long: st[c] && st[c].long } : null;
+      var e = null; try { e = bagDist(c); } catch (x) {}
+      var fromBag = e != null; if (e == null) { var b = BASE[c] || guessBase(c); e = b ? Math.round(b * (1 - (sk.h - 15) * 0.006)) : null; }
+      var t = T[c]; if (e == null && !t) return null; if (e == null) e = t.avg;
+      var n = t ? t.n : 0, d = Math.round(((100 - n) * e + n * (t ? t.avg : 0)) / 100);
+      return { c: c, d: d, est: !fromBag && !n, base: Math.round(e), n: n, avg: t ? Math.round(t.avg) : null };
     }).filter(Boolean).sort(function (a, b) { return b.d - a.d; });
+  }
+  /* Short shots: furthest each goes, how it runs out, and how accurate it is (multiplies the spread). */
+  var SHORT = { Chip: { max: 35, carry: 0.35, acc: 0.8 }, Pitch: { max: 80, carry: 0.85, acc: 1 }, Bunker: { max: 45, carry: 0.85, acc: 1.25 }, Trouble: { max: 90, carry: 0.6, acc: 1.1 } };
+  function shortOpts(G, h) {
+    var to = d2(G.ball, h.pin), o = [];
+    if (G.lie === 'tee' || G.lie === 'green') return o;
+    if (to <= 45 && G.lie !== 'fbunker' && G.lie !== 'gbunker') o.push('Chip');
+    if (to <= 100 && G.lie !== 'gbunker') o.push('Pitch');
+    if (G.lie === 'fbunker' || G.lie === 'gbunker') o.push('Bunker');
+    if (G.lie === 'rough' || G.lie === 'fbunker') o.push('Trouble');
+    return o;
   }
   function isShortC(c) { return c === 'Chip' || c === 'Pitch' || c === 'Bunker' || c === 'Trouble'; }
   function guessBase(c) { var m = String(c).match(/(\d)\s*iron/i); if (m) return 190 - 8 * (+m[1]); m = String(c).match(/(\d)\s*wood/i); if (m) return 214 - 8 * (+m[1]); return null; }
@@ -88,6 +111,8 @@
   // Planned shot: club full distance (or the aim distance for a wedge or chip), straight at the aim point.
   function plan(G, h, club, sk) {
     var lie = G.lie, from = G.ball, aim = G.aim || defaultAim(h, from, club, sk), toAim = d2(from, aim);
+    var SH = SHORT[club];
+    if (SH) { var Ds = Math.min(toAim, SH.max * (club === 'Trouble' && lie === 'fbunker' ? 0.7 : 1)); return { club: club, from: from, aim: aim, dir: Math.atan2(aim.x - from.x, aim.y - from.y), D: Math.max(1, Ds), kind: 'wedge', part: true, short: SH, lie: lie, full: SH.max }; }
     var c = clubs(sk).filter(function (x) { return x.c === club; })[0]; var full = c ? c.d : 120;
     var kind = clubKind(club), part = (kind === 'wedge' && toAim < full) || d2(from, h.pin) < 40;
     var mult = lie === 'rough' ? 0.88 : lie === 'fbunker' ? (kind === 'driver' || kind === 'wood' ? 0.55 : 0.78) : lie === 'gbunker' ? 0.6 : (kind === 'driver' && lie !== 'tee') ? 0.9 : 1;
@@ -96,9 +121,12 @@
   }
   function spread(P, sk) {
     var h = sk.h, lieK = P.lie === 'rough' ? 1.2 : P.lie === 'fbunker' ? 1.35 : P.lie === 'gbunker' ? 1.6 : 1;
+    if (P.short) { lieK = (P.club === 'Bunker' ? 1 : P.club === 'Trouble' ? 1.05 : lieK) * P.short.acc; }
     var ang = (P.part ? 3 + 0.2 * h : (2 + 0.18 * h) * LAT_K[P.kind]) * lieK * RAD;
     var dsd = P.part ? Math.max(1.2, P.D * (0.07 + 0.005 * h)) * lieK : P.D * (0.04 + 0.003 * h) * lieK;
     var mis = (0.02 + 0.009 * h) * (P.lie === 'rough' ? 1.6 : P.lie === 'fbunker' ? 2.2 : P.lie === 'gbunker' ? 2.6 : 1) * (P.part ? 0.6 : 1);
+    if (P.club === 'Bunker' || P.club === 'Trouble') mis = (0.02 + 0.008 * h) * (P.lie === 'gbunker' ? 1.3 : 1);
+    if (P.club === 'Chip') mis *= 0.7;
     return { ang: ang, dsd: dsd, mis: Math.min(0.5, mis) };
   }
   function rollFrac(kind, lie) { if (lie === 'green') return kind === 'wedge' ? 0.03 : 0.06; if (lie === 'fairway') return { driver: 0.11, wood: 0.08, hybrid: 0.06, long: 0.05, mid: 0.04, short: 0.03, wedge: 0.015 }[kind]; if (lie === 'rough') return 0.02; return 0; }
@@ -106,12 +134,17 @@
     var bad = Math.random() < sp.mis;
     var dist = Math.max(1, P.D * (bad ? 0.35 + Math.random() * 0.35 : 1) + gauss() * sp.dsd);
     var dir = P.dir + gauss() * sp.ang + (bad ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8) * RAD : 0);
-    var carryF = P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
+    var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
     var land = { x: P.from.x + Math.sin(dir) * dist * carryF, y: P.from.y + Math.cos(dir) * dist * carryF };
-    var ll1 = lieAt(h, land), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.part ? 0.15 : rollFrac(P.kind, ll1));
+    var ll1 = lieAt(h, land), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.short ? 1 - P.short.carry : P.part ? 0.15 : rollFrac(P.kind, ll1));
     var end = { x: land.x + Math.sin(dir) * roll, y: land.y + Math.cos(dir) * roll };
     // Rolling past the pin on the green: it doesn't run on for ever
     if (ll1 === 'green' && d2(end, h.pin) > d2(land, h.pin) && d2(land, h.pin) < 6) end = { x: (land.x + end.x) / 2, y: (land.y + end.y) / 2 };
+    // From sand, a mishit (or any club but a bunker shot from a greenside bunker) can stay in
+    if ((P.lie === 'gbunker' || P.lie === 'fbunker') && bad && (P.club === 'Bunker' ? Math.random() < 0.6 : true)) {
+      var stay = { x: P.from.x + Math.sin(dir) * (1 + Math.random() * 2), y: P.from.y + Math.cos(dir) * (1 + Math.random() * 2) };
+      if (lieAt(h, stay) === P.lie) return { end: stay, land: stay, bad: true, dist: d2(P.from, stay), stayed: true };
+    }
     return { end: end, land: land, bad: bad, dist: d2(P.from, end) };
   }
   // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
@@ -121,7 +154,8 @@
     return { ok: Math.round(ok / N * 100), haz: Math.round(haz / N * 100), sp: sp };
   }
   function defaultAim(h, from, club, sk) {
-    var c = clubs(sk).filter(function (x) { return x.c === club; })[0], full = c ? c.d : 150, toPin = d2(from, h.pin);
+    var c = clubs(sk).filter(function (x) { return x.c === club; })[0], full = SHORT[club] ? SHORT[club].max : c ? c.d : 150, toPin = d2(from, h.pin);
+    if (club === 'Trouble' && full < toPin - 5) { var bt = h.pin, bdt = Infinity; for (var k = 1; k < h.line.length; k++) { var A = h.line[k - 1], B = h.line[k]; for (var u = 0; u <= 1; u += 0.02) { var q2 = { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u }, dd = d2(from, q2); if (dd <= full && d2(q2, h.pin) < toPin && d2(q2, h.pin) < bdt) { bdt = d2(q2, h.pin); bt = q2; } } } return bt; }
     if (full >= toPin - 5) return { x: h.pin.x, y: h.pin.y };
     // Along the hole's line, the club's distance out
     var best = h.pin, bd = Infinity; for (var i = 1; i < h.line.length; i++) { var a = h.line[i - 1], b = h.line[i]; for (var t = 0; t <= 1; t += 0.02) { var q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, e = Math.abs(d2(from, q) - full); if (e < bd && d2(q, h.pin) < toPin) { bd = e; best = q; } } }
@@ -130,6 +164,9 @@
   function suggest(h, G, sk) {
     var to = d2(G.ball, h.pin), cs = clubs(sk), pick = null;
     if (G.lie === 'green') return 'Putter';
+    if (G.lie === 'gbunker' && to <= 45) return 'Bunker';
+    if (G.lie !== 'tee' && G.lie !== 'fbunker' && G.lie !== 'gbunker' && to <= 25) return 'Chip';
+    if (G.lie !== 'tee' && G.lie !== 'gbunker' && to <= 60) return 'Pitch';
     if (G.lie === 'tee' && h.par >= 4) { pick = cs.filter(function (x) { return x.d <= to - 30; })[0] || cs[cs.length - 1]; return pick.c; }
     var mult = G.lie === 'rough' ? 0.88 : G.lie === 'fbunker' ? 0.78 : 1;
     cs = cs.filter(function (x) { return clubKind(x.c) !== 'driver'; }); if (G.lie === 'fbunker' || G.lie === 'gbunker') cs = cs.filter(function (x) { return !/wood|hybrid/i.test(x.c); });
@@ -143,12 +180,12 @@
   function hit(club) {
     var G = live(); if (!G || ANIM) return; var h = holeGeo(G, G.n), sk = skill();
     if (G.lie === 'green') return putt(G, h, sk);
-    var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = '';
+    var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
     G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(s.dist), bad: s.bad, was: G.lie };
     if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
     if (lie === 'water') { G.cur.g++; G.cur.pen++; var back = s.end; for (var k = 0; k < 80 && lieAt(h, back) === 'water'; k++) back = { x: back.x + (from.x - s.end.x) * 0.03, y: back.y + (from.y - s.end.y) * 0.03 }; G.ball = back; G.lie = 'rough'; note = '💦 In the water. One-shot penalty, dropped where it went in.'; }
     else if (lie === 'ob') { G.cur.g++; G.cur.pen++; G.lie = G.lie === 'tee' ? 'tee' : G.lie; note = '🚫 Out of bounds. Stroke and distance: play again from where you were.'; }
-    else { G.ball = s.end; G.lie = lie; }
+    else { G.ball = s.end; G.lie = lie; if (s.stayed) note += ' ' + fd(d2(G.ball, h.pin)) + ' to the pin.'; }
     // Fairway hit: the tee shot on a par 4 or 5
     if (shot.was === 'tee' && h.par >= 4 && G.cur.fw == null) G.cur.fw = lie === 'fairway' || lie === 'green';
     var toPin = d2(G.ball, h.pin);
@@ -250,7 +287,7 @@
     var h = '<div class="card" style="text-align:center"><div style="font-size:44px">🎮</div><h2 style="margin:4px 0">The Clubhouse Game</h2><p class="small muted" style="margin:0 0 12px">Play a real course as yourself. You choose the club and where to aim; your distances, handicap, form and tracked shots decide where it goes.</p>' +
       (G && !G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gplay">▶️ Carry on at ' + esc(G.course) + ' (hole ' + G.n + ')</button><button class="btn ghost block" style="margin-top:6px" data-act="gmQuit">✕ Abandon that game</button>' : '<button class="btn block" data-act="gmNew">⛳ Start a new game</button>') + '</div>';
     h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Handicap used: <b>' + (Math.round(sk.h * 10) / 10) + '</b><span class="muted"> (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</span></div>' +
-      '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">* estimated from your handicap. Set your real distances in Social › My bag, or track shots on the course.</div></div>';
+      '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">Each distance blends your estimate (from Social › My bag, or * from your handicap) with the average of your last 50 tracked shots with that club. With 5 tracked shots it\'s 95% estimate and 5% tracked; with 50 it\'s half and half. The small number is how many tracked shots are counted.</div></div>';
     if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
     return h;
   }
@@ -280,9 +317,11 @@
       var cs = clubs(sk), sug = suggest(h, G, sk), cur = G.club || sug;
       if (!G.club) { G.club = cur; save(G); }
       var P = plan(G, h, cur, sk), od = odds(G, h, P, sk), close = toPin < 60;
-      ctl = '<label class="f" style="margin:0 0 6px"><span>Club</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</select></label>' +
+      var so = shortOpts(G, h), SL = { Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
+      if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); P = plan(G, h, cur, sk); od = odds(G, h, P, sk); }
+      ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
         '<div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
-        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ Hit ' + esc(cur) + '</button>';
+        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>';
     }
     return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
   }
