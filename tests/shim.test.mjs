@@ -1820,10 +1820,17 @@ async function page(live, noSession) {
     ok(/href="\/game\/"/.test(html) && /\$\{persGameCard\(\)\}`\}/.test(html), 'Game app: linked from the bottom of the Social Home page');
     ok(/slice\(-50\)/.test(gsrc) && /\(\(100 - n\) \* e \+ n \* /.test(gsrc), 'Game app: club distance blends (100 - n)% estimate with n% of the last 50 tracked shots');
     ok(/Chip: \{ max: 35/.test(gsrc) && /Pitch: \{ max: 80/.test(gsrc) && /Bunker: \{ max: 45/.test(gsrc) && /Trouble: \{ max: 90/.test(gsrc), 'Game app: chip, pitch, bunker and trouble shots');
+    ok(/sgRow\(G, h, club\)/.test(gsrc) && /-SG_K \* r\.sg/.test(gsrc), 'Game app: strokes gained changes how each kind of shot plays');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
     ok(/window\.GAME_APP=true/.test(wf) && /node --check game\.js/.test(wf) && /game\.js /.test(wf), 'Game app: built at /game and game.js is checked and copied');
   }
+  ok(await pg.evaluate(() => {
+    // Strokes gained uploads: rows parsed with signs and distance bands (yards converted)
+    const c = sgParse('Driving -0.07\n183–229 m -0.41\n137-160 m +0.21\n100-150 yds -0.2\nPutting +0.10');
+    return c.length === 5 && c[0].name === 'Driving' && c[0].sg === -0.07 && c[1].lo === 183 && c[1].hi === 229 && c[1].sg === -0.41 && c[2].sg === 0.21 && c[3].lo === 91 && c[3].hi === 137 && c[4].sg === 0.1
+      && PV_KINDS.some(k => k[0] === 'sg') && virtClean({ kind: 'sg', date: '2026-12-01', ref: 13, total: -0.04, cats: [{ name: 'Driving', sg: -0.07 }] }, 'scan').cats.length === 1;
+  }), 'Strokes gained: lines and screenshots are read into parts and distance bands');
   // Social golf gives both reasons
   ok(await pg.evaluate(() => /1\. Handicaps/.test(VIEWS.social()) && /2\. Form guide/.test(VIEWS.social())), 'Social golf explains both reasons: handicaps and the form guide');
   ok(await pg.evaluate(() => { const t = curTrip(); const me = UI.me || tripPlayers(t)[0]; UI.me = me; const other = tripPlayers(t).find(p => p !== me);

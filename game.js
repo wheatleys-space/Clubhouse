@@ -173,13 +173,41 @@
     pick = cs.slice().reverse().filter(function (x) { return x.d * mult >= to - 4; })[0]; return (pick || cs[0]).c;
   }
 
+  /* ---------------- strokes gained: sharper where you gain shots, looser where you lose them ---------------- */
+  // Uses your latest strokes gained upload (yellow app › Virtual). Each 0.1 strokes gained moves that kind of shot
+  // about 0.6 of a handicap shot, capped at 6 either way.
+  var SG_K = 6;
+  function sgRow(G, h, club) {
+    var R = null; try { R = typeof sgLatest === 'function' ? sgLatest() : null; } catch (e) {} if (!R) return null;
+    var cats = R.cats || [], to = d2(G.ball, h.pin), find = function (re) { return cats.filter(function (c) { return re.test(c.name); })[0] || null; };
+    var bands = cats.filter(function (c) { return c.lo != null && c.hi != null; });
+    if (club === 'Putter' || G.lie === 'green') return find(/putt/i);
+    if (G.lie === 'tee' && h.par >= 4) return find(/driv|tee/i);
+    if (club === 'Bunker' || G.lie === 'gbunker') return find(/bunker|sand/i) || find(/short|around|chip|pitch/i) || band(bands, to);
+    if (club === 'Chip' || club === 'Pitch' || to < 40) return find(/short|around|chip|pitch|wedge/i) || band(bands, to);
+    return band(bands, to) || find(/approach|iron/i);
+  }
+  function band(bands, to) {
+    if (!bands.length) return null;
+    var hit = bands.filter(function (c) { return to >= c.lo && to <= c.hi; })[0]; if (hit) return hit;
+    var lo = bands.reduce(function (a, b) { return b.lo < a.lo ? b : a; }), hi = bands.reduce(function (a, b) { return b.hi > a.hi ? b : a; });
+    if (to > hi.hi) return hi; if (to < lo.lo && to >= lo.lo - 25) return lo; return null;
+  }
+  function shotSkill(G, h, club, sk) {
+    var r = sgRow(G, h, club); if (!r) return sk;
+    var dh = Math.max(-6, Math.min(6, -SG_K * r.sg));
+    return { h: Math.max(-6, Math.min(40, sk.h + dh)), hi: sk.hi, form: sk.form, sg: r, base: sk.h };
+  }
+  function sgNote(sk2) { if (!sk2 || !sk2.sg) return ''; var r = sk2.sg; return '<div class="tiny muted" style="margin:0 0 6px">📈 Strokes gained, ' + esc(r.name) + ': <b style="color:' + (r.sg < 0 ? '#c0362c' : '#2e8b47') + '">' + (r.sg > 0 ? '+' : '') + r.sg.toFixed(2) + '</b>, so this plays like a <b>' + (Math.round(sk2.h * 10) / 10) + '</b> handicap shot (you\'re ' + (Math.round(sk2.base * 10) / 10) + ').</div>'; }
+
   /* ---------------- playing a hole ---------------- */
   function live() { var G = lsGet(LIVE, null); return G && G.v === 1 ? G : null; }
   function save(G) { lsSet(LIVE, G); }
   function newHole(G, n) { G.n = n; G.ball = { x: 0, y: 0 }; G.lie = 'tee'; G.aim = null; G.club = null; G.cur = { g: 0, putts: 0, pen: 0, sand: 0, fw: null, shots: [], pd: [] }; var h = holeGeo(G, n); G.ball = { x: h.tee.x, y: h.tee.y }; return h; }
   function hit(club) {
     var G = live(); if (!G || ANIM) return; var h = holeGeo(G, G.n), sk = skill();
-    if (G.lie === 'green') return putt(G, h, sk);
+    if (G.lie === 'green') return putt(G, h, shotSkill(G, h, 'Putter', sk));
+    sk = shotSkill(G, h, club, sk);
     var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
     G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(s.dist), bad: s.bad, was: G.lie };
     if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
@@ -253,7 +281,7 @@
     (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>'; });
     var b = S(G.ball);
     if (!G.holeDone && G.lie !== 'green' && G.club) {
-      var P = plan(G, h, G.club, sk), sp = spread(P, sk), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
+      var skD = shotSkill(G, h, G.club, sk), P = plan(G, h, G.club, skD), sp = spread(P, skD), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
       var along = Math.max(6, sp.dsd * 2 * V.k), across = Math.max(6, Math.tan(sp.ang) * P.D * 2 * V.k), angDeg = Math.atan2(L.x - b.x, -(L.y - b.y)) / RAD;
       svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
       svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
@@ -287,7 +315,7 @@
     var h = '<div class="card" style="text-align:center"><div style="font-size:44px">🎮</div><h2 style="margin:4px 0">The Clubhouse Game</h2><p class="small muted" style="margin:0 0 12px">Play a real course as yourself. You choose the club and where to aim; your distances, handicap, form and tracked shots decide where it goes.</p>' +
       (G && !G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gplay">▶️ Carry on at ' + esc(G.course) + ' (hole ' + G.n + ')</button><button class="btn ghost block" style="margin-top:6px" data-act="gmQuit">✕ Abandon that game</button>' : '<button class="btn block" data-act="gmNew">⛳ Start a new game</button>') + '</div>';
     h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Handicap used: <b>' + (Math.round(sk.h * 10) / 10) + '</b><span class="muted"> (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</span></div>' +
-      '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">Each distance blends your estimate (from Social › My bag, or * from your handicap) with the average of your last 50 tracked shots with that club. With 5 tracked shots it\'s 95% estimate and 5% tracked; with 50 it\'s half and half. The small number is how many tracked shots are counted.</div></div>';
+      (function () { var R = null; try { R = sgLatest(); } catch (e) {} return R ? '<div class="small" style="margin-top:6px">📈 Using your strokes gained from ' + esc(fmtDate(R.date) || R.date || '') + (R.ref != null ? ' (vs a ' + esc(String(R.ref)) + ' handicap)' : '') + ': each shot plays a bit better where you gain shots and worse where you lose them.</div>' : '<div class="tiny muted" style="margin-top:6px">Upload a strokes gained screenshot in Social › Virtual and the Game will use where you gain and lose shots.</div>'; })() + '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">Each distance blends your estimate (from Social › My bag, or * from your handicap) with the average of your last 50 tracked shots with that club. With 5 tracked shots it\'s 95% estimate and 5% tracked; with 50 it\'s half and half. The small number is how many tracked shots are counted.</div></div>';
     if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
     return h;
   }
@@ -312,15 +340,15 @@
     var ctl = '';
     if (ANIM) ctl = '<p class="small muted" style="text-align:center">…</p>';
     else if (G.holeDone) ctl = G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">🏁 Round finished: see your card</button>' : '<button class="btn block" data-act="gmNext">Next: hole ' + (G.n + 1) + ' ›</button>';
-    else if (G.lie === 'green') { var p = makeChance(toPin, sk, puttBuckets()); ctl = '<div class="small muted" style="margin:0 0 6px;text-align:center">About a <b>' + Math.round(p * 100) + '%</b> chance of holing this, on your putting.</div><button class="btn block" data-act="gmHit" data-v="Putter">⛳ Putt</button>'; }
+    else if (G.lie === 'green') { var skP = shotSkill(G, h, 'Putter', sk), p = makeChance(toPin, skP, puttBuckets()); ctl = sgNote(skP) + '<div class="small muted" style="margin:0 0 6px;text-align:center">About a <b>' + Math.round(p * 100) + '%</b> chance of holing this, on your putting.</div><button class="btn block" data-act="gmHit" data-v="Putter">⛳ Putt</button>'; }
     else {
       var cs = clubs(sk), sug = suggest(h, G, sk), cur = G.club || sug;
       if (!G.club) { G.club = cur; save(G); }
-      var P = plan(G, h, cur, sk), od = odds(G, h, P, sk), close = toPin < 60;
+      var sk2 = shotSkill(G, h, cur, sk), P = plan(G, h, cur, sk2), od = odds(G, h, P, sk2), close = toPin < 60;
       var so = shortOpts(G, h), SL = { Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
-      if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); P = plan(G, h, cur, sk); od = odds(G, h, P, sk); }
+      if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
-        '<div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
+        sgNote(sk2) + '<div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
         '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>';
     }
     return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
@@ -384,5 +412,5 @@
   };
   ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
   // For tests
-  window.GAME._ = { holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+  window.GAME._ = { shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
 })();
