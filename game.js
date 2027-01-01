@@ -28,13 +28,22 @@
       var line = hs[0].pts, o = line[0], L = line.map(function (p) { return xy(p, o); });
       var end = L[L.length - 1], green = null, bd = 80;
       (data.greens || []).forEach(function (g) { var gp = g.map(function (p) { return xy(p, o); }), c = cen(gp), dd = d2(c, end); if (dd < bd) { bd = dd; green = gp; } });
-      var pin = green ? cen(green) : end;
+      var pin = placePin(green ? cen(green) : end, green, G.pins && G.pins[n - 1], end);
       var near = function (poly) { return poly.some(function (p) { return lineDist(p, L) < 70 || d2(p, pin) < 60; }); };
       var conv = function (arr) { return (arr || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(near); };
       var others = (data.greens || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g !== green && near(g) && d2(cen(g), pin) > 20; });
       return { n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, real: true };
     }
-    return madeUp(n, par);
+    var mu = madeUp(n, par); mu.pin = placePin(mu.pin, mu.green, G.pins && G.pins[n - 1], mu.pin); return mu;
+  }
+  /* Today's pin sheet: a spot on each green, anywhere from the middle to a tucked pin near the edge. */
+  function pinSheet() { var a = []; for (var i = 0; i < 18; i++) { var r = Math.random(); a.push({ a: Math.round(Math.random() * 360), r: Math.round((r < 0.2 ? r * 1.5 : 0.3 + r * 0.45) * 100) / 100 }); } return a; }
+  function placePin(c, green, pp, end) {
+    if (!pp || !green) return c;
+    var th = pp.a * Math.PI / 180, ux = Math.cos(th), uy = Math.sin(th), edge = 0;
+    for (var d = 0; d < 60; d += 0.5) { if (inPoly({ x: c.x + ux * d, y: c.y + uy * d }, green)) edge = d; else if (d > 2) break; }
+    var dd = Math.min(edge - 3, edge * pp.r); if (dd <= 0) return c;
+    return { x: c.x + ux * dd, y: c.y + uy * dd };
   }
   function circle(c, r) { var a = []; for (var i = 0; i < 20; i++) a.push({ x: c.x + r * Math.cos(i / 20 * 2 * Math.PI), y: c.y + r * 0.8 * Math.sin(i / 20 * 2 * Math.PI) }); return a; }
   function madeUp(n, par) {
@@ -564,7 +573,7 @@
       UI.mapBusy = null;
     }
     var sk = skill(), hi = sk.hi != null ? sk.hi : Math.round(sk.h * 10) / 10, rd = { par: c.par.map(Number), si: c.si.map(Number), rating: num(c.rating), slope: num(c.slope) || 113 };
-    var G = { v: 1, id: newId(), courseId: id, course: c.name, tee: String(fd.get('tee') || '').trim(), date: todayStr(), hi: hi, ch: courseHcp(hi, rd), par: rd.par, si: rd.si, holes: Array(18).fill(null), ts: Date.now() };
+    var G = { v: 1, id: newId(), courseId: id, course: c.name, tee: String(fd.get('tee') || '').trim(), date: todayStr(), hi: hi, ch: courseHcp(hi, rd), par: rd.par, si: rd.si, holes: Array(18).fill(null), ts: Date.now(), pins: pinSheet() };
     newHole(G, 1); save(G); UI.pView = 'gplay'; window.scrollTo(0, 0); render();
   };
 
