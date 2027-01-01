@@ -4773,11 +4773,14 @@ function csRender(box){const inp=box.querySelector('input');const ws=csWords(inp
   const row=(k,name,sub)=>`<div class="item click" data-act="csPick" data-k="${k}" style="padding:8px 12px"><div class="grow small">${csMark(name,ws)}${sub?`<div class="tiny muted">${sub}</div>`:''}</div><span class="muted">›</span></div>`;
   let h='';if(mine.length)h+=`<div class="tiny muted" style="padding:6px 12px 0">${mode==='fill'?'Already in your courses':'Your courses'}</div>`+mine.map(([id,c])=>row('l:'+id,c.name,mode==='fill'?'Tap to edit it':'')).join('');
   if(lib.length)h+=`<div class="tiny muted" style="padding:6px 12px 0">From the Clubhouse course library</div>`+lib.map(([c,i])=>row('x:'+i,c.name,[c.rating?'Rating '+c.rating:'',c.slope?'Slope '+c.slope:'',Array.isArray(c.par)?'Par '+sum(c.par.map(Number)):''].filter(Boolean).join(' · '))).join('');
-  if(!h)h=`<div class="item small muted" style="padding:8px 12px">${CS_T?'Searching…':'No match yet. Keep typing, or add it below.'}</div>`;
+  if(!h)h=`<div class="item small muted" style="padding:8px 12px">${CS_T?'Searching…':'Not found in your courses or the Clubhouse library.'}</div>`;
+  if(mode!=='fill')h+=`<div class="item click" data-act="csAdd" style="padding:10px 12px;background:#fff7e0"><div class="grow"><b>＋ Add “${esc(inp.value.trim())}” as a new course</b><div class="tiny muted">Scan the scorecard or type in par and index</div></div><span class="muted">›</span></div>`;
   list.innerHTML=`<div class="card flush list" style="margin:6px 0 0;max-height:280px;overflow:auto">${h}</div>`}
 function csInput(inp){const box=inp.closest('.csearch');const q=inp.value.trim().toLowerCase();csRender(box);
   if(q.length<2||CS_CACHE[q]||MODE!=='live'||!window.ClubhouseSupabase)return;clearTimeout(CS_T);
   CS_T=setTimeout(async()=>{try{const {data,error}=await window.ClubhouseSupabase.rpc('course_library',{p_q:q});CS_CACHE[q]=error?[]:(data||[])}catch(e){CS_CACHE[q]=[]}CS_T=null;if(document.body.contains(box))csRender(box)},250);csRender(box)}
+/* Carry what was typed in the course search into the new course form, tidied to a title. */
+function csPrefill(q){q=String(q||'').trim();if(!q)return;const t=q.replace(/\b\w/g,c=>c.toUpperCase());setTimeout(()=>{const i=$('#sheet form[data-form=course] [name=name]');if(i&&!i.value){i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}))}const l=$('#lookName');if(l&&!l.value){l.value=t;const b=$('#sheet [data-act=courseLook]');if(b){b.classList.add('pulse');b.textContent='🔎 Look up '+t}}},80)}
 const act_csPick=async(el)=>{const box=el.closest('.csearch');const f=box.closest('form');const mode=box.dataset.m;const k=el.dataset.k;const inp=box.querySelector('input');
   const lib=k[0]==='x'?(CS_CACHE[inp.value.trim().toLowerCase()]||[])[+k.slice(2)]:null;let id=k[0]==='l'?k.slice(2):null;
   if(mode==='fill'){if(id)return modalCourse(id);if(!lib||!f)return;f.querySelector('[name=name]').value=lib.name||'';f.querySelector('[name=rating]').value=lib.rating??'';f.querySelector('[name=slope]').value=lib.slope??'';
@@ -5326,8 +5329,11 @@ const ACT={
   editCourse:(el)=>modalCourse(el.dataset.v),
   delCourse:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this course? Rounds already set up keep their copy.','delCourse',el.dataset.v);del('courses',el.dataset.v);closeModal()},
   /* Start a round (Social) or a new game: add a course, then come back with it picked. */
-  newCoursePick:()=>{UI.returnPick=true;modalCourse()},
-  newCourseFromRound:(el)=>{const f=$('#sheet form[data-form=round]');const fd=f?new FormData(f):null;
+  newCoursePick:(el)=>{const q=(((el&&el.closest('form'))||document).querySelector('.csearch input')||{}).value||'';UI.returnPick=true;modalCourse();csPrefill(q)},
+  csAdd:(el)=>{const box=el.closest('.csearch');const q=box.querySelector('input').value.trim();
+    if(box.dataset.m==='select'){const b=$('#sheet [data-act=newCourseFromRound]');if(b){ACT.newCourseFromRound(b);return csPrefill(q)}}
+    UI.returnPick=true;modalCourse();csPrefill(q)},
+  newCourseFromRound:(el)=>{const f=$('#sheet form[data-form=round]');const fd=f?new FormData(f):null;const q0=((f&&f.querySelector('.csearch input'))||{}).value||'';setTimeout(()=>csPrefill(q0),0);
     UI.returnRound={rid:el.dataset.r||'',draft:fd?{name:fd.get('name'),date:fd.get('date'),tee:fd.get('tee')}:{}};modalCourse()},
   editRound:(el)=>{if(!can('logistics'))return toast('Only the trip manager can change rounds');modalRound(el.dataset.v)},
   delRound:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this round and hide its scores?','delRound',el.dataset.v);const t=curTrip();saveTrip(t,{rounds:rounds(t).filter(r=>r.id!==el.dataset.v)});closeModal()},
@@ -7691,7 +7697,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin:0 0 4px"><h3 style="margin:0">⛳ Start a round</h3><button class="chip" data-act="subView" data-k="pView" data-v="home" aria-label="Back to Home" style="font-size:16px;padding:6px 12px">✕</button></div><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
     ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=UI.pStartPick&&cs.some(([id])=>id===UI.pStartPick)?UI.pStartPick:(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&(p.kind||'course')==='course');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();UI.pStartTop=top||(cs[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
-    <button type="button" class="btn ghost sm" data-act="newCoursePick" style="margin:-4px 0 10px;padding-left:0">Can't find it? ＋ Add a new course (scan the scorecard)</button>
+    <button type="button" class="btn sec block" data-act="newCoursePick" style="margin:-4px 0 12px">＋ Course not listed? Add a new course</button>
     <div id="pStartMap" class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">${startMapBox(UI.pStartTop)}</div>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>

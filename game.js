@@ -532,7 +532,7 @@
       (fv.length ? '<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">' + fv.map(function (x) { return '<button type="button" class="chip' + (x[0] === top ? ' on' : '') + '" data-act="gmFav" data-v="' + esc(x[0]) + '">' + esc(S.courses[x[0]].name) + ' <span class="muted">× ' + x[1] + '</span></button>'; }).join('') + '</div>' : '') +
       (typeof courseSearchHtml === 'function' ? courseSearchHtml('pick') : '') +
       '<label class="f"><span>Course</span><select name="courseId" onchange="UI.gmPick=this.value;render()">' + cs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === top ? ' selected' : '') + '>' + esc(x[1].name) + '</option>'; }).join('') + '</select></label>' +
-      '<button type="button" class="btn ghost sm" data-act="newCoursePick" style="margin:-4px 0 10px;padding-left:0">Can\'t find it? ＋ Add a new course (scan the scorecard)</button>' +
+      '<button type="button" class="btn sec block" data-act="newCoursePick" style="margin:-4px 0 12px">＋ Course not listed? Add a new course</button>' +
       '<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">' + (typeof startMapBox === 'function' ? startMapBox(top) : '') + '</div>' +
       '<label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label>' +
       '<button class="btn block"' + (UI.mapBusy === 'game' ? ' disabled' : '') + '>' + (UI.mapBusy === 'game' ? '📥 Downloading the map…' : '🏌️ Tee off') + '</button>' +

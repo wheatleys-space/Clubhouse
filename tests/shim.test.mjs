@@ -915,7 +915,7 @@ async function page(live, noSession) {
     const box = document.createElement('div'); box.innerHTML = courseSearchHtml('select') + '<select name="courseId"></select>'; const f = document.createElement('form'); f.appendChild(box); document.body.appendChild(f);
     const cs = f.querySelector('.csearch'); const hadC = S.courses.zz_cs; S.courses.zz_cs = { name: 'Wollongong Golf Club', par: [4], si: [1] }; const any = S.courses.zz_cs; const word = String(any.name).split(/\s+/)[0].toLowerCase();
     cs.querySelector('input').value = word.toUpperCase(); csRender(cs); const hit = cs.querySelector('[data-act="csPick"]');
-    cs.querySelector('input').value = 'zzqx'; csRender(cs); const miss = /No match yet/.test(cs.innerHTML);
+    cs.querySelector('input').value = 'zzqx'; csRender(cs); const miss = /Not found in your courses/.test(cs.innerHTML) && /data-act="csAdd"/.test(cs.innerHTML);
     CS_CACHE['bonv'] = [{ name: 'Bonville Library Test', rating: 72, slope: 130, par: [4, 4, 3], si: [1, 2, 3] }]; cs.querySelector('input').value = 'bonv'; csRender(cs); const lib = /From the Clubhouse course library/.test(cs.innerHTML) && /<b>Bonv<\/b>/.test(cs.innerHTML);
     f.remove(); if (hadC) S.courses.zz_cs = hadC; else delete S.courses.zz_cs;
     return /Get .* going/.test(card) && st.filter(x => !x[4]).length === 6 && /data-act="setupHide"/.test(card) && !!hit && miss && lib && csHit('The Lakes Golf Club', ['golf', 'lakes']) && !csHit('The Lakes', ['bonv']); }), 'New comp checklist, and course search: any case, words in any order, plus the course library');
@@ -1823,7 +1823,7 @@ async function page(live, noSession) {
     ok(/sgRow\(G, h, club\)/.test(gsrc) && /-SG_K \* r\.sg/.test(gsrc), 'Game app: strokes gained changes how each kind of shot plays');
     ok(/id="gmCam"/.test(gsrc) && /function sayPre/.test(gsrc) && /function sayPost/.test(gsrc) && /1 - Math\.pow\(1 - t, 2\)/.test(gsrc), 'Game app: shot camera, slowing putts and golfer commentary');
     ok(/hybrid\|rescue\|\^\\d\\s\*h\$/.test(gsrc), 'Game app: 3H style hybrid names are hybrids');
-    ok(/courseSearchHtml\('pick'\)/.test(gsrc) && /data-act="gmFav"/.test(gsrc) && /data-act="newCoursePick"/.test(gsrc) && /newCoursePick:\(\)=>/.test(html) && /UI\.returnPick\)\{UI\.returnPick=null;UI\.gmPick=id;UI\.pStartPick=id/.test(html), 'Game and Social: search, favourites and add a course when starting');
+    ok(/courseSearchHtml\('pick'\)/.test(gsrc) && /data-act="gmFav"/.test(gsrc) && /data-act="newCoursePick"/.test(gsrc) && /newCoursePick:\(el\)=>/.test(html) && /UI\.returnPick\)\{UI\.returnPick=null;UI\.gmPick=id;UI\.pStartPick=id/.test(html), 'Game and Social: search, favourites and add a course when starting');
     ok(/function railHtml/.test(gsrc) && /cell\('Back'/.test(gsrc) && /cell\('Front'/.test(gsrc) && /flex:0 0 25%/.test(gsrc) && /The white line is this shot/.test(gsrc), 'Game app: distances down the left and the shot line explained');
     ok(/pins: pinSheet\(\)/.test(gsrc) && /function placePin/.test(gsrc) && /inPoly\(\{ x: c\.x \+ ux \* d/.test(gsrc), 'Game app: each game has its own pin positions, kept on the green');
     ok(/function pinCol/.test(gsrc) && /front: '#d6392f', middle: '#f2c400', back: '#2f6fd6'/.test(gsrc) && /fill="' \+ pinCol\(h\)/.test(gsrc) && /ctx\.fillStyle = pinCol\(h\)/.test(gsrc), 'Game app: flag colour shows front, middle or back pin');
@@ -1831,6 +1831,7 @@ async function page(live, noSession) {
     ok(/ACT\.gmCard = function/.test(gsrc) && /data-act="gmCard"/.test(gsrc) && /half\(0, 9, 'Out'\)/.test(gsrc) && /half\(9, 18, 'In'\)/.test(gsrc), 'Game app: scorecard button with front and back nine');
     ok(/var dist = '📏 ' \+ club/.test(gsrc) && /' carry, '/.test(gsrc) && /📏 Putt from/.test(gsrc), 'Game app: shows how far the last shot went');
     ok(/function overOB/.test(gsrc) && /h\.bound && !inPoly\(p, h\.bound\)/.test(gsrc) && /golf"="out_of_bounds"/.test(fs.readFileSync(new URL('../gps.js', import.meta.url), 'utf8')), 'Game app: out of bounds from the course map is shown and played');
+    ok(/data-act="csAdd"/.test(html) && /function csPrefill/.test(html) && /csAdd:\(el\)=>/.test(html) && /＋ Course not listed\? Add a new course/.test(gsrc), 'Course search: add the typed course, with its name carried into the form');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
