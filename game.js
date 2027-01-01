@@ -527,8 +527,9 @@
     var G = live(); if (!G) return startView();
     var h = holeGeo(G, G.n), sk = skill(), tot = totals(G), toPin = d2(G.ball, h.pin), st = strokesOn(G.ch, G.si[G.n - 1]);
     var head = '<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><div style="font-weight:800;font-size:20px">Hole ' + G.n + ' <span class="muted" style="font-weight:600;font-size:15px">Par ' + h.par + ' · Index ' + G.si[G.n - 1] + (st ? ' · ' + (st > 0 ? '●'.repeat(Math.min(st, 3)) : '+' + (-st)) : '') + '</span></div><div class="tiny muted">' + esc(G.course) + '</div></div>' +
-      '<div style="text-align:right"><div style="font-weight:800;font-size:18px">' + (tot.n ? (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) : 'E') + ' · ' + tot.p + ' pts</div><div class="tiny muted">After ' + tot.n + ' hole' + (tot.n === 1 ? '' : 's') + '</div></div></div>' +
-      '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="pill" style="background:#f3e3e1;color:#7a1d16">Shot ' + (G.cur.g + 1) + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + LIE[G.lie] + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + (G.lie === 'green' ? fd(toPin, 'putt') + ' to the hole' : fd(toPin) + ' to the pin') + '</span></div></div>';
+      '<div style="text-align:right" class="click" data-act="gmCard"><div style="font-weight:800;font-size:18px">' + (tot.n ? (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) : 'E') + ' · ' + tot.p + ' pts</div><div class="tiny muted">After ' + tot.n + ' hole' + (tot.n === 1 ? '' : 's') + '</div></div></div>' +
+      '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">' + (G.holeDone ? '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Holed in ' + G.cur.g + '</span>' : '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Shot ' + (G.cur.g + 1) + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + LIE[G.lie] + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + (G.lie === 'green' ? fd(toPin, 'putt') + ' to the hole' : fd(toPin) + ' to the pin') + '</span>') +
+      '<button class="btn sec sm" data-act="gmCard" style="margin-left:auto">📋 Scorecard</button></div></div>';
     var first = esc(String(nameOf(UI.me) || 'You').split(' ')[0]);
     if (ANIM && ANIM.redraw) Promise.resolve().then(ANIM.redraw);
     if (ANIM) return (ANIM.head || head) + '<div style="position:relative;border-radius:14px;overflow:hidden;background:#7fb6e8" data-act="gmSkip"><canvas id="gmCam" width="' + CW * 2 + '" height="' + CH * 2 + '" style="display:block;width:100%;height:auto" aria-label="Shot camera"></canvas>' +
@@ -552,17 +553,35 @@
   }
   function cardView(G) {
     G = G || live(); if (!G) return '<div class="card empty"><div class="big">📋</div><p class="muted">No game in progress. Start one from Home.</p></div>';
-    var tot = totals(G), rows = G.holes.map(function (x, i) { var st = strokesOn(G.ch, G.si[i]); return '<tr><td>' + (i + 1) + '</td><td>' + G.par[i] + '</td><td class="muted">' + G.si[i] + '</td><td class="muted">' + (st > 0 ? st : st < 0 ? '+' + (-st) : '') + '</td><td><b>' + (x ? x.g : '') + '</b></td><td>' + (x ? x.pts : '') + '</td><td>' + (x ? x.putts : '') + '</td><td>' + (x && x.fw != null ? (x.fw ? '✓' : '✗') : '') + '</td><td>' + (x ? (x.gir ? '✓' : '✗') : '') + '</td><td>' + (x && x.pen ? x.pen : '') + '</td></tr>'; }).join('');
+    var tot = totals(G), vp = function (v) { return v > 0 ? '+' + v : v === 0 ? 'E' : String(v); };
+    var mark = function (g, par) { if (g == null) return ''; var d = g - par, st = 'display:inline-block;min-width:22px;height:22px;line-height:20px;font-weight:800;';
+      if (d <= -2) return '<span style="' + st + 'border:2px solid #b3261e;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 4px #b3261e">' + g + '</span>';
+      if (d === -1) return '<span style="' + st + 'border:2px solid #b3261e;border-radius:50%">' + g + '</span>';
+      if (d === 0) return '<span style="' + st + '">' + g + '</span>';
+      if (d === 1) return '<span style="' + st + 'border:2px solid #2f6fd6">' + g + '</span>';
+      return '<span style="' + st + 'border:2px solid #2f6fd6;box-shadow:0 0 0 2px #fff,0 0 0 4px #2f6fd6">' + g + '</span>'; };
+    var td = 'padding:4px 1px;border-bottom:1px solid var(--line)';
+    var half = function (a, b, name) {
+      var rows = '', G2 = 0, P2 = 0, Pu = 0, Par = 0, played = 0;
+      for (var i = a; i < b; i++) { var x = G.holes[i], st = strokesOn(G.ch, G.si[i]), now = !G.done && G.n === i + 1 && !x;
+        Par += G.par[i]; if (x) { G2 += x.g; P2 += x.pts; Pu += x.putts || 0; played++; }
+        rows += '<tr style="' + (now ? 'background:#fdecea' : '') + '"><td style="' + td + ';font-weight:700">' + (i + 1) + '' + '</td><td style="' + td + '">' + G.par[i] + '</td><td style="' + td + '" class="muted">' + G.si[i] + (st > 0 ? '<span style="font-size:9px;vertical-align:super">' + (st > 2 ? st + '●' : '●'.repeat(st)) + '</span>' : st < 0 ? '<span style="font-size:10px">+' + (-st) + '</span>' : '') + '</td><td style="' + td + '">' + mark(x ? x.g : null, G.par[i]) + '</td><td style="' + td + ';font-weight:700">' + (x ? x.pts : '') + '</td><td style="' + td + '">' + (x ? x.putts : '') + '</td><td style="' + td + '">' + (x && x.fw != null ? (x.fw ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x ? (x.gir ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x && x.pen ? '<span style="color:#b3261e;font-weight:700">' + x.pen + '</span>' : '') + '</td></tr>'; }
+      rows += '<tr style="background:#f3e3e1;font-weight:800"><td style="padding:6px 2px">' + name + '</td><td>' + Par + '</td><td></td><td>' + (played ? G2 : '') + '</td><td>' + (played ? P2 : '') + '</td><td>' + (played ? Pu : '') + '</td><td colspan="3"></td></tr>';
+      return rows; };
+    var th = function (t) { return '<th style="text-transform:none;letter-spacing:0;padding:2px 0;font-size:11px;font-weight:700;color:var(--muted)">' + t + '</th>'; };
+    var head = '<colgroup><col style="width:11%"><col style="width:10%"><col style="width:13%"><col style="width:15%"><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:9%"></colgroup><tr>' + ['Hole', 'Par', 'SI', 'Score', 'Pts', 'Putts', 'FW', 'GIR', 'Pen'].map(th).join('') + '</tr>';
     return '<div class="card"><h3 style="margin:0 0 4px">📋 ' + esc(G.course) + '</h3><div class="tiny muted" style="margin-bottom:8px">' + esc(G.date || '') + ' · Handicap ' + G.hi + ' · ' + G.ch + ' shots</div>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.g + ' (' + (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) + ')</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.p + ' pts</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.putts + ' putts</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Fairways ' + tot.fw + '/' + tot.fwN + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">GIR ' + tot.gir + '/' + tot.n + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Penalties ' + tot.pen + '</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">Bunker shots ' + tot.sand + '</span></div>' +
-      '<div style="overflow-x:auto"><table class="small" style="width:100%;border-collapse:collapse;text-align:center"><thead><tr class="muted tiny"><th>Hole</th><th>Par</th><th>SI</th><th>Shots</th><th>Score</th><th>Pts</th><th>Putts</th><th>FW</th><th>GIR</th><th>Pen</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      (G.done && G.id && !live() ? '' : '') + '</div>';
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.g + ' (' + vp(tot.vp) + ')</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.p + ' pts</span><span class="pill" style="background:#f3e3e1;color:#7a1d16">' + tot.putts + ' putts</span><span class="pill" style="background:#eef3ea;color:#1d2420">Fairways ' + tot.fw + '/' + tot.fwN + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">GIR ' + tot.gir + '/' + tot.n + '</span>' + (tot.pen ? '<span class="pill" style="background:#eef3ea;color:#1d2420">Penalties ' + tot.pen + '</span>' : '') + '</div>' +
+      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px;table-layout:fixed">' + head.replace('<tr>', '<thead><tr>').replace('</tr>', '</tr></thead>') + '<tbody>' + half(0, 9, 'Out') + '</tbody></table>' +
+      '<table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px;table-layout:fixed;margin-top:10px">' + head.replace('<tr>', '<thead><tr>').replace('</tr>', '</tr></thead>') + '<tbody>' + half(9, 18, 'In') + '</tbody></table></div>' +
+      '<div class="tiny muted" style="margin-top:8px">Pink row = the hole you\'re on. ⭕ birdie · ◎ eagle or better · ◻️ bogey · double square, double bogey or worse · ● shots you get</div></div>';
   }
 
   /* ---------------- actions ---------------- */
   ACT.gmFav = function (el) { UI.gmPick = el.dataset.v; render(); };
   ACT.gmNew = function () { UI.pView = 'gplay'; lsSet(LIVE, null); window.scrollTo(0, 0); render(); };
   ACT.gmQuit = function () { askYes('Abandon this game? It won\'t be saved.', function () { lsSet(LIVE, null); UI.pView = 'home'; render(); }, 'Abandon'); };
+  ACT.gmCard = function () { var G = live(); if (!G) return; openModal(mHead('📋 Scorecard') + cardView(G)); };
   ACT.gmOpen = function (el) { var g = (PS.games || {})[el.dataset.v]; if (!g) return; openModal(mHead('📋 Game card') + cardView(g)); };
   ACT.gmClub = function (el) { var G = live(); if (!G) return; G.club = el.value; G.aim = null; save(G); render(); };
   ACT.gmHit = function (el) { hit(el.dataset.v); };
