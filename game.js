@@ -172,7 +172,9 @@
     var bad = Math.random() < sp.mis, miss = bad ? missType(P) : null, M = miss && MISS[miss];
     var off = gauss() * sp.ang;
     // A right-hander's draw or pull runs further than a fade or slice: the left of the landing oval sits further up the hole
-    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) * (P.short || P.part ? 1 : 1 - 0.6 * off) + gauss() * sp.dsd), dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
+    // Your expected distance is already a good strike, so a flush one only goes a touch past it (a little more with a draw); poor contact takes plenty off
+    var ng = gauss() * sp.dsd, shape = P.short || P.part ? 1 : Math.min(1.025, 1 - 0.6 * off);
+    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) * shape + (ng > 0 ? ng * 0.1 : ng)), dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
     // Shape in the air (for the picture): a slice bends right, a hook left, a good shot a gentle draw or fade
     var cv = M ? M.cv * (0.06 + Math.random() * 0.05) : (off > 0 ? 1 : -1) * Math.min(0.03, Math.abs(off) * 0.6);
     var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
