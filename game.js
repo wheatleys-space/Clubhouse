@@ -319,7 +319,7 @@
     if (G.done) store(G);
   }
   function store(G) {
-    var tot = totals(G), rec = { course: G.course, courseId: G.courseId, date: G.date, tee: G.tee || '', hi: G.hi, ch: G.ch, par: G.par, si: G.si, holes: G.holes, gross: tot.g, pts: tot.p, putts: tot.putts, ts: Date.now() };
+    var tot = totals(G), rec = { fmt: fmtOf(G), course: G.course, courseId: G.courseId, date: G.date, tee: G.tee || '', hi: G.hi, ch: G.ch, par: G.par, si: G.si, holes: G.holes, gross: tot.g, pts: tot.p, putts: tot.putts, ts: Date.now() };
     if (G.roast) rec.roast = G.roast;
     try { pput('games', G.id, rec); } catch (e) {}
     if (!G.roast && !G.roasting) roastRound(G);
@@ -621,7 +621,7 @@
       (G && !G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gplay">▶️ Carry on at ' + esc(G.course) + ' (hole ' + G.n + ')</button><button class="btn ghost block" style="margin-top:6px" data-act="gmQuit">✕ Abandon that game</button>' : '<button class="btn block" data-act="gmNew">⛳ Start a new game</button>') + '</div>';
     h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Handicap used: <b>' + (Math.round(sk.h * 10) / 10) + '</b><span class="muted"> (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</span></div>' +
       (function () { var R = null; try { R = sgLatest(); } catch (e) {} return R ? '<div class="small" style="margin-top:6px">📈 Using your strokes gained from ' + esc(fmtDate(R.date) || R.date || '') + (R.ref != null ? ' (vs a ' + esc(String(R.ref)) + ' handicap)' : '') + ': each shot plays a bit better where you gain shots and worse where you lose them.</div>' : '<div class="tiny muted" style="margin-top:6px">Upload a strokes gained screenshot in Social › Virtual and the Game will use where you gain and lose shots.</div>'; })() + '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : '') + (c.w ? ' ±' + pDu(c.w / 2) : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">These are your Expected distances from Social › My bag (* where you haven\'t set one, estimated from your handicap). Each blends your own distance with your logged 80th percentile shot (8 in 10 go shorter), from your last 50 with that club. With 5 logged shots it\'s 95% yours and 5% logged; with 50 it\'s half and half. The small number is how many logged shots count; ± is your left-right spread from a dispersion chart.</div></div>';
-    if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
+    if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + (g.fmt === 'stableford' ? 'Stableford' : 'Stroke play') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
     return h;
   }
   function startView() {
@@ -637,6 +637,8 @@
       '<button type="button" class="btn sec block" data-act="newCoursePick" style="margin:-4px 0 12px">＋ Course not listed? Add a new course</button>' +
       '<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">' + (typeof startMapBox === 'function' ? startMapBox(top) : '') + '</div>' +
       '<label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label>' +
+      (function () { var last = lsGet('game-fmt', 'stroke') === 'stableford' ? 'stableford' : 'stroke', op = function (v, l, sub) { return '<label class="chip' + (v === last ? ' on' : '') + '" style="flex:1;justify-content:center;cursor:pointer"><input type="radio" name="fmt" value="' + v + '"' + (v === last ? ' checked' : '') + ' style="display:none" onchange="[...this.closest(\'.row\').children].forEach(l=>l.classList.toggle(\'on\',l.contains(this)))">' + l + '</label>'; };
+        return '<div class="f"><span>Format</span><div class="row" style="gap:6px">' + op('stroke', '🏌️ Stroke play', 'Hole out every hole') + op('stableford', '⭐ Stableford', 'Pick up when no points are left') + '</div></div><p class="tiny muted" style="margin-top:-6px">Stroke play: hole out every hole. Stableford: pick up once no points are left. Either way you get your Stableford points and your score against par.</p>'; })() +
       '<button class="btn block"' + (UI.mapBusy === 'game' ? ' disabled' : '') + '>' + (UI.mapBusy === 'game' ? '📥 Downloading the map…' : '🏌️ Tee off') + '</button>' +
       '<p class="tiny muted" style="margin:8px 0 0">Holes that aren\'t on the online golf map are played as a plain hole of the right par.</p></form></div>';
   }
@@ -644,7 +646,7 @@
   function playView() {
     var G = live(); if (!G) return startView();
     var h = holeGeo(G, G.n), sk = skill(), tot = totals(G), toPin = d2(G.ball, h.pin), st = strokesOn(G.ch, G.si[G.n - 1]);
-    var head = '<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><div style="font-weight:800;font-size:20px">Hole ' + G.n + ' <span class="muted" style="font-weight:600;font-size:15px">Par ' + h.par + ' · Index ' + G.si[G.n - 1] + (st ? ' · ' + (st > 0 ? '●'.repeat(Math.min(st, 3)) : '+' + (-st)) : '') + '</span></div><div class="tiny muted">' + esc(G.course) + '</div></div>' +
+    var head = '<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><div style="font-weight:800;font-size:20px">Hole ' + G.n + ' <span class="muted" style="font-weight:600;font-size:15px">Par ' + h.par + ' · Index ' + G.si[G.n - 1] + (st ? ' · ' + (st > 0 ? '●'.repeat(Math.min(st, 3)) : '+' + (-st)) : '') + '</span></div><div class="tiny muted">' + esc(G.course) + ' · ' + (fmtOf(G) === 'stableford' ? '⭐ Stableford' : '🏌️ Stroke play') + '</div></div>' +
       '<div style="text-align:right" class="click" data-act="gmCard"><div style="font-weight:800;font-size:18px">' + (tot.n ? (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) : 'E') + ' · ' + tot.p + ' pts</div><div class="tiny muted">After ' + tot.n + ' hole' + (tot.n === 1 ? '' : 's') + '</div></div></div>' +
       '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">' + (G.holeDone ? '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Holed in ' + G.cur.g + '</span>' : '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Shot ' + (G.cur.g + 1) + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + LIE[G.lie] + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + (G.lie === 'green' ? fd(toPin, 'putt') + ' to the hole' : fd(toPin) + ' to the pin') + '</span>') +
       '</div></div>';
@@ -713,7 +715,8 @@
   ACT.gmOpen = function (el) { var g = (PS.games || {})[el.dataset.v]; if (!g) return; openModal(mHead('📋 Game card') + cardView(g)); };
   ACT.gmClub = function (el) { var G = live(); if (!G) return; G.club = el.value; G.aim = null; save(G); render(); };
   ACT.gmHit = function (el) { hit(el.dataset.v); };
-  function canPick(G, h) { var st = strokesOn(G.ch, G.si[h.n - 1]); return holePts(G.cur.g + 1, h.par, st) === 0; }
+  function fmtOf(G) { return G && G.fmt === 'stableford' ? 'stableford' : 'stroke'; } // games from before the choice were stroke play
+  function canPick(G, h) { if (fmtOf(G) !== 'stableford') return false; var st = strokesOn(G.ch, G.si[h.n - 1]); return holePts(G.cur.g + 1, h.par, st) === 0; }
   ACT.gmPickup = function () {
     var G = live(); if (!G || G.holeDone) return; var h = holeGeo(G, G.n); if (!canPick(G, h)) return;
     var st = strokesOn(G.ch, G.si[h.n - 1]); G.cur.g = Math.max(G.cur.g + 1, h.par + st + 2); G.cur.picked = true; G.say = { post: 'Pocket it. Next.' };
@@ -756,7 +759,8 @@
       UI.mapBusy = null;
     }
     var sk = skill(), hi = sk.hi != null ? sk.hi : Math.round(sk.h * 10) / 10, rd = { par: c.par.map(Number), si: c.si.map(Number), rating: num(c.rating), slope: num(c.slope) || 113 };
-    var G = { v: 1, id: newId(), courseId: id, course: c.name, tee: String(fd.get('tee') || '').trim(), date: todayStr(), hi: hi, ch: courseHcp(hi, rd), par: rd.par, si: rd.si, holes: Array(18).fill(null), ts: Date.now(), pins: pinSheet() };
+    var G = { v: 1, id: newId(), courseId: id, course: c.name, tee: String(fd.get('tee') || '').trim(), date: todayStr(), hi: hi, ch: courseHcp(hi, rd), par: rd.par, si: rd.si, holes: Array(18).fill(null), ts: Date.now(), pins: pinSheet(), fmt: fd.get('fmt') === 'stableford' ? 'stableford' : 'stroke' };
+    lsSet('game-fmt', G.fmt);
     newHole(G, 1); save(G); UI.pView = 'gplay'; window.scrollTo(0, 0); render();
   };
 
