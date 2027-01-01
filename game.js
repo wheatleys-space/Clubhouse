@@ -150,22 +150,40 @@
     return { ang: ang, dsd: dsd, mis: Math.min(0.5, mis) };
   }
   function rollFrac(kind, lie) { if (lie === 'green') return kind === 'wedge' ? 0.03 : 0.06; if (lie === 'fairway') return { driver: 0.11, wood: 0.08, hybrid: 0.06, long: 0.05, mid: 0.04, short: 0.03, wedge: 0.015 }[kind]; if (lie === 'rough') return 0.02; return 0; }
+  /* Mishits, the way they really happen: long clubs mostly go sideways (slice, hook, push, pull),
+     irons and wedges get thinned or hit heavy, and the odd shank. Angles are + to the right for a right-hander. */
+  var MISS = {
+    slice: { f: [0.8, 0.93], a: [12, 24], cv: 1, txt: '🍌 Sliced it.' }, hook: { f: [0.86, 0.98], a: [-22, -12], cv: -1, txt: '↩️ Hooked it.' },
+    push: { f: [0.9, 1], a: [6, 12], cv: 0, txt: '➡️ Pushed it.' }, pull: { f: [0.92, 1.02], a: [-12, -6], cv: 0, txt: '⬅️ Pulled it.' },
+    top: { f: [0.3, 0.55], a: [-3, 3], cv: 0, low: true, txt: '😬 Topped it.' }, heavy: { f: [0.5, 0.75], a: [-3, 3], cv: 0, txt: '😬 Hit it heavy.' },
+    thin: { f: [0.88, 1.15], a: [-4, 4], cv: 0, low: true, txt: '😬 Thinned it.' }, shank: { f: [0.35, 0.6], a: [35, 50], cv: 0, low: true, txt: '😱 Shanked it.' }
+  };
+  function missType(P) {
+    var k = P.kind, r = Math.random(), t = P.short || P.part ? [['heavy', 0.45], ['thin', 0.35], ['shank', 0.08], ['pull', 0.12]]
+      : k === 'driver' || k === 'wood' || k === 'hybrid' || k === 'long' ? [['slice', 0.36], ['hook', 0.2], ['push', 0.15], ['pull', 0.15], ['top', 0.08], ['heavy', 0.06]]
+      : [['thin', 0.26], ['heavy', 0.26], ['pull', 0.15], ['push', 0.13], ['slice', 0.1], ['shank', 0.05], ['hook', 0.05]];
+    for (var i = 0; i < t.length; i++) { r -= t[i][1]; if (r <= 0) return t[i][0]; } return t[0][0];
+  }
+  function rr(a) { return a[0] + Math.random() * (a[1] - a[0]); }
   function strike(G, h, P, sk, sp) {
-    var bad = Math.random() < sp.mis;
-    var dist = Math.max(1, P.D * (bad ? 0.35 + Math.random() * 0.35 : 1) + gauss() * sp.dsd);
-    var dir = P.dir + gauss() * sp.ang + (bad ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8) * RAD : 0);
+    var bad = Math.random() < sp.mis, miss = bad ? missType(P) : null, M = miss && MISS[miss];
+    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) + gauss() * sp.dsd);
+    var off = gauss() * sp.ang, dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
+    // Shape in the air (for the picture): a slice bends right, a hook left, a good shot a gentle draw or fade
+    var cv = M ? M.cv * (0.06 + Math.random() * 0.05) : (off > 0 ? 1 : -1) * Math.min(0.03, Math.abs(off) * 0.6);
     var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
     var land = { x: P.from.x + Math.sin(dir) * dist * carryF, y: P.from.y + Math.cos(dir) * dist * carryF };
-    var ll1 = lieAt(h, land, P.from), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.short ? 1 - P.short.carry : P.part ? 0.15 : rollFrac(P.kind, ll1));
+    if (M && M.low) { var lowF = miss === 'top' ? 0.35 : 0.6; land = { x: P.from.x + Math.sin(dir) * dist * lowF, y: P.from.y + Math.cos(dir) * dist * lowF }; }
+    var ll1 = lieAt(h, land, P.from), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : M && M.low ? dist - d2(P.from, land) : dist * (P.short ? 1 - P.short.carry : P.part ? 0.15 : rollFrac(P.kind, ll1));
     var end = { x: land.x + Math.sin(dir) * roll, y: land.y + Math.cos(dir) * roll };
     // Rolling past the pin on the green: it doesn't run on for ever
     if (ll1 === 'green' && d2(end, h.pin) > d2(land, h.pin) && d2(land, h.pin) < 6) end = { x: (land.x + end.x) / 2, y: (land.y + end.y) / 2 };
     // From sand, a mishit (or any club but a bunker shot from a greenside bunker) can stay in
     if ((P.lie === 'gbunker' || P.lie === 'fbunker') && bad && (P.club === 'Bunker' ? Math.random() < 0.6 : true)) {
       var stay = { x: P.from.x + Math.sin(dir) * (1 + Math.random() * 2), y: P.from.y + Math.cos(dir) * (1 + Math.random() * 2) };
-      if (lieAt(h, stay) === P.lie) return { end: stay, land: stay, bad: true, dist: d2(P.from, stay), stayed: true };
+      if (lieAt(h, stay) === P.lie) return { end: stay, land: stay, bad: true, miss: 'heavy', cv: 0, dist: d2(P.from, stay), stayed: true };
     }
-    return { end: end, land: land, bad: bad, dist: d2(P.from, end) };
+    return { end: end, land: land, bad: bad, miss: miss, cv: cv, low: !!(M && M.low), dist: d2(P.from, end) };
   }
   // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
   function odds(G, h, P, sk) {
@@ -229,7 +247,7 @@
     if (G.lie === 'green') return putt(G, h, shotSkill(G, h, 'Putter', sk));
     sk = shotSkill(G, h, club, sk);
     var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end, G.ball), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
-    G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(d2(from, s.end)), bad: s.bad, was: G.lie };
+    G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(d2(from, s.end)), bad: s.bad, miss: s.miss || null, cv: s.cv || 0, was: G.lie };
     if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
     if (lie === 'water') { G.cur.g++; G.cur.pen++; var back = s.end; for (var k = 0; k < 80 && lieAt(h, back) === 'water'; k++) back = { x: back.x + (from.x - s.end.x) * 0.03, y: back.y + (from.y - s.end.y) * 0.03 }; G.ball = back; G.lie = 'rough'; note = '💦 In the water. One-shot penalty, dropped where it went in.'; }
     else if (lie === 'ob') { G.cur.g++; G.cur.pen++; G.lie = G.lie === 'tee' ? 'tee' : G.lie; note = '🚫 Out of bounds. Stroke and distance: play again from where you were.'; }
@@ -243,9 +261,9 @@
     G.cur.shots.push(shot); G.aim = null; G.club = null;
     var carry = d2(from, s.land || s.end), tot = d2(from, s.end);
     var dist = '📏 ' + club + ': ' + fd(tot) + (lie !== 'water' && lie !== 'ob' && tot - carry > 2 ? ' (' + fd(carry) + ' carry, ' + fd(tot - carry) + ' roll)' : '') + '. ';
-    var txt = dist + (s.bad ? '😬 Mishit. ' : '') + (note || (LIE[lie] + (lie === 'green' ? ', ' + fd(toPin, 'putt') + ' from the hole' : ', ' + fd(toPin) + ' to the pin')));
+    var txt = dist + (s.bad ? (s.stayed ? '' : (MISS[s.miss] || { txt: '😬 Mishit.' }).txt + ' ') : '') + (note || (LIE[lie] + (lie === 'green' ? ', ' + fd(toPin, 'putt') + ' from the hole' : ', ' + fd(toPin) + ' to the pin')));
     G.msg = txt; save(G);
-    animate({ kind: 'shot', h: h, from: from, land: s.land, end: s.end, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: s.stayed ? 'stayed' : lie, bad: s.bad, close: lie === 'green' && toPin < 3, gir: lie === 'green' && G.cur.gir, tee: shot.was === 'tee' && h.par >= 4, txt: txt });
+    animate({ kind: 'shot', h: h, from: from, land: s.land, end: s.end, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: s.stayed ? 'stayed' : lie, bad: s.bad, miss: s.miss, cv: s.cv, low: s.low, close: lie === 'green' && toPin < 3, gir: lie === 'green' && G.cur.gir, tee: shot.was === 'tee' && h.par >= 4, txt: txt });
   }
   function putt(G, h, sk) {
     var d = d2(G.ball, h.pin), PB = puttBuckets(), p = makeChance(d, sk, PB), from = G.ball;
@@ -304,7 +322,9 @@
 
     var t = S(h.tee); svg += '<rect x="' + f(t.x - 7) + '" y="' + f(t.y - 4) + '" width="14" height="8" rx="2" fill="#9fcf80" stroke="#fff" stroke-width="1"/>';
     var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="' + pinCol(h) + '"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
-    (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>';
+    (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to), L0 = d2(s.from, s.to) || 1, cvm = -(s.cv || 0) * L0 * 2;
+      var cw = S({ x: (s.from.x + s.to.x) / 2 + (s.to.y - s.from.y) / L0 * cvm, y: (s.from.y + s.to.y) / 2 - (s.to.x - s.from.x) / L0 * cvm });
+      svg += '<path d="M' + f(a.x) + ',' + f(a.y) + ' Q' + f(cw.x) + ',' + f(cw.y) + ' ' + f(b.x) + ',' + f(b.y) + '" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2" stroke-dasharray="4 4"/>';
       var dd = s.d != null ? s.d : d2(s.from, s.to); if (Math.hypot(b.x - a.x, b.y - a.y) > 40 && s.c !== 'Putter') svg += '<text x="' + f((a.x + b.x) / 2 + 10) + '" y="' + f((a.y + b.y) / 2) + '" font-size="12" font-weight="700" fill="#fff" stroke="#1d2420" stroke-width="3" paint-order="stroke" style="font-family:system-ui,sans-serif">' + esc(String(s.c)) + ' ' + pDu(dd) + '</text>'; });
     var b = S(G.ball);
     if (!G.holeDone && G.lie !== 'green' && G.club) {
@@ -331,6 +351,9 @@
     if (A.kind === 'putt') return A.d > 8 ? pick(['Just get it close…', 'Lag it up…', 'Plenty of pace…']) : pick(['Get going…', 'Hold your line…', 'Come on…']);
     if (A.out === 'ob') return pick(['FORE!!', 'FORE RIGHT!', 'Fore! Heads up!', 'Oh no… FORE!']);
     if (A.out === 'water') return pick(['Get over… get over!', 'Oh no, not there…', 'Carry… carry!']);
+    if (A.miss === 'slice' || A.miss === 'push') return pick(['Stay left… stay left!', 'Fore right!', 'Come back… come back!']);
+    if (A.miss === 'hook' || A.miss === 'pull') return pick(['Hold up… hold up!', 'Fore left!', 'Stay right!']);
+    if (A.miss === 'shank') return pick(['FORE!!', 'Oh no… FORE RIGHT!', 'Heads!']);
     if (A.bad) return pick(['Ugh…', 'Oh no…', 'That\'s not good…']);
     if (A.short === 'Chip') return pick(['Release… release…', 'Run, run…', 'Track it…']);
     if (A.short === 'Bunker') return pick(['Get out…', 'Splash it…', 'Up and out…']);
@@ -349,7 +372,9 @@
     if (A.out === 'water') return pick(['Splash. Of course.', 'A donation to the fish.', 'Don\'t even look at it.']);
     if (A.out === 'stayed') return pick(['Still in the sand. Deep breaths.', 'Stayed in. Course knowledge.', 'Rake it and try again.']);
     if (A.out === 'fbunker' || A.out === 'gbunker') return pick(['Not the sand…', 'Beach holiday.', 'Bunker. Of course.']);
-    if (A.bad) return pick(['Caught it heavy.', 'Thinned it. Stings the hands.', 'Topped it. Nobody saw that.', 'Struck that off the toe.']);
+    if (A.bad) return pick(({ slice: ['Big banana ball.', 'Sliced it. Again.', 'Left the face wide open.'], hook: ['Snap hook. Lovely.', 'Turned it over way too much.', 'Duck hook!'],
+      push: ['Pushed it right.', 'Hung on to that one.', 'Blocked it.'], pull: ['Pulled it.', 'Came over the top.', 'Yanked it left.'], top: ['Topped it. Nobody saw that.', 'Worm burner.'],
+      heavy: ['Caught it heavy.', 'Took half the fairway with it.', 'Fat. Felt that in the wrists.'], thin: ['Thinned it. Stings the hands.', 'Bladed it!', 'Skulled it.'], shank: ['The dreaded shank.', 'Don\'t say it. Don\'t say the word.', 'Hosel rocket.'] })[A.miss] || ['Struck that off the toe.']);
     if (A.close) return pick(['Look at that! Tap-in range.', 'Stiff!', 'Get the putter out, that\'s close!']);
     if (A.out === 'green') return A.gir ? pick(['Green in regulation. I\'ll take it.', 'On the dance floor.', 'Hit the green!']) : pick(['On the green.', 'That\'ll do.', 'On the dance floor.']);
     if (A.out === 'fairway') return A.tee ? pick(['Right down the middle!', 'Fairway. Boring golf, good golf.', 'Striped it!']) : pick(['Good leave.', 'Nicely placed.', 'Fairway, happy with that.']);
@@ -442,7 +467,7 @@
   function apexOf(A, carry) {
     if (A.short === 'Chip') return Math.max(1.2, carry * 0.12); if (A.short === 'Trouble') return Math.max(1.5, carry * 0.06);
     if (A.short === 'Bunker') return Math.max(4, carry * 0.35); if (A.short === 'Pitch' || carry < 70) return Math.max(3, carry * 0.28);
-    return A.bad ? carry * 0.06 : { driver: 30, wood: 27, hybrid: 26, long: 25, mid: 26, short: 27, wedge: 26 }[A.ck] || 26;
+    return A.low ? carry * 0.04 : A.bad && A.miss === 'heavy' ? carry * 0.2 : { driver: 30, wood: 27, hybrid: 26, long: 25, mid: 26, short: 27, wedge: 26 }[A.ck] || 26;
   }
   /* Distances down the left, like the GPS on a real round: the green (back, middle, front) and the sand and water ahead. */
   function railHtml(h, G) {
@@ -492,7 +517,8 @@
     var frame2 = function (now, live1) {
       A.last = now; var cv = document.getElementById('gmCam'); if (!cv) return true; var ctx = cv.getContext('2d'); ctx.setTransform(cv.width / CW, 0, 0, cv.height / CH, 0, 0);
       var el = now - t0, C, p, ph;
-      if (el < flyMs) { var t = el / flyMs, tt = t; p = { x: from.x + (land.x - from.x) * tt, y: from.y + (land.y - from.y) * tt, z: apex * 4 * tt * (1 - tt) * (1 + 0.25 * (1 - tt)) }; if (live1) { trail.push(p); if (trail.length > 60) trail.shift(); }
+      if (el < flyMs) { var t = el / flyMs, tt = t; var bow = -(A.cv || 0) * carry * 4 * tt * (1 - tt), rx = (land.y - from.y) / (carry || 1), ry = -(land.x - from.x) / (carry || 1);
+        p = { x: from.x + (land.x - from.x) * tt + rx * bow, y: from.y + (land.y - from.y) * tt + ry * bow, z: apex * 4 * tt * (1 - tt) * (1 + 0.25 * (1 - tt)) }; if (live1) { trail.push(p); if (trail.length > 60) trail.shift(); }
         C = el > flyMs * 0.55 && carry > 40 ? mix(C1, C2, Math.min(1, (el - flyMs * 0.55) / (flyMs * 0.45)) * 0.35) : C1; ph = 'fly'; }
       else { var u = Math.min(1, (el - flyMs) / rollMs), cm = Math.min(1, (el - flyMs) / 600); C = mix(mix(C1, C2, 0.35), C2, 1 - Math.pow(1 - cm, 2)); ph = 'roll';
         if (A.out === 'water') p = { x: land.x, y: land.y, z: -1 };
@@ -665,5 +691,5 @@
   };
   ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
   // For tests
-  window.GAME._ = { lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+  window.GAME._ = { view: view, lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
 })();
