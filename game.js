@@ -676,7 +676,7 @@
     if (!G.holeDone && canPick(G, h)) { if (topCtl) topCtl = pickWrap(topCtl); else ctl = pickWrap(ctl); }
     function pickWrap(x) { return x.replace(/<button class="btn block" data-act="gmHit"([^>]*)>([\s\S]*?)<\/button>/, function (m, at, inner) { return '<div class="row" style="gap:6px;align-items:stretch;margin:0 0 10px"><button class="btn" data-act="gmHit"' + at.replace(/\s*style="[^"]*"/, '') + ' style="flex:1;background:#b3261e">' + inner + '</button><button class="btn sec" data-act="gmPickup" style="flex:none;white-space:nowrap">🤚 Pick up</button></div>'; }); }
     var card = '<button class="btn sec block" data-act="gmCard" style="margin-top:10px">📋 Scorecard</button>';
-    HEAD = head; return head + msg + (topCtl ? '<div style="margin:0 0 10px">' + topCtl + '</div>' + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>' : putting ? '<div style="margin:0 0 10px">' + ctl + '</div>' + draw(h, G, view(h, G), sk) : draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>') + card;
+    HEAD = head; return head + msg + (topCtl ? '<div style="margin:0 0 10px">' + topCtl + ctl + '</div>' + draw(h, G, view(h, G), sk) : putting ? '<div style="margin:0 0 10px">' + ctl + '</div>' + draw(h, G, view(h, G), sk) : draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>') + card;
   }
   function cardView(G) {
     var rb = roastBox(G || live()); return rb + cardView0(G);
