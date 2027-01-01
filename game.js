@@ -741,7 +741,8 @@
     },
     chrome: function () {
       document.body.classList.remove('chat'); document.body.classList.add('haslogo');
-      var cl = $('#complogo'), ch = '<img src="game/logo.png" alt="" width="78" height="78" style="width:78px;height:78px;border-radius:16px;display:block">'; if (cl.dataset.h !== ch) { cl.innerHTML = ch; cl.dataset.h = ch; }
+      var cl = $('#complogo'), ch = '<div role="img" aria-label="The Clubhouse Preview Game" style="width:78px;height:78px;border-radius:12px;background:linear-gradient(160deg,#e0483d,#8e1a13);box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:800;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.3);line-height:1.05">' +
+        '<span style="font-size:22px;line-height:1">🎮</span><span style="font-size:7.5px;letter-spacing:.08em;margin-top:3px;opacity:.95">THE CLUBHOUSE</span><span style="font-size:11px;letter-spacing:.05em;margin-top:2px">PREVIEW</span><span style="font-size:11px;letter-spacing:.05em">GAME</span></div>'; if (cl.dataset.h !== ch) { cl.innerHTML = ch; cl.dataset.h = ch; }
       ['#mename', '#hdrow2', '#mepill'].forEach(function (q) { var el = $(q); if (el && el.innerHTML) el.innerHTML = ''; });
       var me = UI.me && S.players[UI.me], n = games().length, G = live();
       var h = '<div class="ownhd"><span class="compttl" style="font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">The Game</span><span class="tiny" style="opacity:.95">' + (me ? '<b>' + esc(nameOf(UI.me)) + '</b><br>' + n + ' game' + (n === 1 ? '' : 's') + ' played' + (G && !G.done ? ' · on hole ' + G.n + ' at ' + esc(G.course) : '') : (typeof MY_EMAIL !== 'undefined' && MY_EMAIL ? esc(MY_EMAIL) : '')) + '</span></div>';

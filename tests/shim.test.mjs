@@ -1838,6 +1838,7 @@ async function page(live, noSession) {
     ok(await pg.evaluate(() => { const m = window.GAME && window.GAME._ && window.GAME._.makeChance; if (!m) return true; const sk = { h: 14 }; const a = m(1, sk, {}), b = m(3, sk, {}), c = m(6, sk, {}); return a > 0.8 && b > 0.25 && b < 0.4 && c > 0.06 && c < 0.13; }) && /Math\.pow\(d \/ d50, 2\.3\)/.test(gsrc), 'Game app: realistic make rates for mid-range putts');
     ok(/async function roastRound\(G\)/.test(gsrc) && /function roastFacts\(G\)/.test(gsrc) && /ACT\.gmRoast = /.test(gsrc) && /rb \+ cardView0\(G\)/.test(gsrc) && /roastBox\(G\) \+ '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">/.test(gsrc), 'Game app: roast-style summary from Claude when the round finishes, saved with the game');
     ok(/const CLUB_BASE=\{Driver:240,/.test(html) && /return Math\.round\(b\*\(1-h\*kh\)\)/.test(html) && /placeholder="\$\{clubEstimate\(c\)!=null\?pDu\(clubEstimate\(c\)\):u\}"/.test(html), 'My bag: default distances worked out from your handicap, shown as grey hints');
+    ok(/aria-label="The Clubhouse Preview Game"/.test(gsrc) && />PREVIEW<\/span>/.test(gsrc), 'Game app: left banner logo reads The Clubhouse Preview Game');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
