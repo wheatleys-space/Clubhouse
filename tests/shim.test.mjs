@@ -1004,7 +1004,7 @@ async function page(live, noSession) {
     await put('poker', id, { ...S.poker[id], allMiss: 'again' }); await tick(); const h2 = VIEWS.putting(); const onlyAgain = /data-act="puttAgain"/.test(h2) && !/puttSplitPot/.test(h2);
     const form = (modalPuttNew(), /name="miss" value="again"/.test(document.querySelector('#sheet').innerHTML) && /value="split"/.test(document.querySelector('#sheet').innerHTML)); closeModal();
     await del('poker', id); UI.ptSess = null; return onlySplit && blocked && onlyAgain && form; }), 'Putting comp: the manager decides up front whether everyone missing means putt again or split the pot');
-  ok(await pg.evaluate(() => ROLES.putting && /Putting comp manager/.test(ROLES.putting.name) && ROLE_DUTIES.putting && ROLE_ROAST.putting), 'There is a putting comp manager role');
+  ok(await pg.evaluate(() => !ROLES.putting && ptMgr === ptMgr && /\['putting','⛳ Putting comps'\]/.test(gpSubs.toString())), 'No separate putting role: putting comp settings sit under Golf pro');
   ok(await pg.evaluate(() => { const real = S.trips.tc; const me = tripPlayers(real)[0]; const soc = S.social; S.social = {}; const has = d => { S.trips.tc = { ...real, start: addDays(todayStr(), d) }; return personalTodos(curTrip(), me).some(x => x[2] === 'socialNew'); };
     const far = has(20), five = has(5), four = has(4); S.social = { zz: { pid: me, date: todayStr() } }; const after = has(20); S.social = soc; S.trips.tc = real;
     return far && five && !four && after; }), 'To-do: add a social round stays on the list until 5 days before the trip, even after adding one');
@@ -1033,13 +1033,13 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const t = curTrip(); const was = [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet]; const real = t.puttCfg;
     UI.tab = 'more'; UI.more = 'settings'; UI.setTab = 'poker'; render(); let v = document.querySelector('#view').innerHTML;
     const tabs = !/data-act="setTab" data-v="golfx"/.test(v) && /data-act="setTab" data-v="golfpro"/.test(v) && /data-act="setTab" data-v="committee"[^>]*>📐 Handicap &amp; Rules|data-act="setTab" data-v="committee"[^>]*>📐 Handicap & Rules/.test(v) && /data-act="setTab" data-v="betx"/.test(v) && !/data-act="setTab" data-v="poker"/.test(v);
-    const bet = UI.setTab === 'betx' && /data-k="setBet" data-v="poker"[^>]*class|class="chip on" data-act="setSub" data-k="setBet" data-v="poker"/.test(v) && /data-v="putting"/.test(v) && /data-v="calcutta"/.test(v);
+    const bet = UI.setTab === 'betx' && /data-k="setBet" data-v="poker"[^>]*class|class="chip on" data-act="setSub" data-k="setBet" data-v="poker"/.test(v) && !/data-k="setBet" data-v="putting"/.test(v) && /data-v="calcutta"/.test(v);
     UI.setTab = 'committee'; render(); v = document.querySelector('#view').innerHTML; const golf = UI.setTab === 'committee' && /class="chip on" data-act="setTab" data-v="committee"/.test(v) && ROLES.committee.name === 'Handicap & Rules committee';
-    UI.setTab = 'putting'; render(); v = document.querySelector('#view').innerHTML; const pform = /data-form="puttCfg"/.test(v);
+    UI.setTab = 'putting'; render(); v = document.querySelector('#view').innerHTML; const pform = UI.setTab === 'golfpro' && UI.gpView === 'putting' && /data-form="puttCfg"/.test(v);
     await saveTrip(t, { puttCfg: { stake: 25, buyback: false, step: 0, allMiss: 'split' } }); await new Promise(r => setTimeout(r, 50));
     modalPuttNew(); const m = document.querySelector('#sheet').innerHTML; closeModal(); const defs = /name="stake"[^>]*value="25"/.test(m) && /value="split" checked/.test(m);
     await saveTrip(curTrip(), { puttCfg: real || null }); [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet] = was; render();
-    return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf pro and Handicap & Rules are top-level tabs; Betting (bookmaker, Calcutta, poker, putting) tabs; putting defaults feed new comps');
+    return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf pro and Handicap & Rules are top-level tabs; Betting (bookmaker, Calcutta, poker) tabs; putting comp defaults live under Golf pro and feed new comps');
   ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
     const ra = (()=>{ try { return roleActions(t) } catch(e) { return [] } })();
     const r = { moreClean: !/Start something new|data-act="invite"|data-act="testEnter"|data-act="retire"/.test(m) && /data-act="retire"/.test(b), meBtn: /data-act="compNew"/.test(b),

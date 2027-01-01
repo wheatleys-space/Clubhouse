@@ -820,7 +820,6 @@ const ROLES={
   calcutta:{name:'Calcutta manager',desc:'Runs the auction and records sales',max:1},
   bookie:{name:'Bookmaker',desc:'Runs the betting book for the Clubhouse Cartel: opens and closes it, sets the limits and approves big bets. Always two, so each can approve the other\'s',max:2,min:2},
   poker:{name:'Poker manager',desc:'Confirms buy-ins, checks cash-outs balance and signs off poker nights',max:1},
-  putting:{name:'Putting comp manager',desc:'Runs the putting comp: collects the stakes, records who sinks or misses each round, takes buy-backs and pays out',max:1},
 };
 /* A role can be handed over for a while (e.g. the poker manager leaving early). While a handover is live, it replaces the usual holders. */
 function roleCover(r){const c=(cfg().roleTemp||{})[r];return c&&c.to&&S.players[c.to]&&Date.now()<(c.until||0)?c:null}
@@ -1237,7 +1236,6 @@ const ROLE_ROAST={
   calcutta:["The last Calcutta manager couldn't count past the 3rd bid. You're now running the auction, so learn to talk fast.","You're the new Calcutta manager. Try not to buy yourself for a bargain and call it fair."],
   bookie:["We've fired the last bookie for laying odds on himself. You now run the Clubhouse Cartel, so try not to bankrupt the members on day one.","You're the new bookmaker. The house always wins, unless the house is you."],
   poker:["We've fired the poker manager. It's time for you to step up.","The last poker manager lost the chips, the float and his dignity. Over to you.","You're now the poker manager. Try to keep the cash-outs balanced better than your own bankroll."],
-  putting:["We've fired the last putting comp manager. He kept conceding his own three-footers. Over to you.","You're now running the putting comp. The yips are not a valid excuse for the pot going missing.","The last putting comp manager read the green, the room and the pot wrong. Your turn."],
 };
 const ROLE_GONE=["Your services are no longer required.","We've decided to go in a different direction.","Don't take it personally. Actually, do.","Hand in your lanyard on the way out."];
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
@@ -2012,8 +2010,8 @@ function pokerSplit(t,pid){let set=0,proj=0;pokerSessions(t).forEach(ss=>{const 
    Buy-backs (optional) between rounds cost the stake plus the step for each round played. */
 function puttCfg(t){const c=(t&&t.puttCfg)||{};return {stake:num(c.stake)>0?num(c.stake):10,buyback:c.buyback!==false,step:num(c.step)??5,allMiss:c.allMiss==='split'?'split':'again'}}
 function puttComps(t){return Object.entries(S.poker).map(([id,x])=>({...x,id})).filter(x=>x.type==='putt'&&x.tripId===t.id).sort((a,b)=>(a.ts||0)-(b.ts||0))}
-const ptMgr=()=>can('putting');
-/* Anyone on the trip can start a putting comp; whoever starts it runs that comp (the putting comp manager can run any). */
+const ptMgr=()=>isGolfPro();
+/* Anyone on the trip can start a putting comp; whoever starts it runs that comp (the golf pro can run any). */
 const ptStart=()=>!!(UI.me&&S.players[UI.me]);
 const ptCan=c=>ptMgr()||!!(c&&UI.me&&(c.mgr||c.by)===UI.me);
 /* The trip's courses, one entry each (a course played twice is still one course). */
@@ -2028,7 +2026,7 @@ function puttState(c){const rs=(c.rounds&&c.rounds.length)?c.rounds:[{players:[]
 function puttNets(c){if(c.status!=='done')return {};const s=puttState(c);const w=c.winners||[];const n={};Object.keys(s.paid).forEach(p=>n[p]=-s.paid[p]);if(w.length)w.forEach(p=>n[p]=(n[p]||0)+s.pot/w.length);return n}
 function puttSplit(t,pid){let v=0;puttComps(t).forEach(c=>v+=puttNets(c)[pid]||0);return {set:v,proj:v}}
 VIEWS.putting=()=>{const t=curTrip();if(!t)return noTrip();const cs=puttComps(t);const M0=ptStart();
-  const rules=`<p class="tiny muted" style="margin:8px 4px">Everyone pays the stake and takes the same putt. Sink it and you're through to the next round; miss and you're out. Last one standing takes the pot. If everyone left misses, it's putt again or split the pot, as the putting comp manager decided before the first putt.</p>`;
+  const rules=`<p class="tiny muted" style="margin:8px 4px">Everyone pays the stake and takes the same putt. Sink it and you're through to the next round; miss and you're out. Last one standing takes the pot. If everyone left misses, it's putt again or split the pot, as whoever started it decided before the first putt.</p>`;
   if(!cs.length)return `<div class="card center"><div style="font-size:34px">⛳</div><h3>No putting comp yet</h3><p class="small muted" style="margin:4px 0 0">One putting comp per course.</p>${rules}${M0?'<button class="btn" data-act="puttNew">＋ Start a putting comp</button><p class="tiny muted" style="margin:6px 0 0">Whoever starts it runs it.</p>':'<p class="small muted">Sign in to start one.</p>'}</div>`;
   const c=cs.find(x=>x.id===UI.ptSess)||cs[cs.length-1];const s=puttState(c);const M=ptCan(c);const nm=p=>esc(short(p));
   let h=`<div class="chips">${cs.map(z=>`<button class="chip ${z.id===c.id?'on':''}" data-act="puttSess" data-v="${z.id}">${z.status==='done'?'🏆 ':''}${esc(z.name)}</button>`).join('')}${M0&&(()=>{const u=new Set(cs.map(puttKey));const all=puttCourses(t);return !all.length||all.some(x=>!u.has(x.key))})()?'<button class="chip" data-act="puttNew">＋ New comp</button>':''}</div>`;
@@ -2045,7 +2043,7 @@ VIEWS.putting=()=>{const t=curTrip();if(!t)return noTrip();const cs=puttComps(t)
         :c.allMiss==='again'?`<div class="card"><b>Everyone missed.</b><p class="small muted" style="margin:4px 0 10px">The rule set at the start: putt again with the same ${s.pl.length}.</p><button class="btn block" data-act="puttAgain" data-v="${c.id}">🔁 Putt again</button></div>`
         :c.allMiss==='split'?`<div class="card"><b>Everyone missed.</b><p class="small muted" style="margin:4px 0 10px">The rule set at the start: the pot is split between the ${s.pl.length} of them, ${money(s.pot/s.pl.length)} each.</p><button class="btn block" data-act="puttSplitPot" data-v="${c.id}">🤝 Split the pot</button></div>`
         :`<div class="card"><b>Everyone missed.</b><p class="small muted" style="margin:4px 0 10px">Putt again with the same ${s.pl.length}, or split the pot between them (${money(s.pot/s.pl.length)} each).</p><div class="row" style="gap:8px"><button class="btn grow" data-act="puttAgain" data-v="${c.id}">🔁 Putt again</button><button class="btn sec grow" data-act="puttSplitPot" data-v="${c.id}">🤝 Split the pot</button></div></div>`}
-    else if(!M&&!s.allIn)h+=`<p class="tiny muted" style="margin:-4px 4px 12px">The putting comp manager records each putt.</p>`;
+    else if(!M&&!s.allIn)h+=`<p class="tiny muted" style="margin:-4px 4px 12px">Whoever started this comp records each putt.</p>`;
     const out=Object.keys(s.paid).filter(p=>!s.pl.includes(p));
     if(s.canBuy&&out.length)h+=`<div class="sec-title">Buy back in · ${money(s.bbPrice)}</div><div class="card flush list">${out.map(p=>`<div class="item"><div class="grow">${nm(p)}<div class="tiny muted">Out in round ${s.outRound[p]||'?'} · in for ${money(s.paid[p])} so far</div></div>${M?`<button class="btn sm" data-act="puttBuy" data-v="${c.id}" data-p="${p}">Buy back ${money(s.bbPrice)}</button>`:''}</div>`).join('')}</div><p class="tiny muted" style="margin:-4px 4px 12px">Buy-backs close once the first putt of round ${s.rs.length} is in. Next round's price: ${money(s.bbPrice+(+c.step||0))}.</p>`;
     if(M&&s.canJoin){const rest=tripPlayers(t).filter(p=>!(p in s.paid));if(rest.length)h+=`<div class="card row" style="gap:8px;align-items:center"><select id="ptAdd" class="grow">${rest.map(p=>`<option value="${p}">${esc(nameOf(p))}</option>`).join('')}</select><button class="btn sm" data-act="puttJoin" data-v="${c.id}">＋ Add for ${money(c.stake)}</button></div>`}}
@@ -2059,7 +2057,7 @@ VIEWS.putting=()=>{const t=curTrip();if(!t)return noTrip();const cs=puttComps(t)
   return subBtns(h,[['round',s.done?'🏆<br>Result':`⛳<br>Round ${s.rs.length}`],['players','👥<br>Players'],['history','📋<br>History'],['rules','📜<br>Rules']],'ptSub',true)};
 /* Hall of Fame: every finished putting comp, and who has won the most. */
 function puttHall(){const cs=Object.entries(S.poker).map(([id,x])=>({...x,id})).filter(x=>x.type==='putt'&&x.status==='done'&&(x.winners||[]).length).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.closedAt||0)-(a.closedAt||0));
-  if(!cs.length)return `<div class="card small muted">No putting comps finished yet. Winners land here as soon as the putting comp manager calls it.</div>`;
+  if(!cs.length)return `<div class="card small muted">No putting comps finished yet. Winners land here as soon as whoever's running it calls it.</div>`;
   const tally={};cs.forEach(c=>{const w=c.winners;const pot=puttState(c).pot;w.forEach(p=>{const o=tally[p]=tally[p]||{p,wins:0,shared:0,won:0};if(w.length>1)o.shared++;else o.wins++;o.won+=pot/w.length})});
   const rows=Object.values(tally).sort((a,b)=>b.wins-a.wins||b.shared-a.shared||b.won-a.won);
   let h=`<div class="sec-title">Most wins</div><div class="card flush"><table><thead><tr><th>#</th><th>Player</th><th class="num">Wins</th><th class="num">Won</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.p===UI.me?'me':''}" data-act="profile" data-p="${r.p}" style="cursor:pointer"><td class="pos">${i===0?'🏆':''}${i+1}</td><td><div class="name">${esc(short(r.p))}</div>${r.shared?`<div class="tiny muted">+ ${r.shared} shared pot${r.shared>1?'s':''}</div>`:''}</td><td class="num"><b>${r.wins}</b></td><td class="num">${money(r.won)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -2982,7 +2980,7 @@ BETTING: Calcutta, Bets, Poker, Comps, Hole-in-One kitty, Leaders.
 - Bets: 1. pick a course (Overall or a round), 2. pick a position: Winner, Top 3, Each way, Wooden spoon / Last place. Tap the odds to bet. Each way = same stake on win and on top 3 (so $5 each way costs $10). 📜 Betting rules card has the limits. Betting opens a week before the trip and locks while golf is being played. Big bets wait for the bookmaker to confirm. No betting on yourself. Everyone on the trip owns a stake in the Clubhouse Cartel unless they opt out on the Bets page before betting starts.
 - Comps: nearest the pin and longest drive for each round, and the Hole-in-One kitty (every par 3 puts money in; an ace takes the lot).
 - Poker: poker nights, buy-ins and cash-outs, run by the poker manager.
-- Putting: the putting comp, run by the putting comp manager. Everyone pays a stake and takes the same putt. Sink it to go through to the next round, miss and you're out. Last one standing takes the pot. If everyone left misses, it's putt again or split the pot, as the manager decided before the comp started. Optional buy-backs between rounds cost more each round.
+- Putting: putting comps. Anyone can start one and whoever starts it runs it (the golf pro can run any, and sets the default stake and buy-backs in Settings › Golf pro › Putting comps). Everyone pays a stake and takes the same putt. Sink it to go through to the next round, miss and you're out. Last one standing takes the pot. If everyone left misses, it's putt again or split the pot, as the manager decided before the comp started. Optional buy-backs between rounds cost more each round.
 MONEY: ＋ Add expense (what it was for, who paid, who shares it, split evenly or unevenly). Each trip has a currency (Trip manager › Details › Trip currency). To add an expense in another currency, pick the currency next to the amount: today's rate is filled in (change it to match your bank) and it's converted to the trip currency. Small expenses are auto-approved; bigger ones go to the financial controller. Record payment, settle-up transfers (tap I've paid; the receiver confirms), balances table (swipe across). The financial controller sets an expenses deadline and locks the books.
 19TH HOLE: Clubhouse Chat (group chat with photos and reactions; the roast bot posts here), How do I...? (this help desk) and 💡 Suggestions (type an idea for the app in the box at the bottom; others can 👍 it; the owner marks it Done or Sorry, we're unable to make the change, and you're told).
 SETTINGS: buttons for each role: Admin, Trip manager, Golf pro, Committee, Calcutta, Bookmaker, Poker, Money. Everyone can look at every role's settings; if you don't hold the role they're read only, with a note saying who can change them.
@@ -2993,7 +2991,7 @@ SETTINGS: buttons for each role: Admin, Trip manager, Golf pro, Committee, Calcu
 MORE: Weather, Calendar (tee times, dinners, travel), Alerts (which pop-ups you get), Phone notifications (turn on; iPhone needs the app added to the Home Screen first: Share › Add to Home Screen), names as full names or nicknames, Test mode (admins), Retire from (the comp name) / Come out of Retirement, and the App version at the bottom.
 TO-DOS: Join a trip (I'm in / Maybe (TBC) / Not this time) and "Are you in?" for TBC golfers both live on the Me page to-do list; the trip manager confirms.
 SIGNING IN: enter your email, get a code by email. New people ask to join and an admin approves them; they get an email when approved.
-ROLES: admin, trip manager (logistics), golf pro, handicap & rules committee, Calcutta manager, bookmaker, poker manager, putting comp manager, financial controller. A role with nobody in it is open to the trip manager or admins.`;
+ROLES: admin, trip manager (logistics), golf pro, handicap & rules committee, Calcutta manager, bookmaker, poker manager, financial controller. A role with nobody in it is open to the trip manager or admins.`;
 async function askHelp(q,qid){if(!SAMPLE)return;HELP_BUSY=true;schedule();
   const prev=helpSorted().filter(m=>m.id!==qid).slice(-6).map(m=>(m.pid==='claude'?'Help desk: ':'Q from '+nameOf(m.pid)+': ')+String(m.text||'').slice(0,400)).join('\n');
   const vids='\n\nHow-to videos in the app (Settings › 🎬 How-to videos):\n'+HOWTO.map(x=>`${x[0]}: ${x[2]}`).join('\n')+'\nIf one of these videos shows how to do what they asked, end your answer with a new line holding just [video:ID] using its exact ID (only one, and only if it really fits). Otherwise leave it out.';
@@ -3189,7 +3187,6 @@ const ROLE_DUTIES={
   calcutta:{em:'🔨',duties:['Run the auction and record every sale','Set how the pot is split and how ownership starts','Run the second session if there is one'],go:['settings','calcutta']},
   bookie:{em:'🎲',duties:['Open and close the betting book','Set stake limits, margin and longest odds','Confirm big bets, including your co-bookie\'s','Lock betting during rounds, or leave it open','Run the book for the Clubhouse Cartel. Everyone on the trip owns a stake unless they opt themselves out'],go:['settings','betting']},
   poker:{em:'🃏',duties:['Confirm buy-ins and top-ups','Check cash-outs balance with the buy-ins','Sign off and lock each poker night'],go:['settings','poker']},
-  putting:{em:'⛳',duties:['Start a putting comp and collect the stakes','Record who sinks and who misses each round','Take buy-backs between rounds','Call it when everyone misses: putt again or split the pot'],go:['betting','putting']},
 };
 /* Your own to-dos (the Me page). Also used to push new ones to people whose phones are closed. */
 /* Me page: the 19th Hole, with Clubhouse Chat and How do I…? (can be hidden) */
@@ -4465,7 +4462,7 @@ VIEWS.settings=()=>{
     <p class="tiny muted" style="margin:-4px 0 10px">The spoon payout goes entirely to the buyer, nothing to the golfer.</p>
     <label class="row small" style="margin-bottom:12px"><input type="checkbox" name="session2" ${c.session2?'checked':''}> Allow a second session (post Day 2)</label>
     <button class="btn block" type="submit">Save Calcutta</button></div></form>`;
-  h+='<!--S:putting-->';if(!ptMgr())h+=roleNote('putting','⛳ Putting');if(ptMgr()){const pc=puttCfg(t);h+=`<form data-form="puttCfg"><div class="card"><h3>Putting comp</h3><p class="tiny muted" style="margin:0 0 10px">The starting settings for each new putting comp on this trip. You can still change them when you start one.</p>
+  h+='<!--S:golfpro-->';if(ptMgr()){const pc=puttCfg(t);h+=`<!--G:putting--><form data-form="puttCfg"><div class="card"><h3>Putting comps</h3><p class="tiny muted" style="margin:0 0 10px">The starting settings for each new putting comp on this trip. Anyone can start a putting comp and whoever starts it runs it; they can still change these when they start one. As golf pro you can run any of them.</p>
     <label class="f"><span>Stake per player $</span><input type="number" name="stake" min="1" step="1" inputmode="decimal" value="${pc.stake}"></label>
     <label class="row small" style="gap:8px;align-items:center;margin:4px 0 8px"><input type="checkbox" name="bb" ${pc.buyback?'checked':''}> Allow buy-backs between rounds</label>
     <label class="f"><span>Buy-back goes up by $ each round</span><input type="number" name="step" min="0" step="1" inputmode="decimal" value="${pc.step}"></label>
@@ -4505,24 +4502,25 @@ VIEWS.settings=()=>{
   {const miss=Object.keys(SET_ROLES).filter(k=>!holdsSet(k));if(miss.length){let ph='';PEEK=true;PEEK_BUILD=true;try{ph=VIEWS.settings()}catch(e){ph=''}finally{PEEK=false;PEEK_BUILD=false}
     const pp=ph.split(/<!--S:(\w+)-->/);const ps={};for(let k=1;k<pp.length;k+=2)ps[pp[k]]=(ps[pp[k]]||'')+pp[k+1];
     miss.forEach(k=>{if((ps[k]||'').trim())sec[k]=roBanner(k)+readOnlyHtml(ps[k])})}}
-  /* Golf = golf pro + handicap & rules committee; Betting = bookmaker, Calcutta, poker and putting. */
-  const GROUPS={betx:[['betting','🎲 Bets'],['calcutta','🔨 Calcutta'],['poker','🃏 Poker'],['putting','⛳ Putting']]};
-  const IN={betting:'betx',calcutta:'betx',poker:'betx',putting:'betx'};
+  /* Betting = bookmaker, Calcutta and poker. Putting comp settings sit with the golf pro. */
+  const GROUPS={betx:[['betting','🎲 Bets'],['calcutta','🔨 Calcutta'],['poker','🃏 Poker']]};
+  if(UI.setTab==='putting'){UI.setTab='golfpro';UI.gpView='putting'}
+  const IN={betting:'betx',calcutta:'betx',poker:'betx'};
   if(UI.setTab==='golfx')UI.setTab=UI.setGolf||'golfpro';if(IN[UI.setTab]){const g=IN[UI.setTab];UI.setBet=UI.setTab;UI.setTab=g}
   sec.howto=howtoHtml();
   const TABS=[['mine','👤 My settings'],['admintab','🛠️ Admin'],['golf','✈️ Trip manager'],['golfpro','🏌️ Golf pro'],['committee','📐 Handicap & Rules'],['betx','🎲 Betting'],['money','💼 Money'],['howto','🎬 How-to videos']].filter(([k])=>GROUPS[k]?GROUPS[k].some(([s])=>(sec[s]||'').trim()):(sec[k]||'').trim());
   if(!TABS.length)return head+`<p class="small muted">Settings are managed by the trip manager and role holders.</p>`;
-  const R2T={admin:'admintab',logistics:'golf',golfpro:'golfpro',committee:'committee',bookie:'betx',calcutta:'betx',poker:'betx',putting:'betx',finance:'money'};
+  const R2T={admin:'admintab',logistics:'golf',golfpro:'golfpro',committee:'committee',bookie:'betx',calcutta:'betx',poker:'betx',finance:'money'};
   const mineT=myRoles().map(r=>R2T[r]).filter(Boolean);
   const tab=TABS.some(([k])=>k===UI.setTab)?UI.setTab:(TABS.find(([k])=>mineT.includes(k))||TABS[0])[0];
-  const inner=g=>{const key=g==='golfx'?'setGolf':'setBet';const L=GROUPS[g].filter(([s])=>(sec[s]||'').trim());const R2S={golfpro:'golfpro',committee:'committee',bookie:'betting',calcutta:'calcutta',poker:'poker',putting:'putting'};const own=myRoles().map(r=>R2S[r]).find(x=>L.some(([s])=>s===x));
+  const inner=g=>{const key=g==='golfx'?'setGolf':'setBet';const L=GROUPS[g].filter(([s])=>(sec[s]||'').trim());const R2S={golfpro:'golfpro',committee:'committee',bookie:'betting',calcutta:'calcutta',poker:'poker'};const own=myRoles().map(r=>R2S[r]).find(x=>L.some(([s])=>s===x));
     const v=L.some(([s])=>s===UI[key])?UI[key]:(own||L[0][0]);
     return `<div class="${g==='betx'&&L.length>2?'golfnav g4 menu4':'chips tight'}" style="margin:0 0 12px">${L.map(([s,l])=>`<button class="chip ${s===v?'on':''}" data-act="setSub" data-k="${key}" data-v="${s}">${l}</button>`).join('')}</div>`+(v==='golfpro'?gpSubs(sec[v]):sec[v])};
   return head+`<div class="golfnav">${TABS.map(([k,l])=>`<button class="chip ${k===tab?'on':''}" data-act="setTab" data-v="${k}">${l}</button>`).join('')}</div>`+(GROUPS[tab]?inner(tab):tab==='golfpro'?gpSubs(sec[tab]):tab==='golf'?subBtns(sec[tab],[['details','📝 Details'],['rounds','⛳ Rounds'],['players','👥 Players'],['merch','👕 Pro Shop'],['danger','🗑️ Delete trip']],'tmView'):sec[tab]);
 };
 /* How-to videos: short silent walkthroughs recorded on a pretend comp. They stream from the site (not kept offline). */
 const HOWTO=[['01-sign-in','🔑','Signing in and saving the app',83],['02-entering-scores','✍️','Entering scores and stats',178],['03-gps','📍','Using the GPS',91],['04-social-round','🏌️','Adding a social round score',79],['05-betting','🎲','Placing a bet',95],['06-pro-shop','👕','Ordering from the Pro Shop',85],['07-phone-calendar','📲','Adding The Clubhouse to your phone calendar',78],['08-19th-hole','🍻','The 19th Hole and How do I?',75],['09-social-scoring','🟡','Scoring a round in Social',118],
- ['10-trip-manager','✈️','Trip manager',138,'logistics'],['11-golf-pro','🏌️','Golf pro',92,'golfpro'],['12-handicap-committee','📐','Handicap & Rules committee',114,'committee'],['13-calcutta-manager','🔨','Calcutta manager',135,'calcutta'],['14-poker-manager','🃏','Poker manager',150,'poker'],['15-putting-comp','⛳','Putting comp manager',111,'putting'],['16-admin','🛠️','Admin',97,'admin'],['17-financial-controller','💼','Financial controller',91,'finance'],['18-bookmaker','🎲','Bookmaker',92,'bookie'],['19-import-past','📥','Importing past results',116,'admin']];
+ ['10-trip-manager','✈️','Trip manager',138,'logistics'],['11-golf-pro','🏌️','Golf pro',92,'golfpro'],['12-handicap-committee','📐','Handicap & Rules committee',114,'committee'],['13-calcutta-manager','🔨','Calcutta manager',135,'calcutta'],['14-poker-manager','🃏','Poker manager',150,'poker'],['15-putting-comp','⛳','Running a putting comp',111],['16-admin','🛠️','Admin',97,'admin'],['17-financial-controller','💼','Financial controller',91,'finance'],['18-bookmaker','🎲','Bookmaker',92,'bookie'],['19-import-past','📥','Importing past results',116,'admin']];
 const howtoForRole=r=>HOWTO.find(x=>x[4]===r);
 function howtoBase(){return (window.PERSONAL_APP||window.OWNER_APP)?'../videos/':'videos/'}
 /* The help desk can point at a video: its answer ends with [video:ID]; shown as a Watch button. */
@@ -4534,14 +4532,14 @@ function howtoHtml(){return `<div class="card"><h3 style="margin-top:0">🎬 How
 function howtoLink(id){const h=HOWTO.find(x=>x[0]===id);return h?`<p class="tiny" style="margin:0 0 10px"><a href="#" data-act="howto" data-v="${id}">🎬 Watch how (${howtoLen(h[3])})</a></p>`:''}
 function modalHowto(id){const h=HOWTO.find(x=>x[0]===id);if(!h)return;openModal(mHead(h[1]+' '+h[2])+`<video src="${howtoBase()}${id}.mp4" poster="${howtoBase()}${id}.jpg" controls autoplay muted playsinline preload="auto" style="display:block;width:100%;max-height:70vh;border-radius:12px;background:#000"></video><p class="tiny muted" style="margin:8px 0 0">No sound. Tap the video for pause and full screen. Names and scores are made up.</p>`)}
 /* Settings tabs and the role that changes them. Everyone else sees them read only. */
-const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',putting:'putting',money:'finance'};
-function holdsSet(k){return k==='golf'?isGTM():k==='golfpro'?isGolfPro():k==='committee'?isCommittee():k==='calcutta'?can('calcutta'):k==='betting'?can('bookie'):k==='poker'?pkMgr():k==='putting'?ptMgr():k==='money'?isFinance():true}
+const SET_ROLES={golf:'logistics',golfpro:'golfpro',committee:'committee',calcutta:'calcutta',betting:'bookie',poker:'poker',money:'finance'};
+function holdsSet(k){return k==='golf'?isGTM():k==='golfpro'?isGolfPro():k==='committee'?isCommittee():k==='calcutta'?can('calcutta'):k==='betting'?can('bookie'):k==='poker'?pkMgr():k==='money'?isFinance():true}
 function roBanner(k){const r=SET_ROLES[k];const who=(r==='golfpro'&&!roleList(r).length?roleList('logistics'):roleList(r)).filter(p=>S.players[p]);const nm=(ROLES[r]&&ROLES[r].name)||'role holder';
   return `<div class="banner" style="margin-bottom:10px">👀 <b>Read only.</b> ${who.length?'Only '+who.map(p=>esc(short(p))).join(' and ')+` (${esc(nm.toLowerCase())}) can change these.`:`Only the ${esc(nm.toLowerCase())} can change these. No one holds the role yet, so ask an admin.`}</div>`}
 /* Lock a copy of a settings section: nothing can be typed, ticked, tapped or saved. Section buttons added afterwards still work. */
 function readOnlyHtml(h){return String(h).replace(/<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/g,'').replace(/<(input|select|textarea|button)\b/g,'<$1 disabled data-ro').replace(/\sdata-form="/g,' data-roform="').replace(/\sdata-act="/g,' data-roact="').replace(/\sdata-change="/g,' data-rochange="').replace(/\sdata-act-change="/g,' data-roactchange="').replace(/\son(change|input|click|submit)="[^"]*"/g,'').replace(/\shref="#"/g,'').replace(/<form\b/g,'<form onsubmit="return false"')}
 /* Golf pro settings, one part at a time. */
-function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & Hole-in-One kitty'],['animals','🐍 Animals'],['np','🚑 Not playing']],'gpView')}
+function gpSubs(html){return subBtns(html,[['format','🏆 Trip format'],['rounds','⛳ Round formats'],['comps','🎯 Comps & Hole-in-One kitty'],['animals','🐍 Animals'],['putting','⛳ Putting comps'],['np','🚑 Not playing']],'gpView')}
 /* A settings tab split into parts marked <!--G:key-->, one shown at a time; the choice is kept in UI[key]. */
 var ME_TODO_N=0;
 let MONEY_N={};
@@ -5710,7 +5708,7 @@ const FORMS={
   compUnits:(fd)=>{if(!isGolfPro()&&!isAdmin())return toast('Only the golf pro or an admin can change this');const ld=fd.get('ld')==='yd'?'yd':'m',ntp=fd.get('ntp')==='m'?'m':'ft',putt=fd.get('putt')==='ft'?'ft':'m';saveCfg({units:{ld,ntp,putt}});toast('Saved')},
   compFees:(fd)=>{const t=curTrip();if(!isGolfPro())return toast('Only the golf pro can change the entry fees');saveTrip(t,{comps:{...(t.comps||{}),ntpFee:Math.max(0,num(fd.get('ntpFee'))||0),ldFee:Math.max(0,num(fd.get('ldFee'))||0),aceFee:Math.max(0,num(fd.get('aceFee'))||0),aceVer:2}});toast('Fees saved')},
   compEdit:(fd,f)=>{const d=f.dataset;const v=String(fd.get('v')||'').trim();saveComp(d.r,d.p,d.k,fd.get('miss')?(d.k==='ntp'?'miss':'na'):v===''?null:fromU(d.k,Math.max(0,+v)));closeModal()},
-  puttCfg:(fd)=>{const t=curTrip();if(!ptMgr())return toast('Only the putting comp manager can change this');const stake=num(fd.get('stake'));if(!(stake>0))return toast('Enter the stake');saveTrip(t,{puttCfg:{stake,buyback:fd.get('bb')==='on',step:Math.max(0,num(fd.get('step'))||0),allMiss:fd.get('miss')==='split'?'split':'again'}});toast('Putting comp saved')},
+  puttCfg:(fd)=>{const t=curTrip();if(!ptMgr())return toast('Only the golf pro can change this');const stake=num(fd.get('stake'));if(!(stake>0))return toast('Enter the stake');saveTrip(t,{puttCfg:{stake,buyback:fd.get('bb')==='on',step:Math.max(0,num(fd.get('step'))||0),allMiss:fd.get('miss')==='split'?'split':'again'}});toast('Putting comp saved')},
   tripPoker:(fd)=>{const t=curTrip();if(!pkMgr())return toast('Only the poker manager can change this');const a=String(fd.get('amounts')||'').split(/[,\s]+/).map(Number).filter(x=>x>0).slice(0,6);if(!a.length)return toast('Enter at least one amount');saveTrip(t,{poker:{...(t.poker||{}),amounts:a}});toast('Poker saved')},
   tripBetting:(fd)=>{const t=curTrip();const wasOpen=betCfg(t).open;if(wasOpen!==!!fd.get('betOpen'))decree('bet',pick(fd.get('betOpen')?RULE.open:RULE.closed));saveTrip(t,{betting:{open:!!fd.get('betOpen'),maxStake:num(fd.get('maxStake'))||20,maxPerPerson:num(fd.get('maxPerPerson'))||60,margin:Math.min(25,Math.max(0,num(fd.get('margin'))??10)),maxOdds:num(fd.get('maxOdds'))>0&&num(fd.get('maxOdds'))!==maxOddsAuto(t)?num(fd.get('maxOdds')):null,perBookie:num(fd.get('perBookie'))||10,confirmOver:Math.max(0,num(fd.get('confirmOver'))??100),bankPerGolfer:Math.max(0,num(fd.get('bankPerGolfer'))??30),shortenAt:Math.min(100,Math.max(0,num(fd.get('shortenAt'))??50)),hardCap:!!fd.get('hardCap'),lockLive:!!fd.get('lockLive')}});toast('Betting saved')},
   hcpRules:(fd)=>{const t=curTrip();if(!isCommittee())return toast('Only the handicap & rules committee can change this');saveTrip(t,{hcpMethod:fd.get('hcpMethod'),allowance:num(fd.get('allowance'))??93,winnerCut:!!fd.get('winnerCut')});closeModal();toast('Saved')},
