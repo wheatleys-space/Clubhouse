@@ -1839,6 +1839,7 @@ async function page(live, noSession) {
     ok(/async function roastRound\(G\)/.test(gsrc) && /function roastFacts\(G\)/.test(gsrc) && /ACT\.gmRoast = /.test(gsrc) && /rb \+ cardView0\(G\)/.test(gsrc) && /roastBox\(G\) \+ '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">/.test(gsrc), 'Game app: roast-style summary from Claude when the round finishes, saved with the game');
     ok(/const CLUB_BASE=\{Driver:240,/.test(html) && /return Math\.round\(b\*\(1-h\*kh\)\)/.test(html) && /placeholder="\$\{clubEstimate\(c\)!=null\?pDu\(clubEstimate\(c\)\):u\}"/.test(html), 'My bag: default distances worked out from your handicap, shown as grey hints');
     ok(/aria-label="Preview Game"/.test(gsrc) && />PREVIEW<\/span>/.test(gsrc), 'Game app: left banner logo reads Preview Game');
+    ok(/data-act="goGame" aria-label="Open the Preview Game"><span class="ic"><img src="game\/logo\.png"/.test(html) && /ACT\.goGame=\(\)=>\{location\.href=new URL\('game\/'/.test(html), 'Social app: red Clubhouse logo in the bottom strip opens the Preview Game');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
