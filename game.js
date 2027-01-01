@@ -32,7 +32,9 @@
       var near = function (poly) { return poly.some(function (p) { return lineDist(p, L) < 70 || d2(p, pin) < 60; }); };
       var conv = function (arr) { return (arr || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(near); };
       var others = (data.greens || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g !== green && near(g) && d2(cen(g), pin) > 20; });
-      return { n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, real: true };
+      var obl = (data.ob || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g.some(function (p) { return lineDist(p, L) < 120; }); });
+      var bnd = (data.bound || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return inPoly(L[0], g) && inPoly(pin, g); }).sort(function (a, b) { return a.length - b.length; })[0] || null;
+      return { n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, ob: obl, bound: bnd, real: true };
     }
     var mu = madeUp(n, par); mu.pin = placePin(mu.pin, mu.green, G.pins && G.pins[n - 1], mu.pin); return mu;
   }
@@ -59,12 +61,19 @@
   }
 
   /* ---------------- where the ball lies ---------------- */
-  function lieAt(h, p) {
+  function cross2(a, b, c, d) { // do segments ab and cd cross?
+    var o = function (p, q, r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); };
+    return o(a, b, c) * o(a, b, d) <= 0 && o(c, d, a) * o(c, d, b) < 0;
+  }
+  function overOB(h, from, p) { if (!from || !h.ob) return false; return h.ob.some(function (l) { for (var i = 1; i < l.length; i++) if (cross2(from, p, l[i - 1], l[i])) return true; return false; }); }
+  function lieAt(h, p, from) {
+    if (h.bound && !inPoly(p, h.bound)) return 'ob';
+    if (overOB(h, from, p)) return 'ob';
     if (inPoly(p, h.green) || d2(p, h.pin) < 0.5) return 'green';
     if (h.water.some(function (w) { return inPoly(p, w); })) return 'water';
     if (h.bunkers.some(function (b) { return inPoly(p, b); })) return d2(p, h.pin) < 45 ? 'gbunker' : 'fbunker';
     if (h.fairways.some(function (f) { return inPoly(p, f); })) return 'fairway';
-    if (lineDist(p, h.line) > 55 && d2(p, h.pin) > 45 && !h.others.some(function (g) { return inPoly(p, g); })) return 'ob';
+    if (!h.bound && !(h.ob && h.ob.length) && lineDist(p, h.line) > 55 && d2(p, h.pin) > 45 && !h.others.some(function (g) { return inPoly(p, g); })) return 'ob';
     return 'rough';
   }
   var LIE = { tee: 'Tee', fairway: 'Fairway', rough: 'Rough', fbunker: 'Fairway bunker', gbunker: 'Greenside bunker', green: 'Green', water: 'Water', ob: 'Out of bounds' };
@@ -147,7 +156,7 @@
     var dir = P.dir + gauss() * sp.ang + (bad ? (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 8) * RAD : 0);
     var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
     var land = { x: P.from.x + Math.sin(dir) * dist * carryF, y: P.from.y + Math.cos(dir) * dist * carryF };
-    var ll1 = lieAt(h, land), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.short ? 1 - P.short.carry : P.part ? 0.15 : rollFrac(P.kind, ll1));
+    var ll1 = lieAt(h, land, P.from), roll = ll1 === 'water' || ll1 === 'fbunker' || ll1 === 'gbunker' || ll1 === 'ob' ? 0 : dist * (P.short ? 1 - P.short.carry : P.part ? 0.15 : rollFrac(P.kind, ll1));
     var end = { x: land.x + Math.sin(dir) * roll, y: land.y + Math.cos(dir) * roll };
     // Rolling past the pin on the green: it doesn't run on for ever
     if (ll1 === 'green' && d2(end, h.pin) > d2(land, h.pin) && d2(land, h.pin) < 6) end = { x: (land.x + end.x) / 2, y: (land.y + end.y) / 2 };
@@ -161,7 +170,7 @@
   // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
   function odds(G, h, P, sk) {
     var sp = spread(P, sk), ok = 0, haz = 0, N = 300, close = d2(P.from, h.pin) < 60;
-    for (var i = 0; i < N; i++) { var s = strike(G, h, P, sk, sp), l = lieAt(h, s.end); if (l === 'water' || l === 'ob' || l === 'fbunker' || l === 'gbunker') haz++; else if (l === 'green' || (l === 'fairway' && !close) || (close && d2(s.end, h.pin) < 6)) ok++; }
+    for (var i = 0; i < N; i++) { var s = strike(G, h, P, sk, sp), l = lieAt(h, s.end, P.from); if (l === 'water' || l === 'ob' || l === 'fbunker' || l === 'gbunker') haz++; else if (l === 'green' || (l === 'fairway' && !close) || (close && d2(s.end, h.pin) < 6)) ok++; }
     return { ok: Math.round(ok / N * 100), haz: Math.round(haz / N * 100), sp: sp };
   }
   function defaultAim(h, from, club, sk) {
@@ -219,7 +228,7 @@
     var G = live(); if (!G || ANIM) return; var h = holeGeo(G, G.n), sk = skill();
     if (G.lie === 'green') return putt(G, h, shotSkill(G, h, 'Putter', sk));
     sk = shotSkill(G, h, club, sk);
-    var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
+    var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end, G.ball), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
     G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(d2(from, s.end)), bad: s.bad, was: G.lie };
     if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
     if (lie === 'water') { G.cur.g++; G.cur.pen++; var back = s.end; for (var k = 0; k < 80 && lieAt(h, back) === 'water'; k++) back = { x: back.x + (from.x - s.end.x) * 0.03, y: back.y + (from.y - s.end.y) * 0.03 }; G.ball = back; G.lie = 'rough'; note = '💦 In the water. One-shot penalty, dropped where it went in.'; }
@@ -289,6 +298,10 @@
     h.water.forEach(function (g) { svg += poly(g, '#4a8cc4'); });
     h.bunkers.forEach(function (g) { svg += poly(g, '#ece0b6', ' stroke="#d6c58f" stroke-width="1"'); });
     svg += poly(h.green, '#a6dd88', ' stroke="#f4fbef" stroke-width="2"');
+    var pl = function (pp) { return pp.map(function (p) { var q = S(p); return f(q.x) + ',' + f(q.y); }).join(' '); };
+    if (h.bound) svg += '<polyline points="' + pl(h.bound) + '" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".9"/>';
+    (h.ob || []).forEach(function (l) { svg += '<polyline points="' + pl(l) + '" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>'; });
+
     var t = S(h.tee); svg += '<rect x="' + f(t.x - 7) + '" y="' + f(t.y - 4) + '" width="14" height="8" rx="2" fill="#9fcf80" stroke="#fff" stroke-width="1"/>';
     var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="' + pinCol(h) + '"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
     (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>';
@@ -310,7 +323,7 @@
     svg += '<circle id="gmBall" cx="' + f(b.x) + '" cy="' + f(b.y) + '" r="4.5" fill="#fff" stroke="#1d2420" stroke-width="1.5"/>';
     var rail = G.holeDone ? '' : railHtml(h, G);
     return '<div style="display:flex;border-radius:14px;overflow:hidden;background:#5d8d4c">' + (rail ? '<div style="flex:0 0 25%;background:#24381f;color:#fff">' + rail + '</div>' : '') +
-      '<div style="position:relative;flex:1;min-width:0"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:pan-y" onpointerdown="GAME.aimDown(event)" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div></div>';
+      '<div style="position:relative;flex:1;min-width:0"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:pan-y" onpointerdown="GAME.aimDown(event)" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? (h.bound || (h.ob && h.ob.length) ? '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.6)">··· Out of bounds</div>' : '') : '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div></div>';
   }
   /* ---------------- commentary ---------------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -652,5 +665,5 @@
   };
   ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
   // For tests
-  window.GAME._ = { clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+  window.GAME._ = { lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
 })();

@@ -1830,6 +1830,7 @@ async function page(live, noSession) {
     ok(/function aimDown/.test(gsrc) && /id="gmAimG"/.test(gsrc) && /data-act="gmNudge"/.test(gsrc) && /onpointerdown="GAME\.aimDown\(event\)"/.test(gsrc), 'Game app: slide the target left or right');
     ok(/ACT\.gmCard = function/.test(gsrc) && /data-act="gmCard"/.test(gsrc) && /half\(0, 9, 'Out'\)/.test(gsrc) && /half\(9, 18, 'In'\)/.test(gsrc), 'Game app: scorecard button with front and back nine');
     ok(/var dist = '📏 ' \+ club/.test(gsrc) && /' carry, '/.test(gsrc) && /📏 Putt from/.test(gsrc), 'Game app: shows how far the last shot went');
+    ok(/function overOB/.test(gsrc) && /h\.bound && !inPoly\(p, h\.bound\)/.test(gsrc) && /golf"="out_of_bounds"/.test(fs.readFileSync(new URL('../gps.js', import.meta.url), 'utf8')), 'Game app: out of bounds from the course map is shown and played');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

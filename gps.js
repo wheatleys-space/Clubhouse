@@ -206,13 +206,15 @@
       'way["golf"="hole"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
       'way["golf"~"^(green|bunker|fairway|water_hazard|lateral_water_hazard)$"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
       'way["natural"="water"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
+      'way["golf"="out_of_bounds"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
+      'way["leisure"="golf_course"](around:' + RADIUS + ',' + p.lat + ',' + p.lon + ');' +
       ');out geom;';
     return fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })
       .then(function (r) { if (!r.ok) throw new Error('map ' + r.status); return r.json(); });
   }
   window.gpsParse = parse;
   function parse(j, center) {
-    var d = { center: { lat: center.lat, lon: center.lon }, holes: [], greens: [], bunkers: [], water: [], fairways: [] };
+    var d = { center: { lat: center.lat, lon: center.lon }, holes: [], greens: [], bunkers: [], water: [], fairways: [], ob: [], bound: [] };
     (j.elements || []).forEach(function (el) {
       if (el.type !== 'way' || !el.geometry || !el.geometry.length) return;
       var pts = el.geometry.map(function (g) { return { lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6) }; });
@@ -222,6 +224,8 @@
       else if (t.golf === 'bunker') d.bunkers.push(pts);
       else if (t.golf === 'fairway') d.fairways.push(pts);
       else if (t.golf === 'water_hazard' || t.golf === 'lateral_water_hazard' || t.natural === 'water') d.water.push(pts);
+      else if (t.golf === 'out_of_bounds') d.ob.push(pts);
+      else if (t.leisure === 'golf_course' && pts.length > 3 && pts[0].lat === pts[pts.length - 1].lat && pts[0].lon === pts[pts.length - 1].lon) d.bound.push(pts);
     });
     return d;
   }
