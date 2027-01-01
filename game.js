@@ -123,7 +123,9 @@
   function bucketOf(d) { return d < 0.5 ? 't' : d < 0.75 ? '0.5' : d < 1.25 ? '1' : d < 1.75 ? '1.5' : d < 2.5 ? '2' : d < 3.5 ? '3' : d < 5.5 ? '4-5' : d < 10.5 ? '6-10' : '10+'; }
   function makeChance(d, sk, PB) {
     if (d < 0.45) return 0.995;
-    var d50 = Math.max(1.2, 2.3 - 0.025 * sk.h), p = 1 / (1 + Math.exp(1.55 * (d - d50)));
+    // Make rates that fall away like real ones (a long tail, not a cliff). Tour players hole half their 3 m putts;
+    // a 14 handicapper about a third, with 1 m ≈ 85%, 2 m ≈ 55%, 5 m ≈ 13%, 10 m ≈ 3%.
+    var d50 = Math.max(1.2, 3.0 - 0.06 * sk.h), p = 1 / (1 + Math.pow(d / d50, 2.3));
     var b = PB && PB[bucketOf(d)]; if (b && b.tries >= 4) { var w = b.tries / (b.tries + 10); p = (1 - w) * p + w * (b.made / b.tries); }
     return Math.max(0.01, Math.min(0.995, p));
   }
