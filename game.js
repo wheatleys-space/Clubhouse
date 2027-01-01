@@ -294,7 +294,7 @@
     if (shot) G.cur.shots.push(shot);
     var st = strokesOn(G.ch, G.si[h.n - 1]), pts = holePts(G.cur.g, h.par, st);
     if (G.cur.gir == null) G.cur.gir = G.cur.g - G.cur.putts <= h.par - 2;
-    G.holes[h.n - 1] = { g: G.cur.g, putts: G.cur.putts, pen: G.cur.pen, sand: G.cur.sand, fw: G.cur.fw, gir: !!G.cur.gir, pts: pts, pd: G.cur.pd, shots: G.cur.shots.map(function (s) { return { c: s.c, d: s.d, lie: s.lie, bad: !!s.bad }; }) };
+    G.holes[h.n - 1] = { g: G.cur.g, putts: G.cur.putts, pen: G.cur.pen, sand: G.cur.sand, fw: G.cur.fw, gir: !!G.cur.gir, pts: pts, pd: G.cur.pd, shots: G.cur.shots.map(function (s) { return { c: s.c, d: s.d, lie: s.lie, bad: !!s.bad, miss: s.miss || null }; }) };
     var vp = G.cur.g - h.par, word = G.cur.g === 1 ? 'Hole in one!' : vp <= -3 ? 'Albatross!' : vp === -2 ? 'Eagle!' : vp === -1 ? 'Birdie!' : vp === 0 ? 'Par' : vp === 1 ? 'Bogey' : vp === 2 ? 'Double bogey' : '+' + vp;
     G.done = G.holes.every(function (x) { return x; }); G.msg = txt + ' ' + word + ' (' + G.cur.g + ', ' + pts + ' pt' + (pts === 1 ? '' : 's') + ')';
     G.holeDone = true; G.result = vp; save(G);
@@ -302,7 +302,45 @@
   }
   function store(G) {
     var tot = totals(G), rec = { course: G.course, courseId: G.courseId, date: G.date, tee: G.tee || '', hi: G.hi, ch: G.ch, par: G.par, si: G.si, holes: G.holes, gross: tot.g, pts: tot.p, putts: tot.putts, ts: Date.now() };
+    if (G.roast) rec.roast = G.roast;
     try { pput('games', G.id, rec); } catch (e) {}
+    if (!G.roast && !G.roasting) roastRound(G);
+  }
+  /* ---------------- the end-of-round roast ---------------- */
+  function roastFacts(G) {
+    var tot = totals(G), vp = function (v) { return v > 0 ? '+' + v : v === 0 ? 'E' : String(v); }, L = [];
+    L.push('Course: ' + G.course + '. Handicap ' + G.hi + ' (' + G.ch + ' shots). Score ' + tot.g + ' (' + vp(tot.vp) + '), ' + tot.p + ' Stableford points, ' + tot.putts + ' putts, fairways ' + tot.fw + '/' + tot.fwN + ', greens in regulation ' + tot.gir + '/18, penalties ' + tot.pen + ', bunker shots ' + tot.sand + '.');
+    var out = 0, inn = 0; G.holes.forEach(function (x, i) { if (x) { if (i < 9) out += x.g; else inn += x.g; } }); L.push('Front nine ' + out + ', back nine ' + inn + '.');
+    var nm = function (d) { return d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : d === 2 ? 'double bogey' : d === 3 ? 'triple bogey' : (d + ' over par'); };
+    var hs = G.holes.map(function (x, i) { return x ? { n: i + 1, par: G.par[i], g: x.g, d: x.g - G.par[i], pts: x.pts, putts: x.putts, pen: x.pen } : null; }).filter(Boolean);
+    var worst = hs.slice().sort(function (a, b) { return b.d - a.d; }).slice(0, 2), best = hs.slice().sort(function (a, b) { return a.d - b.d; })[0];
+    worst.forEach(function (h) { L.push('Worst: hole ' + h.n + ', par ' + h.par + ', took ' + h.g + ' (' + nm(h.d) + ')' + (h.pen ? ', ' + h.pen + ' penalty' : '') + (h.putts >= 3 ? ', ' + h.putts + ' putts' : '') + '.'); });
+    if (best) L.push('Best: hole ' + best.n + ', par ' + best.par + ', ' + best.g + ' (' + nm(best.d) + ').');
+    var tp = hs.filter(function (h) { return h.putts >= 3; }).length, blob = hs.filter(function (h) { return h.pts === 0; }).length; L.push('Three-putts: ' + tp + '. Holes with no points: ' + blob + '.');
+    var mc = {}; G.holes.forEach(function (x) { (x && x.shots || []).forEach(function (s) { if (s.miss) mc[s.miss] = (mc[s.miss] || 0) + 1; if (s.lie === 'water') mc.water = (mc.water || 0) + 1; if (s.lie === 'ob') mc['out of bounds'] = (mc['out of bounds'] || 0) + 1; }); });
+    var mk = Object.keys(mc); if (mk.length) L.push('Bad shots: ' + mk.map(function (k) { var one = mc[k] === 1, w = { slice: 'slice', hook: 'hook', push: 'push', pull: 'pull', top: 'topped shot', heavy: 'heavy shot', thin: 'thinned shot', shank: 'shank' }[k]; return mc[k] + ' ' + (w ? w + (one ? '' : k === 'push' ? 'es' : 's') : k === 'water' ? (one ? 'ball' : 'balls') + ' in the water' : (one ? 'ball' : 'balls') + ' out of bounds'); }).join(', ') + '.');
+    var lg = 0; G.holes.forEach(function (x) { (x && x.shots || []).forEach(function (s, j) { if (j === 0 && s.c === 'Driver' && s.d > lg) lg = s.d; }); }); if (lg) L.push('Longest drive: ' + Math.round(lg) + ' m.');
+    return L.join('\n');
+  }
+  async function roastRound(G) {
+    if (typeof SAMPLE !== 'function') return; G.roasting = true; save(G); render();
+    var first = String(nameOf(UI.me) || 'the golfer').split(' ')[0];
+    try {
+      window.PERS_TAG = 'game';
+      var r = await SAMPLE('You are a cheeky golf roast comic. ' + first + ' just finished a round in The Clubhouse Game, a golf simulation that plays as them, using their real club distances and handicap. Write a roast-style round summary in Australian English, no em dashes: a punchy headline on the first line, then 3 to 5 short sentences. Tease the worst holes, the misses and the putting, but give grudging credit for anything good. Keep it good-natured: about the golf, never about the person\'s looks, family or anything personal. Use only these facts and get the numbers exactly right:\n\n' + roastFacts(G), { cache: false });
+      var t = String(r && r.text || '').trim().slice(0, 900);
+      var G2 = live(); if (G2 && G2.id === G.id) { G2.roast = t || null; G2.roasting = false; save(G2); }
+      var rec = (PS.games || {})[G.id]; if (rec && t) { rec.roast = t; try { pput('games', G.id, rec); } catch (e) {} }
+    } catch (e) { var G3 = live(); if (G3 && G3.id === G.id) { G3.roasting = false; G3.roastErr = true; save(G3); } }
+    render();
+  }
+  ACT.gmRoast = function () { var G = live(); if (G && G.done) { G.roastErr = false; save(G); roastRound(G); } };
+  function roastBox(G) {
+    if (!G) return '';
+    if (G.roast) return '<div class="card" style="background:#fff4f2;border-color:#f3c5bf"><h3 style="margin:0 0 6px">🔥 The roast</h3><div style="white-space:pre-wrap;line-height:1.45">' + esc(G.roast) + '</div></div>';
+    if (!G.done) return '';
+    if (G.roasting) return '<div class="card" style="background:#fff4f2;border-color:#f3c5bf"><h3 style="margin:0 0 6px">🔥 The roast</h3><p class="small muted" style="margin:0">Claude is reading your card and sharpening the knives…</p></div>';
+    return '<div class="card" style="background:#fff4f2;border-color:#f3c5bf"><h3 style="margin:0 0 6px">🔥 The roast</h3><p class="small muted" style="margin:0 0 8px">' + (G.roastErr ? 'That didn\'t come through.' : 'Want your round roasted?') + '</p><button class="btn block" data-act="gmRoast" style="background:#b3261e">🔥 Roast my round</button></div>';
   }
   function totals(G) { var g = 0, p = 0, pu = 0, vp = 0, n = 0, fw = 0, fwN = 0, gir = 0, pen = 0, sand = 0; G.holes.forEach(function (x, i) { if (!x) return; n++; g += x.g; p += x.pts || 0; pu += x.putts; vp += x.g - G.par[i]; if (x.fw != null) { fwN++; if (x.fw) fw++; } if (x.gir) gir++; pen += x.pen; sand += x.sand; }); return { g: g, p: p, putts: pu, vp: vp, n: n, fw: fw, fwN: fwN, gir: gir, pen: pen, sand: sand }; }
   function fd(m, kind) { if (m == null) return ''; if (kind === 'putt') { var ft = typeof myUnit === 'function' && myUnit('putt') === 'ft'; return ft ? Math.round(m / 0.3048) + ' ft' : (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + ' m'; } return pDu(m) + ' ' + pUl(); }
@@ -597,7 +635,7 @@
       '<div class="tiny" style="position:absolute;right:10px;top:8px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)">Tap to skip</div></div>';
     var msg = (G.say && G.say.post ? '<div class="row" style="gap:8px;align-items:flex-start;margin:0 0 8px"><div style="font-size:22px">💬</div><div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 10px;flex:1"><div class="tiny muted" style="font-weight:700">' + first + '</div><div class="small" style="font-weight:700">“' + esc(G.say.post) + '”</div></div></div>' : '') + (G.msg ? '<div class="banner" style="margin:0 0 8px">' + esc(G.msg) + '</div>' : '');
     var ctl = '';
-    if (G.holeDone) ctl = G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">🏁 Round finished: see your card</button>' : '<button class="btn block" data-act="gmNext">Next: hole ' + (G.n + 1) + ' ›</button>';
+    if (G.holeDone) ctl = G.done ? roastBox(G) + '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">🏁 Round finished: see your card</button>' : '<button class="btn block" data-act="gmNext">Next: hole ' + (G.n + 1) + ' ›</button>';
     else if (G.lie === 'green') { var skP = shotSkill(G, h, 'Putter', sk), p = makeChance(toPin, skP, puttBuckets()); ctl = sgNote(skP) + '<div class="small muted" style="margin:0 0 6px;text-align:center">About a <b>' + Math.round(p * 100) + '%</b> chance of holing this, on your putting.</div><button class="btn block" data-act="gmHit" data-v="Putter">⛳ Putt</button>'; }
     else if (onFringe(G, h) && (!G.club || G.club === 'Putter')) { if (!G.club) { G.club = 'Putter'; save(G); } var skF = shotSkill(G, h, 'Putter', sk), pf = makeChance(toPin, skF, puttBuckets()) * 0.7;
       ctl = '<div class="small muted" style="margin:0 0 6px;text-align:center">Just off the green, ' + fd(offEdge(h, G.ball), 'putt') + ' from the edge. Putting it: about a <b>' + Math.round(pf * 100) + '%</b> chance of holing from ' + fd(toPin, 'putt') + '.</div>' +
@@ -615,6 +653,9 @@
     HEAD = head; return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
   }
   function cardView(G) {
+    var rb = roastBox(G || live()); return rb + cardView0(G);
+  }
+  function cardView0(G) {
     G = G || live(); if (!G) return '<div class="card empty"><div class="big">📋</div><p class="muted">No game in progress. Start one from Home.</p></div>';
     var tot = totals(G), vp = function (v) { return v > 0 ? '+' + v : v === 0 ? 'E' : String(v); };
     var mark = function (g, par) { if (g == null) return ''; var d = g - par, st = 'display:inline-block;min-width:22px;height:22px;line-height:20px;font-weight:800;';
