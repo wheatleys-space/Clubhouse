@@ -1840,6 +1840,7 @@ async function page(live, noSession) {
     ok(/const CLUB_BASE=\{Driver:240,/.test(html) && /return Math\.round\(b\*\(1-h\*kh\)\)/.test(html) && /placeholder="\$\{clubEstimate\(c\)!=null\?pDu\(clubEstimate\(c\)\):u\}"/.test(html), 'My bag: default distances worked out from your handicap, shown as grey hints');
     ok(/aria-label="Preview Game"/.test(gsrc) && />PREVIEW<\/span>/.test(gsrc), 'Game app: left banner logo reads Preview Game');
     ok(/data-act="goGame" aria-label="Open the Preview Game"><span class="ic"><img src="game\/logo\.png"/.test(html) && /ACT\.goGame=\(\)=>\{location\.href=new URL\('game\/'/.test(html), 'Social app: red Clubhouse logo in the bottom strip opens the Preview Game');
+    ok(/<div class="name">Preview Game<\/div>/.test(html) && /\$\{soc\}\$\{game\}\$\{fb\}/.test(html) && /a==='tryGame'&&\(S\.players\[me\]\|\|\{\}\)\.triedGame\?'99'/.test(html), 'Clubhouse: Preview Game under More, and the Game to-do stays at the bottom once tried');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
