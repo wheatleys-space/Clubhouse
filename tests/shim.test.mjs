@@ -1821,6 +1821,8 @@ async function page(live, noSession) {
     ok(/a0\.slice\(-50\)/.test(html) && /\(\(100-n\)\*p\+n\*l\.typ\)\/100/.test(html) && /clubDist\(c, st\)/.test(gsrc), 'Game app: club distance blends (100 - n)% yours with n% of the logged 80th percentile from the last 50 shots');
     ok(/Chip: \{ max: 35/.test(gsrc) && /Pitch: \{ max: 80/.test(gsrc) && /Bunker: \{ max: 45/.test(gsrc) && /Trouble: \{ max: 90/.test(gsrc), 'Game app: chip, pitch, bunker and trouble shots');
     ok(/sgRow\(G, h, club\)/.test(gsrc) && /-SG_K \* r\.sg/.test(gsrc), 'Game app: strokes gained changes how each kind of shot plays');
+    ok(/id="gmCam"/.test(gsrc) && /function sayPre/.test(gsrc) && /function sayPost/.test(gsrc) && /1 - Math\.pow\(1 - t, 2\)/.test(gsrc), 'Game app: shot camera, slowing putts and golfer commentary');
+    ok(/hybrid\|rescue\|\^\\d\\s\*h\$/.test(gsrc), 'Game app: 3H style hybrid names are hybrids');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
     ok(/window\.GAME_APP=true/.test(wf) && /node --check game\.js/.test(wf) && /game\.js /.test(wf), 'Game app: built at /game and game.js is checked and copied');
