@@ -1833,6 +1833,7 @@ async function page(live, noSession) {
     ok(/function overOB/.test(gsrc) && /h\.bound && !inPoly\(p, h\.bound\)/.test(gsrc) && /golf"="out_of_bounds"/.test(fs.readFileSync(new URL('../gps.js', import.meta.url), 'utf8')), 'Game app: out of bounds from the course map is shown and played');
     ok(/data-act="csAdd"/.test(html) && /function csPrefill/.test(html) && /csAdd:\(el\)=>/.test(html) && /＋ Course not listed\? Add a new course/.test(gsrc), 'Course search: add the typed course, with its name carried into the form');
     ok(/function missType/.test(gsrc) && /slice: \{ f: \[0\.8, 0\.93\]/.test(gsrc) && /thin: \{/.test(gsrc) && /shank: \{/.test(gsrc) && /Q' \+ f\(cw\.x\)/.test(gsrc), 'Game app: shot shapes (slice, hook, push, pull, thin, heavy, shank)');
+    ok(/function onFringe/.test(gsrc) && /offEdge\(h, G\.ball\) <= 3/.test(gsrc) && /if \(!fringe\) \{ G\.cur\.putts\+\+/.test(gsrc) && /⛳ Putt it/.test(gsrc), 'Game app: putt from just off the green');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

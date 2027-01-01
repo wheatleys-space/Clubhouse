@@ -103,6 +103,9 @@
   }
   /* Short shots: furthest each goes, how it runs out, and how accurate it is (multiplies the spread). */
   var SHORT = { Chip: { max: 35, carry: 0.35, acc: 0.8 }, Pitch: { max: 80, carry: 0.85, acc: 1 }, Bunker: { max: 45, carry: 0.85, acc: 1.25 }, Trouble: { max: 90, carry: 0.6, acc: 1.1 } };
+  /* Just off the green (fairway or rough, within about 3 m of the edge): the putter is the shot. */
+  function offEdge(h, p) { return inPoly(p, h.green) ? 0 : lineDist(p, h.green.concat([h.green[0]])); }
+  function onFringe(G, h) { return (G.lie === 'fairway' || G.lie === 'rough') && offEdge(h, G.ball) <= 3; }
   function shortOpts(G, h) {
     var to = d2(G.ball, h.pin), o = [];
     if (G.lie === 'tee' || G.lie === 'green') return o;
@@ -201,7 +204,7 @@
   }
   function suggest(h, G, sk) {
     var to = d2(G.ball, h.pin), cs = clubs(sk), pick = null;
-    if (G.lie === 'green') return 'Putter';
+    if (G.lie === 'green' || onFringe(G, h)) return 'Putter';
     if (G.lie === 'gbunker' && to <= 45) return 'Bunker';
     if (G.lie !== 'tee' && G.lie !== 'fbunker' && G.lie !== 'gbunker' && to <= 25) return 'Chip';
     if (G.lie !== 'tee' && G.lie !== 'gbunker' && to <= 60) return 'Pitch';
@@ -244,7 +247,7 @@
   function newHole(G, n) { G.n = n; G.ball = { x: 0, y: 0 }; G.lie = 'tee'; G.aim = null; G.club = null; G.cur = { g: 0, putts: 0, pen: 0, sand: 0, fw: null, shots: [], pd: [] }; var h = holeGeo(G, n); G.ball = { x: h.tee.x, y: h.tee.y }; return h; }
   function hit(club) {
     var G = live(); if (!G || ANIM) return; var h = holeGeo(G, G.n), sk = skill();
-    if (G.lie === 'green') return putt(G, h, shotSkill(G, h, 'Putter', sk));
+    if (G.lie === 'green' || club === 'Putter') return putt(G, h, shotSkill(G, h, 'Putter', sk), G.lie !== 'green');
     sk = shotSkill(G, h, club, sk);
     var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end, G.ball), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
     G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(d2(from, s.end)), bad: s.bad, miss: s.miss || null, cv: s.cv || 0, was: G.lie };
@@ -265,16 +268,19 @@
     G.msg = txt; save(G);
     animate({ kind: 'shot', h: h, from: from, land: s.land, end: s.end, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: s.stayed ? 'stayed' : lie, bad: s.bad, miss: s.miss, cv: s.cv, low: s.low, close: lie === 'green' && toPin < 3, gir: lie === 'green' && G.cur.gir, tee: shot.was === 'tee' && h.par >= 4, txt: txt });
   }
-  function putt(G, h, sk) {
-    var d = d2(G.ball, h.pin), PB = puttBuckets(), p = makeChance(d, sk, PB), from = G.ball;
-    G.cur.g++; G.cur.putts++; G.cur.pd.push(bucketOf(d));
+  function putt(G, h, sk, fringe) {
+    var d = d2(G.ball, h.pin), PB = puttBuckets(), p = makeChance(d, sk, PB) * (fringe ? 0.7 : 1), from = G.ball;
+    // A putt from off the green is a stroke but not a putt on the card (the same as most stats apps)
+    G.cur.g++; if (!fringe) { G.cur.putts++; G.cur.pd.push(bucketOf(d)); }
     if (Math.random() < p) { G.cur.shots.push({ c: 'Putter', from: from, to: h.pin, lie: 'holed', d: Math.round(d * 10) / 10 }); G.ball = { x: h.pin.x, y: h.pin.y }; save(G); finishHole(G, h, null, d > 6 ? '🎉 Drained it from ' + fd(d, 'putt') + '!' : 'In the hole.', from); return animate({ kind: 'putt', h: h, from: from, end: { x: h.pin.x, y: h.pin.y }, out: 'holed', d: d, txt: G.msg }); }
-    var long = Math.random() < 0.35, err = Math.abs(gauss() * (0.06 * d + 0.12) + (0.07 * d + 0.18)) * (1 + 0.015 * sk.h);
+    var long = Math.random() < (fringe ? 0.25 : 0.35), err = Math.abs(gauss() * (0.06 * d + 0.12) + (0.07 * d + 0.18)) * (1 + 0.015 * sk.h) * (fringe ? 1.3 : 1);
     var dir = Math.atan2(h.pin.x - from.x, h.pin.y - from.y) + gauss() * (0.05 + 0.002 * sk.h), run = d + (long ? err : -err);
     var end = { x: from.x + Math.sin(dir) * run, y: from.y + Math.cos(dir) * run };
     if (d2(end, h.pin) < 0.25) end = { x: h.pin.x + 0.3, y: h.pin.y };
-    G.cur.shots.push({ c: 'Putter', from: from, to: end, lie: 'green', d: Math.round(d * 10) / 10 }); G.ball = end; G.lie = 'green';
-    var txt = '📏 Putt from ' + fd(d, 'putt') + '. ' + (long ? 'Ran past. ' : 'Left it short. ') + fd(d2(end, h.pin), 'putt') + ' left.'; G.msg = txt; save(G); animate({ kind: 'putt', h: h, from: from, end: end, out: long ? 'long' : 'short', d: d, left: d2(end, h.pin), txt: txt });
+    var el = inPoly(end, h.green) ? 'green' : lieAt(h, end); if (el === 'water' || el === 'ob' || el === 'fbunker' || el === 'gbunker') el = 'rough';
+    G.cur.shots.push({ c: 'Putter', from: from, to: end, lie: el, d: Math.round(d * 10) / 10 }); G.ball = end; G.lie = el; G.club = null; G.aim = null;
+    if (fringe && el === 'green' && G.cur.gir == null) G.cur.gir = false;
+    var txt = '📏 Putt from ' + fd(d, 'putt') + (fringe ? ' (off the green)' : '') + '. ' + (long ? 'Ran past. ' : 'Left it short. ') + fd(d2(end, h.pin), 'putt') + ' left.'; G.msg = txt; save(G); animate({ kind: 'putt', h: h, from: from, end: end, out: long ? 'long' : 'short', d: d, left: d2(end, h.pin), txt: txt });
   }
   function finishHole(G, h, shot, txt, from) {
     if (shot) G.cur.shots.push(shot);
@@ -581,11 +587,14 @@
     var ctl = '';
     if (G.holeDone) ctl = G.done ? '<button class="btn block" data-act="subView" data-k="pView" data-v="gcard">🏁 Round finished: see your card</button>' : '<button class="btn block" data-act="gmNext">Next: hole ' + (G.n + 1) + ' ›</button>';
     else if (G.lie === 'green') { var skP = shotSkill(G, h, 'Putter', sk), p = makeChance(toPin, skP, puttBuckets()); ctl = sgNote(skP) + '<div class="small muted" style="margin:0 0 6px;text-align:center">About a <b>' + Math.round(p * 100) + '%</b> chance of holing this, on your putting.</div><button class="btn block" data-act="gmHit" data-v="Putter">⛳ Putt</button>'; }
+    else if (onFringe(G, h) && (!G.club || G.club === 'Putter')) { if (!G.club) { G.club = 'Putter'; save(G); } var skF = shotSkill(G, h, 'Putter', sk), pf = makeChance(toPin, skF, puttBuckets()) * 0.7;
+      ctl = '<div class="small muted" style="margin:0 0 6px;text-align:center">Just off the green, ' + fd(offEdge(h, G.ball), 'putt') + ' from the edge. Putting it: about a <b>' + Math.round(pf * 100) + '%</b> chance of holing from ' + fd(toPin, 'putt') + '.</div>' +
+        '<button class="btn block" data-act="gmHit" data-v="Putter" style="background:#b3261e">⛳ Putt it</button><div class="row" style="gap:6px;margin-top:6px"><button class="btn sec" style="flex:1" data-act="gmChipNot" data-v="Chip">🟢 Chip instead</button><button class="btn sec" style="flex:1" data-act="gmChipNot" data-v="Pitch">⛳ Pitch instead</button></div>'; }
     else {
       var cs = clubs(sk), sug = suggest(h, G, sk), cur = G.club || sug;
       if (!G.club) { G.club = cur; save(G); }
       var sk2 = shotSkill(G, h, cur, sk), P = plan(G, h, cur, sk2), od = odds(G, h, P, sk2), close = toPin < 60;
-      var so = shortOpts(G, h), SL = { Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
+      var so = shortOpts(G, h); if (onFringe(G, h)) so.unshift('Putter'); var SL = { Putter: '⛳ Putt it (just off the green)', Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
       if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
         sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. The yellow ring is where most shots finish.</div><div class="row" style="gap:6px;margin:0 0 6px"><button class="btn sec" style="flex:1" data-act="gmNudge" data-v="-3">◀ Aim left</button><button class="btn sec" style="flex:1" data-act="gmNudge" data-v="3">Aim right ▶</button></div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
@@ -647,6 +656,7 @@
   }
   var SKIPTAP = 0;
   ACT.gmNudge = function (el) { swing(+el.dataset.v); };
+  ACT.gmChipNot = function (el) { var G = live(); if (!G) return; G.club = el.dataset.v; G.aim = null; save(G); render(); };
   ACT.gmTap = function (el, e) {
     if (Date.now() - SKIPTAP < 400) return;
     var G = live(); if (!G || ANIM || G.holeDone || G.lie === 'green' || !e) return;
