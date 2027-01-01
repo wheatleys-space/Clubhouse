@@ -197,6 +197,24 @@
     return { end: end, land: land, bad: bad, miss: miss, cv: cv, low: !!(M && M.low), dist: d2(P.from, end) };
   }
   // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
+  // The 80% ring: simulate the shot (mishits, roll and all) and fit the oval that holds 80 in 100 of where the ball finishes.
+  var CONF = 0.8, C80 = { k: '', v: null };
+  function conf80(G, h, P, sk, sp, S) {
+    var key = [G.id, G.n, Math.round(G.ball.x), Math.round(G.ball.y), P.club || G.club, Math.round(P.dir * 1000), Math.round(P.D), G.lie].join('|');
+    if (C80.k === key) return C80.v;
+    var pts = [], N = 240; for (var i = 0; i < N; i++) { var st = strike(G, h, P, sk, sp); if (st && st.end) pts.push(S(st.end)); }
+    var v = null; if (pts.length > 20) {
+      var mx = 0, my = 0; pts.forEach(function (q) { mx += q.x; my += q.y; }); mx /= pts.length; my /= pts.length;
+      var sxx = 0, syy = 0, sxy = 0; pts.forEach(function (q) { var dx = q.x - mx, dy = q.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }); sxx /= pts.length; syy /= pts.length; sxy /= pts.length;
+      var det = sxx * syy - sxy * sxy; if (det > 1e-6) {
+        var md = pts.map(function (q) { var dx = q.x - mx, dy = q.y - my; return (syy * dx * dx - 2 * sxy * dx * dy + sxx * dy * dy) / det; }).sort(function (a, b) { return a - b; });
+        var tr = (sxx + syy) / 2, dd = Math.sqrt(Math.max(0, (sxx - syy) * (sxx - syy) / 4 + sxy * sxy)), rot = 0.5 * Math.atan2(2 * sxy, sxx - syy) / RAD;
+        var ring = function (c) { var qv = md[Math.floor(c * (md.length - 1))]; return { cx: mx, cy: my, rx: Math.max(6, Math.sqrt((tr + dd) * qv)), ry: Math.max(6, Math.sqrt(Math.max(0, tr - dd) * qv)), rot: rot }; };
+        v = ring(CONF); v.half = ring(0.5);
+      }
+    }
+    C80.k = key; C80.v = v; return v;
+  }
   function odds(G, h, P, sk) {
     var sp = spread(P, sk), ok = 0, haz = 0, N = 300, close = d2(P.from, h.pin) < 60;
     for (var i = 0; i < N; i++) { var s = strike(G, h, P, sk, sp), l = lieAt(h, s.end, P.from); if (l === 'water' || l === 'ob' || l === 'fbunker' || l === 'gbunker') haz++; else if (l === 'green' || (l === 'fairway' && !close) || (close && d2(s.end, h.pin) < 6)) ok++; }
@@ -387,7 +405,9 @@
       var tr = (vx + vy) / 2, dt = Math.sqrt(Math.max(0, (vx - vy) * (vx - vy) / 4 + cxy * cxy)), phi = 0.5 * Math.atan2(2 * cxy, vx - vy) / RAD;
       var across = Math.max(6, 2 * Math.sqrt(tr + dt) * V.k), along = Math.max(6, 2 * Math.sqrt(Math.max(0, tr - dt)) * V.k);
       svg += '<g id="gmAimG" data-bx="' + f(b.x) + '" data-by="' + f(b.y) + '" data-ax="' + f(a.x) + '" data-ay="' + f(a.y) + '" data-d="' + f(Math.hypot(a.x - b.x, a.y - b.y)) + '">';
-      svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg + phi) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
+      var E80 = conf80(G, h, P, skD, sp, S), el = function (e, st) { return '<ellipse cx="' + f(e.cx) + '" cy="' + f(e.cy) + '" rx="' + f(e.rx) + '" ry="' + f(e.ry) + '" transform="rotate(' + f(e.rot) + ' ' + f(e.cx) + ' ' + f(e.cy) + ')" ' + st + '/>'; };
+      if (E80) svg += el(E80, 'fill="none" stroke="#ff8a3d" stroke-width="1.6" stroke-dasharray="6 4"') + el(E80.half, 'fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"');
+      else svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg + phi) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
       svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
       svg += '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="7" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="2" fill="#fff"/>';
       var lab = function (x, y, txt, c) { return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + txt + '</text>'; };
@@ -647,9 +667,10 @@
       var so = shortOpts(G, h); if (onFringe(G, h)) so.unshift('Putter'); var SL = { Putter: '⛳ Putt it (just off the green)', Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
       if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
-        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e;margin:0 0 10px">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>' + sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. The yellow ring is where most shots finish.</div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>';
+        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e;margin:0 0 10px">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>' + sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. Half your shots finish in the yellow ring and 80% in the orange one, mishits and roll included.</div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>';
     }
-    HEAD = head; return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
+    var putting = !G.holeDone && (G.lie === 'green' || (onFringe(G, h) && (!G.club || G.club === 'Putter')));
+    HEAD = head; return head + msg + (putting ? '<div style="margin:0 0 10px">' + ctl + '</div>' + draw(h, G, view(h, G), sk) : draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>');
   }
   function cardView(G) {
     var rb = roastBox(G || live()); return rb + cardView0(G);
