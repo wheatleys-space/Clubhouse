@@ -282,12 +282,13 @@
       svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
       svg += '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="7" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="2" fill="#fff"/>';
       var lab = function (x, y, txt, c) { return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + txt + '</text>'; };
-      svg += lab((b.x + L.x) / 2 - 30, (b.y + L.y) / 2 + 6, String(pDu(P.D)), '#fff');
+      svg += lab((b.x + L.x) / 2 + (L.x < b.x ? 40 : -40), (b.y + L.y) / 2 + 6, esc(String(G.club)) + ' ' + pDu(P.D), '#fff');
       if (d2(land, h.pin) > 8) svg += lab((L.x + pin.x) / 2 + 34, (L.y + pin.y) / 2 + 6, pDu(d2(land, h.pin)) + ' left', '#ffe066');
     }
     if (!G.holeDone) svg += '<g id="gmGolfer"><text x="' + f(b.x - 16) + '" y="' + f(b.y + 2) + '" font-size="26" text-anchor="middle">🏌️</text></g>';
     svg += '<circle id="gmBall" cx="' + f(b.x) + '" cy="' + f(b.y) + '" r="4.5" fill="#fff" stroke="#1d2420" stroke-width="1.5"/>';
-    return '<div style="position:relative;border-radius:14px;overflow:hidden;background:#5d8d4c"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:8px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div>';
+    var rail = G.holeDone ? '' : railHtml(h, G);
+    return '<div style="position:relative;border-radius:14px;overflow:hidden;background:#5d8d4c">' + rail + '<svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:8px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div>';
   }
   /* ---------------- commentary ---------------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -394,6 +395,23 @@
     if (A.short === 'Bunker') return Math.max(4, carry * 0.35); if (A.short === 'Pitch' || carry < 70) return Math.max(3, carry * 0.28);
     return A.bad ? carry * 0.06 : { driver: 30, wood: 27, hybrid: 26, long: 25, mid: 26, short: 27, wedge: 26 }[A.ck] || 26;
   }
+  /* Distances down the left, like the GPS on a real round: the green (back, middle, front) and the sand and water ahead. */
+  function railHtml(h, G) {
+    var b = G.ball, toPin = d2(b, h.pin), u = { x: (h.pin.x - b.x) / (toPin || 1), y: (h.pin.y - b.y) / (toPin || 1) };
+    var along = function (p) { return (p.x - b.x) * u.x + (p.y - b.y) * u.y; }, side = function (p) { return Math.abs((p.x - b.x) * u.y - (p.y - b.y) * u.x); };
+    var gd = h.green.map(function (p) { return d2(b, p); }), rows = [];
+    var row = function (l, v, c) { return '<div style="display:flex;justify-content:space-between;gap:6px;padding:2px 0"><span style="opacity:.85">' + l + '</span><b style="font-size:17px' + (c ? ';color:' + c : '') + '">' + pDu(v) + '</b></div>'; };
+    if (G.lie === 'green') return '<div style="position:absolute;left:8px;top:8px;z-index:2;background:rgba(20,30,20,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;min-width:88px">' + row('To hole', toPin) + '</div>';
+    rows.push(row('Back', Math.max.apply(null, gd))); rows.push(row('Middle', toPin, '#ffe066')); rows.push(row('Front', Math.min.apply(null, gd)));
+    var hz = [];
+    [['Bunker', h.bunkers], ['Water', h.water]].forEach(function (pair) { pair[1].forEach(function (poly) {
+      var pts = poly.filter(function (p) { return side(p) <= 30 && along(p) > 5; }); if (!pts.length) return;
+      var a = pts.map(along), reach = Math.min.apply(null, a), carry = Math.max.apply(null, a); if (reach > toPin + 10) return;
+      hz.push({ k: pair[0], reach: reach, carry: carry }); }); });
+    hz.sort(function (x, y) { return x.reach - y.reach; }).slice(0, 3).forEach(function (x) {
+      var ic = x.k === 'Water' ? '💧' : '⛱️'; rows.push('<div style="border-top:1px solid rgba(255,255,255,.25);margin-top:3px;padding-top:3px"></div>' + row(ic + ' reach', x.reach) + row(ic + ' carry', x.carry)); });
+    return '<div style="position:absolute;left:8px;top:8px;z-index:2;background:rgba(20,30,20,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;min-width:96px;pointer-events:none">' + rows.join('') + '<div style="opacity:.7;font-size:11px;margin-top:2px">' + pUl() + ' from your ball</div></div>';
+  }
   function animate(A) {
     var G = live(); if (!G) return; A.head = HEAD; ANIM = A; A.pre = sayPre(A); A.post = sayPost(A); A.said = ''; G.say = { pre: A.pre, post: A.post }; save(G); render();
     var h = A.h, from = { x: A.from.x, y: A.from.y }, t0 = performance.now(), trail = [];
@@ -491,7 +509,7 @@
       var so = shortOpts(G, h), SL = { Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
       if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
-        sgNote(sk2) + '<div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
+        sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. The yellow ring is where most shots finish.</div><div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
         '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>';
     }
     HEAD = head; return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
