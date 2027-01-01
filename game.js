@@ -312,8 +312,8 @@
     if (shot) G.cur.shots.push(shot);
     var st = strokesOn(G.ch, G.si[h.n - 1]), pts = holePts(G.cur.g, h.par, st);
     if (G.cur.gir == null) G.cur.gir = G.cur.g - G.cur.putts <= h.par - 2;
-    G.holes[h.n - 1] = { g: G.cur.g, putts: G.cur.putts, pen: G.cur.pen, sand: G.cur.sand, fw: G.cur.fw, gir: !!G.cur.gir, pts: pts, pd: G.cur.pd, shots: G.cur.shots.map(function (s) { return { c: s.c, d: s.d, lie: s.lie, bad: !!s.bad, miss: s.miss || null }; }) };
-    var vp = G.cur.g - h.par, word = G.cur.g === 1 ? 'Hole in one!' : vp <= -3 ? 'Albatross!' : vp === -2 ? 'Eagle!' : vp === -1 ? 'Birdie!' : vp === 0 ? 'Par' : vp === 1 ? 'Bogey' : vp === 2 ? 'Double bogey' : '+' + vp;
+    G.holes[h.n - 1] = { g: G.cur.g, putts: G.cur.putts, pen: G.cur.pen, sand: G.cur.sand, fw: G.cur.fw, gir: !!G.cur.gir, pts: pts, picked: !!G.cur.picked, pd: G.cur.pd, shots: G.cur.shots.map(function (s) { return { c: s.c, d: s.d, lie: s.lie, bad: !!s.bad, miss: s.miss || null }; }) };
+    var vp = G.cur.g - h.par, word = G.cur.picked ? 'Picked up, no points left' : G.cur.g === 1 ? 'Hole in one!' : vp <= -3 ? 'Albatross!' : vp === -2 ? 'Eagle!' : vp === -1 ? 'Birdie!' : vp === 0 ? 'Par' : vp === 1 ? 'Bogey' : vp === 2 ? 'Double bogey' : '+' + vp;
     G.done = G.holes.every(function (x) { return x; }); G.msg = txt + ' ' + word + ' (' + G.cur.g + ', ' + pts + ' pt' + (pts === 1 ? '' : 's') + ')';
     G.holeDone = true; G.result = vp; save(G);
     if (G.done) store(G);
@@ -670,6 +670,8 @@
         '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e;margin:0 0 10px">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>' + sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. Leaving out mishits, 60% of your shots finish in the yellow ring and 90% in the orange one.</div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>';
     }
     var putting = !G.holeDone && (G.lie === 'green' || (onFringe(G, h) && (!G.club || G.club === 'Putter')));
+    // No points left on this hole: offer a pick-up next to the Hit or Putt button
+    if (!G.holeDone && canPick(G, h)) ctl = ctl.replace(/<button class="btn block" data-act="gmHit"([^>]*)>([\s\S]*?)<\/button>/, function (m, at, inner) { return '<div class="row" style="gap:6px;align-items:stretch;margin:0 0 10px"><button class="btn" data-act="gmHit"' + at.replace(/\s*style="[^"]*"/, '') + ' style="flex:1;background:#b3261e">' + inner + '</button><button class="btn sec" data-act="gmPickup" style="flex:none;white-space:nowrap">🤚 Pick up</button></div>'; });
     HEAD = head; return head + msg + (putting ? '<div style="margin:0 0 10px">' + ctl + '</div>' + draw(h, G, view(h, G), sk) : draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>');
   }
   function cardView(G) {
@@ -689,7 +691,7 @@
       var rows = '', G2 = 0, P2 = 0, Pu = 0, Par = 0, played = 0;
       for (var i = a; i < b; i++) { var x = G.holes[i], st = strokesOn(G.ch, G.si[i]), now = !G.done && G.n === i + 1 && !x;
         Par += G.par[i]; if (x) { G2 += x.g; P2 += x.pts; Pu += x.putts || 0; played++; }
-        rows += '<tr style="' + (now ? 'background:#fdecea' : '') + '"><td style="' + td + ';font-weight:700">' + (i + 1) + '' + '</td><td style="' + td + '">' + G.par[i] + '</td><td style="' + td + '" class="muted">' + G.si[i] + (st > 0 ? '<span style="font-size:9px;vertical-align:super">' + (st > 2 ? st + '●' : '●'.repeat(st)) + '</span>' : st < 0 ? '<span style="font-size:10px">+' + (-st) + '</span>' : '') + '</td><td style="' + td + '">' + mark(x ? x.g : null, G.par[i]) + '</td><td style="' + td + ';font-weight:700">' + (x ? x.pts : '') + '</td><td style="' + td + '">' + (x ? x.putts : '') + '</td><td style="' + td + '">' + (x && x.fw != null ? (x.fw ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x ? (x.gir ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x && x.pen ? '<span style="color:#b3261e;font-weight:700">' + x.pen + '</span>' : '') + '</td></tr>'; }
+        rows += '<tr style="' + (now ? 'background:#fdecea' : '') + '"><td style="' + td + ';font-weight:700">' + (i + 1) + '' + '</td><td style="' + td + '">' + G.par[i] + '</td><td style="' + td + '" class="muted">' + G.si[i] + (st > 0 ? '<span style="font-size:9px;vertical-align:super">' + (st > 2 ? st + '●' : '●'.repeat(st)) + '</span>' : st < 0 ? '<span style="font-size:10px">+' + (-st) + '</span>' : '') + '</td><td style="' + td + '">' + (x && x.picked ? '<span title="Picked up">X' + x.g + '</span>' : mark(x ? x.g : null, G.par[i])) + '</td><td style="' + td + ';font-weight:700">' + (x ? x.pts : '') + '</td><td style="' + td + '">' + (x ? x.putts : '') + '</td><td style="' + td + '">' + (x && x.fw != null ? (x.fw ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x ? (x.gir ? '✅' : '·') : '') + '</td><td style="' + td + '">' + (x && x.pen ? '<span style="color:#b3261e;font-weight:700">' + x.pen + '</span>' : '') + '</td></tr>'; }
       rows += '<tr style="background:#f3e3e1;font-weight:800"><td style="padding:6px 2px">' + name + '</td><td>' + Par + '</td><td></td><td>' + (played ? G2 : '') + '</td><td>' + (played ? P2 : '') + '</td><td>' + (played ? Pu : '') + '</td><td colspan="3"></td></tr>';
       return rows; };
     var th = function (t) { return '<th style="text-transform:none;letter-spacing:0;padding:2px 0;font-size:11px;font-weight:700;color:var(--muted)">' + t + '</th>'; };
@@ -709,6 +711,12 @@
   ACT.gmOpen = function (el) { var g = (PS.games || {})[el.dataset.v]; if (!g) return; openModal(mHead('📋 Game card') + cardView(g)); };
   ACT.gmClub = function (el) { var G = live(); if (!G) return; G.club = el.value; G.aim = null; save(G); render(); };
   ACT.gmHit = function (el) { hit(el.dataset.v); };
+  function canPick(G, h) { var st = strokesOn(G.ch, G.si[h.n - 1]); return holePts(G.cur.g + 1, h.par, st) === 0; }
+  ACT.gmPickup = function () {
+    var G = live(); if (!G || G.holeDone) return; var h = holeGeo(G, G.n); if (!canPick(G, h)) return;
+    var st = strokesOn(G.ch, G.si[h.n - 1]); G.cur.g = Math.max(G.cur.g + 1, h.par + st + 2); G.cur.picked = true; G.say = { post: 'Pocket it. Next.' };
+    finishHole(G, h, null, '🤚'); window.scrollTo(0, 0); render();
+  };
   ACT.gmNext = function () { var G = live(); if (!G || !G.holeDone) return; G.holeDone = false; G.msg = ''; G.say = null; newHole(G, G.n + 1); save(G); window.scrollTo(0, 0); render(); };
   /* Slide the target left or right: the aim swings round the ball at the same distance. */
   var DRAG = null;
