@@ -1825,6 +1825,7 @@ async function page(live, noSession) {
     ok(/hybrid\|rescue\|\^\\d\\s\*h\$/.test(gsrc), 'Game app: 3H style hybrid names are hybrids');
     ok(/courseSearchHtml\('pick'\)/.test(gsrc) && /data-act="gmFav"/.test(gsrc) && /data-act="newCoursePick"/.test(gsrc) && /newCoursePick:\(\)=>/.test(html) && /UI\.returnPick\)\{UI\.returnPick=null;UI\.gmPick=id;UI\.pStartPick=id/.test(html), 'Game and Social: search, favourites and add a course when starting');
     ok(/function railHtml/.test(gsrc) && /row\('Back'/.test(gsrc) && /row\('Front'/.test(gsrc) && /The white line is this shot/.test(gsrc), 'Game app: distances down the left and the shot line explained');
+    ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
     ok(/window\.GAME_APP=true/.test(wf) && /node --check game\.js/.test(wf) && /game\.js /.test(wf), 'Game app: built at /game and game.js is checked and copied');

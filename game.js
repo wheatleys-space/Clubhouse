@@ -388,6 +388,20 @@
     var hd = P(sh[0], sh[1] + 0.2); ctx.fillStyle = '#e8c39e'; ctx.beginPath(); ctx.arc(hd[0], hd[1], 0.12 * k, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1d2420'; ctx.beginPath(); ctx.arc(hd[0], hd[1] - 0.03 * k, 0.125 * k, Math.PI, 0); ctx.fill();
   }
+  /* The golfer over a putt, in 3D so it sits right on the green: side-on to the line, bent over, a pendulum stroke. sw > 0 is the backstroke. */
+  function drawPutter(ctx, C, ball, f, sw) {
+    var r = { x: f.y, y: -f.x }, W = function (side, along, z) { return { x: ball.x - r.x * side + f.x * along, y: ball.y - r.y * side + f.y * along, z: z }; };
+    var seg = function (a, b, w, col) { var A = proj(C, a), B = proj(C, b); if (A.d < 0.3 || B.d < 0.3) return; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, w * FOC / ((A.d + B.d) / 2)); ctx.beginPath(); ctx.moveTo(A.X, A.Y); ctx.lineTo(B.X, B.Y); ctx.stroke(); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var hip = W(0.62, 0, 0.88), sh = W(0.38, 0, 1.32), hands = W(0.16, -sw * 0.12, 0.72), head = W(0.27, 0.02, 1.5);
+    var club = W(0.05, -sw * 0.38, 0.03), shadow = proj(C, W(0.4, 0, 0)), k = FOC / Math.max(0.5, shadow.d);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(shadow.X, shadow.Y, 0.55 * k, 0.12 * k, 0, 0, Math.PI * 2); ctx.fill();
+    seg(W(0.6, -0.2, 0), W(0.62, -0.05, 0.86), 0.13, '#27323f'); seg(W(0.6, 0.2, 0), W(0.62, 0.05, 0.86), 0.13, '#27323f');
+    seg(hip, sh, 0.3, '#b3261e');
+    seg(sh, W(0.2, -sw * 0.06, 1.02), 0.09, '#e8c39e'); seg(W(0.2, -sw * 0.06, 1.02), hands, 0.08, '#e8c39e');
+    seg(hands, club, 0.025, '#333'); seg(W(0.05, -sw * 0.38 - 0.05, 0.02), W(0.05, -sw * 0.38 + 0.05, 0.02), 0.045, '#888');
+    var hd = proj(C, head); if (hd.d > 0.3) { var hk = FOC / hd.d; ctx.fillStyle = '#e8c39e'; ctx.beginPath(); ctx.arc(hd.X, hd.Y, 0.11 * hk, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1d2420'; ctx.beginPath(); ctx.arc(hd.X, hd.Y - 0.03 * hk, 0.115 * hk, Math.PI, 0); ctx.fill(); }
+  }
   function splash(ctx, C, p, t) { var q = proj(C, p); if (q.d < 0.5) return; var k = FOC / q.d; for (var i = 0; i < 3; i++) { var rr = (0.6 + t * 4 + i * 0.9) * k; ctx.strokeStyle = 'rgba(255,255,255,' + Math.max(0, 0.8 - t * 0.8 - i * 0.2).toFixed(2) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.X, q.Y, rr, rr * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); }
     if (t < 0.6) { ctx.fillStyle = 'rgba(220,240,255,.9)'; for (var j = 0; j < 8; j++) { var a = j / 8 * Math.PI, up = Math.sin(t / 0.6 * Math.PI) * (1.5 + (j % 3)) * k; ctx.beginPath(); ctx.arc(q.X + Math.cos(a) * (0.5 + t * 2) * k * (j % 2 ? 1 : -1), q.Y - up, Math.max(1, 0.12 * k), 0, Math.PI * 2); ctx.fill(); } } }
   function apexOf(A, carry) {
@@ -419,13 +433,16 @@
     var done = function () { if (!ANIM) return; ANIM = null; render(); };
     A.skip = done;
     if (A.kind === 'putt') {
-      var end = A.end, D = d2(from, end), f = dirTo(from, h.pin), ms = Math.min(4200, 1300 + Math.sqrt(D) * 650), camPos = { x: from.x - f.x * 1.8, y: from.y - f.y * 1.8 };
-      var distH = d2(camPos, h.pin), cz = 1.35 + Math.min(1.2, D * 0.06), C = camAt(camPos, f, cz, Math.atan2(cz, Math.max(2, distH)) * 0.8 + 0.06);
+      var end = A.end, D = d2(from, end), f = dirTo(from, h.pin), ms = Math.min(4200, 1100 + Math.sqrt(D) * 650), camPos = { x: from.x - f.x * 4.6 + f.y * 0.2, y: from.y - f.y * 4.6 - f.x * 0.2 };
+      var cz = 1.7 + Math.min(0.8, D * 0.04), C = camAt(camPos, f, cz, Math.atan2(cz, 4.6 + Math.min(6, D * 0.5)) * 0.95);
+      var SW = Math.min(1100, 650 + D * 25), hitAt = SW * 0.62;
       var step = function (now) { if (!ANIM) return; var go = frame(now); if (go) requestAnimationFrame(step); else setTimeout(done, 900); };
       var frame = function (now) { A.last = now; var cv = document.getElementById('gmCam'); if (!cv) return true; var ctx = cv.getContext('2d'); ctx.setTransform(cv.width / CW, 0, 0, cv.height / CH, 0, 0);
-        var t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 2), p = { x: from.x + (end.x - from.x) * e, y: from.y + (end.y - from.y) * e, z: 0.02 };
+        var el = now - t0, t = Math.max(0, Math.min(1, (el - hitAt) / ms)), e = 1 - Math.pow(1 - t, 2), p = { x: from.x + (end.x - from.x) * e, y: from.y + (end.y - from.y) * e, z: 0.02 };
         if (A.out === 'holed' && t > 0.97) p.z = -0.06 * (t - 0.97) / 0.03;
-        scene(ctx, C, h, true); if (!(A.out === 'holed' && t >= 1)) drawBall(ctx, C, p); talk(t < 0.75 ? A.pre : A.post);
+        // the stroke: back slowly, through to the ball, hold the finish
+        var bs = Math.min(1, 0.25 + D * 0.05), u = el / SW, sw = u < 0.45 ? bs * Math.sin(u / 0.45 * Math.PI / 2) : u < 0.62 ? bs * Math.cos((u - 0.45) / 0.17 * Math.PI / 2) : -Math.min(bs * 0.9, (u - 0.62) / 0.2 * bs * 0.9);
+        scene(ctx, C, h, true); drawPutter(ctx, C, from, f, sw); if (!(A.out === 'holed' && t >= 1)) drawBall(ctx, C, p); talk(t < 0.75 ? A.pre : A.post);
         return t < 1;
       };
       A.redraw = function () { if (A.last) frame(A.last); }; requestAnimationFrame(step); return;
