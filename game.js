@@ -220,7 +220,7 @@
     if (G.lie === 'green') return putt(G, h, shotSkill(G, h, 'Putter', sk));
     sk = shotSkill(G, h, club, sk);
     var P = plan(G, h, club, sk), sp = spread(P, sk), s = strike(G, h, P, sk, sp), lie = lieAt(h, s.end), from = G.ball, note = s.stayed ? '😩 Didn\'t get out of the bunker.' : '';
-    G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(s.dist), bad: s.bad, was: G.lie };
+    G.cur.g++; var shot = { c: club, from: from, to: s.end, lie: lie, d: Math.round(d2(from, s.end)), bad: s.bad, was: G.lie };
     if (G.lie === 'fbunker' || G.lie === 'gbunker') G.cur.sand++;
     if (lie === 'water') { G.cur.g++; G.cur.pen++; var back = s.end; for (var k = 0; k < 80 && lieAt(h, back) === 'water'; k++) back = { x: back.x + (from.x - s.end.x) * 0.03, y: back.y + (from.y - s.end.y) * 0.03 }; G.ball = back; G.lie = 'rough'; note = '💦 In the water. One-shot penalty, dropped where it went in.'; }
     else if (lie === 'ob') { G.cur.g++; G.cur.pen++; G.lie = G.lie === 'tee' ? 'tee' : G.lie; note = '🚫 Out of bounds. Stroke and distance: play again from where you were.'; }
@@ -229,10 +229,12 @@
     if (shot.was === 'tee' && h.par >= 4 && G.cur.fw == null) G.cur.fw = lie === 'fairway' || lie === 'green';
     var toPin = d2(G.ball, h.pin);
     // A chip or approach that finishes very close can drop
-    if (lie === 'green' && d2(from, h.pin) < 50 && toPin < 3 && Math.random() < 0.09 * (1 - toPin / 3)) { G.ball = { x: h.pin.x, y: h.pin.y }; finishHole(G, h, shot, '🎯 Holed it from off the green!'); return animate({ kind: 'shot', h: h, from: from, land: s.land, end: { x: h.pin.x, y: h.pin.y }, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: 'holed', bad: s.bad, txt: G.msg }); }
+    if (lie === 'green' && d2(from, h.pin) < 50 && toPin < 3 && Math.random() < 0.09 * (1 - toPin / 3)) { G.ball = { x: h.pin.x, y: h.pin.y }; finishHole(G, h, shot, '📏 ' + club + ': ' + fd(d2(from, h.pin)) + '. 🎯 Holed it from off the green!'); return animate({ kind: 'shot', h: h, from: from, land: s.land, end: { x: h.pin.x, y: h.pin.y }, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: 'holed', bad: s.bad, txt: G.msg }); }
     if (lie === 'green' && G.cur.gir == null) G.cur.gir = G.cur.g <= h.par - 2;
     G.cur.shots.push(shot); G.aim = null; G.club = null;
-    var txt = (s.bad ? '😬 Mishit. ' : '') + (note || (LIE[lie] + (lie === 'green' ? ', ' + fd(toPin, 'putt') + ' from the hole' : ', ' + fd(toPin) + ' to the pin')));
+    var carry = d2(from, s.land || s.end), tot = d2(from, s.end);
+    var dist = '📏 ' + club + ': ' + fd(tot) + (lie !== 'water' && lie !== 'ob' && tot - carry > 2 ? ' (' + fd(carry) + ' carry, ' + fd(tot - carry) + ' roll)' : '') + '. ';
+    var txt = dist + (s.bad ? '😬 Mishit. ' : '') + (note || (LIE[lie] + (lie === 'green' ? ', ' + fd(toPin, 'putt') + ' from the hole' : ', ' + fd(toPin) + ' to the pin')));
     G.msg = txt; save(G);
     animate({ kind: 'shot', h: h, from: from, land: s.land, end: s.end, aim: P.aim, club: club, ck: P.kind, short: P.short ? club : null, out: s.stayed ? 'stayed' : lie, bad: s.bad, close: lie === 'green' && toPin < 3, gir: lie === 'green' && G.cur.gir, tee: shot.was === 'tee' && h.par >= 4, txt: txt });
   }
@@ -245,7 +247,7 @@
     var end = { x: from.x + Math.sin(dir) * run, y: from.y + Math.cos(dir) * run };
     if (d2(end, h.pin) < 0.25) end = { x: h.pin.x + 0.3, y: h.pin.y };
     G.cur.shots.push({ c: 'Putter', from: from, to: end, lie: 'green', d: Math.round(d * 10) / 10 }); G.ball = end; G.lie = 'green';
-    var txt = (long ? 'Ran past. ' : 'Left it short. ') + fd(d2(end, h.pin), 'putt') + ' left.'; G.msg = txt; save(G); animate({ kind: 'putt', h: h, from: from, end: end, out: long ? 'long' : 'short', d: d, left: d2(end, h.pin), txt: txt });
+    var txt = '📏 Putt from ' + fd(d, 'putt') + '. ' + (long ? 'Ran past. ' : 'Left it short. ') + fd(d2(end, h.pin), 'putt') + ' left.'; G.msg = txt; save(G); animate({ kind: 'putt', h: h, from: from, end: end, out: long ? 'long' : 'short', d: d, left: d2(end, h.pin), txt: txt });
   }
   function finishHole(G, h, shot, txt, from) {
     if (shot) G.cur.shots.push(shot);
@@ -289,7 +291,8 @@
     svg += poly(h.green, '#a6dd88', ' stroke="#f4fbef" stroke-width="2"');
     var t = S(h.tee); svg += '<rect x="' + f(t.x - 7) + '" y="' + f(t.y - 4) + '" width="14" height="8" rx="2" fill="#9fcf80" stroke="#fff" stroke-width="1"/>';
     var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="' + pinCol(h) + '"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
-    (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>'; });
+    (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>';
+      var dd = s.d != null ? s.d : d2(s.from, s.to); if (Math.hypot(b.x - a.x, b.y - a.y) > 40 && s.c !== 'Putter') svg += '<text x="' + f((a.x + b.x) / 2 + 10) + '" y="' + f((a.y + b.y) / 2) + '" font-size="12" font-weight="700" fill="#fff" stroke="#1d2420" stroke-width="3" paint-order="stroke" style="font-family:system-ui,sans-serif">' + esc(String(s.c)) + ' ' + pDu(dd) + '</text>'; });
     var b = S(G.ball);
     if (!G.holeDone && G.lie !== 'green' && G.club) {
       var skD = shotSkill(G, h, G.club, sk), P = plan(G, h, G.club, skD), sp = spread(P, skD), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
