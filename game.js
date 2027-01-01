@@ -197,8 +197,8 @@
     return { end: end, land: land, bad: bad, miss: miss, cv: cv, low: !!(M && M.low), dist: d2(P.from, end) };
   }
   // The chance this shot comes off: share of 300 tries that finish on fairway or green (or close, for a short one).
-  // The rings: simulate the shot with mishits left out (roll still in) and fit the ovals that hold 50 and 80 in 100 of where the ball finishes.
-  var CONF = 0.8, C80 = { k: '', v: null };
+  // The rings: simulate the shot with mishits left out (roll still in) and fit the ovals that hold 60 and 90 in 100 of where the ball finishes.
+  var CONF = 0.9, CONF_IN = 0.6, C80 = { k: '', v: null };
   function conf80(G, h, P, sk, sp, S) {
     var key = [G.id, G.n, Math.round(G.ball.x), Math.round(G.ball.y), P.club || G.club, Math.round(P.dir * 1000), Math.round(P.D), G.lie].join('|');
     if (C80.k === key) return C80.v;
@@ -210,7 +210,7 @@
         var md = pts.map(function (q) { var dx = q.x - mx, dy = q.y - my; return (syy * dx * dx - 2 * sxy * dx * dy + sxx * dy * dy) / det; }).sort(function (a, b) { return a - b; });
         var tr = (sxx + syy) / 2, dd = Math.sqrt(Math.max(0, (sxx - syy) * (sxx - syy) / 4 + sxy * sxy)), rot = 0.5 * Math.atan2(2 * sxy, sxx - syy) / RAD;
         var ring = function (c) { var qv = md[Math.floor(c * (md.length - 1))]; return { cx: mx, cy: my, rx: Math.max(6, Math.sqrt((tr + dd) * qv)), ry: Math.max(6, Math.sqrt(Math.max(0, tr - dd) * qv)), rot: rot }; };
-        v = ring(CONF); v.half = ring(0.5);
+        v = ring(CONF); v.half = ring(CONF_IN);
       }
     }
     C80.k = key; C80.v = v; return v;
@@ -667,7 +667,7 @@
       var so = shortOpts(G, h); if (onFringe(G, h)) so.unshift('Putter'); var SL = { Putter: '⛳ Putt it (just off the green)', Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
       if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
-        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e;margin:0 0 10px">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>' + sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. Leaving out mishits, half your shots finish in the yellow ring and 80% in the orange one.</div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>';
+        '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e;margin:0 0 10px">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>' + sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. Leaving out mishits, 60% of your shots finish in the yellow ring and 90% in the orange one.</div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>';
     }
     var putting = !G.holeDone && (G.lie === 'green' || (onFringe(G, h) && (!G.club || G.club === 'Putter')));
     HEAD = head; return head + msg + (putting ? '<div style="margin:0 0 10px">' + ctl + '</div>' + draw(h, G, view(h, G), sk) : draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>');
