@@ -1827,6 +1827,7 @@ async function page(live, noSession) {
     ok(/function railHtml/.test(gsrc) && /cell\('Back'/.test(gsrc) && /cell\('Front'/.test(gsrc) && /flex:0 0 25%/.test(gsrc) && /The white line is this shot/.test(gsrc), 'Game app: distances down the left and the shot line explained');
     ok(/pins: pinSheet\(\)/.test(gsrc) && /function placePin/.test(gsrc) && /inPoly\(\{ x: c\.x \+ ux \* d/.test(gsrc), 'Game app: each game has its own pin positions, kept on the green');
     ok(/function pinCol/.test(gsrc) && /front: '#d6392f', middle: '#f2c400', back: '#2f6fd6'/.test(gsrc) && /fill="' \+ pinCol\(h\)/.test(gsrc) && /ctx\.fillStyle = pinCol\(h\)/.test(gsrc), 'Game app: flag colour shows front, middle or back pin');
+    ok(/function aimDown/.test(gsrc) && /id="gmAimG"/.test(gsrc) && /data-act="gmNudge"/.test(gsrc) && /onpointerdown="GAME\.aimDown\(event\)"/.test(gsrc), 'Game app: slide the target left or right');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

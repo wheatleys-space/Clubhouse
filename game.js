@@ -294,18 +294,20 @@
     if (!G.holeDone && G.lie !== 'green' && G.club) {
       var skD = shotSkill(G, h, G.club, sk), P = plan(G, h, G.club, skD), sp = spread(P, skD), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
       var along = Math.max(6, sp.dsd * 2 * V.k), across = Math.max(6, Math.tan(sp.ang) * P.D * 2 * V.k), angDeg = Math.atan2(L.x - b.x, -(L.y - b.y)) / RAD;
+      svg += '<g id="gmAimG" data-bx="' + f(b.x) + '" data-by="' + f(b.y) + '" data-ax="' + f(a.x) + '" data-ay="' + f(a.y) + '" data-d="' + f(Math.hypot(a.x - b.x, a.y - b.y)) + '">';
       svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
       svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
       svg += '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="7" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="2" fill="#fff"/>';
       var lab = function (x, y, txt, c) { return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + txt + '</text>'; };
       svg += lab((b.x + L.x) / 2 + (L.x < b.x ? 40 : -40), (b.y + L.y) / 2 + 6, esc(String(G.club)) + ' ' + pDu(P.D), '#fff');
       if (d2(land, h.pin) > 8) svg += lab((L.x + pin.x) / 2 + 34, (L.y + pin.y) / 2 + 6, pDu(d2(land, h.pin)) + ' left', '#ffe066');
+      svg += '</g>';
     }
     if (!G.holeDone) svg += '<g id="gmGolfer"><text x="' + f(b.x - 16) + '" y="' + f(b.y + 2) + '" font-size="26" text-anchor="middle">🏌️</text></g>';
     svg += '<circle id="gmBall" cx="' + f(b.x) + '" cy="' + f(b.y) + '" r="4.5" fill="#fff" stroke="#1d2420" stroke-width="1.5"/>';
     var rail = G.holeDone ? '' : railHtml(h, G);
     return '<div style="display:flex;border-radius:14px;overflow:hidden;background:#5d8d4c">' + (rail ? '<div style="flex:0 0 25%;background:#24381f;color:#fff">' + rail + '</div>' : '') +
-      '<div style="position:relative;flex:1;min-width:0"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div></div>';
+      '<div style="position:relative;flex:1;min-width:0"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:pan-y" onpointerdown="GAME.aimDown(event)" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div></div>';
   }
   /* ---------------- commentary ---------------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -543,7 +545,7 @@
       var so = shortOpts(G, h), SL = { Chip: '🟢 Chip (up to ' + pDu(35) + ')', Pitch: '⛳ Pitch (up to ' + pDu(80) + ')', Bunker: '🏖️ Bunker shot (up to ' + pDu(45) + ')', Trouble: '🌳 Get out of trouble (punch out, up to ' + pDu(90) + ')' };
       if (SHORT[cur] && so.indexOf(cur) < 0) { cur = sug; G.club = cur; save(G); sk2 = shotSkill(G, h, cur, sk); P = plan(G, h, cur, sk2); od = odds(G, h, P, sk2); }
       ctl = '<label class="f" style="margin:0 0 6px"><span>Club or shot</span><select onchange="ACT.gmClub(this)" style="font-size:17px">' + (so.length ? '<optgroup label="Short shots">' + so.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + SL[k] + (k === sug ? ' (suggested)' : '') + '</option>'; }).join('') + '</optgroup><optgroup label="Full shots">' : '') + cs.map(function (c) { return '<option value="' + esc(c.c) + '"' + (c.c === cur ? ' selected' : '') + '>' + esc(c.c) + ' · ' + pDu(c.d) + ' ' + pUl() + (c.c === sug ? ' (suggested)' : '') + '</option>'; }).join('') + (so.length ? '</optgroup>' : '') + '</select></label>' +
-        sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. The yellow ring is where most shots finish.</div><div class="small" style="margin:0 0 6px">Tap the map to aim. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
+        sgNote(sk2) + '<div class="tiny muted" style="margin:0 0 6px">The white line is this shot: ' + esc(cur) + ' goes ' + fd(P.D) + (P.part ? ' (a part shot)' : P.D < P.full - 2 ? ' from here (' + fd(P.full) + ' normally, less from the ' + (G.lie === 'rough' ? 'rough' : G.lie === 'fbunker' || G.lie === 'gbunker' ? 'sand' : 'lie') + ')' : '') + '. The yellow ring is where most shots finish.</div><div class="row" style="gap:6px;margin:0 0 6px"><button class="btn sec" style="flex:1" data-act="gmNudge" data-v="-3">◀ Aim left</button><button class="btn sec" style="flex:1" data-act="gmNudge" data-v="3">Aim right ▶</button></div><div class="small" style="margin:0 0 6px">Slide the target left or right on the map, or tap a spot. ' + (P.part ? 'A part shot of ' + fd(P.D) + '. ' : '') + 'About <b>' + od.ok + '%</b> chance of ' + (close ? 'finishing close' : 'finding the fairway or green') + (od.haz ? ', <b>' + od.haz + '%</b> of trouble (sand, water or out of bounds)' : '') + '.</div>' +
         '<button class="btn block" data-act="gmHit" data-v="' + esc(cur) + '" style="background:#b3261e">🏌️ ' + (SHORT[cur] ? ({ Chip: 'Chip it', Pitch: 'Pitch it', Bunker: 'Splash out', Trouble: 'Punch out' })[cur] : 'Hit ' + esc(cur)) + '</button>';
     }
     HEAD = head; return head + msg + draw(h, G, view(h, G), sk) + '<div style="margin-top:10px">' + ctl + '</div>';
@@ -565,7 +567,27 @@
   ACT.gmClub = function (el) { var G = live(); if (!G) return; G.club = el.value; G.aim = null; save(G); render(); };
   ACT.gmHit = function (el) { hit(el.dataset.v); };
   ACT.gmNext = function () { var G = live(); if (!G || !G.holeDone) return; G.holeDone = false; G.msg = ''; G.say = null; newHole(G, G.n + 1); save(G); window.scrollTo(0, 0); render(); };
+  /* Slide the target left or right: the aim swings round the ball at the same distance. */
+  var DRAG = null;
+  function svgX(e) { var svg = document.getElementById('gmMap'), r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+  function swing(deg) { // turn the aim round the ball by deg (screen, clockwise = right) and keep it
+    var G = live(), g = document.getElementById('gmAimG'); if (!G || !g) return;
+    var bx = +g.dataset.bx, by = +g.dataset.by, ax = +g.dataset.ax, ay = +g.dataset.ay, t = deg * RAD, c = Math.cos(t), sn = Math.sin(t);
+    var nx = bx + (ax - bx) * c - (ay - by) * sn, ny = by + (ax - bx) * sn + (ay - by) * c, h = holeGeo(G, G.n), V = view(h, G);
+    G.aim = V.back(nx, ny); save(G); render();
+  }
+  function aimDown(e) {
+    var G = live(), g = document.getElementById('gmAimG'); if (!G || ANIM || G.holeDone || G.lie === 'green' || !g) return;
+    var p = svgX(e); DRAG = { x0: p.x, deg: 0, moved: false, d: Math.max(20, +g.dataset.d), id: e.pointerId };
+    var svg = document.getElementById('gmMap'); try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    svg.onpointermove = function (ev) { if (!DRAG) return; var q = svgX(ev), dx = q.x - DRAG.x0; if (Math.abs(dx) > 4) DRAG.moved = true; if (!DRAG.moved) return;
+      ev.preventDefault(); DRAG.deg = Math.max(-60, Math.min(60, dx / DRAG.d / RAD)); g.setAttribute('transform', 'rotate(' + DRAG.deg.toFixed(1) + ' ' + g.dataset.bx + ' ' + g.dataset.by + ')'); };
+    svg.onpointerup = svg.onpointercancel = function () { svg.onpointermove = svg.onpointerup = svg.onpointercancel = null; var D = DRAG; DRAG = null; if (D && D.moved) { SKIPTAP = Date.now(); swing(D.deg); } };
+  }
+  var SKIPTAP = 0;
+  ACT.gmNudge = function (el) { swing(+el.dataset.v); };
   ACT.gmTap = function (el, e) {
+    if (Date.now() - SKIPTAP < 400) return;
     var G = live(); if (!G || ANIM || G.holeDone || G.lie === 'green' || !e) return;
     var svg = document.getElementById('gmMap'), r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
     var h = holeGeo(G, G.n), V = view(h, G); G.aim = V.back(x, y); save(G); render();
@@ -586,7 +608,7 @@
 
   /* ---------------- the red app's banner and bottom bar ---------------- */
   var TABS = [['home', '🏠', 'Home'], ['gplay', '⛳', 'Play'], ['gcard', '📋', 'Card']];
-  window.GAME = {
+  window.GAME = { aimDown: aimDown,
     tab: function () { return TABS.some(function (t) { return t[0] === UI.pView; }) ? UI.pView : 'home'; },
     view: function () {
       try { persLoad(); } catch (e) {}
