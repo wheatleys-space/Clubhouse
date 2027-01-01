@@ -158,8 +158,8 @@
   /* Mishits, the way they really happen: long clubs mostly go sideways (slice, hook, push, pull),
      irons and wedges get thinned or hit heavy, and the odd shank. Angles are + to the right for a right-hander. */
   var MISS = {
-    slice: { f: [0.8, 0.93], a: [12, 24], cv: 1, txt: '🍌 Sliced it.' }, hook: { f: [0.92, 1.06], a: [-22, -12], cv: -1, txt: '↩️ Hooked it.' },
-    push: { f: [0.9, 1], a: [6, 12], cv: 0, txt: '➡️ Pushed it.' }, pull: { f: [0.96, 1.05], a: [-12, -6], cv: 0, txt: '⬅️ Pulled it.' },
+    slice: { f: [0.88, 0.97], a: [12, 24], cv: 1, txt: '🍌 Sliced it.' }, hook: { f: [0.92, 1.06], a: [-22, -12], cv: -1, txt: '↩️ Hooked it.' },
+    push: { f: [0.93, 1], a: [6, 12], cv: 0, txt: '➡️ Pushed it.' }, pull: { f: [0.96, 1.05], a: [-12, -6], cv: 0, txt: '⬅️ Pulled it.' },
     top: { f: [0.3, 0.55], a: [-3, 3], cv: 0, low: true, txt: '😬 Topped it.' }, heavy: { f: [0.5, 0.75], a: [-3, 3], cv: 0, txt: '😬 Hit it heavy.' },
     thin: { f: [0.88, 1.15], a: [-4, 4], cv: 0, low: true, txt: '😬 Thinned it.' }, shank: { f: [0.35, 0.6], a: [35, 50], cv: 0, low: true, txt: '😱 Shanked it.' }
   };
@@ -176,7 +176,10 @@
     // A right-hander's draw or pull runs further than a fade or slice: the left of the landing oval sits further up the hole
     // Your expected distance is already a good strike, so a flush one only goes a touch past it (a little more with a draw); poor contact takes plenty off
     var ng = gauss() * sp.dsd, shape = P.short || P.part ? 1 : Math.min(1.025, 1 - 0.6 * off);
-    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) * shape + (ng > 0 ? ng * 0.1 : ng)), dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
+    // A named miss already carries its own distance (a slice loses 7-20%, a top much more): don't stack extra loss on it.
+    // A decent strike loses at most about an eighth; anything shorter comes from a heavy, thin or topped shot.
+    var dn = M ? Math.max(-0.02 * P.D, Math.min(0.02 * P.D, ng * 0.25)) : ng > 0 ? ng * 0.1 : Math.max(-0.12 * P.D, ng);
+    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) * (M ? 1 : shape) + dn), dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
     // Shape in the air (for the picture): a slice bends right, a hook left, a good shot a gentle draw or fade
     var cv = M ? M.cv * (0.06 + Math.random() * 0.05) : (off > 0 ? 1 : -1) * Math.min(0.03, Math.abs(off) * 0.6);
     var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
