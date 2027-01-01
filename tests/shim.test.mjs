@@ -1842,6 +1842,7 @@ async function page(live, noSession) {
     ok(/data-act="goGame" aria-label="Open the Preview Game"><span class="ic"><img src="game\/logo\.png"/.test(html) && /ACT\.goGame=\(\)=>\{location\.href=new URL\('game\/'/.test(html), 'Social app: red Clubhouse logo in the bottom strip opens the Preview Game');
     ok(/<div class="name">Preview Game<\/div>/.test(html) && /\$\{soc\}\$\{game\}\$\{fb\}/.test(html) && /a==='tryGame'&&\(S\.players\[me\]\|\|\{\}\)\.triedGame\?'99'/.test(html), 'Clubhouse: Preview Game under More, and the Game to-do stays at the bottom once tried');
     ok(/const ptStart=\(\)=>!!\(UI\.me&&S\.players\[UI\.me\]\)/.test(html) && /const ptCan=c=>ptMgr\(\)\|\|!!\(c&&UI\.me&&\(c\.mgr\|\|c\.by\)===UI\.me\)/.test(html) && /status:'open',ts:now,mgr:UI\.me\|\|null/.test(html) && !/puttRes:\(el\)=>\{if\(!ptMgr\(\)\)/.test(html), 'Putting comps: anyone can start one, and whoever starts it runs it');
+    ok(/data-act="gmNext" style="flex:none;white-space:nowrap/.test(gsrc), 'Game app: next-hole button sits beside the hole result');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
