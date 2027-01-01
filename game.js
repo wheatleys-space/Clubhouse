@@ -36,6 +36,13 @@
     }
     var mu = madeUp(n, par); mu.pin = placePin(mu.pin, mu.green, G.pins && G.pins[n - 1], mu.pin); return mu;
   }
+  /* Flag colour by where the pin sits on the green, seen from the way in: front third red, middle yellow, back third blue. */
+  function pinPart(h) {
+    if (h._pp) return h._pp; var a = h.line.length > 1 ? h.line[h.line.length - 2] : h.tee, L = d2(a, h.pin) || 1, ux = (h.pin.x - a.x) / L, uy = (h.pin.y - a.y) / L;
+    var al = function (p) { return (p.x - a.x) * ux + (p.y - a.y) * uy; }, v = h.green.map(al), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), fr = hi > lo ? (al(h.pin) - lo) / (hi - lo) : 0.5;
+    return (h._pp = fr < 1 / 3 ? 'front' : fr < 2 / 3 ? 'middle' : 'back');
+  }
+  function pinCol(h) { return { front: '#d6392f', middle: '#f2c400', back: '#2f6fd6' }[pinPart(h)]; }
   /* Today's pin sheet: a spot on each green, anywhere from the middle to a tucked pin near the edge. */
   function pinSheet() { var a = []; for (var i = 0; i < 18; i++) { var r = Math.random(); a.push({ a: Math.round(Math.random() * 360), r: Math.round((r < 0.2 ? r * 1.5 : 0.3 + r * 0.45) * 100) / 100 }); } return a; }
   function placePin(c, green, pp, end) {
@@ -281,7 +288,7 @@
     h.bunkers.forEach(function (g) { svg += poly(g, '#ece0b6', ' stroke="#d6c58f" stroke-width="1"'); });
     svg += poly(h.green, '#a6dd88', ' stroke="#f4fbef" stroke-width="2"');
     var t = S(h.tee); svg += '<rect x="' + f(t.x - 7) + '" y="' + f(t.y - 4) + '" width="14" height="8" rx="2" fill="#9fcf80" stroke="#fff" stroke-width="1"/>';
-    var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="#d6392f"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
+    var pin = S(h.pin); svg += '<line x1="' + f(pin.x) + '" y1="' + f(pin.y) + '" x2="' + f(pin.x) + '" y2="' + f(pin.y - 26) + '" stroke="#fff" stroke-width="2"/><path d="M' + f(pin.x) + ',' + f(pin.y - 26) + ' l15,5 l-15,5z" fill="' + pinCol(h) + '"/><circle cx="' + f(pin.x) + '" cy="' + f(pin.y) + '" r="2.5" fill="#1d2420"/>';
     (G.cur && G.cur.shots || []).forEach(function (s) { var a = S(s.from), b = S(s.to); svg += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(b.x) + '" y2="' + f(b.y) + '" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 4"/>'; });
     var b = S(G.ball);
     if (!G.holeDone && G.lie !== 'green' && G.club) {
@@ -375,7 +382,7 @@
     var cup = proj(C, h.pin); if (cup.d > 0.3) {
       var k2 = FOC / cup.d; ctx.fillStyle = '#1b2a1b'; ctx.beginPath(); ctx.ellipse(cup.X, cup.Y, Math.max(1.2, 0.054 * k2), Math.max(0.6, 0.054 * k2 * Math.min(1, C.z / Math.max(1, cup.d) * 2 + 0.15)), 0, 0, Math.PI * 2); ctx.fill();
       var top2 = proj(C, { x: h.pin.x, y: h.pin.y, z: 2.2 }); ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = Math.max(1, 0.025 * k2); ctx.beginPath(); ctx.moveTo(cup.X, cup.Y); ctx.lineTo(top2.X, top2.Y); ctx.stroke();
-      ctx.fillStyle = '#d6392f'; ctx.beginPath(); ctx.moveTo(top2.X, top2.Y); ctx.lineTo(top2.X + Math.max(6, 0.5 * k2), top2.Y + Math.max(2, 0.18 * k2)); ctx.lineTo(top2.X, top2.Y + Math.max(4, 0.36 * k2)); ctx.fill();
+      ctx.fillStyle = pinCol(h); ctx.beginPath(); ctx.moveTo(top2.X, top2.Y); ctx.lineTo(top2.X + Math.max(6, 0.5 * k2), top2.Y + Math.max(2, 0.18 * k2)); ctx.lineTo(top2.X, top2.Y + Math.max(4, 0.36 * k2)); ctx.fill();
     }
   }
   function drawBall(ctx, C, p, trail) {
@@ -425,7 +432,7 @@
     var along = function (p) { return (p.x - b.x) * u.x + (p.y - b.y) * u.y; }, cross = function (p) { return (p.x - b.x) * u.y - (p.y - b.y) * u.x; };
     var cell = function (l, v, big, col) { return '<div style="padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.12)"><div style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75">' + l + '</div><div style="font-weight:800;font-size:' + (big ? 26 : 20) + 'px;line-height:1.1' + (col ? ';color:' + col : '') + '">' + v + '</div></div>'; };
     if (G.lie === 'green') return cell('To hole', pDu(toPin), true, '#ffe066') + '<div style="padding:6px 8px;font-size:11px;opacity:.7">' + pUl() + '</div>';
-    var gd = h.green.map(function (p) { return d2(b, p); }), out = cell('Back', pDu(Math.max.apply(null, gd))) + cell('Middle', pDu(toPin), true, '#ffe066') + cell('Front', pDu(Math.min.apply(null, gd)));
+    var gd = h.green.map(function (p) { return d2(b, p); }), out = cell('Back', pDu(Math.max.apply(null, gd))) + cell({ front: '🚩 Front pin', middle: '🚩 Middle pin', back: '🚩 Back pin' }[pinPart(h)], pDu(toPin), true, { front: '#ff8a7e', middle: '#ffe066', back: '#8fbaff' }[pinPart(h)]) + cell('Front', pDu(Math.min.apply(null, gd)));
     var hz = [];
     [['Bunker', h.bunkers, '#eadcae'], ['Water', h.water, '#6fb1ea']].forEach(function (pair) { pair[1].forEach(function (poly) {
       var pts = poly.filter(function (p) { return Math.abs(cross(p)) <= 30 && along(p) > 5; }); if (!pts.length) return;
