@@ -249,7 +249,7 @@
   function fd(m, kind) { if (m == null) return ''; if (kind === 'putt') { var ft = typeof myUnit === 'function' && myUnit('putt') === 'ft'; return ft ? Math.round(m / 0.3048) + ' ft' : (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + ' m'; } return pDu(m) + ' ' + pUl(); }
 
   /* ---------------- drawing the hole ---------------- */
-  var W = 360, H = 520;
+  var W = 270, H = 520;
   function view(h, G) {
     var up = Math.atan2(h.pin.x - h.tee.x, h.pin.y - h.tee.y), pts = [G.ball, h.pin];
     if (G.aim) pts.push(G.aim);
@@ -288,7 +288,8 @@
     if (!G.holeDone) svg += '<g id="gmGolfer"><text x="' + f(b.x - 16) + '" y="' + f(b.y + 2) + '" font-size="26" text-anchor="middle">🏌️</text></g>';
     svg += '<circle id="gmBall" cx="' + f(b.x) + '" cy="' + f(b.y) + '" r="4.5" fill="#fff" stroke="#1d2420" stroke-width="1.5"/>';
     var rail = G.holeDone ? '' : railHtml(h, G);
-    return '<div style="position:relative;border-radius:14px;overflow:hidden;background:#5d8d4c">' + rail + '<svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:8px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div>';
+    return '<div style="display:flex;border-radius:14px;overflow:hidden;background:#5d8d4c">' + (rail ? '<div style="flex:0 0 25%;background:#24381f;color:#fff">' + rail + '</div>' : '') +
+      '<div style="position:relative;flex:1;min-width:0"><svg id="gmMap" data-act="gmTap" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:100%;height:auto;max-height:62vh;touch-action:manipulation" aria-label="Hole ' + h.n + ' map">' + svg + '</svg>' + (h.real ? '' : '<div class="tiny" style="position:absolute;left:6px;right:6px;bottom:6px;color:#fff;opacity:.85">No map for this hole, so it\'s a plain one</div>') + '</div></div>';
   }
   /* ---------------- commentary ---------------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -412,19 +413,19 @@
   /* Distances down the left, like the GPS on a real round: the green (back, middle, front) and the sand and water ahead. */
   function railHtml(h, G) {
     var b = G.ball, toPin = d2(b, h.pin), u = { x: (h.pin.x - b.x) / (toPin || 1), y: (h.pin.y - b.y) / (toPin || 1) };
-    var along = function (p) { return (p.x - b.x) * u.x + (p.y - b.y) * u.y; }, side = function (p) { return Math.abs((p.x - b.x) * u.y - (p.y - b.y) * u.x); };
-    var gd = h.green.map(function (p) { return d2(b, p); }), rows = [];
-    var row = function (l, v, c) { return '<div style="display:flex;justify-content:space-between;gap:6px;padding:2px 0"><span style="opacity:.85">' + l + '</span><b style="font-size:17px' + (c ? ';color:' + c : '') + '">' + pDu(v) + '</b></div>'; };
-    if (G.lie === 'green') return '<div style="position:absolute;left:8px;top:8px;z-index:2;background:rgba(20,30,20,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;min-width:88px">' + row('To hole', toPin) + '</div>';
-    rows.push(row('Back', Math.max.apply(null, gd))); rows.push(row('Middle', toPin, '#ffe066')); rows.push(row('Front', Math.min.apply(null, gd)));
+    var along = function (p) { return (p.x - b.x) * u.x + (p.y - b.y) * u.y; }, cross = function (p) { return (p.x - b.x) * u.y - (p.y - b.y) * u.x; };
+    var cell = function (l, v, big, col) { return '<div style="padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.12)"><div style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75">' + l + '</div><div style="font-weight:800;font-size:' + (big ? 26 : 20) + 'px;line-height:1.1' + (col ? ';color:' + col : '') + '">' + v + '</div></div>'; };
+    if (G.lie === 'green') return cell('To hole', pDu(toPin), true, '#ffe066') + '<div style="padding:6px 8px;font-size:11px;opacity:.7">' + pUl() + '</div>';
+    var gd = h.green.map(function (p) { return d2(b, p); }), out = cell('Back', pDu(Math.max.apply(null, gd))) + cell('Middle', pDu(toPin), true, '#ffe066') + cell('Front', pDu(Math.min.apply(null, gd)));
     var hz = [];
-    [['Bunker', h.bunkers], ['Water', h.water]].forEach(function (pair) { pair[1].forEach(function (poly) {
-      var pts = poly.filter(function (p) { return side(p) <= 30 && along(p) > 5; }); if (!pts.length) return;
+    [['Bunker', h.bunkers, '#eadcae'], ['Water', h.water, '#6fb1ea']].forEach(function (pair) { pair[1].forEach(function (poly) {
+      var pts = poly.filter(function (p) { return Math.abs(cross(p)) <= 30 && along(p) > 5; }); if (!pts.length) return;
       var a = pts.map(along), reach = Math.min.apply(null, a), carry = Math.max.apply(null, a); if (reach > toPin + 10) return;
-      hz.push({ k: pair[0], reach: reach, carry: carry }); }); });
+      var side = cross(cen(poly)); hz.push({ k: pair[0], col: pair[2], reach: reach, carry: carry, side: Math.abs(side) < 6 ? '' : side > 0 ? ' R' : ' L' }); }); });
     hz.sort(function (x, y) { return x.reach - y.reach; }).slice(0, 3).forEach(function (x) {
-      var ic = x.k === 'Water' ? '💧' : '⛱️'; rows.push('<div style="border-top:1px solid rgba(255,255,255,.25);margin-top:3px;padding-top:3px"></div>' + row(ic + ' reach', x.reach) + row(ic + ' carry', x.carry)); });
-    return '<div style="position:absolute;left:8px;top:8px;z-index:2;background:rgba(20,30,20,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;min-width:96px;pointer-events:none">' + rows.join('') + '<div style="opacity:.7;font-size:11px;margin-top:2px">' + pUl() + ' from your ball</div></div>';
+      out += '<div style="padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.12)"><div style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + x.col + ';margin-right:4px"></span>' + x.k + x.side + '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:2px"><span style="opacity:.75">Reach</span><b style="font-size:16px">' + pDu(x.reach) + '</b></div><div style="display:flex;justify-content:space-between;font-size:13px"><span style="opacity:.75">Carry</span><b style="font-size:16px">' + pDu(x.carry) + '</b></div></div>'; });
+    return out + '<div style="padding:6px 8px;font-size:11px;opacity:.7">' + pUl() + ' from your ball</div>';
   }
   function animate(A) {
     var G = live(); if (!G) return; A.head = HEAD; ANIM = A; A.pre = sayPre(A); A.post = sayPost(A); A.said = ''; G.say = { pre: A.pre, post: A.post }; save(G); render();
