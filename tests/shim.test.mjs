@@ -1834,6 +1834,7 @@ async function page(live, noSession) {
     ok(/data-act="csAdd"/.test(html) && /function csPrefill/.test(html) && /csAdd:\(el\)=>/.test(html) && /＋ Course not listed\? Add a new course/.test(gsrc), 'Course search: add the typed course, with its name carried into the form');
     ok(/function missType/.test(gsrc) && /slice: \{ f: \[0\.8, 0\.93\]/.test(gsrc) && /thin: \{/.test(gsrc) && /shank: \{/.test(gsrc) && /Q' \+ f\(cw\.x\)/.test(gsrc), 'Game app: shot shapes (slice, hook, push, pull, thin, heavy, shank)');
     ok(/function onFringe/.test(gsrc) && /offEdge\(h, G\.ball\) <= 3/.test(gsrc) && /if \(!fringe\) \{ G\.cur\.putts\+\+/.test(gsrc) && /⛳ Putt it/.test(gsrc), 'Game app: putt from just off the green');
+    ok(/1 - 0\.6 \* off/.test(gsrc) && /rotate\(' \+ f\(angDeg \+ phi\)/.test(gsrc) && /hook: \{ f: \[0\.92, 1\.06\]/.test(gsrc), 'Game app: draws and pulls run longer than fades and slices, and the landing oval leans to match');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

@@ -156,8 +156,8 @@
   /* Mishits, the way they really happen: long clubs mostly go sideways (slice, hook, push, pull),
      irons and wedges get thinned or hit heavy, and the odd shank. Angles are + to the right for a right-hander. */
   var MISS = {
-    slice: { f: [0.8, 0.93], a: [12, 24], cv: 1, txt: '🍌 Sliced it.' }, hook: { f: [0.86, 0.98], a: [-22, -12], cv: -1, txt: '↩️ Hooked it.' },
-    push: { f: [0.9, 1], a: [6, 12], cv: 0, txt: '➡️ Pushed it.' }, pull: { f: [0.92, 1.02], a: [-12, -6], cv: 0, txt: '⬅️ Pulled it.' },
+    slice: { f: [0.8, 0.93], a: [12, 24], cv: 1, txt: '🍌 Sliced it.' }, hook: { f: [0.92, 1.06], a: [-22, -12], cv: -1, txt: '↩️ Hooked it.' },
+    push: { f: [0.9, 1], a: [6, 12], cv: 0, txt: '➡️ Pushed it.' }, pull: { f: [0.96, 1.05], a: [-12, -6], cv: 0, txt: '⬅️ Pulled it.' },
     top: { f: [0.3, 0.55], a: [-3, 3], cv: 0, low: true, txt: '😬 Topped it.' }, heavy: { f: [0.5, 0.75], a: [-3, 3], cv: 0, txt: '😬 Hit it heavy.' },
     thin: { f: [0.88, 1.15], a: [-4, 4], cv: 0, low: true, txt: '😬 Thinned it.' }, shank: { f: [0.35, 0.6], a: [35, 50], cv: 0, low: true, txt: '😱 Shanked it.' }
   };
@@ -170,8 +170,9 @@
   function rr(a) { return a[0] + Math.random() * (a[1] - a[0]); }
   function strike(G, h, P, sk, sp) {
     var bad = Math.random() < sp.mis, miss = bad ? missType(P) : null, M = miss && MISS[miss];
-    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) + gauss() * sp.dsd);
-    var off = gauss() * sp.ang, dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
+    var off = gauss() * sp.ang;
+    // A right-hander's draw or pull runs further than a fade or slice: the left of the landing oval sits further up the hole
+    var dist = Math.max(1, P.D * (M ? rr(M.f) : 1) * (P.short || P.part ? 1 : 1 - 0.6 * off) + gauss() * sp.dsd), dir = P.dir + off + (M ? rr(M.a) * RAD : 0);
     // Shape in the air (for the picture): a slice bends right, a hook left, a good shot a gentle draw or fade
     var cv = M ? M.cv * (0.06 + Math.random() * 0.05) : (off > 0 ? 1 : -1) * Math.min(0.03, Math.abs(off) * 0.6);
     var carryF = P.short ? P.short.carry : P.part ? 0.85 : 1 - rollFrac(P.kind, 'fairway');
@@ -335,9 +336,13 @@
     var b = S(G.ball);
     if (!G.holeDone && G.lie !== 'green' && G.club) {
       var skD = shotSkill(G, h, G.club, sk), P = plan(G, h, G.club, skD), sp = spread(P, skD), a = S(P.aim), land = { x: G.ball.x + Math.sin(P.dir) * P.D, y: G.ball.y + Math.cos(P.dir) * P.D }, L = S(land);
-      var along = Math.max(6, sp.dsd * 2 * V.k), across = Math.max(6, Math.tan(sp.ang) * P.D * 2 * V.k), angDeg = Math.atan2(L.x - b.x, -(L.y - b.y)) / RAD;
+      // The landing oval from the spread: sideways from the start line, long/short from strike, and (full shots) left runs long, right runs short
+      var angDeg = Math.atan2(L.x - b.x, -(L.y - b.y)) / RAD, kk = P.short || P.part ? 0 : 0.6, sl = Math.tan(sp.ang) * P.D;
+      var vx = sl * sl, vy = kk * kk * sl * sl + sp.dsd * sp.dsd, cxy = kk * sl * sl; // screen frame: x right, y down (towards you)
+      var tr = (vx + vy) / 2, dt = Math.sqrt(Math.max(0, (vx - vy) * (vx - vy) / 4 + cxy * cxy)), phi = 0.5 * Math.atan2(2 * cxy, vx - vy) / RAD;
+      var across = Math.max(6, 2 * Math.sqrt(tr + dt) * V.k), along = Math.max(6, 2 * Math.sqrt(Math.max(0, tr - dt)) * V.k);
       svg += '<g id="gmAimG" data-bx="' + f(b.x) + '" data-by="' + f(b.y) + '" data-ax="' + f(a.x) + '" data-ay="' + f(a.y) + '" data-d="' + f(Math.hypot(a.x - b.x, a.y - b.y)) + '">';
-      svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
+      svg += '<ellipse cx="' + f(L.x) + '" cy="' + f(L.y) + '" rx="' + f(across) + '" ry="' + f(along) + '" transform="rotate(' + f(angDeg + phi) + ' ' + f(L.x) + ' ' + f(L.y) + ')" fill="rgba(255,230,102,.22)" stroke="#ffe066" stroke-width="1.5" stroke-dasharray="3 3"/>';
       svg += '<line x1="' + f(b.x) + '" y1="' + f(b.y) + '" x2="' + f(L.x) + '" y2="' + f(L.y) + '" stroke="#fff" stroke-width="2.5"/>';
       svg += '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="7" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="2" fill="#fff"/>';
       var lab = function (x, y, txt, c) { return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="middle" font-size="17" font-weight="800" fill="' + c + '" stroke="#1d2420" stroke-width="4" paint-order="stroke" style="font-family:system-ui,sans-serif">' + txt + '</text>'; };
