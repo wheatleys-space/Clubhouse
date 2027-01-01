@@ -454,10 +454,15 @@
   }
   function startView() {
     var cs = []; try { cs = persCourses(); } catch (e) {}
-    if (!cs.length) return '<div class="card"><h3>No courses yet</h3><p class="small muted">Add a course with its par and index for all 18 holes in The Clubhouse (Settings › Golf pro › Courses) and it will show here.</p></div>';
-    var top = UI.gmPick && cs.some(function (x) { return x[0] === UI.gmPick; }) ? UI.gmPick : cs[0][0];
+    if (!cs.length) return '<div class="card"><h3>No courses yet</h3><p class="small muted">Add a course with its par and index for all 18 holes and it will show here.</p><button class="btn block" data-act="newCoursePick">＋ Add a course (scan the scorecard)</button></div>';
+    var fv = []; try { fv = persFavCourses(); } catch (e) {}
+    var top = UI.gmPick && cs.some(function (x) { return x[0] === UI.gmPick; }) ? UI.gmPick : (fv[0] || cs[0])[0];
     return '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">⛳ New game</h3><button class="chip" data-act="subView" data-k="pView" data-v="home">✕</button></div>' +
-      '<form data-form="gmStart"><label class="f" style="margin-top:10px"><span>Course</span><select name="courseId" onchange="UI.gmPick=this.value;render()">' + cs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === top ? ' selected' : '') + '>' + esc(x[1].name) + '</option>'; }).join('') + '</select></label>' +
+      '<form data-form="gmStart" style="margin-top:10px">' +
+      (fv.length ? '<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">' + fv.map(function (x) { return '<button type="button" class="chip' + (x[0] === top ? ' on' : '') + '" data-act="gmFav" data-v="' + esc(x[0]) + '">' + esc(S.courses[x[0]].name) + ' <span class="muted">× ' + x[1] + '</span></button>'; }).join('') + '</div>' : '') +
+      (typeof courseSearchHtml === 'function' ? courseSearchHtml('pick') : '') +
+      '<label class="f"><span>Course</span><select name="courseId" onchange="UI.gmPick=this.value;render()">' + cs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === top ? ' selected' : '') + '>' + esc(x[1].name) + '</option>'; }).join('') + '</select></label>' +
+      '<button type="button" class="btn ghost sm" data-act="newCoursePick" style="margin:-4px 0 10px;padding-left:0">Can\'t find it? ＋ Add a new course (scan the scorecard)</button>' +
       '<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">' + (typeof startMapBox === 'function' ? startMapBox(top) : '') + '</div>' +
       '<label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label>' +
       '<button class="btn block"' + (UI.mapBusy === 'game' ? ' disabled' : '') + '>' + (UI.mapBusy === 'game' ? '📥 Downloading the map…' : '🏌️ Tee off') + '</button>' +
@@ -501,6 +506,7 @@
   }
 
   /* ---------------- actions ---------------- */
+  ACT.gmFav = function (el) { UI.gmPick = el.dataset.v; render(); };
   ACT.gmNew = function () { UI.pView = 'gplay'; lsSet(LIVE, null); window.scrollTo(0, 0); render(); };
   ACT.gmQuit = function () { askYes('Abandon this game? It won\'t be saved.', function () { lsSet(LIVE, null); UI.pView = 'home'; render(); }, 'Abandon'); };
   ACT.gmOpen = function (el) { var g = (PS.games || {})[el.dataset.v]; if (!g) return; openModal(mHead('📋 Game card') + cardView(g)); };

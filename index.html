@@ -5325,6 +5325,8 @@ const ACT={
   delPlayer:(el)=>{if(!el.dataset.confirmed)return confirmModal('Remove this player? Their past scores stay in the history.','delPlayer',el.dataset.v);del('players',el.dataset.v);closeModal()},
   editCourse:(el)=>modalCourse(el.dataset.v),
   delCourse:(el)=>{if(!el.dataset.confirmed)return confirmModal('Delete this course? Rounds already set up keep their copy.','delCourse',el.dataset.v);del('courses',el.dataset.v);closeModal()},
+  /* Start a round (Social) or a new game: add a course, then come back with it picked. */
+  newCoursePick:()=>{UI.returnPick=true;modalCourse()},
   newCourseFromRound:(el)=>{const f=$('#sheet form[data-form=round]');const fd=f?new FormData(f):null;
     UI.returnRound={rid:el.dataset.r||'',draft:fd?{name:fd.get('name'),date:fd.get('date'),tee:fd.get('tee')}:{}};modalCourse()},
   editRound:(el)=>{if(!can('logistics'))return toast('Only the trip manager can change rounds');modalRound(el.dataset.v)},
@@ -5628,6 +5630,7 @@ const FORMS={
   course:(fd,f)=>{const id=f.dataset.id||newId();const par=[],si=[];for(let i=0;i<18;i++){par.push(num(fd.get('par'+i))||4);si.push(num(fd.get('si'+i))||i+1)}
     const dup=si.length!==new Set(si).size;put('courses',id,{name:fd.get('name').trim(),rating:num(fd.get('rating')),slope:num(fd.get('slope')),par,si});closeModal();toast(dup?'Saved, but stroke indexes repeat. Please check.':'Course saved');
     if(UI.returnRound){const rr=UI.returnRound;UI.returnRound=null;setTimeout(()=>modalRound(rr.rid||undefined,{...rr.draft,courseId:id}),60)}
+    if(UI.returnPick){UI.returnPick=null;UI.gmPick=id;UI.pStartPick=id;setTimeout(render,60)}
     if(UI.returnSocial){const rs=UI.returnSocial;UI.returnSocial=null;setTimeout(()=>modalSocial({method:'type',...rs,courseId:id}),60)}},
   round:(fd,f)=>{const t=curTrip();if(!can('logistics'))return toast('Only the trip manager can change rounds');const c=S.courses[fd.get('courseId')];if(!c)return toast('Choose a course');const rid=f.dataset.id||newId();
     const old=roundOf(t,rid);let nm=fd.get('name').trim();if(old&&old.courseName&&nm&&nm.startsWith(courseShort(old.courseName)))nm='';const r={...(old||{}),id:rid,name:nm,courseId:fd.get('courseId'),courseName:c.name,date:fd.get('date'),tee:fd.get('tee'),nine:fd.get('nine')||null,par:c.par,si:c.si,rating:c.rating,slope:c.slope};
@@ -7688,6 +7691,7 @@ function persPlay(){LIVE_K='pers-live';const L=lsGet('pers-live',null);
   if(!L){const cs=persCourses();const hi=hcpOf(UI.me);
     return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin:0 0 4px"><h3 style="margin:0">⛳ Start a round</h3><button class="chip" data-act="subView" data-k="pView" data-v="home" aria-label="Back to Home" style="font-size:16px;padding:6px 12px">✕</button></div><p class="tiny muted" style="margin:0 0 10px">Score hole by hole, with GPS distances to the green. When you finish, it's saved as a social round.</p>
     ${cs.length?`<form data-form="persStart">${(()=>{const fv=persFavCourses();return fv.length?`<div class="tiny muted" style="margin:0 0 6px">⭐ Your favourites</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${fv.map(([id,k])=>`<button type="button" class="chip" data-act="persFav" data-v="${esc(id)}">${esc(S.courses[id].name)} <span class="muted">× ${k}</span></button>`).join('')}</div>`:''})()}${courseSearchHtml('pick')}<label class="f"><span>Course</span><select name="courseId">${(()=>{const top=UI.pStartPick&&cs.some(([id])=>id===UI.pStartPick)?UI.pStartPick:(()=>{const tp=myPlans().find(p=>p.date===todayStr()&&(p.kind||'course')==='course');const c=tp&&findCourse(tp.place);return c&&persCourses().some(([id])=>id===c)?c:(persFavCourses()[0]||[])[0]})();UI.pStartTop=top||(cs[0]||[])[0];return cs.map(([id,c])=>`<option value="${esc(id)}"${id===top?' selected':''}>${esc(c.name)}</option>`).join('')})()}</select></label>
+    <button type="button" class="btn ghost sm" data-act="newCoursePick" style="margin:-4px 0 10px;padding-left:0">Can't find it? ＋ Add a new course (scan the scorecard)</button>
     <div id="pStartMap" class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px">${startMapBox(UI.pStartTop)}</div>
     <div class="grid2"><label class="f"><span>Date</span><input type="date" name="date" value="${todayStr()}"></label><label class="f"><span>Tees (optional)</span><input type="text" name="tee" placeholder="White"></label></div>
     <label class="f"><span>Handicap index</span><input type="number" step="0.1" name="hi" value="${hi!=null?hi:''}" placeholder="e.g. 14.2" required></label>
