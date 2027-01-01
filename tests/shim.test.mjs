@@ -1002,7 +1002,7 @@ async function page(live, noSession) {
     await put('poker', id, { type: 'putt', tripId: t.id, name: 'Miss rule', stake: 10, allMiss: 'split', entries: ps.map(p => ({ pid: p, amount: 10 })), rounds: [{ players: ps, res: { [ps[0]]: 'miss', [ps[1]]: 'miss' } }], status: 'open', ts: 3 }); await tick(); UI.ptSess = id;
     const h = VIEWS.putting(); const onlySplit = /puttSplitPot/.test(h) && !/data-act="puttAgain"/.test(h); ACT.puttAgain({ dataset: { v: id } }); await tick(); const blocked = (S.poker[id].rounds || []).length === 1;
     await put('poker', id, { ...S.poker[id], allMiss: 'again' }); await tick(); const h2 = VIEWS.putting(); const onlyAgain = /data-act="puttAgain"/.test(h2) && !/puttSplitPot/.test(h2);
-    const form = (modalPuttNew(), /name="miss" value="again"/.test(document.querySelector('#sheet').innerHTML) && /value="split"/.test(document.querySelector('#sheet').innerHTML)); closeModal();
+    const form = (modalPuttNew(), !/name="miss"/.test(document.querySelector('#sheet').innerHTML) && !/name="stake"/.test(document.querySelector('#sheet').innerHTML) && /if everyone misses:/.test(document.querySelector('#sheet').innerHTML)); closeModal();
     await del('poker', id); UI.ptSess = null; return onlySplit && blocked && onlyAgain && form; }), 'Putting comp: the manager decides up front whether everyone missing means putt again or split the pot');
   ok(await pg.evaluate(() => !ROLES.putting && ptMgr === ptMgr && /\['putting','⛳ Putting comps'\]/.test(gpSubs.toString())), 'No separate putting role: putting comp settings sit under Golf pro');
   ok(await pg.evaluate(() => { const real = S.trips.tc; const me = tripPlayers(real)[0]; const soc = S.social; S.social = {}; const has = d => { S.trips.tc = { ...real, start: addDays(todayStr(), d) }; return personalTodos(curTrip(), me).some(x => x[2] === 'socialNew'); };
@@ -1037,7 +1037,7 @@ async function page(live, noSession) {
     UI.setTab = 'committee'; render(); v = document.querySelector('#view').innerHTML; const golf = UI.setTab === 'committee' && /class="chip on" data-act="setTab" data-v="committee"/.test(v) && ROLES.committee.name === 'Handicap & Rules committee';
     UI.setTab = 'putting'; render(); v = document.querySelector('#view').innerHTML; const pform = UI.setTab === 'golfpro' && UI.gpView === 'putting' && /data-form="puttCfg"/.test(v);
     await saveTrip(t, { puttCfg: { stake: 25, buyback: false, step: 0, allMiss: 'split' } }); await new Promise(r => setTimeout(r, 50));
-    modalPuttNew(); const m = document.querySelector('#sheet').innerHTML; closeModal(); const defs = /name="stake"[^>]*value="25"/.test(m) && /value="split" checked/.test(m);
+    modalPuttNew(); const m = document.querySelector('#sheet').innerHTML; closeModal(); const defs = /<b>\$25(\.00)?<\/b> a player/.test(m) && /split the pot/.test(m);
     await saveTrip(curTrip(), { puttCfg: real || null }); [UI.tab, UI.more, UI.setTab, UI.setGolf, UI.setBet] = was; render();
     return (tabs && bet && golf && pform && defs) || JSON.stringify({ tabs, bet, golf, pform, defs }); }) === true, 'Settings: Golf pro and Handicap & Rules are top-level tabs; Betting (bookmaker, Calcutta, poker) tabs; putting comp defaults live under Golf pro and feed new comps');
   ok(await pg.evaluate(() => { const m = VIEWS.more(); const b = VIEWS.board(); const t = curTrip();
