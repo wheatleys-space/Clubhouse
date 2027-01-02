@@ -1655,7 +1655,8 @@ function renderChrome(){normTab();if(OWNER_APP)return ownerChrome();if(PERSONAL_
   const status=t?(t.status==='complete'?'<span class="badge done">Final</span>':liveRound(t)?'<span class="badge live">Live</span>':''):'';
   const hasLogo=!!compLogo();document.body.classList.toggle('haslogo',hasLogo);
   {const cl=$('#complogo');const ch=hasLogo?`<span data-act="compsOpen" style="display:flex;cursor:pointer">${logoHtml(78)}</span>`:'';if(cl.dataset.h!==ch){cl.innerHTML=ch;cl.dataset.h=ch}}
-  $('#sub').innerHTML=`<span class="compttl" style="display:block;align-self:stretch;width:100%;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.95">${hasLogo?esc(compName(COMP)):'🏆 '+esc(compName(COMP))}</span>`;
+  {const many=(()=>{try{return myComps().length>1}catch(e){return false}})();
+  $('#sub').innerHTML=`<span class="compttl" data-act="compsOpen" title="Switch comp" style="display:block;align-self:stretch;width:100%;text-align:center;font-size:16.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.95;cursor:pointer">${hasLogo?esc(compName(COMP)):'🏆 '+esc(compName(COMP))}${many?' <span style="opacity:.8;letter-spacing:0">⇄</span>':''}</span>`;}
   try{const x=nextEvent();const ph=myNextPH();if(x)$('#sub').insertAdjacentHTML('beforeend',`<span id="nextev" data-act="goMore" data-v="calendar"><span class="nx-l">Next</span> <span class="nx-t">${esc(x.title)}${x.time?' · '+esc(fmtTime(x.time)):''}${ph!=null?' · PH '+ph:''}</span></span>`)}catch(e){}
   {const mb=meBanner(t);$('#sub').insertAdjacentHTML('beforeend',mb)}
   {let kit='';try{const K=t&&kittyLedger()[t.id];if(K&&!K.off)kit=`<span class="pill" data-act="tab" data-v="betting" data-bv="kitty" title="Hole-in-One kitty" style="background:rgba(0,0,0,.28);padding:3px 9px;white-space:nowrap">Hole-in-One 💰 <b>${moneyShort(K.kitty)}</b></span>`}catch(e){}
@@ -3068,7 +3069,7 @@ function meFoot(){const fb=fbCanGeneral()?`<div class="card flush list menu"><di
   return `<div class="sec-title" style="margin-top:22px">More</div>${soc}${game}${fb}
   ${(()=>{const box=(act,v,em,l,sub)=>`<a href="#" class="card" data-act="${act}"${v?` data-v="${v}"`:''} style="display:block;text-decoration:none;color:inherit;text-align:center;padding:12px 6px;margin:0;min-width:0;overflow-wrap:anywhere"><div style="font-size:24px">${em}</div><div class="small" style="font-weight:700;margin-top:4px;line-height:1.25">${l}</div><div class="tiny muted" style="margin-top:3px;line-height:1.3">${sub}</div></a>`;
     const me=UI.me&&S.players[UI.me]?UI.me:null;const r=me&&isRetired(me);
-    const bx=[];if(me)bx.push(box('newTrip','','⛳','New weekend for '+esc(compName(COMP)),'Same group, another trip'));bx.push(box('compNew','','🏆','Start a new comp','A different group, fresh start'));
+    const bx=[];if(me)bx.push(box('newTrip','','⛳','New weekend for '+esc(compName(COMP)),'Same group, another trip'));if(myComps().length>1)bx.push(box('compsOpen','','🔁','Switch comp','You\'re in '+myComps().length+' comps'));bx.push(box('compNew','','🏆','Start a new comp','A different group, fresh start'));
     if(me)bx.push(r?box('retire',me,'🏌️','Come out of Retirement','Retired '+esc(fmtDate(new Date(S.players[me].retired).toISOString().slice(0,10)))):box('retire',me,'🏖️','Retire from '+esc(compName(COMP)),'Stops alerts and trip invites'));
     return `<div style="display:grid;grid-template-columns:repeat(${bx.length},1fr);gap:8px;margin-top:8px">${bx.join('')}</div>`})()}
   <div class="card" style="margin-top:8px;padding:12px 14px"><div class="small" style="font-weight:700">🔗 The Clubhouse web address</div>
