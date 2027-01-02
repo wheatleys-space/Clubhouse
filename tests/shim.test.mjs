@@ -464,6 +464,12 @@ async function page(live, noSession) {
   ok(await pg.evaluate(async () => { const n = alertQ.length; await spendWatch(); return alertQ.length === n; }), 'it is only shown once per step');
   await pg.evaluate(() => { window.__alertStep = 5; return spendLoad(true); });
 
+  ok(await pg.evaluate(async () => { const t = curTrip(); const id = cid('tc', 'rc', 'pa'); const keepC = S.scores[id], keepP = { ...S.players.pa };
+    const c = ensureCard(t, 'rc', 'pa'); const g = [...c.gross].map(() => null); g[0] = 5; S.scores[id] = { ...c, gross: g, ph: 30, phSet: false };
+    put('players', 'pa', { ...S.players.pa, ga: (num(S.players.pa.ga) ?? 10) + 3.2, manual: null }); await new Promise(r => setTimeout(r, 900));
+    const np = playingHcp('pa', t, roundOf(t, 'rc')).ph, moved = S.scores[id].ph === np && np !== 30;
+    S.scores[id] = { ...S.scores[id], ph: 30, phSet: true }; put('players', 'pa', { ...S.players.pa, ga: num(S.players.pa.ga) + 1 }); await new Promise(r => setTimeout(r, 900)); const manualKept = S.scores[id].ph === 30;
+    S.players.pa = keepP; put('players', 'pa', keepP); await new Promise(r => setTimeout(r, 600)); if (keepC) S.scores[id] = keepC; else delete S.scores[id]; return moved && manualKept; }), 'a handicap change moves an unfinished card to the new playing handicap, but not one set by hand');
   // Scores can't be entered before the day of the round
   ok(await pg.evaluate(() => { const real = S.trips.tc; const tmr = addDays(todayStr(), 1); S.trips.tc = { ...real, rounds: real.rounds.map(r => ({ ...r, date: tmr })) };
     const t = curTrip(); UI.roundId = 'rc'; UI.scoreView = 'hole'; UI.holeMode = 'card'; UI.hole = 10; const before = JSON.stringify(S.scores[cid('tc', 'rc', 'pa')] || null);
@@ -1855,6 +1861,7 @@ async function page(live, noSession) {
     ok(/function siSync\(form\)/.test(html) && /<select name="si\$\{i\}" class="sisel"/.test(html) && /ACT\.siClear=\(\)=>/.test(html) && /Pick a stroke index for hole/.test(html), 'Course form: stroke index dropdowns leave out used numbers; Clear all indexes');
     ok(/async function linkKnown\(force\)/.test(html) && /rpc\('comp_link_known',\{p_comp:COMP\}\)/.test(html) && /toast\('Saved'\);setTimeout\(\(\)=>linkKnown\(true\),1500\)/.test(html), 'Players: golfers whose email already signs in join a new comp automatically');
     ok(/_src:c\+':'\+x\._pid/.test(html) && /sr\.name='src'/.test(html) && /\{src:String\(fd\.get\('src'\)\)\}/.test(html), 'Quick add: remembers which comp and player a golfer was copied from, so step 48 can link their login');
+    ok(/function phRefresh\(pid\)/.test(html) && /if\(!c\|\|c\.phSet\|\|c\.summary\)return;if\(calcCard\(t,rd\.id,pid\)\.full\)return;/.test(html) && /\['ga','other','manual'\]\.some\(k=>num\(o\[k\]\)!==num\(data\[k\]\)\)\)setTimeout\(\(\)=>phRefresh\(id\),400\)/.test(html), 'Handicap change updates unfinished cards only');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

@@ -498,7 +498,7 @@ async function obFlush(){if(obBusy||MODE!=='live'||!db||!obCount())return;obBusy
   if(sent){toast(obCount()?`📶 Sent ${sent}. ${obCount()} still waiting.`:`📶 Back in range. ${sent===1?'Your change has':'All '+sent+' changes have'} been saved.`);schedule()}}
 window.addEventListener('online',()=>setTimeout(obFlush,1500));
 setInterval(()=>{if(obCount())obFlush()},20000);
-function put(col,id,data,debounce=0){if((col==='scores'||col==='bets'||col==='trades')&&passGate(col,data))return Promise.resolve('locked');if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
+function put(col,id,data,debounce=0){if(col==='players'&&data&&S.players&&S.players[id]){const o=S.players[id];if(['ga','other','manual'].some(k=>num(o[k])!==num(data[k])))setTimeout(()=>phRefresh(id),400)}if((col==='scores'||col==='bets'||col==='trades')&&passGate(col,data))return Promise.resolve('locked');if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
   S[col]={...S[col],[id]:data};schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live'){toast('Still connecting, try again in a moment');return Promise.resolve()}
@@ -5238,6 +5238,12 @@ function girTile(g,putts,par){const v=g!=null&&g!==0&&putts!=null?g-putts<=par-2
 /* The hole banner: hole number on the left, then par, index, score and points, with ‹ › on the right. */
 function holeHead(n,par,si,shots,score,pts,act,ptsLabel){const dots=shots>0?' '+'●'.repeat(Math.min(shots,3)):shots<0?' −':'';
   return `<div class="hole-head hh2"><button data-act="${act}" data-v="-1" aria-label="Previous hole" style="width:36px;height:46px;font-size:22px">‹</button><div class="hn">${n}</div>${[['Par',par],['Index',(si??'–')+`<span style="font-size:14px">${dots}</span>`],['Score',score??'–'],[ptsLabel||'Points',pts??'–']].map(([l,v])=>`<div class="hs"><i>${l}</i><b>${v}</b></div>`).join('')}<button data-act="${act}" data-v="1" aria-label="Next hole" style="width:36px;height:46px;font-size:22px">›</button></div>`}
+/* A golfer's handicap changed: their unfinished cards on this trip play off the new playing handicap.
+   Finished cards, summary-only cards and playing handicaps set by hand stay as they are. */
+function phRefresh(pid){const t=curTrip();if(!t||!S.players[pid])return;const ch=[];
+  try{rounds(t).forEach(rd=>{const id=cid(t.id,rd.id,pid),c=S.scores[id];if(!c||c.phSet||c.summary)return;if(calcCard(t,rd.id,pid).full)return;
+    const np=playingHcp(pid,t,rd).ph;if(np==null||num(np)===num(c.ph))return;put('scores',id,{...c,ph:np,phWas:c.ph??null});ch.push([rd,c.ph,np])})}catch(e){}
+  if(ch.length)toast(`${short(pid)}'s open card${ch.length>1?'s':''} now ${ch.length>1?'play':'plays'} off ${ch.map(x=>x[2]).join(', ')} (was ${ch.map(x=>x[1]??'–').join(', ')}). Finished rounds are unchanged.`,6000)}
 function ensureCard(t,rid,pid){
   const id=cid(t.id,rid,pid);const c=S.scores[id];
   if(c)return {gross:blank(null),putts:blank(null),bunkers:blank(0),lost:blank(0),fw:blank(null),at:blank(0),...c};
@@ -5872,7 +5878,7 @@ const FORMS={
       else put('events',newId(),{...d,tripId:(curTrip()||{}).id||null,pend:{kind:'add',by:UI.me,ts:Date.now()}});
       closeModal();return toast('Sent to the trip manager to approve')}
     const id=id0||newId();const by=id0&&S.events[id0]?S.events[id0].by:UI.me;put('events',id,{pend:null,by:by||UI.me,title:fd.get('title').trim(),date:fd.get('date'),time:fd.get('time'),end:evEnd(fd),location:fd.get('location').trim(),notes:fd.get('notes').trim(),tripId:(curTrip()||{}).id||null,...xtra});closeModal()},
-  ph:(fd,f)=>{const t=curTrip();const id=cid(t.id,f.dataset.r,f.dataset.p);const c=S.scores[id]||ensureCard(t,f.dataset.r,f.dataset.p);put('scores',id,{...c,ph:num(fd.get('ph'))||0});closeModal()},
+  ph:(fd,f)=>{const t=curTrip();const id=cid(t.id,f.dataset.r,f.dataset.p);const c=S.scores[id]||ensureCard(t,f.dataset.r,f.dataset.p);put('scores',id,{...c,ph:num(fd.get('ph'))||0,phSet:true});closeModal()},
   role:(fd,f)=>{const mn=(ROLES[f.dataset.k]||{}).min;const sel=fd.getAll('p');if(mn&&sel.length&&sel.length<mn)return toast(`Pick ${mn} people. Each bookie needs a co-bookie to approve their big bets.`);const roles={...(cfg().roles||{})};roles[f.dataset.k]=fd.getAll('p');saveCfg({roles});closeModal();toast('Role updated')},
 };
 $('#msgBox').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();ACT.sendMsg()}});
