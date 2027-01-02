@@ -1862,6 +1862,7 @@ async function page(live, noSession) {
     ok(/async function linkKnown\(force\)/.test(html) && /rpc\('comp_link_known',\{p_comp:COMP\}\)/.test(html) && /toast\('Saved'\);setTimeout\(\(\)=>linkKnown\(true\),1500\)/.test(html), 'Players: golfers whose email already signs in join a new comp automatically');
     ok(/_src:c\+':'\+x\._pid/.test(html) && /sr\.name='src'/.test(html) && /\{src:String\(fd\.get\('src'\)\)\}/.test(html), 'Quick add: remembers which comp and player a golfer was copied from, so step 48 can link their login');
     ok(/function phRefresh\(pid\)/.test(html) && /if\(!c\|\|c\.phSet\|\|c\.summary\)return;if\(calcCard\(t,rd\.id,pid\)\.full\)return;/.test(html) && /\['ga','other','manual'\]\.some\(k=>num\(o\[k\]\)!==num\(data\[k\]\)\)\)setTimeout\(\(\)=>phRefresh\(id\),400\)/.test(html), 'Handicap change updates unfinished cards only');
+    ok(/async function socialSync\(force\)/.test(html) && /const cp=\{\.\.\.o\.x,pid,orig:k,copiedFrom:compName\(o\.c\)\}/.test(html) && /setTimeout\(\(\)=>socialSync\(\),8000\)/.test(html), 'Social rounds are copied to every comp the same golfer belongs to');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

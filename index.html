@@ -498,7 +498,7 @@ async function obFlush(){if(obBusy||MODE!=='live'||!db||!obCount())return;obBusy
   if(sent){toast(obCount()?`📶 Sent ${sent}. ${obCount()} still waiting.`:`📶 Back in range. ${sent===1?'Your change has':'All '+sent+' changes have'} been saved.`);schedule()}}
 window.addEventListener('online',()=>setTimeout(obFlush,1500));
 setInterval(()=>{if(obCount())obFlush()},20000);
-function put(col,id,data,debounce=0){if(col==='players'&&data&&S.players&&S.players[id]){const o=S.players[id];if(['ga','other','manual'].some(k=>num(o[k])!==num(data[k])))setTimeout(()=>phRefresh(id),400)}if((col==='scores'||col==='bets'||col==='trades')&&passGate(col,data))return Promise.resolve('locked');if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
+function put(col,id,data,debounce=0){if(col==='social'&&!(data&&data.orig))setTimeout(()=>socialSync(true),4000);if(col==='players'&&data&&S.players&&S.players[id]){const o=S.players[id];if(['ga','other','manual'].some(k=>num(o[k])!==num(data[k])))setTimeout(()=>phRefresh(id),400)}if((col==='scores'||col==='bets'||col==='trades')&&passGate(col,data))return Promise.resolve('locked');if(col==='scores')LOCAL_SCORE_TS=Date.now();if(col==='bets'||col==='trades'||col==='poker'||col==='payments')try{bkSoon(col)}catch(e){}
   S[col]={...S[col],[id]:data};schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live'){toast('Still connecting, try again in a moment');return Promise.resolve()}
@@ -511,7 +511,7 @@ function put(col,id,data,debounce=0){if(col==='players'&&data&&S.players&&S.play
       .then(r=>{if(r==='queued'){res();return}obDrop(col,id);dirty.delete(key);res()});
   },debounce)});
 }
-function del(col,id){
+function del(col,id){if(col==='social'&&S.social&&S.social[id]&&!S.social[id].orig)setTimeout(()=>socialSync(true),4000);
   const o={...S[col]};delete o[id];S[col]=o;schedule();
   if(MODE==='local'){lsSet(LS_DATA,S);return Promise.resolve()}
   if(MODE!=='live')return Promise.resolve();
@@ -535,7 +535,7 @@ async function connect(){
   MODE='live';
   dcLoad();
   const t=setTimeout(()=>{if(loaded.size<COLS.length){STALE=true;schedule()}},10000);
-  try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;COMPS_LOADED=true;schedule();setTimeout(joinPending,0);setTimeout(compGone,0)})}catch(e){}
+  try{db.collection('comps').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());COMPS=o;COMPS_LOADED=true;schedule();setTimeout(joinPending,0);setTimeout(()=>socialSync(),8000);setTimeout(compGone,0)})}catch(e){}
   try{db.collection('feedback').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());FEEDBACK=o;schedule()})}catch(e){}
   try{db.collection('billing').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());BILL=o;BILL_READY=true;schedule()})}catch(e){}
   COLS.forEach(c=>{
@@ -1854,7 +1854,7 @@ VIEWS.social=()=>{const me=UI.me;let h='';const t=curTrip();
     h+=`<div class="card"><div class="spread"><div><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Your social handicap</div><div style="font-family:Fraunces,Georgia,serif;font-size:34px;font-weight:700;line-height:1.1">${si.hi==null?'–':fHI(si.hi)}</div><div class="tiny muted">${si.hi==null?`Needs 3 rounds in total (${si.n} so far)`:`From your last ${si.n} rounds · ${si.social} social`}</div></div>${th&&th.hi!=null?`<div style="text-align:right"><div class="tiny muted">Trip handicap</div><div style="font-size:22px;font-weight:700">${fHI(th.hi)}</div>${si.hi!=null?`<div class="tiny ${si.hi<th.hi?'mpos':si.hi>th.hi?'mneg':'muted'}">${si.hi<th.hi?'▼ '+fHI(r1(th.hi-si.hi))+' better':si.hi>th.hi?'▲ '+fHI(r1(si.hi-th.hi))+' worse':'level'}</div>`:''}</div>`:''}</div>
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn" style="flex:1;background:#a87a00;border-color:#a87a00" data-act="socialNew">＋ Add a social round</button><button class="btn" style="flex:1;background:#a87a00;border-color:#a87a00" data-act="socialPlay">⛳ Play a social round</button></div></div>`;
     h+=`<p class="tiny muted" style="margin:0 4px 12px">Unofficial. Worked out the World Handicap System way from your best rounds out of your last 20, counting trip rounds and social rounds. Social rounds don't change your trip handicap.</p>`;
-    if(mine.length)h+=`<div class="sec-title">Your social rounds</div><div class="card flush list">${mine.map(r=>{const sp=socialPts(me,r);return `<div class="item"><div class="grow small"><b>${esc(r.src)}</b>${r.tee?' · '+esc(r.tee):''}<div class="tiny muted">${fmtDate(r.date)} · gross ${r.gross}${sp.pts!=null?` · <b style="color:var(--ink)">${sp.pts} pts</b>${sp.ph!=null?' off '+sp.ph:''}`:''}</div>${(()=>{const f=socialFlag(sp.pts);return f?`<span class="tiny" style="display:inline-block;margin-top:4px;background:${f[2]};color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">${f[0]} ${f[1]}</span>`:''})()}</div><div style="text-align:right"><b class="small">${fHI(r.d)}</b><div class="tiny muted">played to</div></div>${r.fromHist?`<button class="btn ghost sm" data-act="delHround" data-v="${r.hid}" aria-label="Delete round">✕</button>`:`<button class="btn ghost sm" data-act="socialDel" data-v="${r.id}" aria-label="Delete round">✕</button>`}</div>`}).join('')}</div><p class="tiny muted" style="margin:0 4px 12px">Scores are treated as adjusted gross. <b>Played to</b> is the handicap you played to that day (your score differential). Points are worked out from your handicap going into the round.</p>`}
+    if(mine.length)h+=`<div class="sec-title">Your social rounds</div><div class="card flush list">${mine.map(r=>{const sp=socialPts(me,r);return `<div class="item"><div class="grow small"><b>${esc(r.src)}</b>${r.tee?' · '+esc(r.tee):''}${((S.social||{})[r.id]||{}).copiedFrom?` <span class="tiny muted" style="font-weight:400">· from ${esc(S.social[r.id].copiedFrom)}</span>`:''}<div class="tiny muted">${fmtDate(r.date)} · gross ${r.gross}${sp.pts!=null?` · <b style="color:var(--ink)">${sp.pts} pts</b>${sp.ph!=null?' off '+sp.ph:''}`:''}</div>${(()=>{const f=socialFlag(sp.pts);return f?`<span class="tiny" style="display:inline-block;margin-top:4px;background:${f[2]};color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">${f[0]} ${f[1]}</span>`:''})()}</div><div style="text-align:right"><b class="small">${fHI(r.d)}</b><div class="tiny muted">played to</div></div>${r.fromHist?`<button class="btn ghost sm" data-act="delHround" data-v="${r.hid}" aria-label="Delete round">✕</button>`:`<button class="btn ghost sm" data-act="socialDel" data-v="${r.id}" aria-label="Delete round">✕</button>`}</div>`}).join('')}</div><p class="tiny muted" style="margin:0 4px 12px">Scores are treated as adjusted gross. <b>Played to</b> is the handicap you played to that day (your score differential). Points are worked out from your handicap going into the round.</p>`}
   else h+=`<div class="card empty"><p class="muted">Pick who you are at the top to add social rounds.</p></div>`;
   /* Others: everyone else's real social rounds (virtual ones stay private), newest first */
   {const who=(t?tripPlayers(t):Object.keys(S.players||{})).filter(p=>p!==me&&S.players[p]);
@@ -1864,7 +1864,7 @@ VIEWS.social=()=>{const me=UI.me;let h='';const t=curTrip();
    h+=`<!--G:others--><div class="sec-title">${t?'Social rounds by golfers on '+esc(t.name||'this trip'):'Everyone else\'s social rounds'}</div>`;
    h+=withR.length>1?`<label style="margin:0 0 10px"><span>Golfer</span><select data-obf="socWho"><option value="">All golfers (${all.length} rounds)</option>${withR.map(p=>`<option value="${p}" ${p===pick?'selected':''}>${esc(short(p))} (${all.filter(([q])=>q===p).length})</option>`).join('')}</select></label>`:'';
    h+=L2.length?`<div class="card flush list">${L2.map(([p,r])=>{let sp={};try{sp=socialPts(p,r)}catch(e){}const f=socialFlag(sp.pts);
-     return `<div class="item"><div class="grow small"><b>${esc(short(p))}</b> · ${esc(cleanCourse(r.src)||'Social round')}${r.tee?' · '+esc(r.tee):''}<div class="tiny muted">${r.date?fmtDateY(r.date):'No date'} · gross ${r.gross}${sp.pts!=null?` · <b style="color:var(--ink)">${sp.pts} pts</b>${sp.ph!=null?' off '+sp.ph:''}`:''}</div>${f?`<span class="tiny" style="display:inline-block;margin-top:4px;background:${f[2]};color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">${f[0]} ${f[1]}</span>`:''}</div><div style="text-align:right"><b class="small">${r.d!=null?fHI(r.d):'–'}</b><div class="tiny muted">played to</div></div></div>`}).join('')}</div><p class="tiny muted" style="margin:0 4px 12px">Real social rounds only. Virtual and simulator rounds stay private. Tap a golfer in Golf › Form Guide for their full form.</p>`
+     return `<div class="item"><div class="grow small"><b>${esc(short(p))}</b> · ${esc(cleanCourse(r.src)||'Social round')}${r.tee?' · '+esc(r.tee):''}${((S.social||{})[r.id]||{}).copiedFrom?` <span class="tiny muted" style="font-weight:400">· from ${esc(S.social[r.id].copiedFrom)}</span>`:''}<div class="tiny muted">${r.date?fmtDateY(r.date):'No date'} · gross ${r.gross}${sp.pts!=null?` · <b style="color:var(--ink)">${sp.pts} pts</b>${sp.ph!=null?' off '+sp.ph:''}`:''}</div>${f?`<span class="tiny" style="display:inline-block;margin-top:4px;background:${f[2]};color:#fff;border-radius:999px;padding:2px 8px;font-weight:700">${f[0]} ${f[1]}</span>`:''}</div><div style="text-align:right"><b class="small">${r.d!=null?fHI(r.d):'–'}</b><div class="tiny muted">played to</div></div></div>`}).join('')}</div><p class="tiny muted" style="margin:0 4px 12px">Real social rounds only. Virtual and simulator rounds stay private. Tap a golfer in Golf › Form Guide for their full form.</p>`
      :`<div class="card muted small">${who.length?'No one else has logged a social round yet.':'No other golfers on this trip yet.'}</div>`;}
   if(t&&(isMgr()||can('committee'))){const L=socialSuggest(t);
     h+=`<div class="sec-title">Handicap & Rules committee</div>`;
@@ -5238,6 +5238,25 @@ function girTile(g,putts,par){const v=g!=null&&g!==0&&putts!=null?g-putts<=par-2
 /* The hole banner: hole number on the left, then par, index, score and points, with ‹ › on the right. */
 function holeHead(n,par,si,shots,score,pts,act,ptsLabel){const dots=shots>0?' '+'●'.repeat(Math.min(shots,3)):shots<0?' −':'';
   return `<div class="hole-head hh2"><button data-act="${act}" data-v="-1" aria-label="Previous hole" style="width:36px;height:46px;font-size:22px">‹</button><div class="hn">${n}</div>${[['Par',par],['Index',(si??'–')+`<span style="font-size:14px">${dots}</span>`],['Score',score??'–'],[ptsLabel||'Points',pts??'–']].map(([l,v])=>`<div class="hs"><i>${l}</i><b>${v}</b></div>`).join('')}<button data-act="${act}" data-v="1" aria-label="Next hole" style="width:36px;height:46px;font-size:22px">›</button></div>`}
+/* Social rounds follow the golfer: a round in one comp is copied into every other comp the same golfer
+   (the same sign-in) belongs to, so the handicap committee and the odds see it everywhere.
+   Runs on any phone that can see both comps. Copies carry orig ('comp:id') and follow the original's edits and deletion. */
+let SOC_SYNC_AT=0,SOC_SYNC_BUSY=false;
+async function socialSync(force){if(MODE!=='live'||TEST||!db||!uid||SOC_SYNC_BUSY)return;let cs=[];try{cs=myComps()}catch(e){}if(cs.length<2)return;
+  const last=+(localStorage.getItem('clubhouse-socsync')||0);if(!force&&Date.now()-Math.max(last,SOC_SYNC_AT)<20*60000)return;SOC_SYNC_AT=Date.now();SOC_SYNC_BUSY=true;
+  try{const pre=c=>c==='main'?'':'c_'+c+'_';const D={};
+    for(const c of cs){try{const mem={},soc={};(await db.collection(pre(c)+'members').get()).forEach(d=>{const x=d.data();if(x&&x.playerId)mem[d.id]=x.playerId});(await db.collection(pre(c)+'social').get()).forEach(d=>{soc[d.id]=d.data()});D[c]={mem,soc}}catch(e){}}
+    const ok=Object.keys(D);if(ok.length<2)return;const strip=x=>{const o={...x};['pid','orig','copiedFrom','courseId'].forEach(k=>delete o[k]);return JSON.stringify(o)};
+    const uids=new Set();ok.forEach(c=>Object.keys(D[c].mem).forEach(u=>uids.add(u)));let n=0;
+    for(const u of uids){const inC=ok.filter(c=>D[c].mem[u]);if(inC.length<2)continue;
+      const origs={};inC.forEach(c=>{const pid=D[c].mem[u];Object.entries(D[c].soc).forEach(([id,x])=>{if(x&&x.pid===pid&&!x.orig)origs[c+':'+id]={c,id,x}})});
+      for(const c of inC){const pid=D[c].mem[u],here=D[c].soc;
+        for(const [k,o] of Object.entries(origs)){if(o.c===c)continue;const cid2='x_'+k.replace(/[^A-Za-z0-9_-]/g,'_');const have=here[cid2];
+          const dupe=!have&&Object.values(here).some(y=>y&&y.pid===pid&&!y.orig&&y.date===o.x.date&&String(y.course||'').toLowerCase()===String(o.x.course||'').toLowerCase()&&num(y.gross)===num(o.x.gross));if(dupe)continue;
+          if(have&&strip(have)===strip(o.x))continue;const cp={...o.x,pid,orig:k,copiedFrom:compName(o.c)};delete cp.courseId;
+          try{await db.collection(pre(c)+'social').doc(cid2).set(cp);n++}catch(e){}}
+        for(const [id,y] of Object.entries(here)){if(!y||y.pid!==pid||!y.orig)continue;const oc=String(y.orig).split(':')[0];if(D[oc]&&!origs[y.orig]){try{await db.collection(pre(c)+'social').doc(id).delete();n++}catch(e){}}}}}
+    try{localStorage.setItem('clubhouse-socsync',String(Date.now()))}catch(e){}if(n)schedule()}finally{SOC_SYNC_BUSY=false}}
 /* A golfer's handicap changed: their unfinished cards on this trip play off the new playing handicap.
    Finished cards, summary-only cards and playing handicaps set by hand stay as they are. */
 function phRefresh(pid){const t=curTrip();if(!t||!S.players[pid])return;const ch=[];
