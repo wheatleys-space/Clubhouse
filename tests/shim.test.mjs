@@ -1852,6 +1852,7 @@ async function page(live, noSession) {
     ok(/other\?'⚠️ Not joined this comp yet':'⚠️ Not signed in yet'/.test(html) && /You don't have to wait: add them to the weekend and start the round/.test(html), 'Players: other comps say "not joined this comp yet", with an invite link and a note that the round can start anyway');
     ok(/class="compttl" data-act="compsOpen" title="Switch comp"/.test(html) && /box\('compsOpen','','🔁','Switch comp'/.test(html), 'Comps: tap the comp name in the banner, or Me › Switch comp, to change comp');
     ok(/<select class="tripsel" id="compsel" aria-label="Choose comp">/.test(html) && /if\(e\.target\.id==='compsel'\)\{const v=e\.target\.value;if\(v&&v!==COMP\)/.test(html), 'Comps: a comp dropdown above the weekend dropdown when you are in more than one');
+    ok(/function siSync\(form\)/.test(html) && /<select name="si\$\{i\}" class="sisel"/.test(html) && /ACT\.siClear=\(\)=>/.test(html) && /Pick a stroke index for hole/.test(html), 'Course form: stroke index dropdowns leave out used numbers; Clear all indexes');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
