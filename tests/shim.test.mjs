@@ -1853,6 +1853,7 @@ async function page(live, noSession) {
     ok(/class="compttl" data-act="compsOpen" title="Switch comp"/.test(html) && /box\('compsOpen','','🔁','Switch comp'/.test(html), 'Comps: tap the comp name in the banner, or Me › Switch comp, to change comp');
     ok(/<select class="tripsel" id="compsel" aria-label="Choose comp">/.test(html) && /if\(e\.target\.id==='compsel'\)\{const v=e\.target\.value;if\(v&&v!==COMP\)/.test(html), 'Comps: a comp dropdown above the weekend dropdown when you are in more than one');
     ok(/function siSync\(form\)/.test(html) && /<select name="si\$\{i\}" class="sisel"/.test(html) && /ACT\.siClear=\(\)=>/.test(html) && /Pick a stroke index for hole/.test(html), 'Course form: stroke index dropdowns leave out used numbers; Clear all indexes');
+    ok(/async function linkKnown\(force\)/.test(html) && /rpc\('comp_link_known',\{p_comp:COMP\}\)/.test(html) && /toast\('Saved'\);setTimeout\(\(\)=>linkKnown\(true\),1500\)/.test(html), 'Players: golfers whose email already signs in join a new comp automatically');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
