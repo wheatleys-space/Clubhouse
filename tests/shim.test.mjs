@@ -1866,6 +1866,7 @@ async function page(live, noSession) {
     ok(await pg.evaluate(() => { const h = Array(18).fill(4); h[0] = 5; const e = { pen: Array(18).fill(null), sand: Array(18).fill(null), putts: Array(18).fill(2) }; e.pen[0] = 9; e.pen[6] = 1; e.sand[1] = 4; e.putts[2] = 6; const c = cleanExtras(h, e);
       return c.pen[0] === null && c.pen[6] === 1 && c.sand[1] === null && c.putts[2] === null && c.putts[3] === 2; }), 'scanned penalties, bunkers and putts that don\'t fit the score are dropped');
     ok(/function gameHcp\(\)/.test(gsrc) && /Math\.min\(x\.g, par\[i\] \+ 2 \+ st\)/.test(gsrc) && /🎮 Game Handicap/.test(gsrc) && /rating: G\.rating, slope: G\.slope/.test(gsrc), 'Game Handicap from finished game rounds, WHS style');
+    ok(/function parFits\(par, m\)/.test(gsrc) && /h\.n === n - 1 \|\| h\.n === n \+ 1/.test(gsrc) && /is played without the map/.test(gsrc), 'Map holes whose length doesn\'t fit the par are swapped or played without the map');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

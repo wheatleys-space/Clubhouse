@@ -11,6 +11,7 @@
   /* ---------------- geometry (metres, east = x, north = y) ---------------- */
   function xy(p, o) { return { x: (p.lon - o.lon) * RAD * R * Math.cos(o.lat * RAD), y: (p.lat - o.lat) * RAD * R }; }
   function ll(v, o) { return { lat: o.lat + v.y / (RAD * R), lon: o.lon + v.x / (RAD * R * Math.cos(o.lat * RAD)) }; }
+  function ordSuf(n) { var t = n % 100; return t >= 11 && t <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'; }
   function d2(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function inPoly(p, poly) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
   function segDist(p, a, b) { var dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); }
@@ -20,9 +21,19 @@
   function rot(v, a) { var c = Math.cos(a), s = Math.sin(a); return { x: v.x * c - v.y * s, y: v.x * s + v.y * c }; }
 
   /* ---------------- the hole, from the downloaded map (or a plain made-up one) ---------------- */
+  /* Does a map hole's length fit its par? (tee line to green, metres, generous for forward and back tees) */
+  function mapLen(h) { var o = h.pts[0], L = h.pts.map(function (p) { return xy(p, o); }), t = 0; for (var i = 1; i < L.length; i++) t += d2(L[i - 1], L[i]); return Math.round(t); }
+  function parFits(par, m) { return par === 3 ? m >= 50 && m <= 260 : par === 4 ? m >= 190 && m <= 530 : par === 5 ? m >= 360 && m <= 720 : true; }
   function holeGeo(G, n) {
-    var M = window.gpsMaps && window.gpsMaps.get(G.courseId), data = M && M.data, par = G.par[n - 1];
+    var M = window.gpsMaps && window.gpsMaps.get(G.courseId), data = M && M.data, par = G.par[n - 1], mapNote = null;
     var hs = data ? (data.holes || []).filter(function (h) { return h.n === n && h.pts && h.pts.length > 1; }) : [];
+    /* Some maps number holes differently from the scorecard. If this hole's map length doesn't fit its par, use the
+       next or previous map hole when that one fits (the map has two holes the wrong way round); otherwise play a plain hole. */
+    if (hs.length && !hs.some(function (h) { return parFits(par, mapLen(h)); })) {
+      var bad = mapLen(hs[0]), alt = (data.holes || []).filter(function (h) { return (h.n === n - 1 || h.n === n + 1) && h.pts && h.pts.length > 1 && parFits(par, mapLen(h)) && !parFits(G.par[h.n - 1], mapLen(h)); })[0];
+      if (alt) { hs = [alt]; mapNote = 'The map numbers this hole as the ' + alt.n + ordSuf(alt.n) + ' (its ' + n + ordSuf(n) + ' is ' + bad + ' m, too long or short for a par ' + par + '), so the game uses that one.'; }
+      else { hs = []; mapNote = 'The map\'s ' + n + ordSuf(n) + ' is ' + bad + ' m, which doesn\'t fit a par ' + par + ', so this hole is played without the map. The map or the saved scorecard may be wrong.'; }
+    }
     if (hs.length) {
       if (hs.length > 1 && G.near) hs.sort(function (a, b) { return Math.hypot(a.pts[0].lat - G.near.lat, a.pts[0].lon - G.near.lon) - Math.hypot(b.pts[0].lat - G.near.lat, b.pts[0].lon - G.near.lon); });
       var line = hs[0].pts, o = line[0], L = line.map(function (p) { return xy(p, o); });
@@ -34,9 +45,9 @@
       var others = (data.greens || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g !== green && near(g) && d2(cen(g), pin) > 20; });
       var obl = (data.ob || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return g.some(function (p) { return lineDist(p, L) < 120; }); });
       var bnd = (data.bound || []).map(function (g) { return g.map(function (p) { return xy(p, o); }); }).filter(function (g) { return inPoly(L[0], g) && inPoly(pin, g); }).sort(function (a, b) { return a.length - b.length; })[0] || null;
-      return { n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, ob: obl, bound: bnd, real: true };
+      return { note: mapNote, n: n, par: par, o: o, line: L, tee: L[0], pin: pin, green: green || circle(pin, 14), fairways: conv(data.fairways), bunkers: conv(data.bunkers), water: conv(data.water), others: others, ob: obl, bound: bnd, real: true };
     }
-    var mu = madeUp(n, par); mu.pin = placePin(mu.pin, mu.green, G.pins && G.pins[n - 1], mu.pin); return mu;
+    var mu = madeUp(n, par); mu.pin = placePin(mu.pin, mu.green, G.pins && G.pins[n - 1], mu.pin); mu.note = mapNote; return mu;
   }
   /* Flag colour by where the pin sits on the green, seen from the way in: front third red, middle yellow, back third blue. */
   function pinPart(h) {
@@ -659,7 +670,7 @@
     var head = '<div class="card" style="padding:10px 12px;margin-bottom:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><div style="font-weight:800;font-size:20px">Hole ' + G.n + ' <span class="muted" style="font-weight:600;font-size:15px">Par ' + h.par + ' · Index ' + G.si[G.n - 1] + (st ? ' · ' + (st > 0 ? '●'.repeat(Math.min(st, 3)) : '+' + (-st)) : '') + '</span></div><div class="tiny muted">' + esc(G.course) + ' · ' + (fmtOf(G) === 'stableford' ? '⭐ Stableford' : '🏌️ Stroke play') + '</div></div>' +
       '<div style="text-align:right" class="click" data-act="gmCard"><div style="font-weight:800;font-size:18px">' + (tot.n ? (tot.vp > 0 ? '+' + tot.vp : tot.vp === 0 ? 'E' : tot.vp) : 'E') + ' · ' + tot.p + ' pts</div><div class="tiny muted">After ' + tot.n + ' hole' + (tot.n === 1 ? '' : 's') + '</div></div></div>' +
       '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">' + (G.holeDone ? '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Holed in ' + G.cur.g + '</span>' : '<span class="pill" style="background:#f3e3e1;color:#7a1d16">Shot ' + (G.cur.g + 1) + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + LIE[G.lie] + '</span><span class="pill" style="background:#eef3ea;color:#1d2420">' + (G.lie === 'green' ? fd(toPin, 'putt') + ' to the hole' : fd(toPin) + ' to the pin') + '</span>') +
-      '</div></div>';
+      '</div></div>' + (h.note ? '<div class="banner" style="margin:0 0 10px;font-size:14px">🗺️ ' + esc(h.note) + '</div>' : '');
     var first = esc(String(nameOf(UI.me) || 'You').split(' ')[0]);
     if (ANIM && ANIM.redraw) Promise.resolve().then(ANIM.redraw);
     if (ANIM) return (ANIM.head || head) + '<div style="position:relative;border-radius:14px;overflow:hidden;background:#7fb6e8" data-act="gmSkip"><canvas id="gmCam" width="' + CW * 2 + '" height="' + CH * 2 + '" style="display:block;width:100%;height:auto" aria-label="Shot camera"></canvas>' +
@@ -801,5 +812,5 @@
   };
   ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
   // For tests
-  window.GAME._ = { gameHcp: gameHcp, gameDiff: gameDiff, view: view, lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+  window.GAME._ = { parFits: parFits, gameHcp: gameHcp, gameDiff: gameDiff, view: view, lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
 })();
