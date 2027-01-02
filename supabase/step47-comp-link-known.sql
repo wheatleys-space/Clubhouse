@@ -23,9 +23,11 @@ begin
     if exists (select 1 from public.docs m where m.collection = pre || 'members' and m.data ->> 'playerId' = r.pid) then continue; end if;
     -- Only people who already sign in to the Clubhouse.
     if not exists (select 1 from public.allowed_users a where a.email = r.em) then continue; end if;
+    u := null;
     select id into u from auth.users where lower(email) = r.em limit 1;
     if u is null then continue; end if;
     -- Their login already linked to a different player here? Leave it for the admin.
+    cur := null;
     select data ->> 'playerId' into cur from public.docs where collection = pre || 'members' and id = u::text;
     if cur is not null and cur <> r.pid then continue; end if;
     insert into public.docs (collection, id, data, updated_at)

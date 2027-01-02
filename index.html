@@ -4756,8 +4756,8 @@ async function quickAddList(){if(QA_CACHE&&Date.now()-QA_CACHE.ts<120000)return 
   const key=x=>String(x.email||'').trim().toLowerCase()||('n:'+String(x.name||x.nick||'').trim().toLowerCase());
   const here=new Set(Object.values(S.players).filter(x=>x&&!x.deleted).map(key));
   for(const c of others){const pre=c==='main'?'':'c_'+c+'_';let docs=[];
-    try{if(MODE==='live'&&db){const snap=await db.collection(pre+'players').get();snap.forEach(d=>docs.push(d.data()))}}catch(e){}
-    docs.forEach(x=>{if(!x||x.deleted||x.retired||!(x.name||x.nick))return;const k=key(x);if(here.has(k)||seen.has(k))return;seen.add(k);out.push({...x,_from:compName(c)})})}
+    try{if(MODE==='live'&&db){const snap=await db.collection(pre+'players').get();snap.forEach(d=>docs.push({...d.data(),_pid:d.id}))}}catch(e){}
+    docs.forEach(x=>{if(!x||x.deleted||x.retired||!(x.name||x.nick))return;const k=key(x);if(here.has(k)||seen.has(k))return;seen.add(k);out.push({...x,_from:compName(c),_src:c+':'+x._pid})})}
   out.sort((a,b)=>String(a.name||a.nick).localeCompare(String(b.name||b.nick)));QA_CACHE={ts:Date.now(),list:out};return out}
 async function fillQuickAdd(){const box=document.getElementById('qaBox');if(!box)return;let list=[];try{list=await quickAddList()}catch(e){}
   if(!document.getElementById('qaBox'))return;window.__qa=list;
@@ -5651,7 +5651,7 @@ const FORMS={
   player:(fd,f)=>{const id=f.dataset.id||newId();const prev=S.players[id]||{};const nm=String(fd.has('name')?fd.get('name'):(prev.name||'')).trim(),nk=fd.get('nick').trim();if(!nm&&!nk)return toast('Add a full name or a nickname');if((id===UI.me||!f.dataset.id)&&(!fd.get('country')||!fd.get('city').trim()))return toast('Country and city are required');
     const ga=num(fd.get('ga')),gaId=fd.get('gaId').trim(),other=num(fd.get('other')),otherSource=fd.get('otherSource').trim();
     if(other!=null&&!otherSource)return toast('Add where the other handicap comes from');
-    const hc={ga,gaId,other,otherSource:other!=null?otherSource:''};const base={...prev,name:nm,nick:nk,country:fd.get('country'),city:fd.get('city').trim(),phone:(fd.get('phone')||'').trim(),payIdType:fd.get('payIdType')==='email'?'email':'phone',email:(fd.get('email')||'').trim().toLowerCase()};
+    const hc={ga,gaId,other,otherSource:other!=null?otherSource:''};const base={...prev,name:nm,nick:nk,country:fd.get('country'),city:fd.get('city').trim(),phone:(fd.get('phone')||'').trim(),payIdType:fd.get('payIdType')==='email'?'email':'phone',email:(fd.get('email')||'').trim().toLowerCase(),...(/^[a-z0-9]{1,24}:[A-Za-z0-9_-]{1,40}$/.test(String(fd.get('src')||''))?{src:String(fd.get('src'))}:{})};
     const tt=curTrip();if(f.dataset.id&&hcpIncrease(prev,hc)&&!gaCounts(id,tt)&&tt){const was=num(prev.ga)??num(prev.other),now=hc.ga??hc.other;if(was!=null&&now!=null)put('hcpconf',tt.id+'_'+id,{tripId:tt.id,pid:id,ts:Date.now(),from:{ga:prev.ga??null,other:prev.other??null},to:{ga:hc.ga,other:hc.other},was,now,big:Math.abs(now-was)>=HCP_BIG,info:true,reviewed:false})}
     if(f.dataset.id&&hcpIncrease(prev,hc)&&gaCounts(id,tt)&&!(can('committee')&&id!==UI.me)){
       put('players',id,{...base,gaId:hc.gaId||prev.gaId||'',otherSource:hc.otherSource||prev.otherSource||''});const old={ga:prev.ga??null,gaId:hc.gaId||prev.gaId||'',other:prev.other??null,otherSource:hc.otherSource||prev.otherSource||''};
@@ -5922,7 +5922,8 @@ function accessCard(){const inv=inviteCard();if(!joinOn())return inv;accessLoad(
 async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true);return true}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'));return false}}
 ACT.qaPick=(el)=>{const x=(window.__qa||[])[+el.dataset.v];const f=document.querySelector('form[data-form="player"]');if(!x||!f)return;
   const set=(n,v)=>{const i=f.querySelector('[name="'+n+'"]');if(i&&v!=null&&v!=='')i.value=v};
-  ['name','nick','country','city','phone','email','gaId','otherSource'].forEach(k=>set(k,x[k]));['ga','other'].forEach(k=>set(k,x[k]));
+  ['name','nick','country','city','phone','email','gaId','otherSource'].forEach(k=>set(k,x[k]));
+  let sr=f.querySelector('[name="src"]');if(!sr){sr=document.createElement('input');sr.type='hidden';sr.name='src';f.appendChild(sr)}sr.value=x._src||'';['ga','other'].forEach(k=>set(k,x[k]));
   const pk=x.payIdType==='email'?'email':'phone';const r=f.querySelector('[name="payIdType"][value="'+pk+'"]');if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))}
   document.querySelectorAll('[data-act="qaPick"]').forEach(b=>b.classList.toggle('on',b===el));toast('Filled in '+(x.name||x.nick)+'. Check and Save')};
 ACT.siClear=()=>{const f=document.querySelector('#sheet form[data-form=course]');if(!f)return;f.querySelectorAll('select.sisel').forEach(x=>x.value='');siSync(f);toast('Indexes cleared. Pick them from hole 1')};
