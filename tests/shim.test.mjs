@@ -1863,6 +1863,8 @@ async function page(live, noSession) {
     ok(/_src:c\+':'\+x\._pid/.test(html) && /sr\.name='src'/.test(html) && /\{src:String\(fd\.get\('src'\)\)\}/.test(html), 'Quick add: remembers which comp and player a golfer was copied from, so step 48 can link their login');
     ok(/function phRefresh\(pid\)/.test(html) && /if\(!c\|\|c\.phSet\|\|c\.summary\)return;if\(calcCard\(t,rd\.id,pid\)\.full\)return;/.test(html) && /\['ga','other','manual'\]\.some\(k=>num\(o\[k\]\)!==num\(data\[k\]\)\)\)setTimeout\(\(\)=>phRefresh\(id\),400\)/.test(html), 'Handicap change updates unfinished cards only');
     ok(/async function socialSync\(force\)/.test(html) && /const cp=\{\.\.\.o\.x,pid,orig:k,copiedFrom:compName\(o\.c\)\}/.test(html) && /setTimeout\(\(\)=>socialSync\(\),8000\)/.test(html), 'Social rounds are copied to every comp the same golfer belongs to');
+    ok(await pg.evaluate(() => { const h = Array(18).fill(4); h[0] = 5; const e = { pen: Array(18).fill(null), sand: Array(18).fill(null), putts: Array(18).fill(2) }; e.pen[0] = 9; e.pen[6] = 1; e.sand[1] = 4; e.putts[2] = 6; const c = cleanExtras(h, e);
+      return c.pen[0] === null && c.pen[6] === 1 && c.sand[1] === null && c.putts[2] === null && c.putts[3] === 2; }), 'scanned penalties, bunkers and putts that don\'t fit the score are dropped');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
