@@ -4727,7 +4727,7 @@ const opts=(ids,sel)=>ids.map(id=>`<option value="${id}" ${id===sel?'selected':'
 const mHead=(title)=>`<div class="spread"><h2>${title}</h2><button class="btn ghost" data-act="close" aria-label="Close">✕</button></div>`;
 
 function modalPlayer(id,toTrip){const p=id?S.players[id]:{};const A=isMgr();
-  openModal(mHead(id?'Edit player':toTrip?'New golfer':'Add player')+`<form data-form="player" data-id="${id||''}" ${toTrip?'data-trip="1"':''}>
+  openModal(mHead(id?'Edit player':toTrip?'New golfer':'Add player')+(id?'':'<div id="qaBox"></div>')+`<form data-form="player" data-id="${id||''}" ${toTrip?'data-trip="1"':''}>
   <label class="f"><span>Full name</span><input type="text" name="name" value="${esc(p.name||'')}" ${A||!p.name?'':'readonly'}></label>
   <label class="f"><span>Nickname</span><input type="text" name="nick" value="${esc(p.nick||'')}"></label>
   <label class="f"><span>Country represented</span><select name="country" ${id===UI.me||!id?"required":""}>${countryOpts(p.country)}</select></label>
@@ -4738,7 +4738,21 @@ function modalPlayer(id,toTrip){const p=id?S.players[id]:{};const A=isMgr();
   <div class="grid2"><label class="f"><span>GA handicap index</span><input type="number" step="0.1" name="ga" value="${p.ga??''}" placeholder="Optional"></label><label class="f"><span>GA ID</span><input type="text" name="gaId" value="${esc(p.gaId||'')}" placeholder="Needed with GA" inputmode="numeric"></label>
   <label class="f"><span>Other handicap</span><input type="number" step="0.1" name="other" value="${p.other??''}" placeholder="Optional"></label><label class="f"><span>Source</span><input type="text" name="otherSource" value="${esc(p.otherSource||'')}" placeholder="e.g. England Golf, club"></label></div>
   <p class="tiny muted">Full name or nickname: at least one is needed. Handicap increases are checked by one member of the handicap & rules committee before they apply. Handicaps are optional; a GA index needs a GA ID, and an other handicap needs its source. Enter plus handicaps as negative numbers (e.g. -1.2). Manual handicaps are set by the handicap & rules committee.</p>
-  <button class="btn block" type="submit">Save</button>${id?`<button class="btn sec block" type="button" data-act="profile" data-p="${id}" style="margin-top:6px">Handicap history</button>`:''}${id&&(isAdmin()||id===UI.me)?retireBtn(id):''}${id&&A?`<button class="btn ghost block" type="button" data-act="delPlayer" data-v="${id}" style="color:var(--red);margin-top:6px">Remove player</button>`:''}</form>`+(id?playerTripsHtml(id):''))}
+  <button class="btn block" type="submit">Save</button>${id?`<button class="btn sec block" type="button" data-act="profile" data-p="${id}" style="margin-top:6px">Handicap history</button>`:''}${id&&(isAdmin()||id===UI.me)?retireBtn(id):''}${id&&A?`<button class="btn ghost block" type="button" data-act="delPlayer" data-v="${id}" style="color:var(--red);margin-top:6px">Remove player</button>`:''}</form>`+(id?playerTripsHtml(id):''));if(!id)fillQuickAdd()}
+/* Quick add: golfers from your other comps who aren't in this one yet. Reads only comps you're a member of. */
+let QA_CACHE=null;
+async function quickAddList(){if(QA_CACHE&&Date.now()-QA_CACHE.ts<120000)return QA_CACHE.list;
+  const others=myComps().filter(c=>c!==COMP),out=[],seen=new Set();
+  const key=x=>String(x.email||'').trim().toLowerCase()||('n:'+String(x.name||x.nick||'').trim().toLowerCase());
+  const here=new Set(Object.values(S.players).filter(x=>x&&!x.deleted).map(key));
+  for(const c of others){const pre=c==='main'?'':'c_'+c+'_';let docs=[];
+    try{if(MODE==='live'&&db){const snap=await db.collection(pre+'players').get();snap.forEach(d=>docs.push(d.data()))}}catch(e){}
+    docs.forEach(x=>{if(!x||x.deleted||x.retired||!(x.name||x.nick))return;const k=key(x);if(here.has(k)||seen.has(k))return;seen.add(k);out.push({...x,_from:compName(c)})})}
+  out.sort((a,b)=>String(a.name||a.nick).localeCompare(String(b.name||b.nick)));QA_CACHE={ts:Date.now(),list:out};return out}
+async function fillQuickAdd(){const box=document.getElementById('qaBox');if(!box)return;let list=[];try{list=await quickAddList()}catch(e){}
+  if(!document.getElementById('qaBox'))return;window.__qa=list;
+  if(!list.length){box.innerHTML='';return}
+  box.innerHTML=`<div class="card" style="background:var(--bg2,#f3efe4);padding:10px 12px;margin:0 0 10px"><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-bottom:6px">⚡ Quick add from your other comps</div>${list.length>8?'<input type="search" placeholder="Search by name" oninput="const q=this.value.toLowerCase();this.parentNode.querySelectorAll(\'[data-act=qaPick]\').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?\'\':\'none\')" style="margin-bottom:6px">':''}<div class="chips" style="margin:0;max-height:180px;overflow:auto">${list.map((x,i)=>`<button type="button" class="chip" data-act="qaPick" data-v="${i}" title="From ${esc(x._from)}">${esc(x.name||x.nick)}<span class="tiny muted" style="margin-left:4px">${esc(x._from)}</span></button>`).join('')}</div><p class="tiny muted" style="margin:6px 0 0">Tap a name to fill in their details, check them, then Save.</p></div>`}
 /* A golfer's past trips, newest first, at the bottom of their player card. */
 function playerTripsHtml(id){let ts=[];try{ts=[...tripsSorted(),...pastOnlyTrips()]}catch(e){ts=tripsSorted()}
   const today=todayStr(),seen=new Set();
@@ -5889,6 +5903,11 @@ function accessCard(){const inv=inviteCard();if(!joinOn())return inv;accessLoad(
   h+=`<form data-form="accAdd" class="card"><div class="small" style="margin-bottom:8px"><b>Add someone yourself</b></div><input type="email" name="email" required placeholder="Their email" style="width:100%;margin-bottom:8px"><input type="text" name="name" maxlength="60" placeholder="Their name (optional)" style="width:100%;margin-bottom:8px"><label class="f"><span>Their player</span>${accPlayerSelect('','')}</label><button class="btn block" type="submit">Add</button></form>`;
   return h}
 async function accessRpc(fn,args,okMsg){try{const {error}=await window.ClubhouseSupabase.rpc(fn,args);if(error)throw error;toast(okMsg);await accessLoad(true);return true}catch(e){toast('That didn\'t work: '+((e&&e.message)||'please try again'));return false}}
+ACT.qaPick=(el)=>{const x=(window.__qa||[])[+el.dataset.v];const f=document.querySelector('form[data-form="player"]');if(!x||!f)return;
+  const set=(n,v)=>{const i=f.querySelector('[name="'+n+'"]');if(i&&v!=null&&v!=='')i.value=v};
+  ['name','nick','country','city','phone','email','gaId','otherSource'].forEach(k=>set(k,x[k]));['ga','other'].forEach(k=>set(k,x[k]));
+  const pk=x.payIdType==='email'?'email':'phone';const r=f.querySelector('[name="payIdType"][value="'+pk+'"]');if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))}
+  document.querySelectorAll('[data-act="qaPick"]').forEach(b=>b.classList.toggle('on',b===el));toast('Filled in '+(x.name||x.nick)+'. Check and Save')};
 ACT.accDecide=(el)=>{const ok=el.dataset.ok==='1',em=el.dataset.v;const p=((ACCESS&&ACCESS.pending)||[]).find(x=>x.email===em);const who=p?p.name:em;
   const other=!accMain()||(p&&p.comp&&p.comp!=='main');
   if(ok&&!other)return accPickModal(em,who,'approve');
