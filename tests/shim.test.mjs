@@ -1871,6 +1871,7 @@ async function page(live, noSession) {
     ok(/function gameHcpBlend\(\)/.test(gsrc) && /var w = n \/ 20/.test(gsrc) && /🎮 Game Handicap <b>/.test(gsrc), 'Banner shows a Game Handicap blended with the real one until 20 games');
     ok(/box\('⛳ Real', r,/.test(gsrc) && /you score worse in the game than on the course/.test(gsrc), 'Home card compares real and game handicaps');
     ok(/GB = gameHcpBlend\(\), hi = GB\.v != null \? GB\.v/.test(gsrc), 'New games take shots and points from the Game Handicap');
+    ok(/function gameHistory\(\)/.test(gsrc) && /function rescoreGames\(\)/.test(gsrc) && /h\.picked \? 0 : holePts\(h\.g/.test(gsrc) && /📈 Game Handicap history/.test(gsrc), 'Game Handicap history graph and games re-scored off it');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

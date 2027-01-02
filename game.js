@@ -647,6 +647,34 @@
     var g = gh != null ? gh : n ? ds.slice(0, n).reduce(function (a, x) { return a + x.d; }, 0) / n : null;
     if (g == null) return { v: real, n: 0, real: real }; if (real == null || n >= 20) return { v: Math.round(g * 10) / 10, n: n, real: real };
     var w = n / 20; return { v: Math.round(((1 - w) * real + w * g) * 10) / 10, n: n, real: real, w: w }; }
+  /* Game Handicap history, oldest first. Each game is scored off the Game Handicap you had going into it
+     (your real handicap then, blended with the games before it: 5% game per game until 20). */
+  function gameHistory() { var gs = games().slice().reverse(), out = [], prior = [];
+    gs.forEach(function (g) { var real = num(g.realHi) != null ? num(g.realHi) : num(g.hi), n = Math.min(prior.length, 20), recent = prior.slice(-20).reverse();
+      var gv = n >= 3 && typeof whsIndex === 'function' ? whsIndex(recent) : n ? recent.reduce(function (a, x) { return a + x.d; }, 0) / n : null;
+      var v = gv == null ? real : real == null || n >= 20 ? gv : (1 - n / 20) * real + n / 20 * gv; v = v == null ? null : Math.round(v * 10) / 10;
+      out.push({ g: g, before: v, real: real }); var d = gameDiff(v != null ? Object.assign({}, g, { ch: hcCh(g, v) }) : g); if (d) prior.push(d); });
+    return out; }
+  function hcCh(g, hi) { var c = (typeof S !== 'undefined' && S.courses && g.courseId && S.courses[g.courseId]) || {}; return courseHcp(hi, { par: (g.par || []).map(Number), si: g.si, rating: num(g.rating) != null ? num(g.rating) : num(c.rating), slope: num(g.slope) || num(c.slope) || 113 }); }
+  /* Re-score saved games off the Game Handicap each was played with. Keeps the original real handicap as realHi. */
+  var RESCORED = '';
+  function rescoreGames() { var gs = games(), sig = gs.map(function (g) { return g.id + ':' + g.pts + ':' + g.ch; }).join('|'); if (!gs.length || sig === RESCORED) return 0; RESCORED = sig; var n = 0;
+    gameHistory().forEach(function (x) { var g = x.g; if (x.before == null || !Array.isArray(g.holes)) return; var ch = hcCh(g, x.before);
+      var holes = g.holes.map(function (h, i) { if (!h) return h; var st = strokesOn(ch, (g.si || [])[i]); return Object.assign({}, h, { pts: h.picked ? 0 : holePts(h.g, (g.par || [])[i], st) }); });
+      var pts = holes.reduce(function (a, h) { return a + (h ? h.pts || 0 : 0); }, 0);
+      if (g.ch === ch && g.hi === x.before && g.pts === pts) return;
+      var rec = Object.assign({}, g, { realHi: x.real, hi: x.before, ch: ch, holes: holes, pts: pts }); delete rec.id; try { pput('games', g.id, rec); n++; } catch (e) {} });
+    return n; }
+  function hcpChart() { var H = gameHistory().filter(function (x) { return x.before != null; }); if (H.length < 2) return '';
+    var now = gameHcpBlend().v, pts = H.map(function (x) { return x.before; }).concat(now != null ? [now] : []), real = H.map(function (x) { return x.real; }).concat([gameHcpBlend().real]);
+    var all = pts.concat(real.filter(function (v) { return v != null; })), lo = Math.floor(Math.min.apply(null, all)) - 1, hi = Math.ceil(Math.max.apply(null, all)) + 1, W = 320, Ht = 140, pl = 28, pb = 18;
+    var X = function (i) { return pl + i * (W - pl - 8) / Math.max(1, pts.length - 1); }, Y = function (v) { return 8 + (hi - v) * (Ht - pb - 8) / Math.max(1, hi - lo); };
+    var path = function (arr, col, dash) { var d = ''; arr.forEach(function (v, i) { if (v == null) return; d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }); return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (dash ? 1.5 : 2.5) + '"' + (dash ? ' stroke-dasharray="4 3"' : '') + '/>'; };
+    var grid = '', step = hi - lo > 12 ? 4 : 2; for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += '<line x1="' + pl + '" x2="' + (W - 4) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e6e0d2"/><text x="' + (pl - 4) + '" y="' + (Y(v) + 4) + '" font-size="10" text-anchor="end" fill="#888">' + v + '</text>';
+    var dots = pts.map(function (v, i) { return '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="3" fill="#b3261e"/>'; }).join('');
+    return '<div class="sec-title">📈 Game Handicap history</div><div class="card"><svg viewBox="0 0 ' + W + ' ' + Ht + '" width="100%" style="display:block">' + grid + path(real, '#2e6b3a', true) + path(pts, '#b3261e') + dots +
+      '<text x="' + pl + '" y="' + (Ht - 4) + '" font-size="10" fill="#888">1st game</text><text x="' + (W - 4) + '" y="' + (Ht - 4) + '" font-size="10" text-anchor="end" fill="#888">now</text></svg>' +
+      '<div class="tiny muted" style="margin-top:4px"><span style="color:#b3261e">●━</span> Game Handicap going into each game &nbsp; <span style="color:#2e6b3a">┅</span> your real handicap. Lower is better.</div></div>'; }
   function games() { try { return pList('games').sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (b.ts || 0) - (a.ts || 0); }); } catch (e) { return []; } }
   function homeView() {
     var G = live(), gs = games(), sk = skill();
@@ -659,6 +687,8 @@
       return '<div style="display:flex;gap:8px;margin-top:10px">' + box('⛳ Real', r, 'var(--ink,#222)') + box('🎮 Game', g, '#b3261e') + box('Difference', diff == null ? null : (diff > 0 ? '+' : '') + diff, '#555') + '</div><div class="small" style="margin-top:6px">' + say + '</div>'; })() + '</div>'; })();
     h += '<div class="card"><h3 style="margin:0 0 6px">🏌️ Playing as ' + esc(nameOf(UI.me)) + '</h3><div class="small">Shots and points off your 🎮 Game Handicap <b>' + (function () { var B = gameHcpBlend(); return B.v != null ? B.v : Math.round(sk.h * 10) / 10; })() + '</b></div><div class="small muted" style="margin-top:2px">How well you hit it still comes from your real golf: ' + (Math.round(sk.h * 10) / 10) + ' (GA ' + (sk.hi != null ? sk.hi : '–') + (sk.form != null ? ', recent form ' + sk.form : '') + ')</div>' +
       (function () { var R = null; try { R = sgLatest(); } catch (e) {} return R ? '<div class="small" style="margin-top:6px">📈 Using your strokes gained from ' + esc(fmtDate(R.date) || R.date || '') + (R.ref != null ? ' (vs a ' + esc(String(R.ref)) + ' handicap)' : '') + ': each shot plays a bit better where you gain shots and worse where you lose them.</div>' : '<div class="tiny muted" style="margin-top:6px">Upload a strokes gained screenshot in Social › Virtual and the Game will use where you gain and lose shots.</div>'; })() + '<div class="tiny muted" style="margin-top:6px">' + clubs(sk).map(function (c) { return esc(c.c) + ' ' + pDu(c.d) + (c.est ? '*' : '') + (c.n ? '<sup>' + c.n + '</sup>' : '') + (c.w ? ' ±' + pDu(c.w / 2) : ''); }).join(' · ') + '</div><div class="tiny muted" style="margin-top:4px">These are your Expected distances from Social › My bag (* where you haven\'t set one, estimated from your handicap). Each blends your own distance with your logged 80th percentile shot (8 in 10 go shorter), from your last 50 with that club. With 5 logged shots it\'s 95% yours and 5% logged; with 50 it\'s half and half. The small number is how many logged shots count; ± is your left-right spread from a dispersion chart.</div></div>';
+    try { if (rescoreGames()) { setTimeout(render, 50); } } catch (e) {}
+    h += hcpChart();
     if (gs.length) h += '<div class="sec-title">Your games</div><div class="card flush list">' + gs.slice(0, 30).map(function (g) { var vp = (g.gross || 0) - (g.par || []).reduce(function (a, b) { return a + b; }, 0); return '<div class="item click" data-act="gmOpen" data-v="' + esc(g.id) + '"><div class="grow"><div class="name">' + esc(g.course) + '</div><div class="tiny muted">' + esc(g.date || '') + ' · ' + (g.fmt === 'stableford' ? 'Stableford' : 'Stroke play') + ' · ' + g.pts + ' pts · ' + (g.putts || 0) + ' putts' + (function () { var d = gameDiff(g); return d ? ' · played to ' + d.d : ''; })() + '</div></div><div style="font-weight:800;font-size:18px">' + g.gross + ' <span class="tiny muted">' + (vp > 0 ? '+' + vp : vp === 0 ? 'E' : vp) + '</span></div></div>'; }).join('') + '</div>';
     return h;
   }
@@ -829,5 +859,5 @@
   };
   ACT.gmSocial = function () { location.href = new URL('personal/', document.baseURI).href; };
   // For tests
-  window.GAME._ = { gameHcpBlend: gameHcpBlend, parFits: parFits, gameHcp: gameHcp, gameDiff: gameDiff, view: view, lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
+  window.GAME._ = { gameHistory: gameHistory, rescoreGames: rescoreGames, gameHcpBlend: gameHcpBlend, parFits: parFits, gameHcp: gameHcp, gameDiff: gameDiff, view: view, lieAt: lieAt, clubKind: clubKind, sayPost: sayPost, shotSkill: shotSkill, holeGeo: holeGeo, lieAt: lieAt, makeChance: makeChance, skill: skill, clubs: clubs, plan: plan, spread: spread, strike: strike, odds: odds, totals: totals, live: live };
 })();
