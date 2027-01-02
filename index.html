@@ -353,7 +353,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--fairway);outline
   </div>
   <div class="row2" id="hdrow2"></div>
 </div></header>
-<div id="ctxbar"><div class="wrap"><select class="tripsel" id="tripsel" aria-label="Choose trip"></select><span id="mepill" style="flex:none"></span></div></div>
+<div id="ctxbar"><div class="wrap" id="compwrap" style="display:none;padding-bottom:0"><select class="tripsel" id="compsel" aria-label="Choose comp"></select></div><div class="wrap"><select class="tripsel" id="tripsel" aria-label="Choose trip"></select><span id="mepill" style="flex:none"></span></div></div>
 <main><div class="wrap" id="view"></div></main>
 <footer id="dock"><div id="composer"><div class="wrap"><label class="ico" id="photoBtn" title="Send a photo" style="display:none">📷<input type="file" accept="image/*" id="photoInput"></label><button class="ico" id="roastBtn" data-act="roastMenu" title="Get Claude to roast someone" style="display:none">🎤</button><textarea id="msgBox" rows="1" maxlength="500" placeholder="Say something…" aria-label="Message"></textarea><button class="btn" id="msgSend" data-act="sendMsg" style="border-radius:20px">Send</button></div></div>
 <nav class="bottom"><div class="wrap" id="nav"></div></nav></footer>
@@ -1647,6 +1647,9 @@ function ownerChrome(){document.body.classList.remove('haslogo','chat');
   const n=OWN_TABS.map(([k,ic,l])=>`<button class="${v===k?'on':''}" data-act="subView" data-k="ownView" data-v="${k}"><span class="ic">${ic}</span>${l}</button>`).join('');if($('#nav').dataset.h!==n){$('#nav').innerHTML=n;$('#nav').dataset.h=n}}
 function renderChrome(){normTab();if(OWNER_APP)return ownerChrome();if(PERSONAL_APP)return persChrome();try{obPill()}catch(e){}
   const ts=tripsSorted();const t=curTrip();window.CLUBHOUSE_TRIP_ID=!TEST&&t&&!t.virtual&&t.id?String(t.id):'';
+  {const cw=$('#compwrap'),cs=$('#compsel');let cl=[];try{cl=myComps()}catch(e){}
+   if(cw&&cs){cw.style.display=cl.length>1?'':'none';const h=cl.map(id=>`<option value="${esc(id)}">🏆 ${esc(compName(id))}${(compsAll()[id]||{}).test?' (test)':''}</option>`).join('');
+    if(document.activeElement!==cs){if(cs.dataset.h!==h){cs.innerHTML=h;cs.dataset.h=h}if(cs.value!==COMP&&cl.includes(COMP))cs.value=COMP}}}
   const sel=$('#tripsel');
   {const past=pastOnlyTrips();const html=(ts.length?ts.map(x=>`<option value="${esc(x.id)}">${esc(x.name||'Trip')}</option>`).join(''):'<option>No trips yet</option>')+(past.length?`<optgroup label="Earlier trips (results only)">${past.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'');
    const want=t?t.id:'';if(document.activeElement!==sel){if(sel.dataset.h!==html){sel.innerHTML=html;sel.dataset.h=html}if(sel.value!==want&&[...sel.options].some(o=>o.value===want))sel.value=want}}
@@ -5580,6 +5583,7 @@ document.addEventListener('change',e=>{const el=e.target;if(el&&el.dataset&&el.d
 /* Fields marked data-keep remember what was picked or typed in UI, so a redraw (or reload) can't lose it. */
 ['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const el=e.target;if(el&&el.dataset&&el.dataset.keep){UI[el.dataset.keep]=el.value;try{saveUI()}catch(x){}}},true));
 document.addEventListener('change',e=>{if(e.target&&e.target.form&&e.target.name)e.target.dataset.dirty='1';
+  if(e.target.id==='compsel'){const v=e.target.value;if(v&&v!==COMP){toast('Opening '+compName(v)+'…');compSwitch(v)}return}
   if(e.target.id==='tripsel'){UI.tripId=e.target.value;UI.roundId=null;UI.boardRound='all';saveUI();render()}
   if(e.target.dataset.actChange==='saleGolfer')saleOwnerNote();
 

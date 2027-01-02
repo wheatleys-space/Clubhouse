@@ -1851,6 +1851,7 @@ async function page(live, noSession) {
     ok(/async function quickAddList\(\)\{/.test(html) && /const others=myComps\(\)\.filter\(c=>c!==COMP\)/.test(html) && /if\(here\.has\(k\)\|\|seen\.has\(k\)\)return/.test(html) && /\+\(id\?playerTripsHtml\(id\):''\)\);if\(!id\)fillQuickAdd\(\)\}/.test(html) && /ACT\.qaPick=\(el\)=>/.test(html), 'Add player: quick add golfers from your other comps who are not in this one');
     ok(/other\?'⚠️ Not joined this comp yet':'⚠️ Not signed in yet'/.test(html) && /You don't have to wait: add them to the weekend and start the round/.test(html), 'Players: other comps say "not joined this comp yet", with an invite link and a note that the round can start anyway');
     ok(/class="compttl" data-act="compsOpen" title="Switch comp"/.test(html) && /box\('compsOpen','','🔁','Switch comp'/.test(html), 'Comps: tap the comp name in the banner, or Me › Switch comp, to change comp');
+    ok(/<select class="tripsel" id="compsel" aria-label="Choose comp">/.test(html) && /if\(e\.target\.id==='compsel'\)\{const v=e\.target\.value;if\(v&&v!==COMP\)/.test(html), 'Comps: a comp dropdown above the weekend dropdown when you are in more than one');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
