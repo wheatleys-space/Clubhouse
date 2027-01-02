@@ -1867,6 +1867,8 @@ async function page(live, noSession) {
       return c.pen[0] === null && c.pen[6] === 1 && c.sand[1] === null && c.putts[2] === null && c.putts[3] === 2; }), 'scanned penalties, bunkers and putts that don\'t fit the score are dropped');
     ok(/function gameHcp\(\)/.test(gsrc) && /Math\.min\(x\.g, par\[i\] \+ 2 \+ st\)/.test(gsrc) && /🎮 Game Handicap/.test(gsrc) && /rating: G\.rating, slope: G\.slope/.test(gsrc), 'Game Handicap from finished game rounds, WHS style');
     ok(/function parFits\(par, m\)/.test(gsrc) && /h\.n === n - 1 \|\| h\.n === n \+ 1/.test(gsrc) && /is played without the map/.test(gsrc), 'Map holes whose length doesn\'t fit the par are swapped or played without the map');
+    ok(/Math\.abs\(h\.n - n\) <= 2/.test(gsrc) && /function lenM\(a,u\)/.test(html) && /"len":\[18 hole lengths/.test(html), 'Game matches map holes by scorecard length');
+    ok(/function gameHcpBlend\(\)/.test(gsrc) && /var w = n \/ 20/.test(gsrc) && /🎮 Game Handicap <b>/.test(gsrc), 'Banner shows a Game Handicap blended with the real one until 20 games');
     ok(/function drawPutter/.test(gsrc) && /drawPutter\(ctx, C, from, f, sw\)/.test(gsrc), 'Game app: the golfer is drawn making the putt');
     ok(/clubKind\(x\.c\) !== 'driver'/.test(gsrc), 'Game app: Driver is only suggested off the tee');
     const wf = fs.readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
